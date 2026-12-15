@@ -281,3 +281,14 @@ class ElementTest(unittest.TestCase):
         for wtype in ("sword", "spear", "axe", "bow"):
             with self.assertRaises(ValueError):
                 Weapon("W", wtype, element="wind")
+
+
+class QuiverElementTest(unittest.TestCase):
+    def test_quivers_can_have_one(self):
+        from rpg.equipment import item_from_dict
+        quiver = Subweapon("Ember Quiver", "quiver", element="Fire")
+        self.assertEqual(quiver.element, "fire")
+        self.assertEqual(item_from_dict(quiver.to_dict()).element, "fire")
+        for stype, extra in (("dagger", {}), ("orb", {}), ("mark", {"mark_type": "nimble"})):
+            with self.assertRaises(ValueError):
+                Subweapon("X", stype, element="fire", **extra)

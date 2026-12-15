@@ -275,8 +275,10 @@ RARE_SPECIAL_WEAPON_TYPES = ("tome",)
 UNIQUE_WEAPON_TYPES = ("tome",)
 SUBWEAPON_TOMES = ("tome",)
 
-# Elements are a staff thing. (Maybe bows later - the designer decides.)
-ELEMENT_WEAPONS = ("staff",)   # some tomes are subweapons (is_subweapon=True)
+# Elements: staffs and quivers only. Each element has a special effect;
+# no elemental damage or resistance.
+ELEMENT_WEAPONS = ("staff",)
+ELEMENT_SUBWEAPONS = ("quiver",)   # some tomes are subweapons (is_subweapon=True)
 
 
 class Weapon(Equipment):
@@ -328,8 +330,7 @@ class Weapon(Equipment):
             if damage_type not in ("physical", "magical"):
                 raise ValueError("Damage type must be physical or magical.")
         if element and weapon_type not in ELEMENT_WEAPONS:
-            raise ValueError("Only {} can have an element.".format(
-                ", ".join(t + "s" for t in ELEMENT_WEAPONS)))
+            raise ValueError("Only staffs and quivers can have an element.")
         kind = "subweapon" if is_subweapon else "weapon"
         super(Weapon, self).__init__(name, kind, requirements, attribute_bonuses,
                                      category or NORMAL, stat_bonuses, rarity, mods,
@@ -416,7 +417,7 @@ def item_from_dict(d):
                          d.get("barrage_bonus"), d.get("mark_type"),
                          d.get("mark_bonus"), d.get("mark_cap"), d.get("stat_bonuses"),
                          d.get("rarity", "normal"), d.get("mods"),
-                         d.get("enhancement", 0))
+                         d.get("enhancement", 0), d.get("element"))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
                      d.get("category", NORMAL), d.get("stat_bonuses"),
                      d.get("rarity", "normal"), d.get("mods"),
@@ -473,7 +474,7 @@ class Subweapon(Equipment):
     def __init__(self, name, subweapon_type, requirements=None, attribute_bonuses=None,
                  category=NORMAL, arrow_effects=None, barrage_bonus=None,
                  mark_type=None, mark_bonus=None, mark_cap=None, stat_bonuses=None,
-                 rarity="normal", mods=None, enhancement=0):
+                 rarity="normal", mods=None, enhancement=0, element=None):
         if subweapon_type not in SUBWEAPON_TYPES:
             raise ValueError("Unknown subweapon type: {}".format(subweapon_type))
         allowed = SUBWEAPON_REQUIREMENTS[subweapon_type]
@@ -482,6 +483,8 @@ class Subweapon(Equipment):
                 if attr not in allowed:
                     raise ValueError("A {} can't require {} (allowed: {}).".format(
                         subweapon_type, attr, ", ".join(allowed) or "nothing"))
+        if element and subweapon_type not in ELEMENT_SUBWEAPONS:
+            raise ValueError("Only staffs and quivers can have an element.")
         if (arrow_effects or barrage_bonus) and subweapon_type != "quiver":
             raise ValueError("Only quivers have arrows.")
         barrage_bonus = dict(barrage_bonus or {})
@@ -505,6 +508,7 @@ class Subweapon(Equipment):
                                         attribute_bonuses, category, stat_bonuses,
                                         rarity, mods, enhancement)
         self.subweapon_type = subweapon_type
+        self.element = element.lower() if element else None   # quivers only
         self.mark_type = mark_type
         self.mark_bonus = dict(mark_bonus or {})
         self.mark_cap = mark_cap
@@ -527,6 +531,7 @@ class Subweapon(Equipment):
         d["mark_type"] = self.mark_type
         d["mark_bonus"] = dict(self.mark_bonus)
         d["mark_cap"] = self.mark_cap
+        d["element"] = self.element
         return d
 
 

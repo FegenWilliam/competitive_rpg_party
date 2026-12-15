@@ -177,9 +177,8 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - **Skill mods:** a mod can change a skill instead of the character
   ("Innate Skill reduces target's Magical Defense by 10"). Stored now,
   takes effect once skills exist.
-- **Elements are a staff thing** (Swirling Staff = Wind). **No elemental
-  damage or resistance:** each element just has a special effect. Other
-  weapons can't have one for now (maybe bows at most - designer decides).
+- **Elements: staffs and quivers only** (Swirling Staff = Wind). **No
+  elemental damage or resistance:** each element just has a special effect.
 
 ### Damage (`rpg/damage.py`)
 - **Physical = weapon ATK + physical damage - enemy physical defense.**
@@ -210,8 +209,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 ### Others
 - **Modifiers**: which mods exist, value ranges, how they roll.
 - **Elements**: which exist and each one's special effect (Wind on
-  Swirling Staff). Maybe on bows too. (Quiver "fire damage" arrows: is that
-  an element? undecided.)
+  Swirling Staff; quivers can carry one too).
 - **Skills**: Bolt (discuss in skills), Gale, staff innate skills, tome unique skills, Heavy Hitter
   multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.
