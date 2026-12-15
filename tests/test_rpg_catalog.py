@@ -16,13 +16,28 @@ class RarityTest(unittest.TestCase):
         self.assertEqual(tome.rarity, "unique")
         self.assertEqual(len(tome.mods), 6)
 
-    def test_only_tomes_are_unique(self):
+    def test_other_items_can_be_unique(self):
+        sword = Weapon("Kingsblade", "sword", rarity="unique")
+        helm = Equipment("Crown of Ash", "helmet", rarity="unique")
+        dirk = Subweapon("Fang", "dagger", rarity="unique")
+        self.assertTrue(all(i.is_unique for i in (sword, helm, dirk)))
+        self.assertEqual(len(helm.mods), 6)
+        self.assertFalse(create_item("Iron Sword", "legendary").is_unique)
+
+    def test_unique_items_have_no_duplicates(self):
+        from rpg.equipment import UniqueRegistry
+        registry = UniqueRegistry()
+        registry.register(Equipment("Crown of Ash", "helmet", rarity="unique"))
         with self.assertRaises(ValueError):
-            Weapon("Sword", "sword", rarity="unique")
+            registry.register(Equipment("Crown of Ash", "helmet", rarity="unique"))
+
+    def test_tome_damage_type(self):
+        tome = Weapon("Codex", "tome", reach=(1, 2), damage_type="physical", attack=10)
+        self.assertEqual(tome.damage_type, "physical")
+        self.assertEqual(hit_damage({"physical_damage": 5}, {"physical_defense": 0},
+                                    "physical", tome), 15)
         with self.assertRaises(ValueError):
-            Equipment("Helm", "helmet", rarity="unique")
-        with self.assertRaises(ValueError):
-            Subweapon("Dirk", "dagger", rarity="unique")
+            Weapon("Sword", "sword", damage_type="magical")
 
     def test_items_start_with_empty_slots(self):
         helm = Equipment("Helm", "helmet", rarity="epic")
@@ -77,16 +92,16 @@ class DamageTest(unittest.TestCase):
         enemy = {"physical_defense": 0, "magical_defense": 8}
         self.assertEqual(hit_damage(c.stats(), enemy, "magical", staff), 12 + 30 - 8)
         # a staff's ATK doesn't count for physical hits
-        self.assertEqual(hit_damage(c.stats(), enemy, "physical", staff), 0)
+        self.assertEqual(hit_damage(c.stats(), enemy, "physical", staff), 1)
 
     def test_sword_atk_not_magical(self):
         sword = create_item("Iron Sword")
         attacker = {"physical_damage": 0, "magical_damage": 10}
         self.assertEqual(hit_damage(attacker, {"magical_defense": 0}, "magical", sword), 10)
 
-    def test_never_negative(self):
+    def test_minimum_1(self):
         attacker = {"physical_damage": 5}
-        self.assertEqual(hit_damage(attacker, {"physical_defense": 50}, "physical"), 0)
+        self.assertEqual(hit_damage(attacker, {"physical_defense": 50}, "physical"), 1)
 
     def test_axe_adds_heavy_hitter(self):
         axe = Weapon("Hatchet", "axe", attack=20)

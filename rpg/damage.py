@@ -5,13 +5,12 @@
 
 A weapon's ATK only counts toward its own damage type (a staff's ATK is
 magical, a sword's is physical). Axes add their Heavy Hitter bonus to
-physical hits.
+physical hits (always physical, before defense).
 
-Not decided yet: whether a hit can do 0 damage or always at least 1
-(MIN_DAMAGE), and how crits apply.
+Every hit does at least MIN_DAMAGE. Crits aren't applied here yet.
 """
 
-MIN_DAMAGE = 0
+MIN_DAMAGE = 1
 
 
 def hit_damage(attacker_stats, defender_stats, damage_type, weapon=None,

@@ -55,7 +55,8 @@ CATEGORIES = (NORMAL, RARE_SPECIAL)
 
 
 # Rarity: every rarity step adds one modifier slot.
-# "unique" is only for tomes and always has 6 slots.
+# "unique" always has 6 slots and means no duplicates. All tomes are
+# Unique; other items can be Unique too.
 RARITIES = ("normal", "rare", "epic", "legendary", "unique")
 BASE_MOD_SLOTS = 3   # normal: 3, rare: 4, epic: 5, legendary: 6
 UNIQUE_MOD_SLOTS = 6
@@ -76,8 +77,6 @@ class Equipment(object):
                  category=NORMAL, stat_bonuses=None, rarity="normal", mods=None):
         if rarity not in RARITIES:
             raise ValueError("Unknown rarity: {}".format(rarity))
-        if rarity == "unique" and kind not in ("weapon", "subweapon"):
-            raise ValueError("Only tomes are Unique.")
         slots = mod_slots_for(rarity)
         mods = list(mods) if mods is not None else [None] * slots
         if len(mods) != slots:
@@ -107,6 +106,11 @@ class Equipment(object):
         self.rarity = rarity
         self.mods = mods          # one entry per slot, None = empty (mods not designed yet)
 
+    @property
+    def is_unique(self):
+        """Unique items exist at most once per game (see UniqueRegistry)."""
+        return self.rarity == "unique"
+
     def unmet_requirements(self, attributes):
         """{attribute: (needed, have)} for every requirement not met."""
         unmet = {}
@@ -133,7 +137,7 @@ class Equipment(object):
 WEAPON_DAMAGE_TYPE = {
     "sword": "physical", "spear": "physical", "axe": "physical", "bow": "physical",
     "staff": "magical",
-    "tome": None,   # not decided yet - may differ per tome
+    "tome": None,   # each tome sets its own (damage_type=)
 }
 
 # Basic attack per weapon type. Staffs all use the skill "Bolt".
@@ -163,7 +167,7 @@ class Weapon(Equipment):
                  cleave=0, barrage_gain=None, barrage_cap=None, barrage_save=None,
                  innate_skill=None, reach=None, category=None, unique_skills=None,
                  is_subweapon=False, stat_bonuses=None, attack=0, rarity="normal",
-                 mods=None):
+                 mods=None, damage_type=None):
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("Unknown weapon type: {}".format(weapon_type))
         allowed = WEAPON_REQUIREMENTS[weapon_type]
@@ -199,9 +203,12 @@ class Weapon(Equipment):
         if weapon_type in RARE_SPECIAL_WEAPON_TYPES:
             category = RARE_SPECIAL
         if weapon_type in UNIQUE_WEAPON_TYPES:
-            rarity = "unique"
-        elif rarity == "unique":
-            raise ValueError("Only tomes are Unique.")
+            rarity = "unique"     # all tomes are Unique (other items can be too)
+        if damage_type is not None:
+            if weapon_type != "tome":
+                raise ValueError("Only tomes choose their damage type.")
+            if damage_type not in ("physical", "magical"):
+                raise ValueError("Damage type must be physical or magical.")
         kind = "subweapon" if is_subweapon else "weapon"
         super(Weapon, self).__init__(name, kind, requirements, attribute_bonuses,
                                      category or NORMAL, stat_bonuses, rarity, mods)
@@ -214,16 +221,12 @@ class Weapon(Equipment):
         self.innate_skill = innate_skill   # skill name; skills not designed yet
         self._reach = tuple(reach) if reach is not None else None
         self.unique_skills = list(unique_skills or [])   # skill names for now
+        self._damage_type = damage_type
 
     @property
     def damage_type(self):
         """physical or magical - which damage the weapon's ATK adds to."""
-        return WEAPON_DAMAGE_TYPE.get(self.weapon_type)
-
-    @property
-    def is_unique(self):
-        """Unique items exist at most once per game (see UniqueRegistry)."""
-        return self.weapon_type in UNIQUE_WEAPON_TYPES
+        return self._damage_type or WEAPON_DAMAGE_TYPE.get(self.weapon_type)
 
     def granted_skills(self):
         """Skills you get by equipping this weapon."""
@@ -248,6 +251,7 @@ class Weapon(Equipment):
         d["unique_skills"] = list(self.unique_skills)
         d["is_subweapon"] = self.kind == "subweapon"
         d["attack"] = self.attack
+        d["damage_type"] = self._damage_type
         return d
 
 
@@ -263,7 +267,8 @@ def item_from_dict(d):
                       category=d.get("category"), unique_skills=d.get("unique_skills"),
                       is_subweapon=d.get("is_subweapon", False),
                       stat_bonuses=d.get("stat_bonuses"), attack=d.get("attack", 0),
-                      rarity=d.get("rarity", "normal"), mods=d.get("mods"))
+                      rarity=d.get("rarity", "normal"), mods=d.get("mods"),
+                      damage_type=d.get("damage_type"))
     if d["type"] == "subweapon":
         return Subweapon(d["name"], d["subweapon_type"], d["requirements"], bonuses,
                          d.get("category", NORMAL), d.get("arrow_effects"),
@@ -347,8 +352,6 @@ class Subweapon(Equipment):
                 mark_cap = BASE_MARK_CAP
         elif mark_type or mark_bonus or mark_cap is not None:
             raise ValueError("Only marks have mark effects.")
-        if rarity == "unique":
-            raise ValueError("Only tomes are Unique.")
         allowed_stats = SUBWEAPON_STATS.get(subweapon_type)
         if allowed_stats is not None:
             for stat in (stat_bonuses or {}):
@@ -385,8 +388,8 @@ class Subweapon(Equipment):
 
 
 class UniqueRegistry(object):
-    """Tracks which unique items (tomes) already exist in a game, so the
-    same one can never be created twice. Lives in the game state."""
+    """Tracks which Unique items already exist in a game, so the same one
+    can never be created twice. Lives in the game state."""
 
     def __init__(self, names=None):
         self.names = set(names or [])
@@ -400,7 +403,7 @@ class UniqueRegistry(object):
         if not getattr(item, "is_unique", False):
             return
         if item.name in self.names:
-            raise ValueError("{} already exists - tomes have no duplicates.".format(item.name))
+            raise ValueError("{} already exists - Unique items have no duplicates.".format(item.name))
         self.names.add(item.name)
 
     def to_dict(self):
