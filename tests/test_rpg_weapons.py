@@ -1,6 +1,7 @@
 import unittest
 
-from rpg.attributes import derive_stats, uses_extra_attack_bar
+from rpg import attributes
+from rpg.attributes import derive_stats, heavy_hitter_damage, uses_extra_attack_bar
 from rpg.battlefield import (ENEMY_FACING, ENEMY_ROW, FRONT_ROW, PARTY_ROW,
                              attack_tiles)
 from rpg.character import Character
@@ -148,6 +149,23 @@ class HeavyHitterTest(unittest.TestCase):
 
     def test_attacks_per_turn_capped(self):
         self.assertEqual(derive_stats({}, "axe")["attacks_per_turn"], 1)
+
+    def test_overcap_attacks_become_extra_attack(self):
+        old = dict(attributes.BASE_STATS)
+        attributes.BASE_STATS["attacks_per_turn"] = 2     # pretend gear gave +1
+        try:
+            stats = derive_stats({"STR": 10}, "axe")
+        finally:
+            attributes.BASE_STATS.clear()
+            attributes.BASE_STATS.update(old)
+        self.assertEqual(stats["attacks_per_turn"], 1)
+        self.assertEqual(stats["extra_attack"], 10)
+        self.assertEqual(stats["heavy_hitter_damage"], 50)
+
+    def test_skill_multiplier(self):
+        self.assertEqual(heavy_hitter_damage(2, 40), 40)
+        self.assertEqual(heavy_hitter_damage(2, 40, skill_multiplier=1.5), 60)
+        self.assertEqual(heavy_hitter_damage(2, 40, skill_multiplier=0.25), 10)
 
 
 class RangeTest(unittest.TestCase):

@@ -103,6 +103,10 @@ def effects_for(weapon_type=None):
 # Instead, every point of extra_attack becomes bonus damage:
 #   heavy_hitter_damage = extra_attack x HEAVY_HITTER_STR_RATIO x STR
 # (rounded down). Expect balance passes on the ratio.
+# Attacks per turn above the cap count as extra attack (a full attack =
+# EXTRA_ATTACK_BAR_SIZE points). Heavy Hitter also applies to skills, each
+# skill with its own multiplier (the basic attack is 1.0).
+EXTRA_ATTACK_BAR_SIZE = 10
 HEAVY_HITTER_STR_RATIO = 0.5
 AXE_ATTACKS_PER_TURN_CAP = 1
 WEAPONS_WITHOUT_EXTRA_ATTACK_BAR = ("axe",)
@@ -110,6 +114,12 @@ WEAPONS_WITHOUT_EXTRA_ATTACK_BAR = ("axe",)
 
 def uses_extra_attack_bar(weapon_type):
     return weapon_type not in WEAPONS_WITHOUT_EXTRA_ATTACK_BAR
+
+
+def heavy_hitter_damage(extra_attack, strength, skill_multiplier=1.0):
+    """Bonus damage for one axe hit. skill_multiplier comes from the skill
+    used (1.0 for the basic attack)."""
+    return int(extra_attack * HEAVY_HITTER_STR_RATIO * strength * skill_multiplier)
 
 
 def derive_stats(attributes, weapon_type=None):
@@ -120,15 +130,16 @@ def derive_stats(attributes, weapon_type=None):
         for stat, (amount, per) in effects.items():
             stats[stat] += (points // per) * amount
     if weapon_type == "axe":
-        stats["attacks_per_turn"] = min(stats["attacks_per_turn"], AXE_ATTACKS_PER_TURN_CAP)
-        strength = int(attributes.get("STR", 0))
-        stats["heavy_hitter_damage"] = int(stats["extra_attack"] * HEAVY_HITTER_STR_RATIO * strength)
+        overcap = stats["attacks_per_turn"] - AXE_ATTACKS_PER_TURN_CAP
+        if overcap > 0:
+            stats["attacks_per_turn"] = AXE_ATTACKS_PER_TURN_CAP
+            stats["extra_attack"] += overcap * EXTRA_ATTACK_BAR_SIZE
+        stats["heavy_hitter_damage"] = heavy_hitter_damage(
+            stats["extra_attack"], int(attributes.get("STR", 0)))
     stats["evasion_cap"] = min(stats["evasion_cap"], EVASION_HARD_CAP)
     stats["evasion"] = min(stats["evasion"], stats["evasion_cap"])
     return stats
 
-
-EXTRA_ATTACK_BAR_SIZE = 10
 
 
 class ExtraAttackBar(object):
