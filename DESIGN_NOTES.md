@@ -174,6 +174,18 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   **Swirling Staff+2** (150 INT, ATK 60, Wind, innate skill Gale, Normal,
   mods: "Innate Skill reduces Magical Defense of the target by 10" and
   +50 MP).
+  **Elf Queen's Bow** - the first Unique, "hyper late game, very
+  powerful": 300 DEX, ATK 45, Barrage 1/20/20 (gain/cap/save), mods:
+  Max Barrage Gain is 1 · Set Quiver Element to [Elven] · Elven damage
+  deals bonus damage = 100% of Physical Damage as Magical Damage ·
+  +25 Physical Damage · attacks from this weapon bypass 20 Physical and
+  Magical Defense · Magical Damage boosts this weapon's ATK at half its
+  value.
+- **Effect mods:** a mod can be a rule, not just a bonus (see
+  `EFFECTS` in `rpg/equipment.py`). Working now: max barrage gain (caps
+  quiver gain bonuses), set quiver element, defense bypass (defense can't
+  go below 0), Magical Damage -> weapon ATK (rounded down). The Elven bonus
+  damage is stored but waits for combat.
 - **Skill mods:** a mod can change a skill instead of the character
   ("Innate Skill reduces target's Magical Defense by 10"). Stored now,
   takes effect once skills exist.
@@ -209,7 +221,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 ### Others
 - **Modifiers**: which mods exist, value ranges, how they roll.
 - **Elements**: which exist and each one's special effect (Wind on
-  Swirling Staff; quivers can carry one too).
+  Swirling Staff, Elven from Elf Queen's Bow; quivers can carry one too).
 - **Skills**: Bolt (discuss in skills), Gale, staff innate skills, tome unique skills, Heavy Hitter
   multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.

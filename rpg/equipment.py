@@ -58,6 +58,18 @@ CATEGORIES = (NORMAL, RARE_SPECIAL)
 # are stored and saved, and take effect once skills exist.
 SKILL_MOD_TARGETS = ("innate_skill",)
 
+# Effect mods: rules written on an item rather than a plain bonus.
+# {effect name: what its value means}
+EFFECTS = {
+    "max_barrage_gain": "barrage gain can't go above this (e.g. 1)",
+    "set_quiver_element": "the equipped quiver's element becomes this",
+    "elven_bonus_damage": "damage that is Elven deals bonus magical damage "
+                          "equal to this % of Physical Damage (not applied yet)",
+    "defense_bypass": "attacks from this weapon ignore this much physical "
+                      "and magical defense",
+    "magical_damage_to_attack": "this weapon's ATK gains this % of Magical Damage",
+}
+
 
 class Modifier(object):
     """One filled modifier slot.
@@ -70,9 +82,15 @@ class Modifier(object):
     "Innate Skill reduces Magical Defense of the target by 10". They don't
     change the character's own stats."""
 
-    def __init__(self, stat, value, applies_to=None):
-        if stat not in ATTRIBUTES and stat not in STATS:
+    def __init__(self, stat, value, applies_to=None, effect=None):
+        if effect is not None:
+            if effect not in EFFECTS:
+                raise ValueError("Unknown effect: {}".format(effect))
+            if stat is not None or applies_to is not None:
+                raise ValueError("An effect mod has no stat.")
+        elif stat not in ATTRIBUTES and stat not in STATS:
             raise ValueError("Unknown attribute or stat: {}".format(stat))
+        self.effect = effect
         if applies_to is not None and applies_to not in SKILL_MOD_TARGETS:
             raise ValueError("Unknown skill mod target: {}".format(applies_to))
         self.stat = stat
@@ -93,9 +111,12 @@ class Modifier(object):
 
     def same_kind(self, other):
         """Same mod (for enhancement: a repeat improves it)."""
-        return (self.stat, self.applies_to) == (other.stat, other.applies_to)
+        return ((self.stat, self.applies_to, self.effect) ==
+                (other.stat, other.applies_to, other.effect))
 
     def to_dict(self):
+        if self.effect:
+            return {"effect": self.effect, "value": self.value}
         d = {"stat": self.stat, "value": self.value}
         if self.applies_to:
             d["applies_to"] = self.applies_to
@@ -103,9 +124,11 @@ class Modifier(object):
 
     @classmethod
     def from_dict(cls, d):
-        return cls(d["stat"], d["value"], d.get("applies_to"))
+        return cls(d.get("stat"), d["value"], d.get("applies_to"), d.get("effect"))
 
     def __repr__(self):
+        if self.effect:
+            return "{}: {}".format(self.effect, self.value)
         if self.applies_to:
             return "{}: target {:+} {}".format(self.applies_to, self.value, self.stat)
         return "+{} {}".format(self.value, self.stat)
@@ -219,6 +242,10 @@ class Equipment(object):
             if m is not None and m.is_stat:
                 total[m.stat] = total.get(m.stat, 0) + m.value
         return total
+
+    def effects(self, name):
+        """Values of every effect mod with this name on the item."""
+        return [m.value for m in self.mods if m is not None and m.effect == name]
 
     def skill_mods(self, applies_to):
         """Mods that change a skill, e.g. skill_mods("innate_skill")."""

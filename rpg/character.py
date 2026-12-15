@@ -121,9 +121,22 @@ class Character(object):
         if weapon is None or weapon.weapon_type != "bow":
             return None
         bonus = getattr(self.equipment.get("subweapon"), "barrage_bonus", {}) or {}
-        return (weapon.barrage_gain + bonus.get("gain", 0),
+        gain = weapon.barrage_gain + bonus.get("gain", 0)
+        for limit in weapon.effects("max_barrage_gain"):
+            gain = min(gain, limit)
+        return (gain,
                 weapon.barrage_cap + bonus.get("cap", 0),
                 weapon.barrage_save + bonus.get("save", 0))
+
+    def quiver_element(self):
+        """The equipped quiver's element. A weapon can override it
+        ("Set Quiver Element to [Elven]"). None without a quiver."""
+        sub = self.equipment.get("subweapon")
+        if getattr(sub, "subweapon_type", None) != "quiver":
+            return None
+        weapon = self.equipment.get("weapon")
+        overrides = weapon.effects("set_quiver_element") if weapon else []
+        return overrides[-1].lower() if overrides else sub.element
 
     def arrow_effects(self):
         """Effects every attack and skill gets from the quiver."""

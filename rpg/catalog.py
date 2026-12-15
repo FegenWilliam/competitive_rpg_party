@@ -14,7 +14,9 @@ Entry fields:
     enhancement_attack: ATK added by enhancement ("ATK: 75+15" -> 15)
     rarity:        the item's usual rarity (default "normal"); create_item()
                    can still ask for another one
-    mods:          filled modifier slots, e.g. [{"stat": "extra_attack", "value": 2}]
+    mods:          filled modifier slots, e.g. [{"stat": "extra_attack", "value": 2}],
+                   skill mods {"stat", "value", "applies_to"} or effect
+                   mods {"effect", "value"} (see equipment.EFFECTS)
                    (the rest of the rarity's slots stay empty)
     element:       e.g. "wind" (elements not designed yet)
     ...plus any special field of that type (cleave, innate_skill, reach...)
@@ -67,6 +69,23 @@ ITEMS = {
         "enhancement": 2,
         "mods": [{"stat": "magical_defense", "value": -10, "applies_to": "innate_skill"},
                  {"stat": "mp", "value": 50}],
+    },
+    # The first Unique. Hyper late game, very powerful.
+    "Elf Queen's Bow": {
+        "type": "weapon",
+        "weapon_type": "bow",
+        "requirements": {"DEX": 300},
+        "attack": 45,
+        "barrage_gain": 1,
+        "barrage_cap": 20,
+        "barrage_save": 20,
+        "rarity": "unique",
+        "mods": [{"effect": "max_barrage_gain", "value": 1},
+                 {"effect": "set_quiver_element", "value": "elven"},
+                 {"effect": "elven_bonus_damage", "value": 100},
+                 {"stat": "physical_damage", "value": 25},
+                 {"effect": "defense_bypass", "value": 20},
+                 {"effect": "magical_damage_to_attack", "value": 50}],
     },
 }
 

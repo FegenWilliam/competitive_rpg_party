@@ -7,6 +7,10 @@ A weapon's ATK only counts toward its own damage type (a staff's ATK is
 magical, a sword's is physical). Axes add their Heavy Hitter bonus to
 physical hits (always physical, before defense).
 
+Weapon effect mods: "defense_bypass" ignores that much defense (not below
+0); "magical_damage_to_attack" adds that % of Magical Damage to the
+weapon's ATK (rounded down).
+
 Every hit does at least MIN_DAMAGE. Crits aren't applied here yet.
 """
 
@@ -22,10 +26,15 @@ def hit_damage(attacker_stats, defender_stats, damage_type, weapon=None,
     if damage_type not in ("physical", "magical"):
         raise ValueError("Unknown damage type: {}".format(damage_type))
     attack = 0
-    if weapon is not None and weapon.damage_type == damage_type:
-        attack = weapon.attack
+    bypass = 0
+    if weapon is not None:
+        if weapon.damage_type == damage_type:
+            attack = weapon.attack
+            for percent in weapon.effects("magical_damage_to_attack"):
+                attack += attacker_stats.get("magical_damage", 0) * percent // 100
+        bypass = sum(weapon.effects("defense_bypass"))
     damage = attack + attacker_stats[damage_type + "_damage"]
     if damage_type == "physical":
         damage += int(attacker_stats.get("heavy_hitter_damage", 0) * heavy_hitter_multiplier)
-    damage -= defender_stats[damage_type + "_defense"]
+    damage -= max(0, defender_stats[damage_type + "_defense"] - bypass)
     return max(MIN_DAMAGE, int(damage))

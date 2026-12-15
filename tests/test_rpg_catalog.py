@@ -292,3 +292,55 @@ class QuiverElementTest(unittest.TestCase):
         for stype, extra in (("dagger", {}), ("orb", {}), ("mark", {"mark_type": "nimble"})):
             with self.assertRaises(ValueError):
                 Subweapon("X", stype, element="fire", **extra)
+
+
+def _archer(quiver=None):
+    c = Character("Queen")
+    c.allocate("DEX", 100)
+    c.equip(create_item("Elf Queen's Bow"))
+    if quiver is not None:
+        c.equip(quiver)
+    return c
+
+
+class ElfQueensBowTest(unittest.TestCase):
+    def test_reference_item(self):
+        bow = create_item("Elf Queen's Bow")
+        self.assertEqual((bow.weapon_type, bow.attack, bow.rarity, len(bow.mods)),
+                         ("bow", 45, "unique", 6))
+        self.assertTrue(bow.is_unique)
+        self.assertEqual((bow.barrage_gain, bow.barrage_cap, bow.barrage_save), (1, 20, 20))
+        self.assertEqual(bow.requirements, {"DEX": 300})
+
+    def test_max_barrage_gain(self):
+        quiver = Subweapon("Q", "quiver", barrage_bonus={"gain": 3, "cap": 5, "save": 1})
+        self.assertEqual(_archer(quiver).barrage(), (1, 25, 21))
+
+    def test_sets_quiver_element(self):
+        self.assertEqual(_archer(Subweapon("Q", "quiver", element="fire")).quiver_element(), "elven")
+        self.assertEqual(_archer(Subweapon("Q", "quiver")).quiver_element(), "elven")
+        self.assertIsNone(_archer().quiver_element())   # no quiver
+
+    def test_physical_damage_mod(self):
+        c = _archer()
+        plain = Character("B")
+        plain.allocate("DEX", 100)
+        plain.equip(Weapon("Plain Bow", "bow"))
+        # 100 DEX with a bow = 200 phys damage, +25 from the mod
+        self.assertEqual(c.stats()["physical_damage"], 225)
+        self.assertEqual(plain.stats()["physical_damage"], 200)
+
+    def test_defense_bypass_and_magic_to_attack(self):
+        bow = create_item("Elf Queen's Bow")
+        attacker = {"physical_damage": 100, "magical_damage": 30}
+        # ATK 45 + 30 // 2 = 60; +100 phys; defense 50 - 20 bypass = 30
+        self.assertEqual(hit_damage(attacker, {"physical_defense": 50}, "physical", bow), 130)
+        # bypass never makes defense negative: 10 defense -> 0
+        self.assertEqual(hit_damage(attacker, {"physical_defense": 10}, "physical", bow), 160)
+        # magical hits bypass too (ATK is physical, so it doesn't count)
+        self.assertEqual(hit_damage(attacker, {"magical_defense": 25}, "magical", bow), 25)
+
+    def test_saved(self):
+        c = _archer()
+        bow = Character.from_dict(c.to_dict()).equipment["weapon"]
+        self.assertEqual(bow.to_dict(), create_item("Elf Queen's Bow").to_dict())
