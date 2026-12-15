@@ -1,6 +1,6 @@
 import unittest
 
-from rpg.attributes import derive_stats
+from rpg.attributes import BASE_STATS, ExtraAttackBar, derive_stats
 from rpg.character import Character, exp_to_next
 from rpg.constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                            LEVEL_CAP, MAX_ENEMIES_PER_BATTLE,
@@ -51,7 +51,27 @@ class BaseRulesTest(unittest.TestCase):
 
 class AttributeTest(unittest.TestCase):
     def one(self, attr, weapon=None):
-        return derive_stats({attr: 1}, weapon)
+        """What 1 point of attr adds on top of the base stats."""
+        base = derive_stats({}, weapon)
+        with_point = derive_stats({attr: 1}, weapon)
+        return dict((k, with_point[k] - base[k]) for k in base)
+
+    def test_base_stats(self):
+        stats = derive_stats({})
+        self.assertEqual(stats["hp"], 100)
+        self.assertEqual(stats["mp"], 0)
+        self.assertEqual(stats["physical_defense"], 5)
+        self.assertEqual(stats["magical_defense"], 5)
+        self.assertEqual(stats["attacks_per_turn"], 1)
+        others = [k for k in stats if k not in BASE_STATS]
+        self.assertTrue(all(stats[k] == 0 for k in others))
+
+    def test_extra_attack_bar(self):
+        extra = derive_stats({"AGI": 10})["extra_attack"]
+        self.assertEqual(extra, 2.0)
+        bar = ExtraAttackBar()
+        hits = [bar.attack(extra) for _ in range(12)]
+        self.assertEqual(hits, [1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1])
 
     def test_each_attribute(self):
         self.assertEqual(self.one("STR")["physical_damage"], 1.0)
@@ -62,13 +82,13 @@ class AttributeTest(unittest.TestCase):
         self.assertEqual(self.one("INT")["mp"], 1.5)
         self.assertEqual(self.one("DEX")["physical_damage"], 0.25)
         self.assertEqual(self.one("DEX")["magical_damage"], 0.25)
-        self.assertEqual(self.one("DEX")["attacks_per_turn"], 0.1)
+        self.assertAlmostEqual(self.one("DEX")["extra_attack"], 0.1)
         self.assertEqual(self.one("DEX")["crit_damage"], 1.0)
         self.assertEqual(self.one("VIT")["hp"], 1.0)
         self.assertEqual(self.one("VIT")["physical_defense"], 1.0)
         self.assertEqual(self.one("VIT")["magical_defense"], 0.25)
         self.assertEqual(self.one("AGI")["evasion"], 1.0)
-        self.assertEqual(self.one("AGI")["attacks_per_turn"], 0.2)
+        self.assertEqual(self.one("AGI")["extra_attack"], 0.2)
         self.assertEqual(self.one("AGI")["party_initiative"], 1.0)
         self.assertEqual(self.one("LUK")["crit_rate"], 1.0)
         self.assertEqual(self.one("LUK")["exp_gain"], 0.2)
