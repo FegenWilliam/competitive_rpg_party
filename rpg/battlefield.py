@@ -12,9 +12,15 @@ ENEMY_ROW = 0
 FRONT_ROW = 1      # the empty movable row, directly in front of the enemies
 PARTY_ROW = 2      # where the party starts
 
-# How far each weapon type reaches.
-#   melee: only the enemy directly in front (same column, from FRONT_ROW)
-#   long:  directly in front and diagonally (columns -1/+1, from FRONT_ROW)
+# Which way each side attacks: the party faces up (toward row 0), enemies
+# face down. Enemies can move toward the party too.
+PARTY_FACING = -1
+ENEMY_FACING = 1
+
+# How far each weapon type reaches, relative to the attacker:
+#   melee: only the tile directly in front
+#   long:  directly in front and the two diagonals in front
+# So you usually need to move up to attack, unless an enemy came to you.
 WEAPON_RANGE = {
     "sword": "melee",
     "axe": "melee",
@@ -26,17 +32,15 @@ WEAPON_RANGE = {
 UNARMED_RANGE = "melee"
 
 
-def attackable_columns(weapon_type, position):
-    """Enemy columns a character at `position` can attack with this weapon.
+def attack_tiles(weapon_type, position, facing=PARTY_FACING):
+    """Tiles (row, col) an attacker at `position` can hit with this weapon.
     Raises NotImplementedError for weapon types whose range isn't designed."""
     row, col = position
     reach = WEAPON_RANGE[weapon_type] if weapon_type else UNARMED_RANGE
     if reach is None:
         raise NotImplementedError("Range for {} isn't designed yet.".format(weapon_type))
-    if row != FRONT_ROW:
+    target_row = row + facing
+    if not 0 <= target_row <= PARTY_ROW:
         return []
-    if reach == "melee":
-        offsets = (0,)
-    else:   # long
-        offsets = (-1, 0, 1)
-    return [col + o for o in offsets if 0 <= col + o < COLUMNS]
+    offsets = (0,) if reach == "melee" else (-1, 0, 1)
+    return [(target_row, col + o) for o in offsets if 0 <= col + o < COLUMNS]

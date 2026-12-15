@@ -1,7 +1,8 @@
 import unittest
 
 from rpg.attributes import derive_stats
-from rpg.battlefield import FRONT_ROW, PARTY_ROW, attackable_columns
+from rpg.battlefield import (ENEMY_FACING, ENEMY_ROW, FRONT_ROW, PARTY_ROW,
+                             attack_tiles)
 from rpg.character import Character
 from rpg.equipment import Weapon
 from rpg.weapon_mechanics import cleave_targets
@@ -67,22 +68,30 @@ class SwordTest(unittest.TestCase):
 
 class RangeTest(unittest.TestCase):
     def test_melee_hits_only_directly_in_front(self):
-        self.assertEqual(attackable_columns("sword", (FRONT_ROW, 4)), [4])
-        self.assertEqual(attackable_columns("axe", (FRONT_ROW, 0)), [0])
-        self.assertEqual(attackable_columns(None, (FRONT_ROW, 2)), [2])   # unarmed
+        self.assertEqual(attack_tiles("sword", (FRONT_ROW, 4)), [(ENEMY_ROW, 4)])
+        self.assertEqual(attack_tiles("axe", (FRONT_ROW, 0)), [(ENEMY_ROW, 0)])
+        self.assertEqual(attack_tiles(None, (FRONT_ROW, 2)), [(ENEMY_ROW, 2)])   # unarmed
 
     def test_spear_hits_diagonally(self):
-        self.assertEqual(attackable_columns("spear", (FRONT_ROW, 4)), [3, 4, 5])
-        self.assertEqual(attackable_columns("spear", (FRONT_ROW, 0)), [0, 1])
-        self.assertEqual(attackable_columns("spear", (FRONT_ROW, 7)), [6, 7])
+        self.assertEqual(attack_tiles("spear", (FRONT_ROW, 4)),
+                         [(ENEMY_ROW, 3), (ENEMY_ROW, 4), (ENEMY_ROW, 5)])
+        self.assertEqual(attack_tiles("spear", (FRONT_ROW, 0)), [(ENEMY_ROW, 0), (ENEMY_ROW, 1)])
 
-    def test_must_be_in_front_row(self):
-        self.assertEqual(attackable_columns("sword", (PARTY_ROW, 4)), [])
-        self.assertEqual(attackable_columns("spear", (PARTY_ROW, 4)), [])
+    def test_from_start_row_only_reaches_front_row(self):
+        # Nothing is there unless an enemy moved up to the party.
+        self.assertEqual(attack_tiles("sword", (PARTY_ROW, 4)), [(FRONT_ROW, 4)])
+
+    def test_enemy_that_moved_up_can_be_hit_without_moving(self):
+        enemy = (FRONT_ROW, 5)
+        self.assertNotIn(enemy, attack_tiles("sword", (PARTY_ROW, 4)))
+        self.assertIn(enemy, attack_tiles("spear", (PARTY_ROW, 4)))
+
+    def test_enemies_attack_downward(self):
+        self.assertEqual(attack_tiles("sword", (FRONT_ROW, 3), ENEMY_FACING), [(PARTY_ROW, 3)])
 
     def test_undesigned_ranges(self):
         with self.assertRaises(NotImplementedError):
-            attackable_columns("bow", (PARTY_ROW, 4))
+            attack_tiles("bow", (PARTY_ROW, 4))
 
     def test_base_movement(self):
         self.assertEqual(derive_stats({})["movement"], 4)
