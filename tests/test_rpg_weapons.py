@@ -67,28 +67,60 @@ class SwordTest(unittest.TestCase):
 
 
 class BarrageTest(unittest.TestCase):
-    def test_same_target_twice_hits_twice(self):
-        b = BarrageTracker()
-        self.assertEqual(b.attack(5), 1)
-        self.assertEqual(b.attack(5), 2)
-
-    def test_capped_at_2(self):
+    def test_base(self):
         b = BarrageTracker()
         self.assertEqual([b.attack(5) for _ in range(4)], [1, 2, 2, 2])
 
-    def test_higher_cap(self):
+    def test_gain_and_cap(self):
         b = BarrageTracker()
-        self.assertEqual([b.attack(5, cap=3) for _ in range(4)], [1, 2, 3, 3])
+        hits = [b.attack(5, gain=2, cap=10) for _ in range(8)]
+        self.assertEqual(hits, [1, 3, 5, 7, 9, 10, 10, 10])
 
-    def test_switching_target_restarts(self):
+    def test_save_0_loses_everything(self):
         b = BarrageTracker()
         self.assertEqual([b.attack(t) for t in (5, 5, 4, 4, 5)], [1, 2, 1, 2, 1])
 
-    def test_bows_get_base_cap(self):
-        self.assertEqual(Weapon("Longbow", "bow").barrage_cap, 2)
-        self.assertIsNone(Weapon("Sword", "sword").barrage_cap)
+    def test_save_1_cap_2_stays_at_2(self):
+        b = BarrageTracker()
+        hits = [b.attack(t, save=1) for t in (5, 5, 4, 3, 6)]
+        self.assertEqual(hits, [1, 2, 2, 2, 2])
+
+    def test_save_1_with_high_cap_drops_low(self):
+        b = BarrageTracker()
+        for _ in range(4):
+            b.attack(5, cap=10)
+        self.assertEqual(b.attack(4, cap=10, save=1), 2)
+
+    def test_skill_keeps_but_does_not_add(self):
+        b = BarrageTracker()
+        b.attack(5, cap=10)
+        b.attack(5, cap=10)               # 2 stacks
+        b.skill(5, cap=10)
+        self.assertEqual(b.stacks, 2)
+        b.skill(5, cap=10, adds=1)        # a skill that says it builds barrage
+        self.assertEqual(b.stacks, 3)
+        b.skill(4, cap=10)                # switching with a skill, save 0
+        self.assertEqual(b.stacks, 0)
+
+    def test_extra_attack_multiplies(self):
+        b = BarrageTracker()
+        b.attack(5, cap=3)
+        b.attack(5, cap=3)
+        self.assertEqual(b.attack(5, cap=3, bar_hits=2), 6)
+
+    def test_bows_get_base_stats(self):
+        bow = Weapon("Longbow", "bow")
+        self.assertEqual((bow.barrage_gain, bow.barrage_cap, bow.barrage_save), (1, 2, 0))
+        sword = Weapon("Sword", "sword")
+        self.assertIsNone(sword.barrage_cap)
         with self.assertRaises(ValueError):
-            Weapon("Sword", "sword", barrage_cap=3)
+            Weapon("Sword", "sword", barrage_save=1)
+
+    def test_barrage_saved(self):
+        c = Character("A")
+        c.equip(Weapon("Longbow", "bow", barrage_gain=2, barrage_cap=10, barrage_save=1))
+        bow = Character.from_dict(c.to_dict()).equipment["weapon"]
+        self.assertEqual((bow.barrage_gain, bow.barrage_cap, bow.barrage_save), (2, 10, 1))
 
 
 class RangeTest(unittest.TestCase):

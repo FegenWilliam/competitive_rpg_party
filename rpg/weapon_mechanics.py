@@ -45,29 +45,48 @@ def cleave_targets(enemy_hp, target, cleave):
 
 
 # --- Bow: Barrage --------------------------------------------------------
-# Attacking the same target again right after attacking it gives a full
-# extra attack: 1st attack on enemy 5 = 1 hit, 2nd in a row = 2 hits.
-# Each attack in the streak hits one more time, up to the bow's barrage
-# cap (2 at base). Switching target restarts the streak.
+# Barrage stacks = how many times a bow's basic attack hits.
+#   - The first attack on a target hits once (stacks start at 1).
+#   - Each further basic attack on the same target adds `gain` stacks,
+#     up to `cap`.
+#     e.g. gain 2 (base 1 + 1), cap 10: 1, 3, 5, 7, 9, 10, 10...
+#   - Switching target keeps only `save` stacks; the first attack on the
+#     new target then adds the usual 1 on top.
+#     e.g. save 1, cap 2: once built, every attack hits 2 even when
+#     switching. Higher caps need more save to keep up.
+#   - A skill on the same target keeps the stacks but doesn't add any
+#     (unless the skill says so). A skill on another target is a switch.
+#   - The extra-attack bar multiplies: a double attack at 3 stacks = 6 hits.
+BASE_BARRAGE_GAIN = 1
 BASE_BARRAGE_CAP = 2
+BASE_BARRAGE_SAVE = 0
 
 
 class BarrageTracker(object):
     """One per bow user, kept for the whole battle."""
 
-    def __init__(self, last_target=None, streak=0):
+    def __init__(self, last_target=None, stacks=0):
         self.last_target = last_target
-        self.streak = streak
+        self.stacks = stacks
 
-    def attack(self, target, cap=BASE_BARRAGE_CAP):
-        """Call once per basic attack. Returns how many times it hits."""
+    def _switch_to(self, target, save):
+        self.stacks = min(self.stacks, save)
+        self.last_target = target
+
+    def attack(self, target, gain=BASE_BARRAGE_GAIN, cap=BASE_BARRAGE_CAP,
+               save=BASE_BARRAGE_SAVE, bar_hits=1):
+        """Call once per basic attack. bar_hits is 2 when the extra-attack
+        bar triggers. Returns the total number of hits."""
         if target == self.last_target:
-            self.streak += 1
+            self.stacks = min(self.stacks + gain, cap)
         else:
-            self.last_target = target
-            self.streak = 1
-        return min(self.streak, cap)
+            self._switch_to(target, save)
+            self.stacks = min(self.stacks + 1, cap)
+        return self.stacks * bar_hits
 
-    def reset(self):
-        self.last_target = None
-        self.streak = 0
+    def skill(self, target, save=BASE_BARRAGE_SAVE, adds=0, cap=BASE_BARRAGE_CAP):
+        """Call when the bow user uses a skill on a target. Keeps stacks on
+        the same target; `adds` is for skills that say they build barrage."""
+        if target != self.last_target:
+            self._switch_to(target, save)
+        self.stacks = min(self.stacks + adds, cap)

@@ -11,7 +11,7 @@ count toward it.
 """
 
 from .constants import ATTRIBUTES, WEAPON_TYPES
-from .weapon_mechanics import BASE_BARRAGE_CAP
+from .weapon_mechanics import BASE_BARRAGE_CAP, BASE_BARRAGE_GAIN, BASE_BARRAGE_SAVE
 
 REQUIREMENT_ATTRIBUTES = ("STR", "INT", "DEX")
 REQUIREMENT_NAMES = {"STR": "weight", "INT": "complexity", "DEX": "handling"}
@@ -76,13 +76,13 @@ class Equipment(object):
 # Weapon-only properties and which weapon types may have them.
 WEAPON_PROPERTIES = {
     "cleave": ("sword",),        # see weapon_mechanics.cleave_targets
-    "barrage_cap": ("bow",),     # see weapon_mechanics.BarrageTracker
+    "barrage": ("bow",),         # gain/cap/save, see weapon_mechanics.BarrageTracker
 }
 
 
 class Weapon(Equipment):
     def __init__(self, name, weapon_type, requirements=None, attribute_bonuses=None,
-                 cleave=0, barrage_cap=None):
+                 cleave=0, barrage_gain=None, barrage_cap=None, barrage_save=None):
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("Unknown weapon type: {}".format(weapon_type))
         allowed = WEAPON_REQUIREMENTS[weapon_type]
@@ -94,21 +94,28 @@ class Weapon(Equipment):
             raise ValueError("Only swords can cleave.")
         if cleave < 0:
             raise ValueError("Cleave can't be negative.")
-        if barrage_cap is not None and weapon_type not in WEAPON_PROPERTIES["barrage_cap"]:
+        barrage = (barrage_gain, barrage_cap, barrage_save)
+        if weapon_type in WEAPON_PROPERTIES["barrage"]:
+            barrage_gain = BASE_BARRAGE_GAIN if barrage_gain is None else barrage_gain
+            barrage_cap = BASE_BARRAGE_CAP if barrage_cap is None else barrage_cap
+            barrage_save = BASE_BARRAGE_SAVE if barrage_save is None else barrage_save
+        elif any(v is not None for v in barrage):
             raise ValueError("Only bows have barrage.")
-        if weapon_type == "bow" and barrage_cap is None:
-            barrage_cap = BASE_BARRAGE_CAP
         super(Weapon, self).__init__(name, "weapon", requirements, attribute_bonuses)
         self.weapon_type = weapon_type
         self.cleave = cleave
-        self.barrage_cap = barrage_cap   # None for non-bows
+        self.barrage_gain = barrage_gain   # all three None for non-bows
+        self.barrage_cap = barrage_cap
+        self.barrage_save = barrage_save
 
     def to_dict(self):
         d = super(Weapon, self).to_dict()
         d["type"] = "weapon"
         d["weapon_type"] = self.weapon_type
         d["cleave"] = self.cleave
+        d["barrage_gain"] = self.barrage_gain
         d["barrage_cap"] = self.barrage_cap
+        d["barrage_save"] = self.barrage_save
         return d
 
 
@@ -118,5 +125,6 @@ def item_from_dict(d):
     bonuses = d.get("attribute_bonuses")
     if d["type"] == "weapon":
         return Weapon(d["name"], d["weapon_type"], d["requirements"], bonuses,
-                      cleave=d.get("cleave", 0), barrage_cap=d.get("barrage_cap"))
+                      cleave=d.get("cleave", 0), barrage_gain=d.get("barrage_gain"),
+                      barrage_cap=d.get("barrage_cap"), barrage_save=d.get("barrage_save"))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses)
