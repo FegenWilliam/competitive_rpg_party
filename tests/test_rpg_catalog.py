@@ -152,3 +152,33 @@ class DamageTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ButchersAxeTest(unittest.TestCase):
+    def test_reference_item(self):
+        axe = create_item("Bucher's Axe+3")
+        self.assertEqual(axe.weapon_type, "axe")
+        self.assertEqual(axe.requirements, {"STR": 120})
+        self.assertEqual(axe.attack, 90)
+        self.assertEqual(axe.rarity, "rare")
+        self.assertEqual(len(axe.mods), 4)
+        self.assertEqual(axe.mods[2:], [None, None])
+
+    def test_str_mod_counts_toward_its_own_requirement(self):
+        c = Character("Brute")
+        c.allocate("STR", 100)
+        c.equip(create_item("Bucher's Axe+3"))
+        self.assertEqual(c.total_attributes()["STR"], 120)
+        self.assertEqual(c.unmet_requirements(), {})
+
+    def test_heavy_hitter(self):
+        c = Character("Brute")
+        c.allocate("STR", 100)
+        c.equip(create_item("Bucher's Axe+3"))
+        stats = c.stats()
+        # 1 extra attack from the mod, 120 STR -> 1 x 0.5 x 120 = 60
+        self.assertEqual(stats["heavy_hitter_damage"], 60)
+        self.assertEqual(stats["attacks_per_turn"], 1)
+        # 90 ATK + 120 phys damage + 60 heavy hitter - 0 defense
+        self.assertEqual(hit_damage(stats, {"physical_defense": 0},
+                                    "physical", c.equipment["weapon"]), 270)

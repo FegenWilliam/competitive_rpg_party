@@ -167,7 +167,10 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - Gear can give attribute bonuses and flat stat bonuses.
 - Reference items: **Iron Sword** (15 STR / 10 DEX, ATK 16, cleave 0,
   Normal) and **Bone Spear+2** (45 STR / 15 INT, ATK 34, Normal,
-  +2 Extra Attack mod) - "decently good early-mid spear".
+  +2 Extra Attack mod) - "decently good early-mid spear", and
+  **Bucher's Axe+3** (120 STR, ATK 75+15, Rare, +1 Extra Attack and
+  +20 STR mods) - "a really good midgame axe". Its +20 STR mod counts
+  toward its own 120 STR requirement.
 
 ### Damage (`rpg/damage.py`)
 - **Physical = weapon ATK + physical damage - enemy physical defense.**
