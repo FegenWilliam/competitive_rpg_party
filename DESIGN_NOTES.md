@@ -271,10 +271,27 @@ specializes in:
   8 enemies.
 - **HP and MP carry over** between battles; **between floors everyone heals
   10% of max HP and max MP.**
+- **Setup:** enemies are placed at random in their row (8 enemies fill
+  it). **The party's tiles are picked before entering.**
+- **No turn limit:** a battle ends when one side is wiped; then the next
+  battle. A party wipe ends the run and the party gets its results.
+- **A run only ends in a wipe** - no early exit ("no downside and it's all
+  calculated in seconds - what's the point").
+- **Rewards:** exp, gold and loot (equipment).
+- **When per-turn effects tick** (marks, delayed damage, Follow Up) is
+  defined per mechanic, later.
 - **Enemies are simpler stat blocks** (a goblin vs a lesser demon), not
   attribute-and-gear characters. **Most are "heat-seeking missiles":** pick
   a target, move and attack until it dies (like Aggressive, for everyone).
-  Some enemies have their own strategies.
+  Some enemies have their own strategies. **Usually 1 skill per enemy
+  type**, otherwise the basic attack. They can **crit and evade** but get
+  **no extra attacks**.
+- **Strategies** (character list in `combat.STRATEGIES`): Aggressive
+  (designer). Proposed from the archetypes, to confirm: **Kiting** (bows,
+  staffs: attack from max range, back off - "some strategies purposefully
+  move away from enemies"), **Turtle** (never move), **Guardian** (block
+  for the back line), **Support** (heal/buff first), **Focus** (stay on one
+  target - Barrage, Armor Break).
 
 ### Damage (`rpg/damage.py`)
 - **Physical = weapon ATK + physical damage - enemy physical defense.**
@@ -311,7 +328,9 @@ specializes in:
 - **Skills**: Bolt (discuss in skills), Gale, staff innate skills, tome unique skills, Heavy Hitter
   multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.
-- **Combat**: the battle loop itself; strategies (targeting, movement and
+- **Rewards**: how much exp/gold/loot per enemy or boss; does exp & gold
+  gain (LUK) count per character or for the party?
+- **Combat**: the battle loop itself; strategy behaviour in detail; strategies (targeting, movement and
   skill rules per strategy, more strategies than Aggressive); which target a
   heat-seeker picks first (placeholder: nearest, then leftmost).
 - **Tome of Volcano**: "gain after using Innate Skill" - how long it

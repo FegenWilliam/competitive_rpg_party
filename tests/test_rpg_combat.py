@@ -4,7 +4,8 @@ import unittest
 from rpg.battlefield import ENEMY_ROW, FRONT_ROW, PARTY_ROW
 from rpg.character import Character
 from rpg.combat import (BATTLES_PER_FLOOR, STRATEGIES, Enemy, Movement, TargetLock,
-                        crit_damage, side_order,
+                        crit_damage, side_order, battle_winner, check_formation,
+                        place_enemies,
                         evades, first_side, floor_of, heal_between_floors, is_boss_battle,
                         is_crit, total_initiative)
 
@@ -158,3 +159,52 @@ class HeatSeekingTest(unittest.TestCase):
         self.assertEqual(lock.choose((ENEMY_ROW, 4), targets), "Mage")
         targets["Mage"] = ((PARTY_ROW, 2), False)
         self.assertIsNone(lock.choose((ENEMY_ROW, 4), targets))
+
+
+class SetupTest(unittest.TestCase):
+    def test_enemies_random_in_their_row(self):
+        tiles = place_enemies(["Goblin"] * 5, random.Random(3))
+        self.assertEqual(len(set(tiles)), 5)
+        self.assertTrue(all(row == ENEMY_ROW for row, _ in tiles))
+
+    def test_eight_fill_the_row(self):
+        tiles = place_enemies(["Goblin"] * 8, random.Random(3))
+        self.assertEqual(sorted(col for _, col in tiles), list(range(8)))
+        with self.assertRaises(ValueError):
+            place_enemies(["Goblin"] * 9, random.Random(3))
+
+    def test_formation(self):
+        self.assertEqual(check_formation({"Knight": 3, "Mage": 4}),
+                         {"Knight": (PARTY_ROW, 3), "Mage": (PARTY_ROW, 4)})
+        with self.assertRaises(ValueError):
+            check_formation({"Knight": 3, "Mage": 3})
+        with self.assertRaises(ValueError):
+            check_formation({"Knight": 8})
+
+
+class EndOfBattleTest(unittest.TestCase):
+    def test_wipes(self):
+        self.assertIsNone(battle_winner([True, False], [False, True]))
+        self.assertEqual(battle_winner([True], [False, False]), "party")
+        self.assertEqual(battle_winner([False, False], [True]), "enemy")
+
+
+class EnemyRulesTest(unittest.TestCase):
+    def test_no_extra_attacks(self):
+        with self.assertRaises(ValueError):
+            Enemy("Goblin", {"extra_attack": 3})
+        self.assertEqual(Enemy("Goblin").stats["attacks_per_turn"], 1)
+
+    def test_one_skill(self):
+        shaman = Enemy("Goblin Shaman", skill="Hex")
+        self.assertEqual(Enemy.from_dict(shaman.to_dict()).skill, "Hex")
+
+
+class RewardsTest(unittest.TestCase):
+    def test_gold_and_loot(self):
+        from rpg.dungeon import Dungeon, DungeonRun
+        from rpg.catalog import create_item
+        run = DungeonRun([Character("A")], Dungeon("Cave", 1, []))
+        run.add_rewards(gold=30, loot=[create_item("Iron Sword")])
+        run.add_rewards(gold=12)
+        self.assertEqual((run.gold, [i.name for i in run.loot]), (42, ["Iron Sword"]))

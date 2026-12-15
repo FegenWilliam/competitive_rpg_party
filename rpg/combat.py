@@ -23,18 +23,41 @@ How a battle flows (designer's rules):
   of max HP and max MP.
 - Dead characters stay down; a few revival skills exist (high MP cost,
   rare).
+- Setup: enemies are placed at random in their row; the party's tiles are
+  picked before entering (who stands where in the party row).
+- A battle has no turn limit: it ends when one side is wiped. A party wipe
+  ends the run and the party gets its results.
+- A run only ends in a wipe - there's no reason to leave early (no
+  downside, it all resolves in seconds).
+- Enemies: usually 1 skill per enemy type, otherwise the basic attack.
+  They can crit and evade, but get no extra attacks.
+- Rewards: exp, gold and loot (equipment).
+- When per-turn effects tick (marks, delayed damage, Follow Up limit) is
+  defined per mechanic.
 """
 
+
 from .attributes import BASE_STATS
-from .battlefield import COLUMNS, UNARMED_RANGE
+from .battlefield import COLUMNS, ENEMY_ROW, PARTY_ROW, UNARMED_RANGE
 
 # --- Strategies ---------------------------------------------------------
 # Picked per character during prep. Behaviour comes later; only the names
-# and intent are set.
+# and intent are set. Only "aggressive" and "heat_seeking" come from the
+# designer; the rest are PROPOSALS built from the archetypes so far.
 STRATEGIES = {
     "aggressive": "go close and hit as many enemies as possible; ignore your "
                   "own HP, never run; spam skills while MP lasts "
                   "(great with Mark of Aggression)",
+    "kiting": "keep away from enemies: attack from the edge of your range, "
+              "then use leftover movement to back off (bows, staffs)",
+    "turtle": "never move by choice; attack whatever is in reach "
+              "(Mark of the Turtle)",
+    "guardian": "stand between enemies and your back line to block them; "
+                "hit what comes close",
+    "support": "stay back; heal or buff the ally who needs it most, attack "
+               "only when nobody does (healers)",
+    "focus": "pick one target and stay on it until it dies (bows' Barrage, "
+             "daggers' Armor Break)",
     # Most enemies: like aggressive, for everyone.
     "heat_seeking": "pick a target, move to it and attack until it dies, "
                     "then the next",
@@ -159,14 +182,20 @@ class Movement(object):
 # --- Enemies ------------------------------------------------------------
 class Enemy(object):
     """A simple stat block (a goblin, a lesser demon...). Enemies don't use
-    attributes or gear like characters do."""
+    attributes or gear like characters do. Usually one skill per enemy type,
+    otherwise the basic attack. They can crit and evade but never get extra
+    attacks (extra_attack is always 0)."""
 
     def __init__(self, name, stats=None, reach=UNARMED_RANGE, damage_type="physical",
-                 boss=False, strategy="heat_seeking"):
+                 boss=False, strategy="heat_seeking", skill=None):
         if strategy not in STRATEGIES:
             raise ValueError("Unknown strategy: {}".format(strategy))
         merged = dict(BASE_STATS)
         merged.update(stats or {})
+        if merged.get("extra_attack"):
+            raise ValueError("Enemies don't get extra attacks.")
+        merged["attacks_per_turn"] = 1
+        self.skill = skill         # skill name; skills aren't designed yet
         self.name = name
         self.stats = merged
         self.reach = tuple(reach)
@@ -177,12 +206,12 @@ class Enemy(object):
     def to_dict(self):
         return {"name": self.name, "stats": dict(self.stats), "reach": list(self.reach),
                 "damage_type": self.damage_type, "boss": self.boss,
-                "strategy": self.strategy}
+                "strategy": self.strategy, "skill": self.skill}
 
     @classmethod
     def from_dict(cls, d):
         return cls(d["name"], d["stats"], d["reach"], d["damage_type"], d["boss"],
-                   d.get("strategy", "heat_seeking"))
+                   d.get("strategy", "heat_seeking"), d.get("skill"))
 
 
 class TargetLock(object):
@@ -201,3 +230,38 @@ class TargetLock(object):
                  for tid, (t, ok) in targets.items() if ok]
         self.target = min(alive)[2] if alive else None
         return self.target
+
+
+# --- Setup --------------------------------------------------------------
+def place_enemies(enemies, rng):
+    """Random distinct tiles in the enemy row. A full battle (8 enemies)
+    fills the row. Returns a list of tiles, one per enemy."""
+    if len(enemies) > COLUMNS:
+        raise ValueError("At most {} enemies.".format(COLUMNS))
+    columns = rng.sample(range(COLUMNS), len(enemies))
+    return [(ENEMY_ROW, col) for col in columns]
+
+
+def check_formation(formation):
+    """formation: {character name: column in the party row}, picked before
+    entering. Returns {name: tile}."""
+    used = set()
+    tiles = {}
+    for name, col in formation.items():
+        if not 0 <= col < COLUMNS:
+            raise ValueError("{}: column {} is off the battlefield.".format(name, col))
+        if col in used:
+            raise ValueError("Two characters can't start on the same tile.")
+        used.add(col)
+        tiles[name] = (PARTY_ROW, col)
+    return tiles
+
+
+# --- End of battle -------------------------------------------------------
+def battle_winner(party_alive, enemies_alive):
+    """None while both sides stand (no turn limit), else "party" or "enemy"."""
+    if not any(enemies_alive):
+        return "party"
+    if not any(party_alive):
+        return "enemy"
+    return None

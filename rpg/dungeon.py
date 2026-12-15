@@ -44,6 +44,8 @@ def describe_entry_problems(problems):
 
 
 class DungeonRun(object):
+    """A run always ends in a wipe (there's no reason to leave early)."""
+
     def __init__(self, members, dungeon):
         """members: the characters going in, in turn order (set before going
         in). Anyone left out stays home.
@@ -56,6 +58,8 @@ class DungeonRun(object):
         self.party = list(members)
         self.dungeon = dungeon
         self.pending_exp = 0
+        self.gold = 0          # rewards: exp, gold and loot (equipment)
+        self.loot = []
         self.finished = False
 
     def start_battle(self, enemies):
@@ -63,6 +67,11 @@ class DungeonRun(object):
             raise ValueError("A battle can have at most {} enemies.".format(
                 MAX_ENEMIES_PER_BATTLE))
         # Combat not designed yet.
+
+    def add_rewards(self, gold=0, loot=()):
+        """Gold and loot (equipment) earned in a battle."""
+        self.gold += gold
+        self.loot.extend(loot)
 
     def add_exp(self, amount):
         """Exp earned during the run is held here, not given out yet."""
