@@ -132,9 +132,10 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   Unique.** Its own special category: usually a unique skill or two and
   stats unique to it; it can override its mimicked range or damage type.
   **Rare Special** equipment: can't start with one, only found as rare
-  loot. **Subweapon tomes mimic a subweapon type** (dagger, quiver, mark,
-  orb) and get its things: a dagger-tome has Follow Up, a quiver-tome needs
-  a bow and gives arrows/barrage bonuses/an element, and so on.
+  loot. **Subweapon tomes mimic a subweapon type** - dagger, quiver or orb
+  (**no mark tomes**) - and get its things: a dagger-tome has Follow Up, a
+  quiver-tome needs a bow and gives arrows/barrage bonuses/an element, an
+  orb-tome gives MP.
 
 ### Subweapons
 - **Dagger - Follow Up.** The pick for an extra attack on a melee weapon.
@@ -157,8 +158,9 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   - **Nimble:** extra movement, costs a lot of defense.
   - **Stacking bonus grows:** a mark giving 5 at 5 stacks =
     5x1 + 5x2 + 5x3 + 5x4 + 5x5 = 75. Higher caps continue (5x6...).
-- **Orb** - tons of MP and some magical defense, nothing else. The main MP
-  source in the game; the cost is the subweapon slot. INT requirement.
+- **Orb** - tons of MP and some magical defense as its base stats. The main
+  MP source in the game; the cost is the subweapon slot. INT requirement.
+  **Its modifiers can be anything** - only the base stats are limited.
 
 ### Items (`rpg/equipment.py`, `rpg/catalog.py`)
 - **Rarity:** Normal (3 mod slots), Rare (4), Epic (5), Legendary (6),
@@ -249,9 +251,9 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   from quiver arrows).
 - **Tome of Volcano**: "gain after using Innate Skill" - how long it
   lasts, and whether it stacks per use.
-- **Subweapon tomes** use tome requirements (any of STR/INT/DEX) and
-  aren't held to orb-only stats or marks' no-requirement rule. Assumed -
-  confirm.
+- **Subweapon tomes** use tome requirements (any of STR/INT/DEX) -
+  assumed. An orb-tome's base stats are MP / magical defense like any orb;
+  its mods can be anything.
 - **Quiver requirements**: not decided.
 - **Exp curve**: placeholder `100 x level`.
 - **Loot**: Rare Special gear only drops as rare loot; Unique items have

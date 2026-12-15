@@ -50,10 +50,21 @@ class SubweaponTest(unittest.TestCase):
         sword_user.equip(Weapon("Sword", "sword"))
         with self.assertRaises(ValueError):
             sword_user.equip(quiver_tome)     # still needs a bow
-        mark_tome = Subweapon("Rage Codex", "mark", tome=True, mark_type="aggression")
-        self.assertEqual(mark_tome.mark_cap, 5)
-        orb_tome = Subweapon("Mind Codex", "orb", tome=True, stat_bonuses={"hp": 100})
-        self.assertEqual(orb_tome.stat_bonuses, {"hp": 100})   # tome stats aren't limited
+        with self.assertRaises(ValueError):
+            Subweapon("Rage Codex", "mark", tome=True, mark_type="aggression")   # no mark tomes
+        orb_tome = Subweapon("Mind Codex", "orb", {"INT": 80}, tome=True,
+                             stat_bonuses={"mp": 500},
+                             mods=[{"stat": "hp", "value": 100}])
+        self.assertEqual(orb_tome.total_stat_bonuses(), {"mp": 500, "hp": 100})
+        with self.assertRaises(ValueError):
+            Subweapon("Mind Codex", "orb", tome=True, stat_bonuses={"hp": 100})
+
+    def test_orb_mods_can_be_anything(self):
+        orb = Subweapon("Orb", "orb", {"INT": 50}, stat_bonuses={"mp": 300},
+                        mods=[{"stat": "physical_damage", "value": 10},
+                              {"stat": "STR", "value": 5}])
+        self.assertEqual(orb.total_stat_bonuses(), {"mp": 300, "physical_damage": 10})
+        self.assertEqual(orb.total_attribute_bonuses(), {"STR": 5})
 
     def test_dagger_requirement_uses_higher_of_str_dex(self):
         dirk = Subweapon("Dirk", "dagger", {"STR/DEX": 20})

@@ -310,6 +310,7 @@ WEAPON_PROPERTIES = {
 RARE_SPECIAL_WEAPON_TYPES = ("tome",)
 UNIQUE_WEAPON_TYPES = ("tome",)
 # Subweapon tomes are Subweapons with tome=True: they mimic a subweapon type.
+TOME_SUBWEAPON_TYPES = ("dagger", "quiver", "orb")   # no mark tomes
 
 # Elements: staffs (and tomes mimicking one) and quivers. Each element has a
 # special effect; no elemental damage or resistance.
@@ -519,8 +520,8 @@ class Subweapon(Equipment):
 
     Subweapon tomes: tome=True. The tome mimics subweapon_type and gets its
     things (Follow Up, arrows and barrage bonus, mark stacks, ...). As a tome
-    it is always Unique and Rare Special, can have unique skills and stats
-    unique to it, and uses tome requirements (any of STR, INT, DEX)."""
+    it is always Unique and Rare Special, can have unique skills, and uses
+    tome requirements (any of STR, INT, DEX). There are no mark tomes."""
 
     def __init__(self, name, subweapon_type, requirements=None, attribute_bonuses=None,
                  category=NORMAL, arrow_effects=None, barrage_bonus=None,
@@ -531,6 +532,9 @@ class Subweapon(Equipment):
             raise ValueError("Unknown subweapon type: {}".format(subweapon_type))
         if unique_skills and not tome:
             raise ValueError("Only tomes have unique skills.")
+        if tome and subweapon_type not in TOME_SUBWEAPON_TYPES:
+            raise ValueError("Tomes can mimic {} (no {} tomes).".format(
+                ", ".join(TOME_SUBWEAPON_TYPES), subweapon_type))
         if tome:
             category = RARE_SPECIAL
             rarity = "unique"
@@ -557,7 +561,7 @@ class Subweapon(Equipment):
                 mark_cap = BASE_MARK_CAP
         elif mark_type or mark_bonus or mark_cap is not None:
             raise ValueError("Only marks have mark effects.")
-        allowed_stats = None if tome else SUBWEAPON_STATS.get(subweapon_type)
+        allowed_stats = SUBWEAPON_STATS.get(subweapon_type)
         if allowed_stats is not None:
             for stat in (stat_bonuses or {}):
                 if stat not in allowed_stats:
