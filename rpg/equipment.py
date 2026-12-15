@@ -54,6 +54,37 @@ RARE_SPECIAL = "rare_special"
 CATEGORIES = (NORMAL, RARE_SPECIAL)
 
 
+class Modifier(object):
+    """One filled modifier slot: a bonus to an attribute (STR...) or a stat
+    (extra_attack, hp...). e.g. Modifier("extra_attack", 2) = +2 Extra Attack."""
+
+    def __init__(self, stat, value):
+        if stat not in ATTRIBUTES and stat not in STATS:
+            raise ValueError("Unknown attribute or stat: {}".format(stat))
+        self.stat = stat
+        self.value = value
+
+    @property
+    def is_attribute(self):
+        return self.stat in ATTRIBUTES
+
+    def to_dict(self):
+        return {"stat": self.stat, "value": self.value}
+
+    @classmethod
+    def from_dict(cls, d):
+        return cls(d["stat"], d["value"])
+
+    def __repr__(self):
+        return "+{} {}".format(self.value, self.stat)
+
+
+def _to_mod(m):
+    if m is None or isinstance(m, Modifier):
+        return m
+    return Modifier.from_dict(m)
+
+
 # Rarity: every rarity step adds one modifier slot.
 # "unique" always has 6 slots and means no duplicates. All tomes are
 # Unique; other items can be Unique too.
@@ -78,9 +109,10 @@ class Equipment(object):
         if rarity not in RARITIES:
             raise ValueError("Unknown rarity: {}".format(rarity))
         slots = mod_slots_for(rarity)
-        mods = list(mods) if mods is not None else [None] * slots
-        if len(mods) != slots:
+        mods = [_to_mod(m) for m in (mods or [])]
+        if len(mods) > slots:
             raise ValueError("A {} item has {} modifier slots.".format(rarity, slots))
+        mods += [None] * (slots - len(mods))
         if category not in CATEGORIES:
             raise ValueError("Unknown category: {}".format(category))
         if kind not in SLOTS_FOR_KIND:
@@ -104,12 +136,28 @@ class Equipment(object):
         self.stat_bonuses = stat_bonuses             # flat stats, e.g. {"mp": 200}
         self.category = category
         self.rarity = rarity
-        self.mods = mods          # one entry per slot, None = empty (mods not designed yet)
+        self.mods = mods          # one Modifier per slot, None = empty
 
     @property
     def is_unique(self):
         """Unique items exist at most once per game (see UniqueRegistry)."""
         return self.rarity == "unique"
+
+    def total_attribute_bonuses(self):
+        """attribute_bonuses plus attribute modifiers."""
+        total = dict(self.attribute_bonuses)
+        for m in self.mods:
+            if m is not None and m.is_attribute:
+                total[m.stat] = total.get(m.stat, 0) + m.value
+        return total
+
+    def total_stat_bonuses(self):
+        """stat_bonuses plus stat modifiers."""
+        total = dict(self.stat_bonuses)
+        for m in self.mods:
+            if m is not None and not m.is_attribute:
+                total[m.stat] = total.get(m.stat, 0) + m.value
+        return total
 
     def unmet_requirements(self, attributes):
         """{attribute: (needed, have)} for every requirement not met."""
@@ -130,7 +178,7 @@ class Equipment(object):
                 "stat_bonuses": dict(self.stat_bonuses),
                 "category": self.category,
                 "rarity": self.rarity,
-                "mods": list(self.mods)}
+                "mods": [m.to_dict() if m else None for m in self.mods]}
 
 
 # Which damage a weapon's ATK counts toward.

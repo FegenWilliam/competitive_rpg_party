@@ -45,7 +45,7 @@ class RarityTest(unittest.TestCase):
 
     def test_wrong_slot_count(self):
         with self.assertRaises(ValueError):
-            Equipment("Helm", "helmet", mods=[None, None])
+            Equipment("Helm", "helmet", mods=[None, None, None, None])
         with self.assertRaises(ValueError):
             Equipment("Helm", "helmet", rarity="mythic")
 
@@ -73,6 +73,44 @@ class IronSwordTest(unittest.TestCase):
     def test_every_catalog_entry_builds(self):
         for name in ITEMS:
             create_item(name)
+
+
+class ModifierTest(unittest.TestCase):
+    def test_bone_spear(self):
+        spear = create_item("Bone Spear+2")
+        self.assertEqual(spear.weapon_type, "spear")
+        self.assertEqual(spear.requirements, {"STR": 45, "INT": 15})
+        self.assertEqual(spear.attack, 34)
+        self.assertEqual(spear.rarity, "normal")
+        self.assertEqual(spear.mods[0].to_dict(), {"stat": "extra_attack", "value": 2})
+        self.assertEqual(spear.mods[1:], [None, None])
+
+    def test_stat_mod_feeds_stats(self):
+        c = Character("A")
+        base = c.stats()["extra_attack"]
+        c.equip(create_item("Bone Spear+2"))
+        self.assertEqual(c.stats()["extra_attack"], base + 2)
+
+    def test_attribute_mod_counts_for_requirements(self):
+        from rpg.equipment import Modifier
+        ring = Equipment("Ring", "ring", mods=[Modifier("STR", 5)])
+        c = Character("A")
+        c.equip(ring)
+        self.assertEqual(c.total_attributes()["STR"], 5)
+
+    def test_gear_extra_attack_powers_heavy_hitter(self):
+        from rpg.equipment import Modifier
+        c = Character("A", ability_points=100)
+        c.allocate("STR", 40)
+        c.equip(Weapon("Hatchet", "axe", mods=[Modifier("extra_attack", 2)]))
+        self.assertEqual(c.stats()["heavy_hitter_damage"], 40)   # 2 x 0.5 x 40
+
+    def test_mods_saved(self):
+        c = Character("A")
+        c.equip(create_item("Bone Spear+2"))
+        spear = Character.from_dict(c.to_dict()).equipment["weapon"]
+        self.assertEqual(spear.mods[0].stat, "extra_attack")
+        self.assertIsNone(spear.mods[2])
 
 
 class DamageTest(unittest.TestCase):

@@ -8,6 +8,8 @@ Entry fields:
     weapon_type / subweapon_type / kind
     requirements:  {"STR": 15, "DEX": 10}
     attack:        weapon ATK
+    mods:          filled modifier slots, e.g. [{"stat": "extra_attack", "value": 2}]
+                   (the rest of the rarity's slots stay empty)
     ...plus any special field of that type (cleave, innate_skill, reach...)
 """
 
@@ -21,6 +23,13 @@ ITEMS = {
         "requirements": {"STR": 15, "DEX": 10},
         "attack": 16,
         "cleave": 0,
+    },
+    "Bone Spear+2": {
+        "type": "weapon",
+        "weapon_type": "spear",
+        "requirements": {"STR": 45, "INT": 15},
+        "attack": 34,
+        "mods": [{"stat": "extra_attack", "value": 2}],
     },
 }
 

@@ -122,9 +122,13 @@ def heavy_hitter_damage(extra_attack, strength, skill_multiplier=1.0):
     return int(extra_attack * HEAVY_HITTER_STR_RATIO * strength * skill_multiplier)
 
 
-def derive_stats(attributes, weapon_type=None):
-    """attributes: {"STR": 10, ...} -> {"hp": ..., ...}"""
+def derive_stats(attributes, weapon_type=None, flat_bonuses=None):
+    """attributes: {"STR": 10, ...} -> {"hp": ..., ...}
+    flat_bonuses: flat stat bonuses from gear, added before weapon rules
+    (Heavy Hitter) and caps."""
     stats = dict((s, BASE_STATS.get(s, 0)) for s in STATS)
+    for stat, value in (flat_bonuses or {}).items():
+        stats[stat] += value
     for attr, effects in effects_for(weapon_type).items():
         points = int(attributes.get(attr, 0))
         for stat, (amount, per) in effects.items():

@@ -43,7 +43,7 @@ class Character(object):
         total = dict(self.attributes)
         for item in self.equipment.values():
             if item is not None:
-                for attr, n in item.attribute_bonuses.items():
+                for attr, n in item.total_attribute_bonuses().items():
                     total[attr] = total.get(attr, 0) + n
         return total
 
@@ -132,11 +132,12 @@ class Character(object):
     def stats(self, mark_stacks=0):
         """Stats with gear. mark_stacks: current Aggression/Turtle stacks in
         battle (from a MarkTracker)."""
-        stats = derive_stats(self.total_attributes(), self.weapon_type())
+        flat = {}
         for item in self.equipment.values():
             if item is not None:
-                for stat, value in item.stat_bonuses.items():
-                    stats[stat] += value
+                for stat, value in item.total_stat_bonuses().items():
+                    flat[stat] = flat.get(stat, 0) + value
+        stats = derive_stats(self.total_attributes(), self.weapon_type(), flat)
         sub = self.equipment.get("subweapon")
         mark = getattr(sub, "mark_type", None)
         if mark == "nimble":
