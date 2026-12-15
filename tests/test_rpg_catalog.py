@@ -455,8 +455,10 @@ class MythrilDaggerTest(unittest.TestCase):
         dagger = create_item("Mythril Dagger+3")
         self.assertEqual((dagger.subweapon_type, dagger.attack, dagger.display_name),
                          ("dagger", 35, "Mythril Dagger+3"))
-        self.assertEqual(dagger.requirements, {"STR": 45, "DEX": 45})
-        self.assertEqual(dagger.unmet_requirements({"STR": 45, "DEX": 30}), {"DEX": (45, 30)})
+        self.assertEqual(dagger.requirements, {"STR/DEX": 45})
+        self.assertEqual(dagger.unmet_requirements({"STR": 10, "DEX": 45}), {})
+        self.assertEqual(dagger.unmet_requirements({"STR": 40, "DEX": 30}),
+                         {"STR/DEX": (45, 40)})
         self.assertEqual((dagger.effects("armor_break"), dagger.effects("delayed_damage")),
                          ([20], [20]))
         self.assertEqual(dagger.mods[2], None)
@@ -465,6 +467,18 @@ class MythrilDaggerTest(unittest.TestCase):
         dagger = create_item("Mythril Dagger+3")
         self.assertEqual(hit_damage({"physical_damage": 50}, {"physical_defense": 10},
                                     "physical", dagger), 75)
+
+    def test_delayed_damage_is_true_damage(self):
+        from rpg.damage import true_damage
+        dagger = create_item("Mythril Dagger+3")
+        self.assertEqual(true_damage(sum(dagger.effects("delayed_damage"))), 20)
+
+    def test_built_step_by_step(self):
+        dagger = Subweapon("Mythril Dagger", "dagger", {"STR/DEX": 45}, attack=35)
+        dagger.enhance_with_mod({"effect": "armor_break", "value": 10})
+        dagger.enhance_with_mod({"effect": "armor_break", "value": 10})
+        dagger.enhance_with_mod({"effect": "delayed_damage", "value": 20})
+        self.assertEqual(dagger.to_dict(), create_item("Mythril Dagger+3").to_dict())
 
     def test_only_daggers_have_atk(self):
         with self.assertRaises(ValueError):

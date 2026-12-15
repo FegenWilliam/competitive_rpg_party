@@ -71,7 +71,8 @@ EFFECTS = {
     "barrage_cap_bonus": "+this Max Barrage Stack (barrage cap)",
     # Combat effects - stored, applied once combat exists.
     "armor_break": "attacks from this weapon reduce enemy defense by this",
-    "delayed_damage": "deal this much damage at the start of the enemy's turn",
+    "delayed_damage": "deal this much true damage at the start of the enemy's "
+                      "turn (damage over time can't be defended)",
     # Innate skill rules. Skills aren't designed yet: stored, no effect.
     "innate_skill_mp_cost": "the innate skill costs this % of its MP (50 = half)",
     "innate_skill_damage": "the innate skill deals this % damage (200 = double)",
@@ -479,9 +480,7 @@ def item_from_dict(d):
 
 # Which requirements each subweapon type may have (None = not decided yet).
 SUBWEAPON_REQUIREMENTS = {
-    # "20 STR or DEX" (met by the higher one), or separate STR and DEX
-    # ("45 STR, 45 DEX" on Mythril Dagger)
-    "dagger": ("STR/DEX", "STR", "DEX"),
+    "dagger": ("STR/DEX",),   # one value, met by the higher of STR or DEX
     "quiver": None,
     "mark": (),               # marks never have requirements
     "orb": ("INT",),          # decently high

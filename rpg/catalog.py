@@ -108,12 +108,13 @@ ITEMS = {
                  {"effect": "only_element_spells", "value": "fire"}],
     },
     # --- Subweapons -------------------------------------------------------
-    # Enhanced 3 times, 2 mods. Mod wording isn't final (e.g. "Armor Break 20").
+    # Enhanced 3 times: the defense reduction took 2 steps (improved once),
+    # then the delayed damage. Mod wording isn't final (e.g. "Armor Break 20").
     "Mythril Dagger+3": {
         "type": "subweapon",
         "name": "Mythril Dagger",
         "subweapon_type": "dagger",
-        "requirements": {"STR": 45, "DEX": 45},
+        "requirements": {"STR/DEX": 45},   # "45 STR or DEX"
         "attack": 35,
         "enhancement": 3,
         "mods": [{"effect": "armor_break", "value": 20},

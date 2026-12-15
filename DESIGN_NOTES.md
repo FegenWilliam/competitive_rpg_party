@@ -78,8 +78,8 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - Weapon requirement types: axe STR · staff INT · bow DEX ·
   spear STR + INT (INT much lower) · sword STR + DEX ·
   tome STR + DEX + INT (which is highest depends on the tome).
-- Dagger: "20 STR or DEX" (the character's higher one counts), or
-  separate STR and DEX ("45 STR, 45 DEX").
+- Dagger: one value, "20 STR or DEX" - the character's higher one counts.
+  (Writing "45 STR, 45 DEX" means the same thing: 45 STR or DEX.)
 - Marks: **never** have requirements (their drawback is the cost).
 - Orbs: INT (decently high).
 
@@ -212,9 +212,10 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   quiver gain bonuses), set quiver element, defense bypass (defense can't
   go below 0), Magical Damage -> weapon ATK (rounded down). Elven bonus damage
   works too (`damage.elven_bonus_damage`).
-- **Mythril Dagger+3** (45 STR / 45 DEX, ATK 35, Normal; mods: attacks
+- **Mythril Dagger+3** (45 STR or DEX, ATK 35, Normal; mods: attacks
   from this weapon reduce enemy defense by 20 · deal 20 delayed damage at
-  the start of the enemy's turn). Daggers have their own ATK, used by the
+  the start of the enemy's turn). +3 = the defense mod twice (improved),
+  then the delayed damage. Daggers have their own ATK, used by the
   Follow Up hit. Mod keywords (e.g. "Armor Break 20") come with modifiers.
 - **Leather Quiver+1** (25 DEX, +12 ATK to Bow, no element, Legendary;
   mod: +1 Max Barrage Stack). Quivers can add ATK to the bow.
@@ -229,6 +230,8 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - **Magical = weapon (staff) ATK + magical damage - enemy magical defense.**
 - A weapon's ATK only counts for its own damage type.
 - **Minimum damage 1.**
+- **True damage** ignores defense. **Damage over time can't be defended**
+  (it's always true damage), e.g. Mythril Dagger's delayed damage.
 
 ---
 
@@ -266,10 +269,9 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   assumed. An orb-tome's base stats are MP / magical defense like any orb;
   its mods can be anything.
 - **Quiver requirements**: example uses DEX; not limited yet.
-- **Mythril Dagger+3**: +3 but 2 mods - was the 3rd step an ATK buff (in
-  the 35)? "Reduce enemy defense by 20": a debuff on the enemy (Armor
-  Break) or a bypass like Elf Queen's Bow? Physical only or both? Does it
-  stack per hit? Delayed damage: physical, magical or neither (true)?
+- **Mythril Dagger+3**: "reduce enemy defense by 20" - a debuff on the
+  enemy (Armor Break) or a bypass like Elf Queen's Bow? Physical only or
+  both? Does it stack per hit?
 - **Exp curve**: placeholder `100 x level`.
 - **Loot**: Rare Special gear only drops as rare loot; Unique items have
   no duplicates (`UniqueRegistry`).

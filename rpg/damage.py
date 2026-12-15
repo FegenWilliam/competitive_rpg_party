@@ -17,6 +17,12 @@ Every hit does at least MIN_DAMAGE. Crits aren't applied here yet.
 MIN_DAMAGE = 1
 
 
+def true_damage(amount):
+    """True damage ignores defense. Damage over time (e.g. delayed damage)
+    is always true damage - it can't be defended."""
+    return max(0, int(amount))
+
+
 def hit_damage(attacker_stats, defender_stats, damage_type, weapon=None,
                heavy_hitter_multiplier=1.0, attack_bonus=0):
     """Damage of one hit before crits and other effects.
