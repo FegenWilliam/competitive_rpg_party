@@ -73,6 +73,10 @@ class Equipment(object):
                 "attribute_bonuses": dict(self.attribute_bonuses)}
 
 
+# Basic attack per weapon type. Staffs all use the skill "Bolt".
+BASIC_ATTACKS = {"staff": "Bolt"}
+DEFAULT_BASIC_ATTACK = "Attack"
+
 # Weapon-only properties and which weapon types may have them.
 WEAPON_PROPERTIES = {
     "cleave": ("sword",),        # see weapon_mechanics.cleave_targets

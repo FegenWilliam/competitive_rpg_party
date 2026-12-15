@@ -186,6 +186,12 @@ class InnateSkillTest(unittest.TestCase):
         c.unequip("weapon")
         self.assertEqual(c.skills(), [])
 
+    def test_staff_basic_attack_is_bolt(self):
+        c = Character("A")
+        self.assertEqual(c.basic_attack(), "Attack")
+        c.equip(Weapon("Ember Staff", "staff", innate_skill="Fireball"))
+        self.assertEqual(c.basic_attack(), "Bolt")
+
     def test_saved(self):
         c = Character("A")
         c.equip(Weapon("Ember Staff", "staff", innate_skill="Fireball"))
@@ -222,9 +228,15 @@ class RangeTest(unittest.TestCase):
     def test_bow_also_hits_enemies_that_moved_up(self):
         self.assertIn((FRONT_ROW, 2), attack_tiles("bow", (PARTY_ROW, 4)))
 
+    def test_staff_range(self):
+        tiles = attack_tiles("staff", (PARTY_ROW, 4))
+        self.assertEqual([t for t in tiles if t[0] == ENEMY_ROW],
+                         [(ENEMY_ROW, c) for c in pos(4, 5, 6)])
+        self.assertIn((FRONT_ROW, 3), tiles)
+
     def test_undesigned_ranges(self):
         with self.assertRaises(NotImplementedError):
-            attack_tiles("staff", (PARTY_ROW, 4))
+            attack_tiles("tome", (PARTY_ROW, 4))
 
     def test_base_movement(self):
         self.assertEqual(derive_stats({})["movement"], 4)

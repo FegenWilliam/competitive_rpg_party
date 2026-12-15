@@ -3,7 +3,7 @@
 from .attributes import derive_stats
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
-from .equipment import SLOTS_FOR_KIND, item_from_dict
+from .equipment import BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SLOTS_FOR_KIND, item_from_dict
 
 
 def exp_to_next(level):
@@ -50,6 +50,9 @@ class Character(object):
     def weapon_type(self):
         weapon = self.equipment.get("weapon")
         return weapon.weapon_type if weapon is not None else None
+
+    def basic_attack(self):
+        return BASIC_ATTACKS.get(self.weapon_type(), DEFAULT_BASIC_ATTACK)
 
     def skills(self):
         """Skills this character can use right now. So far only innate
