@@ -42,3 +42,32 @@ def cleave_targets(enemy_hp, target, cleave):
             remaining -= 1
         distance += 1
     return sorted(hits)
+
+
+# --- Bow: Barrage --------------------------------------------------------
+# Attacking the same target again right after attacking it gives a full
+# extra attack: 1st attack on enemy 5 = 1 hit, 2nd in a row = 2 hits.
+# Each attack in the streak hits one more time, up to the bow's barrage
+# cap (2 at base). Switching target restarts the streak.
+BASE_BARRAGE_CAP = 2
+
+
+class BarrageTracker(object):
+    """One per bow user, kept for the whole battle."""
+
+    def __init__(self, last_target=None, streak=0):
+        self.last_target = last_target
+        self.streak = streak
+
+    def attack(self, target, cap=BASE_BARRAGE_CAP):
+        """Call once per basic attack. Returns how many times it hits."""
+        if target == self.last_target:
+            self.streak += 1
+        else:
+            self.last_target = target
+            self.streak = 1
+        return min(self.streak, cap)
+
+    def reset(self):
+        self.last_target = None
+        self.streak = 0

@@ -5,7 +5,7 @@ from rpg.battlefield import (ENEMY_FACING, ENEMY_ROW, FRONT_ROW, PARTY_ROW,
                              attack_tiles)
 from rpg.character import Character
 from rpg.equipment import Weapon
-from rpg.weapon_mechanics import cleave_targets
+from rpg.weapon_mechanics import BarrageTracker, cleave_targets
 
 FULL = [100, 100, 100, 100, 100, 100, 100, 100]
 
@@ -66,6 +66,31 @@ class SwordTest(unittest.TestCase):
         self.assertEqual(again.equipment["weapon"].cleave, 3)
 
 
+class BarrageTest(unittest.TestCase):
+    def test_same_target_twice_hits_twice(self):
+        b = BarrageTracker()
+        self.assertEqual(b.attack(5), 1)
+        self.assertEqual(b.attack(5), 2)
+
+    def test_capped_at_2(self):
+        b = BarrageTracker()
+        self.assertEqual([b.attack(5) for _ in range(4)], [1, 2, 2, 2])
+
+    def test_higher_cap(self):
+        b = BarrageTracker()
+        self.assertEqual([b.attack(5, cap=3) for _ in range(4)], [1, 2, 3, 3])
+
+    def test_switching_target_restarts(self):
+        b = BarrageTracker()
+        self.assertEqual([b.attack(t) for t in (5, 5, 4, 4, 5)], [1, 2, 1, 2, 1])
+
+    def test_bows_get_base_cap(self):
+        self.assertEqual(Weapon("Longbow", "bow").barrage_cap, 2)
+        self.assertIsNone(Weapon("Sword", "sword").barrage_cap)
+        with self.assertRaises(ValueError):
+            Weapon("Sword", "sword", barrage_cap=3)
+
+
 class RangeTest(unittest.TestCase):
     def test_melee_hits_only_directly_in_front(self):
         self.assertEqual(attack_tiles("sword", (FRONT_ROW, 4)), [(ENEMY_ROW, 4)])
@@ -89,9 +114,16 @@ class RangeTest(unittest.TestCase):
     def test_enemies_attack_downward(self):
         self.assertEqual(attack_tiles("sword", (FRONT_ROW, 3), ENEMY_FACING), [(PARTY_ROW, 3)])
 
+    def test_bow_hits_3_to_7_from_start_without_moving(self):
+        enemies = [t for t in attack_tiles("bow", (PARTY_ROW, 4)) if t[0] == ENEMY_ROW]
+        self.assertEqual(enemies, [(ENEMY_ROW, c) for c in pos(3, 4, 5, 6, 7)])
+
+    def test_bow_also_hits_enemies_that_moved_up(self):
+        self.assertIn((FRONT_ROW, 2), attack_tiles("bow", (PARTY_ROW, 4)))
+
     def test_undesigned_ranges(self):
         with self.assertRaises(NotImplementedError):
-            attack_tiles("bow", (PARTY_ROW, 4))
+            attack_tiles("staff", (PARTY_ROW, 4))
 
     def test_base_movement(self):
         self.assertEqual(derive_stats({})["movement"], 4)
