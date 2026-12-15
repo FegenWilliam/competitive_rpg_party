@@ -273,7 +273,10 @@ WEAPON_PROPERTIES = {
 # no duplicates (an Iron Sword can exist many times, a tome only once).
 RARE_SPECIAL_WEAPON_TYPES = ("tome",)
 UNIQUE_WEAPON_TYPES = ("tome",)
-SUBWEAPON_TOMES = ("tome",)   # some tomes are subweapons (is_subweapon=True)
+SUBWEAPON_TOMES = ("tome",)
+
+# Elements are a staff thing. (Maybe bows later - the designer decides.)
+ELEMENT_WEAPONS = ("staff",)   # some tomes are subweapons (is_subweapon=True)
 
 
 class Weapon(Equipment):
@@ -324,6 +327,9 @@ class Weapon(Equipment):
                 raise ValueError("Only tomes choose their damage type.")
             if damage_type not in ("physical", "magical"):
                 raise ValueError("Damage type must be physical or magical.")
+        if element and weapon_type not in ELEMENT_WEAPONS:
+            raise ValueError("Only {} can have an element.".format(
+                ", ".join(t + "s" for t in ELEMENT_WEAPONS)))
         kind = "subweapon" if is_subweapon else "weapon"
         super(Weapon, self).__init__(name, kind, requirements, attribute_bonuses,
                                      category or NORMAL, stat_bonuses, rarity, mods,
@@ -339,7 +345,8 @@ class Weapon(Equipment):
         self._reach = tuple(reach) if reach is not None else None
         self.unique_skills = list(unique_skills or [])   # skill names for now
         self._damage_type = damage_type
-        # e.g. "wind". Elements aren't designed yet: stored, no effect.
+        # e.g. "wind". Each element has a special effect (not designed yet);
+        # no elemental damage or resistance.
         self.element = element.lower() if element else None
 
     def enhance_attack(self, amount):

@@ -273,3 +273,11 @@ class SwirlingStaffTest(unittest.TestCase):
         staff.enhance_with_mod({"stat": "magical_defense", "value": 5})   # a different mod
         self.assertEqual(staff.mods[0].value, -15)
         self.assertTrue(staff.mods[1].is_stat)
+
+
+class ElementTest(unittest.TestCase):
+    def test_staff_only(self):
+        self.assertEqual(Weapon("S", "staff", innate_skill="Gale", element="Wind").element, "wind")
+        for wtype in ("sword", "spear", "axe", "bow"):
+            with self.assertRaises(ValueError):
+                Weapon("W", wtype, element="wind")
