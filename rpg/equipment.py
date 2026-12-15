@@ -55,11 +55,15 @@ CATEGORIES = (NORMAL, RARE_SPECIAL)
 
 
 # Rarity: every rarity step adds one modifier slot.
-RARITIES = ("normal", "rare", "epic", "legendary")
+# "unique" is only for tomes and always has 6 slots.
+RARITIES = ("normal", "rare", "epic", "legendary", "unique")
 BASE_MOD_SLOTS = 3   # normal: 3, rare: 4, epic: 5, legendary: 6
+UNIQUE_MOD_SLOTS = 6
 
 
 def mod_slots_for(rarity):
+    if rarity == "unique":
+        return UNIQUE_MOD_SLOTS
     return BASE_MOD_SLOTS + RARITIES.index(rarity)
 
 
@@ -72,6 +76,8 @@ class Equipment(object):
                  category=NORMAL, stat_bonuses=None, rarity="normal", mods=None):
         if rarity not in RARITIES:
             raise ValueError("Unknown rarity: {}".format(rarity))
+        if rarity == "unique" and kind not in ("weapon", "subweapon"):
+            raise ValueError("Only tomes are Unique.")
         slots = mod_slots_for(rarity)
         mods = list(mods) if mods is not None else [None] * slots
         if len(mods) != slots:
@@ -122,6 +128,13 @@ class Equipment(object):
                 "rarity": self.rarity,
                 "mods": list(self.mods)}
 
+
+# Which damage a weapon's ATK counts toward.
+WEAPON_DAMAGE_TYPE = {
+    "sword": "physical", "spear": "physical", "axe": "physical", "bow": "physical",
+    "staff": "magical",
+    "tome": None,   # not decided yet - may differ per tome
+}
 
 # Basic attack per weapon type. Staffs all use the skill "Bolt".
 BASIC_ATTACKS = {"staff": "Bolt"}
@@ -185,6 +198,10 @@ class Weapon(Equipment):
             raise ValueError("Only tomes can be weapons that go in the subweapon slot.")
         if weapon_type in RARE_SPECIAL_WEAPON_TYPES:
             category = RARE_SPECIAL
+        if weapon_type in UNIQUE_WEAPON_TYPES:
+            rarity = "unique"
+        elif rarity == "unique":
+            raise ValueError("Only tomes are Unique.")
         kind = "subweapon" if is_subweapon else "weapon"
         super(Weapon, self).__init__(name, kind, requirements, attribute_bonuses,
                                      category or NORMAL, stat_bonuses, rarity, mods)
@@ -197,6 +214,11 @@ class Weapon(Equipment):
         self.innate_skill = innate_skill   # skill name; skills not designed yet
         self._reach = tuple(reach) if reach is not None else None
         self.unique_skills = list(unique_skills or [])   # skill names for now
+
+    @property
+    def damage_type(self):
+        """physical or magical - which damage the weapon's ATK adds to."""
+        return WEAPON_DAMAGE_TYPE.get(self.weapon_type)
 
     @property
     def is_unique(self):
@@ -325,6 +347,8 @@ class Subweapon(Equipment):
                 mark_cap = BASE_MARK_CAP
         elif mark_type or mark_bonus or mark_cap is not None:
             raise ValueError("Only marks have mark effects.")
+        if rarity == "unique":
+            raise ValueError("Only tomes are Unique.")
         allowed_stats = SUBWEAPON_STATS.get(subweapon_type)
         if allowed_stats is not None:
             for stat in (stat_bonuses or {}):

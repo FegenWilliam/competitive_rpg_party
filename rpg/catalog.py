@@ -26,6 +26,7 @@ ITEMS = {
 
 
 def create_item(name, rarity="normal"):
+    """Tomes are always Unique whatever rarity is passed."""
     entry = dict(ITEMS[name])
     item_type = entry.pop("type")
     if item_type == "weapon":
