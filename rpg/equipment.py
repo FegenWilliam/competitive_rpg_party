@@ -63,8 +63,8 @@ SKILL_MOD_TARGETS = ("innate_skill",)
 EFFECTS = {
     "max_barrage_gain": "barrage gain can't go above this (e.g. 1)",
     "set_quiver_element": "the equipped quiver's element becomes this",
-    "elven_bonus_damage": "damage that is Elven deals bonus magical damage "
-                          "equal to this % of Physical Damage (not applied yet)",
+    "elven_bonus_damage": "Elven damage deals bonus magical damage equal to "
+                          "this % of the Physical Damage stat (damage.elven_bonus_damage)",
     "defense_bypass": "attacks from this weapon ignore this much physical "
                       "and magical defense",
     "magical_damage_to_attack": "this weapon's ATK gains this % of Magical Damage",

@@ -180,12 +180,16 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   deals bonus damage = 100% of Physical Damage as Magical Damage ·
   +25 Physical Damage · attacks from this weapon bypass 20 Physical and
   Magical Defense · Magical Damage boosts this weapon's ATK at half its
-  value.
+  value. **Rare Special:** super rare loot from one of the hardest dungeons.
+- **Elven bonus:** every Elven hit (barrage hits included) adds magical
+  damage = 100% of the **Physical Damage stat** (not weapon ATK), reduced
+  by the enemy's magical defense; the 20 bypass applies to both sides.
+- **Elven** is an element unique to this bow (for now).
 - **Effect mods:** a mod can be a rule, not just a bonus (see
   `EFFECTS` in `rpg/equipment.py`). Working now: max barrage gain (caps
   quiver gain bonuses), set quiver element, defense bypass (defense can't
-  go below 0), Magical Damage -> weapon ATK (rounded down). The Elven bonus
-  damage is stored but waits for combat.
+  go below 0), Magical Damage -> weapon ATK (rounded down). Elven bonus damage
+  works too (`damage.elven_bonus_damage`).
 - **Skill mods:** a mod can change a skill instead of the character
   ("Innate Skill reduces target's Magical Defense by 10"). Stored now,
   takes effect once skills exist.

@@ -70,9 +70,11 @@ ITEMS = {
         "mods": [{"stat": "magical_defense", "value": -10, "applies_to": "innate_skill"},
                  {"stat": "mp", "value": 50}],
     },
-    # The first Unique. Hyper late game, very powerful.
+    # The first Unique. Hyper late game, very powerful. Super rare loot from
+    # one of the hardest dungeons. Elven is an element unique to this bow.
     "Elf Queen's Bow": {
         "type": "weapon",
+        "category": "rare_special",
         "weapon_type": "bow",
         "requirements": {"DEX": 300},
         "attack": 45,

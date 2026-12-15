@@ -344,3 +344,31 @@ class ElfQueensBowTest(unittest.TestCase):
         c = _archer()
         bow = Character.from_dict(c.to_dict()).equipment["weapon"]
         self.assertEqual(bow.to_dict(), create_item("Elf Queen's Bow").to_dict())
+
+
+class ElvenBonusTest(unittest.TestCase):
+    def test_bonus(self):
+        from rpg.damage import elven_bonus_damage
+        bow = create_item("Elf Queen's Bow")
+        attacker = {"physical_damage": 225, "magical_damage": 0}
+        # 100% of 225 phys damage stat; magical defense 50 - 20 bypass = 30
+        self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 50}, bow, "elven"), 195)
+        self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 10}, bow, "elven"), 225)
+        self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 999}, bow, "elven"), 0)
+        self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 0}, bow, "fire"), 0)
+
+    def test_full_archer(self):
+        from rpg.damage import elven_bonus_damage
+        c = _archer(Subweapon("Q", "quiver"))
+        stats = c.stats()
+        bow = c.equipment["weapon"]
+        enemy = {"physical_defense": 50, "magical_defense": 50}
+        # 100 DEX with a bow also gives 200 magical damage -> ATK 45 + 100.
+        # 145 ATK + 225 phys - (50 - 20) = 340, plus 225 - 30 = 195 Elven
+        self.assertEqual(stats["magical_damage"], 200)
+        self.assertEqual(hit_damage(stats, enemy, "physical", bow), 340)
+        self.assertEqual(elven_bonus_damage(stats, enemy, bow, c.quiver_element()), 195)
+
+    def test_rare_loot_only(self):
+        from rpg.equipment import can_be_starting_gear
+        self.assertFalse(can_be_starting_gear(create_item("Elf Queen's Bow")))

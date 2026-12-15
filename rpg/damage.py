@@ -38,3 +38,23 @@ def hit_damage(attacker_stats, defender_stats, damage_type, weapon=None,
         damage += int(attacker_stats.get("heavy_hitter_damage", 0) * heavy_hitter_multiplier)
     damage -= max(0, defender_stats[damage_type + "_defense"] - bypass)
     return max(MIN_DAMAGE, int(damage))
+
+
+def elven_bonus_damage(attacker_stats, defender_stats, weapon, element):
+    """Extra magical damage a hit adds when its damage is Elven (e.g. Elf
+    Queen's Bow sets the quiver element to Elven). Applies to every hit,
+    barrage hits included.
+
+        bonus = X% of the Physical Damage stat (not weapon ATK)
+                - enemy magical defense (weapon defense bypass applies)
+
+    Never negative; 0 when the hit isn't Elven or the weapon has no bonus."""
+    if weapon is None or element != "elven":
+        return 0
+    percents = weapon.effects("elven_bonus_damage")
+    if not percents:
+        return 0
+    bonus = attacker_stats.get("physical_damage", 0) * sum(percents) // 100
+    bypass = sum(weapon.effects("defense_bypass"))
+    bonus -= max(0, defender_stats.get("magical_defense", 0) - bypass)
+    return max(0, bonus)
