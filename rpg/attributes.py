@@ -24,6 +24,7 @@ STATS = (
     "exp_gold_gain",       # % bonus to both exp and gold
     "lucky_roll",          # % chance to lucky roll an equipment drop
     "movement",            # tiles per move on the battlefield
+    "heavy_hitter_damage", # axe only: bonus damage from extra attack x STR
 )
 
 # Every character starts with these before attributes. Anything not listed is 0.
@@ -97,6 +98,20 @@ def effects_for(weapon_type=None):
     return table
 
 
+# --- Axe: Heavy Hitter ---------------------------------------------------
+# Axe users attack at most once per turn and have no extra-attack bar.
+# Instead, every point of extra_attack becomes bonus damage:
+#   heavy_hitter_damage = extra_attack x HEAVY_HITTER_STR_RATIO x STR
+# (rounded down). Expect balance passes on the ratio.
+HEAVY_HITTER_STR_RATIO = 0.5
+AXE_ATTACKS_PER_TURN_CAP = 1
+WEAPONS_WITHOUT_EXTRA_ATTACK_BAR = ("axe",)
+
+
+def uses_extra_attack_bar(weapon_type):
+    return weapon_type not in WEAPONS_WITHOUT_EXTRA_ATTACK_BAR
+
+
 def derive_stats(attributes, weapon_type=None):
     """attributes: {"STR": 10, ...} -> {"hp": ..., ...}"""
     stats = dict((s, BASE_STATS.get(s, 0)) for s in STATS)
@@ -104,6 +119,10 @@ def derive_stats(attributes, weapon_type=None):
         points = int(attributes.get(attr, 0))
         for stat, (amount, per) in effects.items():
             stats[stat] += (points // per) * amount
+    if weapon_type == "axe":
+        stats["attacks_per_turn"] = min(stats["attacks_per_turn"], AXE_ATTACKS_PER_TURN_CAP)
+        strength = int(attributes.get("STR", 0))
+        stats["heavy_hitter_damage"] = int(stats["extra_attack"] * HEAVY_HITTER_STR_RATIO * strength)
     stats["evasion_cap"] = min(stats["evasion_cap"], EVASION_HARD_CAP)
     stats["evasion"] = min(stats["evasion"], stats["evasion_cap"])
     return stats

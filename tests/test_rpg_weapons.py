@@ -1,6 +1,6 @@
 import unittest
 
-from rpg.attributes import derive_stats
+from rpg.attributes import derive_stats, uses_extra_attack_bar
 from rpg.battlefield import (ENEMY_FACING, ENEMY_ROW, FRONT_ROW, PARTY_ROW,
                              attack_tiles)
 from rpg.character import Character
@@ -121,6 +121,33 @@ class BarrageTest(unittest.TestCase):
         c.equip(Weapon("Longbow", "bow", barrage_gain=2, barrage_cap=10, barrage_save=1))
         bow = Character.from_dict(c.to_dict()).equipment["weapon"]
         self.assertEqual((bow.barrage_gain, bow.barrage_cap, bow.barrage_save), (2, 10, 1))
+
+
+class HeavyHitterTest(unittest.TestCase):
+    def test_extra_attack_becomes_damage(self):
+        # 10 AGI = 2 extra attack; 2 x 0.5 x 40 STR = 40 bonus damage
+        stats = derive_stats({"STR": 40, "AGI": 10}, "axe")
+        self.assertEqual(stats["extra_attack"], 2)
+        self.assertEqual(stats["heavy_hitter_damage"], 40)
+
+    def test_one_extra_attack_is_half_str(self):
+        stats = derive_stats({"STR": 30, "AGI": 5}, "axe")     # 1 extra attack
+        self.assertEqual(stats["heavy_hitter_damage"], 15)
+
+    def test_rounds_down(self):
+        stats = derive_stats({"STR": 31, "AGI": 5}, "axe")
+        self.assertEqual(stats["heavy_hitter_damage"], 15)
+
+    def test_only_axes(self):
+        self.assertEqual(derive_stats({"STR": 40, "AGI": 10}, "sword")["heavy_hitter_damage"], 0)
+
+    def test_no_bar_for_axes(self):
+        self.assertFalse(uses_extra_attack_bar("axe"))
+        self.assertTrue(uses_extra_attack_bar("sword"))
+        self.assertTrue(uses_extra_attack_bar(None))
+
+    def test_attacks_per_turn_capped(self):
+        self.assertEqual(derive_stats({}, "axe")["attacks_per_turn"], 1)
 
 
 class RangeTest(unittest.TestCase):
