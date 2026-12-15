@@ -130,6 +130,15 @@ ITEMS = {
         "enhancement": 1,
         "mods": [{"effect": "barrage_cap_bonus", "value": 1}],
     },
+    "Glowing Orb+1": {
+        "type": "subweapon",
+        "name": "Glowing Orb",
+        "subweapon_type": "orb",
+        "requirements": {"INT": 150},
+        "stat_bonuses": {"mp": 250, "magical_defense": 25},
+        "enhancement": 1,
+        "mods": [{"stat": "magical_damage", "value": 5}],   # "+5 MATK"
+    },
 }
 
 

@@ -508,3 +508,38 @@ class LeatherQuiverTest(unittest.TestCase):
             from rpg.equipment import item_from_dict
             item = create_item(name)
             self.assertEqual(item_from_dict(item.to_dict()).to_dict(), item.to_dict())
+
+
+class ArmorBreakTest(unittest.TestCase):
+    def test_every_hit_stacks_on_that_enemy(self):
+        from rpg.weapon_mechanics import ArmorBreakTracker
+        tracker = ArmorBreakTracker()
+        dagger = create_item("Mythril Dagger+3")
+        (amount,) = dagger.effects("armor_break")
+        for _ in range(3):
+            tracker.hit("enemy 5", amount)
+        self.assertEqual(tracker.defense("enemy 5", 100), 40)
+        self.assertEqual(tracker.defense("enemy 4", 100), 100)   # other enemies untouched
+        tracker.hit("enemy 5", amount)
+        tracker.hit("enemy 5", amount)
+        self.assertEqual(tracker.defense("enemy 5", 50), 0)      # never below 0
+
+
+class GlowingOrbTest(unittest.TestCase):
+    def test_reference_item(self):
+        orb = create_item("Glowing Orb+1")
+        self.assertEqual((orb.subweapon_type, orb.display_name, orb.requirements),
+                         ("orb", "Glowing Orb+1", {"INT": 150}))
+        self.assertEqual(orb.total_stat_bonuses(),
+                         {"mp": 250, "magical_defense": 25, "magical_damage": 5})
+
+    def test_on_a_mage(self):
+        c = Character("Mage")
+        c.allocate("INT", 100)
+        before = c.stats()
+        c.equip(create_item("Glowing Orb+1"))
+        after = c.stats()
+        self.assertEqual(after["mp"] - before["mp"], 250)
+        self.assertEqual(after["magical_defense"] - before["magical_defense"], 25)
+        self.assertEqual(after["magical_damage"] - before["magical_damage"], 5)
+        self.assertEqual(c.unmet_requirements(), {"subweapon": {"INT": (150, 100)}})

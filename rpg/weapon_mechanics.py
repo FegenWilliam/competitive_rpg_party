@@ -167,3 +167,26 @@ class MarkTracker(object):
             else:
                 self.stacks = min(self.stacks + 1, self.cap)
         return self.stacks
+
+
+# --- Armor Break ---
+# "Attacks from this weapon reduce enemy defense by N": applies on EVERY
+# hit and stacks on that enemy. Hitting the same enemy over and over is a
+# commitment with a dagger. (Which defense - physical, magical or both - is
+# not decided yet; the tracker just counts the reduction.)
+
+
+class ArmorBreakTracker(object):
+    """Defense taken off each enemy by Armor Break this battle."""
+
+    def __init__(self):
+        self.reduced = {}   # enemy id -> total defense reduction
+
+    def hit(self, enemy, amount):
+        """Record one Armor Break hit; returns that enemy's total reduction."""
+        self.reduced[enemy] = self.reduced.get(enemy, 0) + amount
+        return self.reduced[enemy]
+
+    def defense(self, enemy, base_defense):
+        """The enemy's defense after Armor Break (never below 0)."""
+        return max(0, base_defense - self.reduced.get(enemy, 0))
