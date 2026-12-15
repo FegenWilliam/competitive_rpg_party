@@ -249,13 +249,17 @@ specializes in:
 
 ### Combat (`rpg/combat.py`) - auto-battle
 - **Initiative:** add up the party initiative of every party member and of
-  every enemy; **the higher total goes first.**
+  every enemy; **the higher total goes first. A tie goes to the party.**
+  **The whole side acts, then the whole other side.** Expect "initiative
+  stick" members - a strategy that sacrifices one party slot.
 - **Turn order** inside the party is **set before going in**.
 - **Strategies** are picked per character during prep and drive what they
   do (targeting, movement, skill use). Example: **Aggressive** - go close,
   hit as many enemies as possible, ignore own HP, never run, spam skills
   while MP lasts. Great with Mark of Aggression. (More strategies later.)
-- **Movement:** no diagonal moves. Move and attack in the same turn;
+- **Movement:** no diagonal moves. **Two combatants never share a tile.**
+  **Each side stays in its own row plus the middle row** (characters can't
+  step into the enemy row, enemies can't step into the party row). Move and attack in the same turn;
   leftover movement can be used after attacking until it's spent.
 - **Evasion:** a straight % roll per hit. **No accuracy stat** - a hit lands
   or is evaded.
@@ -268,7 +272,9 @@ specializes in:
 - **HP and MP carry over** between battles; **between floors everyone heals
   10% of max HP and max MP.**
 - **Enemies are simpler stat blocks** (a goblin vs a lesser demon), not
-  attribute-and-gear characters.
+  attribute-and-gear characters. **Most are "heat-seeking missiles":** pick
+  a target, move and attack until it dies (like Aggressive, for everyone).
+  Some enemies have their own strategies.
 
 ### Damage (`rpg/damage.py`)
 - **Physical = weapon ATK + physical damage - enemy physical defense.**
@@ -306,10 +312,8 @@ specializes in:
   multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.
 - **Combat**: the battle loop itself; strategies (targeting, movement and
-  skill rules per strategy, more strategies than Aggressive); enemy
-  behaviour and movement; initiative ties (placeholder: party wins); can two
-  combatants share a tile, can characters step onto the enemy row; turn
-  order across the two sides (whole side, then the other?).
+  skill rules per strategy, more strategies than Aggressive); which target a
+  heat-seeker picks first (placeholder: nearest, then leftmost).
 - **Tome of Volcano**: "gain after using Innate Skill" - how long it
   lasts, and whether it stacks per use.
 - **Subweapon tomes** use tome requirements (any of STR/INT/DEX) -

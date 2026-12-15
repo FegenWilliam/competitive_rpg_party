@@ -1,9 +1,10 @@
 import random
 import unittest
 
-from rpg.battlefield import PARTY_ROW, FRONT_ROW
+from rpg.battlefield import ENEMY_ROW, FRONT_ROW, PARTY_ROW
 from rpg.character import Character
-from rpg.combat import (BATTLES_PER_FLOOR, STRATEGIES, Enemy, Movement, crit_damage,
+from rpg.combat import (BATTLES_PER_FLOOR, STRATEGIES, Enemy, Movement, TargetLock,
+                        crit_damage, side_order,
                         evades, first_side, floor_of, heal_between_floors, is_boss_battle,
                         is_crit, total_initiative)
 
@@ -104,3 +105,49 @@ class EnemyAndStrategyTest(unittest.TestCase):
         self.assertIn("aggressive", STRATEGIES)
         c = Character("Brute", strategy="aggressive")
         self.assertEqual(Character.from_dict(c.to_dict()).strategy, "aggressive")
+
+
+class RoundRulesTest(unittest.TestCase):
+    def test_whole_side_then_the_other(self):
+        party = [{"party_initiative": 2}]
+        enemies = [{"party_initiative": 3}]
+        self.assertEqual(side_order(party, enemies), ("enemy", "party"))
+        self.assertEqual(side_order(enemies, party), ("party", "enemy"))
+
+    def test_tie_goes_to_the_party(self):
+        self.assertEqual(side_order([{"party_initiative": 2}], [{"party_initiative": 2}]),
+                         ("party", "enemy"))
+
+    def test_no_sharing_tiles(self):
+        m = Movement()
+        m.start_turn(4)
+        with self.assertRaises(ValueError):
+            m.step((PARTY_ROW, 4), (FRONT_ROW, 4), occupied={(FRONT_ROW, 4)})
+
+    def test_sides_keep_to_their_rows(self):
+        m = Movement()
+        m.start_turn(4)
+        with self.assertRaises(ValueError):
+            m.step((FRONT_ROW, 4), (ENEMY_ROW, 4), side="party")
+        with self.assertRaises(ValueError):
+            m.step((FRONT_ROW, 4), (PARTY_ROW, 4), side="enemy")
+        self.assertEqual(m.step((ENEMY_ROW, 4), (FRONT_ROW, 4), side="enemy"), (FRONT_ROW, 4))
+
+
+class HeatSeekingTest(unittest.TestCase):
+    def test_enemies_default_to_heat_seeking(self):
+        self.assertEqual(Enemy("Goblin").strategy, "heat_seeking")
+        self.assertEqual(Enemy("Warlock", strategy="aggressive").strategy, "aggressive")
+        with self.assertRaises(ValueError):
+            Enemy("Goblin", strategy="napping")
+
+    def test_sticks_to_a_target_until_it_dies(self):
+        lock = TargetLock()
+        targets = {"Mage": ((PARTY_ROW, 2), True), "Knight": ((FRONT_ROW, 4), True)}
+        self.assertEqual(lock.choose((ENEMY_ROW, 4), targets), "Knight")   # nearest
+        targets["Knight"] = ((PARTY_ROW, 7), True)                         # it moved away
+        self.assertEqual(lock.choose((ENEMY_ROW, 4), targets), "Knight")   # still locked
+        targets["Knight"] = ((PARTY_ROW, 7), False)                        # dead
+        self.assertEqual(lock.choose((ENEMY_ROW, 4), targets), "Mage")
+        targets["Mage"] = ((PARTY_ROW, 2), False)
+        self.assertIsNone(lock.choose((ENEMY_ROW, 4), targets))
