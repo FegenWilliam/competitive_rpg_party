@@ -129,8 +129,20 @@ class Character(object):
         """Effects every attack and skill gets from the quiver."""
         return list(getattr(self.equipment.get("subweapon"), "arrow_effects", []) or [])
 
-    def stats(self):
-        return derive_stats(self.total_attributes(), self.weapon_type())
+    def stats(self, mark_stacks=0):
+        """Stats with gear. mark_stacks: current Aggression/Turtle stacks in
+        battle (from a MarkTracker)."""
+        stats = derive_stats(self.total_attributes(), self.weapon_type())
+        sub = self.equipment.get("subweapon")
+        mark = getattr(sub, "mark_type", None)
+        if mark == "nimble":
+            for stat, value in sub.mark_bonus.items():
+                stats[stat] += value
+        elif mark is not None:
+            stacks = min(mark_stacks, sub.mark_cap)
+            for stat, per_stack in sub.mark_bonus.items():
+                stats[stat] += per_stack * stacks
+        return stats
 
     # --- exp ----------------------------------------------------------
     def gain_exp(self, amount):

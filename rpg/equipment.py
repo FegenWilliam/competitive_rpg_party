@@ -214,7 +214,8 @@ def item_from_dict(d):
     if d["type"] == "subweapon":
         return Subweapon(d["name"], d["subweapon_type"], d["requirements"], bonuses,
                          d.get("category", NORMAL), d.get("arrow_effects"),
-                         d.get("barrage_bonus"))
+                         d.get("barrage_bonus"), d.get("mark_type"),
+                         d.get("mark_bonus"), d.get("mark_cap"))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
                      d.get("category", NORMAL))
 
@@ -237,13 +238,25 @@ SUBWEAPON_NEEDS_WEAPON = {"quiver": ("bow",)}
 # and barrage bonuses added on top of the bow's gain/cap/save.
 BARRAGE_KEYS = ("gain", "cap", "save")
 
+# --- Marks: physical enhancement (see weapon_mechanics.MarkTracker) ---
+#   aggression: physical damage + defense per stack; stacks build each turn
+#               you stand near an enemy, up to the mark's cap
+#   turtle:     physical + magical defense per stack; stacks build each turn
+#               you don't move by choice
+#   nimble:     flat extra movement, paid for with a big defense cut
+# mark_bonus holds stat changes (per stack for aggression/turtle, flat for
+# nimble); mark_cap is the stack cap.
+MARK_TYPES = ("aggression", "turtle", "nimble")
+STACKING_MARKS = ("aggression", "turtle")
+
 
 class Subweapon(Equipment):
     """Dagger, quiver, mark or orb. (Tome subweapons are Weapons with
     is_subweapon=True.)"""
 
     def __init__(self, name, subweapon_type, requirements=None, attribute_bonuses=None,
-                 category=NORMAL, arrow_effects=None, barrage_bonus=None):
+                 category=NORMAL, arrow_effects=None, barrage_bonus=None,
+                 mark_type=None, mark_bonus=None, mark_cap=None):
         if subweapon_type not in SUBWEAPON_TYPES:
             raise ValueError("Unknown subweapon type: {}".format(subweapon_type))
         allowed = SUBWEAPON_REQUIREMENTS[subweapon_type]
@@ -258,9 +271,19 @@ class Subweapon(Equipment):
         for key in barrage_bonus:
             if key not in BARRAGE_KEYS:
                 raise ValueError("Unknown barrage bonus: {}".format(key))
+        if subweapon_type == "mark":
+            if mark_type not in MARK_TYPES:
+                raise ValueError("A mark needs a type: {}".format(", ".join(MARK_TYPES)))
+            if mark_type in STACKING_MARKS and mark_cap is None:
+                raise ValueError("A mark of {} needs a stack cap.".format(mark_type))
+        elif mark_type or mark_bonus or mark_cap is not None:
+            raise ValueError("Only marks have mark effects.")
         super(Subweapon, self).__init__(name, "subweapon", requirements,
                                         attribute_bonuses, category)
         self.subweapon_type = subweapon_type
+        self.mark_type = mark_type
+        self.mark_bonus = dict(mark_bonus or {})
+        self.mark_cap = mark_cap
         self.arrow_effects = list(arrow_effects or [])   # e.g. ["fire damage"]
         self.barrage_bonus = barrage_bonus               # e.g. {"cap": 2, "save": 1}
 
@@ -277,6 +300,9 @@ class Subweapon(Equipment):
         d["subweapon_type"] = self.subweapon_type
         d["arrow_effects"] = list(self.arrow_effects)
         d["barrage_bonus"] = dict(self.barrage_bonus)
+        d["mark_type"] = self.mark_type
+        d["mark_bonus"] = dict(self.mark_bonus)
+        d["mark_cap"] = self.mark_cap
         return d
 
 

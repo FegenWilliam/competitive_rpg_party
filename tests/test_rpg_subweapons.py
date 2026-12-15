@@ -5,7 +5,7 @@ from rpg.battlefield import ENEMY_ROW, FRONT_ROW, PARTY_ROW
 from rpg.character import Character
 from rpg.dungeon import Dungeon, DungeonRun, EntryBlocked
 from rpg.equipment import Subweapon, Weapon
-from rpg.weapon_mechanics import FollowUpTracker, follow_up_triggers
+from rpg.weapon_mechanics import FollowUpTracker, MarkTracker, follow_up_triggers, is_near
 
 
 class SubweaponTest(unittest.TestCase):
@@ -101,6 +101,69 @@ class QuiverTest(unittest.TestCase):
         again = Character.from_dict(c.to_dict())
         self.assertEqual(again.barrage(), (2, 2, 0))
         self.assertEqual(again.arrow_effects(), ["fire damage"])
+
+
+class MarkTest(unittest.TestCase):
+    def aggression(self):
+        return Subweapon("Mark of Aggression", "mark", mark_type="aggression",
+                         mark_bonus={"physical_damage": 5, "physical_defense": 3}, mark_cap=4)
+
+    def test_mark_needs_type_and_cap(self):
+        with self.assertRaises(ValueError):
+            Subweapon("Mark", "mark")
+        with self.assertRaises(ValueError):
+            Subweapon("Mark", "mark", mark_type="turtle")
+        with self.assertRaises(ValueError):
+            Subweapon("Dirk", "dagger", mark_type="turtle")
+
+    def test_near(self):
+        self.assertTrue(is_near((1, 4), (0, 4)))
+        self.assertTrue(is_near((1, 4), (0, 5)))
+        self.assertFalse(is_near((2, 4), (0, 4)))
+
+    def test_aggression_builds_and_caps(self):
+        t = MarkTracker("aggression", cap=3)
+        self.assertEqual([t.end_turn(near_enemy=True) for _ in range(5)], [1, 2, 3, 3, 3])
+
+    def test_aggression_kill_keeps(self):
+        t = MarkTracker("aggression", cap=5, stacks=3)
+        self.assertEqual(t.end_turn(killed=True), 3)
+        self.assertEqual(t.end_turn(attacked=True), 3)
+
+    def test_aggression_flee_resets(self):
+        t = MarkTracker("aggression", cap=5, stacks=3)
+        self.assertEqual(t.end_turn(), 0)
+
+    def test_turtle(self):
+        t = MarkTracker("turtle", cap=10)
+        self.assertEqual([t.end_turn() for _ in range(3)], [1, 2, 3])
+        self.assertEqual(t.end_turn(moved_by_choice=True), 0)   # knockback: just don't pass it
+
+    def test_stacks_feed_stats(self):
+        c = Character("A")
+        c.equip(self.aggression())
+        base = c.stats()
+        boosted = c.stats(mark_stacks=2)
+        self.assertEqual(boosted["physical_damage"] - base["physical_damage"], 10)
+        self.assertEqual(boosted["physical_defense"] - base["physical_defense"], 6)
+        capped = c.stats(mark_stacks=99)
+        self.assertEqual(capped["physical_damage"] - base["physical_damage"], 20)
+
+    def test_nimble_is_flat(self):
+        c = Character("A")
+        c.equip(Subweapon("Mark of the Nimble", "mark", mark_type="nimble",
+                          mark_bonus={"movement": 2, "physical_defense": -10,
+                                      "magical_defense": -10}))
+        stats = c.stats()
+        self.assertEqual(stats["movement"], 6)
+        self.assertEqual(stats["physical_defense"], -5)
+
+    def test_saved(self):
+        c = Character("A")
+        c.equip(self.aggression())
+        sub = Character.from_dict(c.to_dict()).equipment["subweapon"]
+        self.assertEqual((sub.mark_type, sub.mark_cap), ("aggression", 4))
+        self.assertEqual(sub.mark_bonus["physical_damage"], 5)
 
 
 class FollowUpTest(unittest.TestCase):
