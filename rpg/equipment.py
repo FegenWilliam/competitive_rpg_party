@@ -219,7 +219,7 @@ class Equipment(object):
         for i, existing in enumerate(self.mods):
             if existing is not None and existing.same_kind(mod):
                 self.mods[i] = Modifier(mod.stat, existing.value + mod.value,
-                                        mod.applies_to)
+                                        mod.applies_to, mod.effect)
                 break
         else:
             if None not in self.mods:
