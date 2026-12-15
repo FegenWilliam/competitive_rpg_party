@@ -186,10 +186,13 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - Gear can be enhanced. The name shows how many times: `Bone Spear+2` has
   been enhanced twice.
 - It's the way to improve gear **and** to add mods (fill modifier slots).
-- **Each enhancement step is either a mod or an ATK buff.**
+- **Each enhancement step is either a mod or an ATK buff.** Getting the
+  **same mod again improves the existing one** instead of taking a slot:
+  `Bone Spear+2` = +1 Extra Attack, then +1 again -> one +2 Extra Attack mod.
   `Butcher's Axe+3` = 2 mods + 1 ATK buff, shown as "ATK: 75+15"
   (75 base, +15 from enhancement).
-- In code: every item has an `enhancement` level (`display_name` adds the
+- In code: `enhance_with_mod()` / `enhance_attack()` do one step each;
+  every item has an `enhancement` level (`display_name` adds the
   "+N"); weapons have `base_attack` + `enhancement_attack` = `attack`.
 - To decide: cost, size of an ATK buff (fixed? % of base?), how mods are
   chosen, max level, failure chance (if any), whether armor gets a

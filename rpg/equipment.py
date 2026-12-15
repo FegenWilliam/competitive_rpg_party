@@ -144,6 +144,21 @@ class Equipment(object):
             raise ValueError("Enhancement can't be negative.")
         self.enhancement = enhancement
 
+    def enhance_with_mod(self, mod):
+        """One enhancement step that adds a mod. If the item already has a mod
+        for the same stat, that mod improves instead of taking a new slot
+        (+1 Extra Attack, then +1 again = +2 Extra Attack)."""
+        mod = _to_mod(mod)
+        for i, existing in enumerate(self.mods):
+            if existing is not None and existing.stat == mod.stat:
+                self.mods[i] = Modifier(mod.stat, existing.value + mod.value)
+                break
+        else:
+            if None not in self.mods:
+                raise ValueError("No empty modifier slot left.")
+            self.mods[self.mods.index(None)] = mod
+        self.enhancement += 1
+
     @property
     def display_name(self):
         """The name with its enhancement, e.g. "Butcher's Axe+3"."""
@@ -286,6 +301,11 @@ class Weapon(Equipment):
         self._reach = tuple(reach) if reach is not None else None
         self.unique_skills = list(unique_skills or [])   # skill names for now
         self._damage_type = damage_type
+
+    def enhance_attack(self, amount):
+        """One enhancement step that buffs ATK."""
+        self.enhancement_attack += amount
+        self.enhancement += 1
 
     @property
     def attack(self):

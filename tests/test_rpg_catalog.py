@@ -205,3 +205,29 @@ class EnhancementTest(unittest.TestCase):
     def test_negative(self):
         with self.assertRaises(ValueError):
             Equipment("Helm", "helmet", enhancement=-1)
+
+
+class EnhanceStepTest(unittest.TestCase):
+    def test_bone_spear_from_scratch(self):
+        spear = Weapon("Bone Spear", "spear", {"STR": 45, "INT": 15}, attack=34)
+        spear.enhance_with_mod({"stat": "extra_attack", "value": 1})
+        spear.enhance_with_mod({"stat": "extra_attack", "value": 1})
+        self.assertEqual(spear.display_name, "Bone Spear+2")
+        self.assertEqual(spear.to_dict()["mods"], create_item("Bone Spear+2").to_dict()["mods"])
+        self.assertEqual(spear.mods[1:], [None, None])
+
+    def test_butchers_axe_from_scratch(self):
+        axe = Weapon("Butcher's Axe", "axe", {"STR": 120}, attack=75, rarity="rare")
+        axe.enhance_with_mod({"stat": "extra_attack", "value": 1})
+        axe.enhance_with_mod({"stat": "STR", "value": 20})
+        axe.enhance_attack(15)
+        self.assertEqual(axe.to_dict(), create_item("Butcher's Axe+3").to_dict())
+
+    def test_no_empty_slot(self):
+        helm = Equipment("Helm", "helmet", mods=[{"stat": "hp", "value": 1},
+                                                 {"stat": "mp", "value": 1},
+                                                 {"stat": "VIT", "value": 1}])
+        helm.enhance_with_mod({"stat": "hp", "value": 5})   # improves, fine
+        self.assertEqual(helm.mods[0].value, 6)
+        with self.assertRaises(ValueError):
+            helm.enhance_with_mod({"stat": "STR", "value": 1})

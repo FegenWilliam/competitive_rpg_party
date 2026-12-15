@@ -30,7 +30,8 @@ ITEMS = {
         "attack": 16,
         "cleave": 0,
     },
-    # Enhanced twice (enhancement is not fully designed - see DESIGN_NOTES.md).
+    # Enhanced twice: +1 Extra Attack, then the same mod again, which
+    # improved it to +2 instead of taking a second slot.
     "Bone Spear+2": {
         "type": "weapon",
         "name": "Bone Spear",
