@@ -72,8 +72,15 @@ class Equipment(object):
                 "attribute_bonuses": dict(self.attribute_bonuses)}
 
 
+# Weapon-only properties and which weapon types may have them.
+WEAPON_PROPERTIES = {
+    "cleave": ("sword",),   # see weapon_mechanics.cleave_targets
+}
+
+
 class Weapon(Equipment):
-    def __init__(self, name, weapon_type, requirements=None, attribute_bonuses=None):
+    def __init__(self, name, weapon_type, requirements=None, attribute_bonuses=None,
+                 cleave=0):
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("Unknown weapon type: {}".format(weapon_type))
         allowed = WEAPON_REQUIREMENTS[weapon_type]
@@ -81,13 +88,19 @@ class Weapon(Equipment):
             if attr not in allowed:
                 raise ValueError("A {} can't require {} (allowed: {}).".format(
                     weapon_type, attr, ", ".join(allowed)))
+        if cleave and weapon_type not in WEAPON_PROPERTIES["cleave"]:
+            raise ValueError("Only swords can cleave.")
+        if cleave < 0:
+            raise ValueError("Cleave can't be negative.")
         super(Weapon, self).__init__(name, "weapon", requirements, attribute_bonuses)
         self.weapon_type = weapon_type
+        self.cleave = cleave
 
     def to_dict(self):
         d = super(Weapon, self).to_dict()
         d["type"] = "weapon"
         d["weapon_type"] = self.weapon_type
+        d["cleave"] = self.cleave
         return d
 
 
@@ -96,5 +109,6 @@ def item_from_dict(d):
         return None
     bonuses = d.get("attribute_bonuses")
     if d["type"] == "weapon":
-        return Weapon(d["name"], d["weapon_type"], d["requirements"], bonuses)
+        return Weapon(d["name"], d["weapon_type"], d["requirements"], bonuses,
+                      cleave=d.get("cleave", 0))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses)
