@@ -11,7 +11,7 @@ count toward it.
 """
 
 from .battlefield import WEAPON_RANGE
-from .constants import ATTRIBUTES, WEAPON_TYPES
+from .constants import ATTRIBUTES, SUBWEAPON_TYPES, WEAPON_TYPES
 from .weapon_mechanics import BASE_BARRAGE_CAP, BASE_BARRAGE_GAIN, BASE_BARRAGE_SAVE
 
 REQUIREMENT_ATTRIBUTES = ("STR", "INT", "DEX")
@@ -30,7 +30,7 @@ WEAPON_REQUIREMENTS = {
 # Which equipment slots an item kind can go in.
 SLOTS_FOR_KIND = {
     "weapon": ("weapon",),
-    "subweapon": ("subweapon",),      # what fits here is not designed yet
+    "subweapon": ("subweapon",),
     "helmet": ("helmet",),
     "body_armor": ("body_armor",),
     "gloves": ("gloves",),
@@ -109,12 +109,14 @@ WEAPON_PROPERTIES = {
 # no duplicates (an Iron Sword can exist many times, a tome only once).
 RARE_SPECIAL_WEAPON_TYPES = ("tome",)
 UNIQUE_WEAPON_TYPES = ("tome",)
+SUBWEAPON_TOMES = ("tome",)   # some tomes are subweapons (is_subweapon=True)
 
 
 class Weapon(Equipment):
     def __init__(self, name, weapon_type, requirements=None, attribute_bonuses=None,
                  cleave=0, barrage_gain=None, barrage_cap=None, barrage_save=None,
-                 innate_skill=None, reach=None, category=None, unique_skills=None):
+                 innate_skill=None, reach=None, category=None, unique_skills=None,
+                 is_subweapon=False):
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("Unknown weapon type: {}".format(weapon_type))
         allowed = WEAPON_REQUIREMENTS[weapon_type]
@@ -145,9 +147,12 @@ class Weapon(Equipment):
             raise ValueError("Only tomes set their own reach.")
         if unique_skills and weapon_type not in WEAPON_PROPERTIES["unique_skills"]:
             raise ValueError("Only tomes have unique skills.")
+        if is_subweapon and weapon_type not in SUBWEAPON_TOMES:
+            raise ValueError("Only tomes can be weapons that go in the subweapon slot.")
         if weapon_type in RARE_SPECIAL_WEAPON_TYPES:
             category = RARE_SPECIAL
-        super(Weapon, self).__init__(name, "weapon", requirements, attribute_bonuses,
+        kind = "subweapon" if is_subweapon else "weapon"
+        super(Weapon, self).__init__(name, kind, requirements, attribute_bonuses,
                                      category or NORMAL)
         self.weapon_type = weapon_type
         self.cleave = cleave
@@ -184,6 +189,7 @@ class Weapon(Equipment):
         d["innate_skill"] = self.innate_skill
         d["reach"] = list(self._reach) if self._reach is not None else None
         d["unique_skills"] = list(self.unique_skills)
+        d["is_subweapon"] = self.kind == "subweapon"
         return d
 
 
@@ -196,9 +202,35 @@ def item_from_dict(d):
                       cleave=d.get("cleave", 0), barrage_gain=d.get("barrage_gain"),
                       barrage_cap=d.get("barrage_cap"), barrage_save=d.get("barrage_save"),
                       innate_skill=d.get("innate_skill"), reach=d.get("reach"),
-                      category=d.get("category"), unique_skills=d.get("unique_skills"))
+                      category=d.get("category"), unique_skills=d.get("unique_skills"),
+                      is_subweapon=d.get("is_subweapon", False))
+    if d["type"] == "subweapon":
+        return Subweapon(d["name"], d["subweapon_type"], d["requirements"], bonuses,
+                         d.get("category", NORMAL))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
                      d.get("category", NORMAL))
+
+
+class Subweapon(Equipment):
+    """Dagger, quiver, mark or orb. (Tome subweapons are Weapons with
+    is_subweapon=True.)"""
+
+    def __init__(self, name, subweapon_type, requirements=None, attribute_bonuses=None,
+                 category=NORMAL):
+        if subweapon_type not in SUBWEAPON_TYPES:
+            raise ValueError("Unknown subweapon type: {}".format(subweapon_type))
+        super(Subweapon, self).__init__(name, "subweapon", requirements,
+                                        attribute_bonuses, category)
+        self.subweapon_type = subweapon_type
+
+    def granted_skills(self):
+        return []
+
+    def to_dict(self):
+        d = super(Subweapon, self).to_dict()
+        d["type"] = "subweapon"
+        d["subweapon_type"] = self.subweapon_type
+        return d
 
 
 class UniqueRegistry(object):

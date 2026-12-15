@@ -159,3 +159,7 @@ class ExtraAttackBar(object):
             hits = 2
         self.fill += extra_attack
         return hits
+
+    def follow_up(self, extra_attack):
+        """A dagger Follow Up fills the bar at half the normal rate."""
+        self.fill += extra_attack / 2.0

@@ -90,3 +90,22 @@ class BarrageTracker(object):
         if target != self.last_target:
             self._switch_to(target, save)
         self.stacks = min(self.stacks + adds, cap)
+
+
+# --- Dagger (subweapon): Follow Up ---------------------------------------
+# After a basic attack with a melee weapon (sword, axe - not spear), the
+# dagger attacks one extra time. Bows get it too when the target is at
+# melee range (the tile directly in front). A Follow Up fills the
+# extra-attack bar at half the normal rate (ExtraAttackBar.follow_up).
+FOLLOW_UP_WEAPONS = ("sword", "axe")
+
+
+def follow_up_triggers(subweapon_type, weapon_type, attacker, target, facing=-1):
+    """attacker/target are (row, col) tiles. True if the dagger follows up."""
+    if subweapon_type != "dagger":
+        return False
+    if weapon_type in FOLLOW_UP_WEAPONS:
+        return True
+    if weapon_type == "bow":
+        return target == (attacker[0] + facing, attacker[1])
+    return False

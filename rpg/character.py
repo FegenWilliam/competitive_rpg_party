@@ -51,15 +51,27 @@ class Character(object):
         weapon = self.equipment.get("weapon")
         return weapon.weapon_type if weapon is not None else None
 
+    def subweapon_type(self):
+        """dagger/quiver/mark/orb, "tome" for a tome subweapon, or None."""
+        sub = self.equipment.get("subweapon")
+        if sub is None:
+            return None
+        return getattr(sub, "subweapon_type", None) or sub.weapon_type
+
     def basic_attack(self):
         return BASIC_ATTACKS.get(self.weapon_type(), DEFAULT_BASIC_ATTACK)
 
     def skills(self):
         """Skills this character can use right now. So far only skills
-        granted by the weapon (staff innate skill, tome unique skills).
+        granted by the weapon and subweapon (staff innate skill, tome
+        unique skills).
         Class skills come later."""
-        weapon = self.equipment.get("weapon")
-        return weapon.granted_skills() if weapon is not None else []
+        skills = []
+        for slot in ("weapon", "subweapon"):
+            item = self.equipment.get(slot)
+            if item is not None:
+                skills.extend(item.granted_skills())
+        return skills
 
     # --- equipment ----------------------------------------------------
     def equip(self, item, slot=None):

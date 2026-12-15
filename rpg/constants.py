@@ -15,6 +15,9 @@ ABILITY_POINTS_PER_LEVEL = 5
 # Weapons are their own rabbit hole: only the types are fixed so far.
 WEAPON_TYPES = ("sword", "spear", "axe", "staff", "bow", "tome")
 
+# Subweapons go in the subweapon slot. Some tomes are subweapons too.
+SUBWEAPON_TYPES = ("dagger", "quiver", "mark", "orb")
+
 # Every character has these slots. Two ring slots.
 EQUIPMENT_SLOTS = (
     "weapon",
