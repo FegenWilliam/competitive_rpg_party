@@ -118,20 +118,27 @@ class RoundRulesTest(unittest.TestCase):
         self.assertEqual(side_order([{"party_initiative": 2}], [{"party_initiative": 2}]),
                          ("party", "enemy"))
 
-    def test_no_sharing_tiles(self):
+    def test_enemies_block(self):
         m = Movement()
         m.start_turn(4)
         with self.assertRaises(ValueError):
-            m.step((PARTY_ROW, 4), (FRONT_ROW, 4), occupied={(FRONT_ROW, 4)})
+            m.step((PARTY_ROW, 4), (FRONT_ROW, 4), enemies={(FRONT_ROW, 4)})
 
-    def test_sides_keep_to_their_rows(self):
+    def test_pass_through_allies_but_not_stop(self):
+        m = Movement()
+        m.start_turn(2)
+        allies = {(PARTY_ROW, 5)}
+        pos = m.step((PARTY_ROW, 4), (PARTY_ROW, 5))     # through the ally
+        self.assertFalse(Movement.can_stop_on(pos, allies))
+        pos = m.step(pos, (PARTY_ROW, 6))
+        self.assertTrue(Movement.can_stop_on(pos, allies))
+
+    def test_any_row(self):
         m = Movement()
         m.start_turn(4)
-        with self.assertRaises(ValueError):
-            m.step((FRONT_ROW, 4), (ENEMY_ROW, 4), side="party")
-        with self.assertRaises(ValueError):
-            m.step((FRONT_ROW, 4), (PARTY_ROW, 4), side="enemy")
-        self.assertEqual(m.step((ENEMY_ROW, 4), (FRONT_ROW, 4), side="enemy"), (FRONT_ROW, 4))
+        pos = m.step((FRONT_ROW, 4), (ENEMY_ROW, 4))
+        self.assertEqual(m.step(pos, (FRONT_ROW, 4)), (FRONT_ROW, 4))
+        self.assertEqual(m.step((FRONT_ROW, 4), (PARTY_ROW, 4)), (PARTY_ROW, 4))
 
 
 class HeatSeekingTest(unittest.TestCase):

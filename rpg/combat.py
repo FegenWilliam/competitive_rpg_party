@@ -8,10 +8,9 @@ How a battle flows (designer's rules):
 - The party's turn order is set before entering the dungeon (the order of
   the members in the run).
 - Each character follows a strategy picked during prep (see STRATEGIES).
-- Movement is up/down/left/right only - no diagonal moves. Two combatants
-  never share a tile. Each side moves only in its own row and the middle
-  row (characters can't step into the enemy row, enemies can't step into
-  the party row). A character can
+- Movement is up/down/left/right only - no diagonal moves. Any row can be
+  entered. Two units can never END on the same tile: allies can pass
+  through each other as long as they don't stop there; enemies block. A character can
   move and attack in the same turn, and can split its movement around the
   attack (move, attack, move again) until it's spent.
 - Evasion is a straight % roll against each hit. There is no accuracy: a
@@ -27,7 +26,7 @@ How a battle flows (designer's rules):
 """
 
 from .attributes import BASE_STATS
-from .battlefield import COLUMNS, ENEMY_ROW, FRONT_ROW, PARTY_ROW, UNARMED_RANGE
+from .battlefield import COLUMNS, UNARMED_RANGE
 
 # --- Strategies ---------------------------------------------------------
 # Picked per character during prep. Behaviour comes later; only the names
@@ -117,9 +116,6 @@ def on_battlefield(tile):
     return 0 <= tile[0] < ROWS and 0 <= tile[1] < COLUMNS
 
 
-# Rows each side may stand in: its own row and the middle row.
-ALLOWED_ROWS = {"party": (FRONT_ROW, PARTY_ROW), "enemy": (ENEMY_ROW, FRONT_ROW)}
-
 
 class Movement(object):
     """One combatant's movement for the current turn. It can be split
@@ -138,21 +134,26 @@ class Movement(object):
         self.staggered = 0
         return self.left
 
-    def step(self, position, target, side="party", occupied=()):
-        """Move one tile. occupied: tiles anyone else stands on.
+    def step(self, position, target, enemies=()):
+        """Move one tile. enemies: tiles where opposing units stand (they
+        block). Allies can be passed through - see can_stop_on.
         Returns the new position."""
         if self.left <= 0:
             raise ValueError("No movement left this turn.")
         if not on_battlefield(target):
             raise ValueError("Off the battlefield.")
-        if target[0] not in ALLOWED_ROWS[side]:
-            raise ValueError("The {} side can't step into that row.".format(side))
-        if target in occupied:
-            raise ValueError("That tile is taken.")
+        if target in enemies:
+            raise ValueError("An enemy is on that tile.")
         if not is_orthogonal_step(position, target):
             raise ValueError("Moves are one tile up, down, left or right.")
         self.left -= 1
         return target
+
+    @staticmethod
+    def can_stop_on(tile, allies):
+        """allies: tiles other allies stand on. You may pass through them
+        but never end your movement on one."""
+        return tile not in allies
 
 
 # --- Enemies ------------------------------------------------------------

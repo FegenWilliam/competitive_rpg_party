@@ -257,9 +257,9 @@ specializes in:
   do (targeting, movement, skill use). Example: **Aggressive** - go close,
   hit as many enemies as possible, ignore own HP, never run, spam skills
   while MP lasts. Great with Mark of Aggression. (More strategies later.)
-- **Movement:** no diagonal moves. **Two combatants never share a tile.**
-  **Each side stays in its own row plus the middle row** (characters can't
-  step into the enemy row, enemies can't step into the party row). Move and attack in the same turn;
+- **Movement:** no diagonal moves. **Any row can be entered.** **Two units
+  can never end on the same tile:** allies can pass through each other as
+  long as they don't stop there. (Enemies block - assumed.) Move and attack in the same turn;
   leftover movement can be used after attacking until it's spent.
 - **Evasion:** a straight % roll per hit. **No accuracy stat** - a hit lands
   or is evaded.
