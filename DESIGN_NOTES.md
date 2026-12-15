@@ -219,7 +219,10 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   Follow Up hit. Mod keywords (e.g. "Armor Break 20") come with modifiers.
 - **Armor Break** (Mythril Dagger's "reduce enemy defense by 20"):
   applies on **every hit** and stacks on that enemy. "Going for the same
-  enemy over and over is a commitment with a dagger."
+  enemy over and over is a commitment with a dagger." It lowers
+  **physical defense** only and lasts the **whole battle**.
+- **Mark of The Nimble III** (+3 Movement, -50 PDEF, -50 MDEF, Normal, no
+  requirements).
 - **Glowing Orb+1** (150 INT, 250 MP, 25 Magical Defense, Normal; mod:
   +5 MATK = Magical Damage).
 - **Leather Quiver+1** (25 DEX, +12 ATK to Bow, no element, Legendary;
@@ -274,8 +277,6 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   assumed. An orb-tome's base stats are MP / magical defense like any orb;
   its mods can be anything.
 - **Quiver requirements**: example uses DEX; not limited yet.
-- **Armor Break**: physical defense, magical, or both? Does it last the
-  whole battle?
 - **Exp curve**: placeholder `100 x level`.
 - **Loot**: Rare Special gear only drops as rare loot; Unique items have
   no duplicates (`UniqueRegistry`).

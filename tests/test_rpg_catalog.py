@@ -543,3 +543,19 @@ class GlowingOrbTest(unittest.TestCase):
         self.assertEqual(after["magical_defense"] - before["magical_defense"], 25)
         self.assertEqual(after["magical_damage"] - before["magical_damage"], 5)
         self.assertEqual(c.unmet_requirements(), {"subweapon": {"INT": (150, 100)}})
+
+
+class NimbleMarkTest(unittest.TestCase):
+    def test_reference_item(self):
+        mark = create_item("Mark of The Nimble III")
+        self.assertEqual((mark.subweapon_type, mark.mark_type, mark.requirements, len(mark.mods)),
+                         ("mark", "nimble", {}, 3))
+
+    def test_on_a_character(self):
+        c = Character("Scout")
+        c.allocate("VIT", 40)          # 45 phys defense, 15 mag defense
+        c.equip(create_item("Mark of The Nimble III"))
+        stats = c.stats()
+        self.assertEqual(stats["movement"], 7)
+        self.assertEqual(stats["physical_defense"], 0)   # 45 - 50, floored at 0
+        self.assertEqual(stats["magical_defense"], 0)

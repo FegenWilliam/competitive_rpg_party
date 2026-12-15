@@ -70,8 +70,9 @@ EFFECTS = {
     "magical_damage_to_attack": "this weapon's ATK gains this % of Magical Damage",
     "barrage_cap_bonus": "+this Max Barrage Stack (barrage cap)",
     # Combat effects - stored, applied once combat exists.
-    "armor_break": "every hit from this weapon reduces the enemy's defense by "
-                   "this, stacking (weapon_mechanics.ArmorBreakTracker)",
+    "armor_break": "every hit from this weapon reduces the enemy's physical "
+                   "defense by this, stacking, for the whole battle "
+                   "(weapon_mechanics.ArmorBreakTracker)",
     "delayed_damage": "deal this much true damage at the start of the enemy's "
                       "turn (damage over time can't be defended)",
     # Innate skill rules. Skills aren't designed yet: stored, no effect.

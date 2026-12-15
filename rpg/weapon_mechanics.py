@@ -172,12 +172,12 @@ class MarkTracker(object):
 # --- Armor Break ---
 # "Attacks from this weapon reduce enemy defense by N": applies on EVERY
 # hit and stacks on that enemy. Hitting the same enemy over and over is a
-# commitment with a dagger. (Which defense - physical, magical or both - is
-# not decided yet; the tracker just counts the reduction.)
+# commitment with a dagger. It lowers PHYSICAL defense only and lasts the
+# whole battle.
 
 
 class ArmorBreakTracker(object):
-    """Defense taken off each enemy by Armor Break this battle."""
+    """Physical defense taken off each enemy by Armor Break this battle."""
 
     def __init__(self):
         self.reduced = {}   # enemy id -> total defense reduction
@@ -188,5 +188,5 @@ class ArmorBreakTracker(object):
         return self.reduced[enemy]
 
     def defense(self, enemy, base_defense):
-        """The enemy's defense after Armor Break (never below 0)."""
+        """The enemy's physical defense after Armor Break (never below 0)."""
         return max(0, base_defense - self.reduced.get(enemy, 0))

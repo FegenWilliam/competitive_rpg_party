@@ -139,6 +139,12 @@ ITEMS = {
         "enhancement": 1,
         "mods": [{"stat": "magical_damage", "value": 5}],   # "+5 MATK"
     },
+    "Mark of The Nimble III": {
+        "type": "subweapon",
+        "subweapon_type": "mark",
+        "mark_type": "nimble",
+        "mark_bonus": {"movement": 3, "physical_defense": -50, "magical_defense": -50},
+    },
 }
 
 
