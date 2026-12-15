@@ -259,7 +259,7 @@ specializes in:
   while MP lasts. Great with Mark of Aggression. (More strategies later.)
 - **Movement:** no diagonal moves. **Any row can be entered.** **Two units
   can never end on the same tile:** allies can pass through each other as
-  long as they don't stop there. (Enemies block - assumed.) Move and attack in the same turn;
+  long as they don't stop there. **Enemies block movement.** Move and attack in the same turn;
   leftover movement can be used after attacking until it's spent.
 - **Evasion:** a straight % roll per hit. **No accuracy stat** - a hit lands
   or is evaded.
