@@ -57,7 +57,7 @@ class EquipTest(unittest.TestCase):
     def test_roundtrip_with_gear(self):
         c = Character("A")
         c.equip(Weapon("Tome", "tome", {"INT": 30, "DEX": 5, "STR": 2}))
-        c.equip(Equipment("Ring", "ring"))
+        c.equip(Equipment("Ring", "ring", attribute_bonuses={"LUK": 5}))
         again = Character.from_dict(c.to_dict())
         self.assertEqual(again.to_dict(), c.to_dict())
         self.assertEqual(again.weapon_type(), "tome")
@@ -82,6 +82,20 @@ class DungeonEntryTest(unittest.TestCase):
         mage.equip(Equipment("Full Plate", "body_armor", {"STR": 80}))
         run = DungeonRun([ok], self.dungeon)
         self.assertEqual([c.name for c in run.party], ["Warrior"])
+
+    def test_gear_bonuses_count_toward_requirements(self):
+        mage = strong("Mage", STR=70)
+        mage.equip(Equipment("Full Plate", "body_armor", {"STR": 80}))
+        with self.assertRaises(EntryBlocked):
+            DungeonRun([mage], self.dungeon)
+        mage.equip(Equipment("Ring of Might", "ring", attribute_bonuses={"STR": 10}))
+        self.assertEqual(mage.total_attributes()["STR"], 80)
+        DungeonRun([mage], self.dungeon)
+
+    def test_gear_bonuses_feed_stats(self):
+        c = Character("A")
+        c.equip(Equipment("Belt", "belt", attribute_bonuses={"VIT": 10}))
+        self.assertEqual(c.stats()["hp"], 120)
 
     def test_fixing_gear_unblocks(self):
         mage = strong("Mage", INT=50)

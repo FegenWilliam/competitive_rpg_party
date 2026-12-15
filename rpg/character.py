@@ -38,8 +38,14 @@ class Character(object):
         self.ability_points -= points
 
     def total_attributes(self):
-        """Allocated attributes. Gear bonuses get added here once gear exists."""
-        return dict(self.attributes)
+        """Allocated attributes plus attribute bonuses from all gear.
+        Used for stats and for requirement checks."""
+        total = dict(self.attributes)
+        for item in self.equipment.values():
+            if item is not None:
+                for attr, n in item.attribute_bonuses.items():
+                    total[attr] = total.get(attr, 0) + n
+        return total
 
     def weapon_type(self):
         weapon = self.equipment.get("weapon")

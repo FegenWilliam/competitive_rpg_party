@@ -6,9 +6,11 @@ an item with STR 40 needs 40 STR.
 
 Gear you don't meet the requirements for can still be equipped, but the
 party can't enter a dungeon until it's fixed (or that member stays home).
+The check happens at the dungeon door, and attribute bonuses from gear
+count toward it.
 """
 
-from .constants import WEAPON_TYPES
+from .constants import ATTRIBUTES, WEAPON_TYPES
 
 REQUIREMENT_ATTRIBUTES = ("STR", "INT", "DEX")
 REQUIREMENT_NAMES = {"STR": "weight", "INT": "complexity", "DEX": "handling"}
@@ -39,16 +41,21 @@ SLOTS_FOR_KIND = {
 
 
 class Equipment(object):
-    def __init__(self, name, kind, requirements=None):
+    def __init__(self, name, kind, requirements=None, attribute_bonuses=None):
         if kind not in SLOTS_FOR_KIND:
             raise ValueError("Unknown equipment kind: {}".format(kind))
         requirements = dict(requirements or {})
         for attr in requirements:
             if attr not in REQUIREMENT_ATTRIBUTES:
                 raise ValueError("{} can't be a requirement.".format(attr))
+        attribute_bonuses = dict(attribute_bonuses or {})
+        for attr in attribute_bonuses:
+            if attr not in ATTRIBUTES:
+                raise ValueError("Unknown attribute: {}".format(attr))
         self.name = name
         self.kind = kind
         self.requirements = requirements
+        self.attribute_bonuses = attribute_bonuses   # e.g. {"STR": 10}
 
     def unmet_requirements(self, attributes):
         """{attribute: (needed, have)} for every requirement not met."""
@@ -61,11 +68,12 @@ class Equipment(object):
 
     def to_dict(self):
         return {"type": "equipment", "name": self.name, "kind": self.kind,
-                "requirements": dict(self.requirements)}
+                "requirements": dict(self.requirements),
+                "attribute_bonuses": dict(self.attribute_bonuses)}
 
 
 class Weapon(Equipment):
-    def __init__(self, name, weapon_type, requirements=None):
+    def __init__(self, name, weapon_type, requirements=None, attribute_bonuses=None):
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("Unknown weapon type: {}".format(weapon_type))
         allowed = WEAPON_REQUIREMENTS[weapon_type]
@@ -73,7 +81,7 @@ class Weapon(Equipment):
             if attr not in allowed:
                 raise ValueError("A {} can't require {} (allowed: {}).".format(
                     weapon_type, attr, ", ".join(allowed)))
-        super(Weapon, self).__init__(name, "weapon", requirements)
+        super(Weapon, self).__init__(name, "weapon", requirements, attribute_bonuses)
         self.weapon_type = weapon_type
 
     def to_dict(self):
@@ -86,6 +94,7 @@ class Weapon(Equipment):
 def item_from_dict(d):
     if d is None:
         return None
+    bonuses = d.get("attribute_bonuses")
     if d["type"] == "weapon":
-        return Weapon(d["name"], d["weapon_type"], d["requirements"])
-    return Equipment(d["name"], d["kind"], d["requirements"])
+        return Weapon(d["name"], d["weapon_type"], d["requirements"], bonuses)
+    return Equipment(d["name"], d["kind"], d["requirements"], bonuses)
