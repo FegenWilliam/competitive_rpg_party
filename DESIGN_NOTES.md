@@ -185,6 +185,15 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   damage = 100% of the **Physical Damage stat** (not weapon ATK), reduced
   by the enemy's magical defense; the 20 bypass applies to both sides.
 - **Elven** is an element unique to this bow (for now).
+- **Bonus damage can be 0.** The only real minimum is 1 per hit.
+- **Tome of Volcano** - the first tome: 100 STR / 200 INT, ATK 60, innate
+  skill Volcano, Fire, main weapon slot, Unique. Mods: Innate Skill costs
+  half the MP · deals double damage · ignores enemy defense · gain +100
+  INT after using it · gain +250 Magical Defense after using it · Non-Fire
+  spells are disabled. (Skill mods are stored; they take effect with
+  skills.)
+- **Tomes can have an innate skill** (staffs must; tomes may) **and an
+  element.** Elements: staffs, tomes and quivers.
 - **Effect mods:** a mod can be a rule, not just a bonus (see
   `EFFECTS` in `rpg/equipment.py`). Working now: max barrage gain (caps
   quiver gain bonuses), set quiver element, defense bypass (defense can't
@@ -193,7 +202,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - **Skill mods:** a mod can change a skill instead of the character
   ("Innate Skill reduces target's Magical Defense by 10"). Stored now,
   takes effect once skills exist.
-- **Elements: staffs and quivers only** (Swirling Staff = Wind). **No
+- **Elements: staffs, tomes and quivers only** (Swirling Staff = Wind). **No
   elemental damage or resistance:** each element just has a special effect.
 
 ### Damage (`rpg/damage.py`)
@@ -232,7 +241,9 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - **Combat**: turn order, party initiative (how a party's number is
   formed), movement rules, enemy movement, crits, damage types (e.g. fire
   from quiver arrows).
-- **Tomes**: first example tome still to come.
+- **Tome of Volcano**: range and damage type not given yet (placeholders
+  in the catalog: staff range 1/2, magical). "Gain after using Innate
+  Skill": how long it lasts, and whether it stacks per use.
 - **Quiver requirements**: not decided.
 - **Exp curve**: placeholder `100 x level`.
 - **Loot**: Rare Special gear only drops as rare loot; Unique items have

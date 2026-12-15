@@ -68,6 +68,13 @@ EFFECTS = {
     "defense_bypass": "attacks from this weapon ignore this much physical "
                       "and magical defense",
     "magical_damage_to_attack": "this weapon's ATK gains this % of Magical Damage",
+    # Innate skill rules. Skills aren't designed yet: stored, no effect.
+    "innate_skill_mp_cost": "the innate skill costs this % of its MP (50 = half)",
+    "innate_skill_damage": "the innate skill deals this % damage (200 = double)",
+    "innate_skill_ignores_defense": "the innate skill ignores enemy defense (true)",
+    "after_innate_skill_gain": "gain these after using the innate skill, "
+                               "e.g. {\"INT\": 100} or {\"magical_defense\": 250}",
+    "only_element_spells": "spells of any other element are disabled (e.g. \"fire\")",
 }
 
 
@@ -289,7 +296,7 @@ DEFAULT_BASIC_ATTACK = "Attack"
 WEAPON_PROPERTIES = {
     "cleave": ("sword",),        # see weapon_mechanics.cleave_targets
     "barrage": ("bow",),         # gain/cap/save, see weapon_mechanics.BarrageTracker
-    "innate_skill": ("staff",),  # required: every staff grants its own skill
+    "innate_skill": ("staff", "tome"),  # every staff grants one; tomes may
     "reach": ("tome",),          # required: every tome has its own range
     "unique_skills": ("tome",),  # usually a skill or two
 }
@@ -304,7 +311,8 @@ SUBWEAPON_TOMES = ("tome",)
 
 # Elements: staffs and quivers only. Each element has a special effect;
 # no elemental damage or resistance.
-ELEMENT_WEAPONS = ("staff",)
+ELEMENT_WEAPONS = ("staff", "tome")
+INNATE_SKILL_REQUIRED = ("staff",)
 ELEMENT_SUBWEAPONS = ("quiver",)   # some tomes are subweapons (is_subweapon=True)
 
 
@@ -333,11 +341,10 @@ class Weapon(Equipment):
             barrage_save = BASE_BARRAGE_SAVE if barrage_save is None else barrage_save
         elif any(v is not None for v in barrage):
             raise ValueError("Only bows have barrage.")
-        has_innate = weapon_type in WEAPON_PROPERTIES["innate_skill"]
-        if has_innate and not innate_skill:
+        if weapon_type in INNATE_SKILL_REQUIRED and not innate_skill:
             raise ValueError("Every staff needs an innate skill.")
-        if innate_skill and not has_innate:
-            raise ValueError("Only staffs have an innate skill.")
+        if innate_skill and weapon_type not in WEAPON_PROPERTIES["innate_skill"]:
+            raise ValueError("Only staffs and tomes have an innate skill.")
         has_reach = weapon_type in WEAPON_PROPERTIES["reach"]
         if has_reach and reach is None:
             raise ValueError("Every tome needs its own reach (sides, rows ahead).")
@@ -357,7 +364,7 @@ class Weapon(Equipment):
             if damage_type not in ("physical", "magical"):
                 raise ValueError("Damage type must be physical or magical.")
         if element and weapon_type not in ELEMENT_WEAPONS:
-            raise ValueError("Only staffs and quivers can have an element.")
+            raise ValueError("Only staffs, tomes and quivers can have an element.")
         kind = "subweapon" if is_subweapon else "weapon"
         super(Weapon, self).__init__(name, kind, requirements, attribute_bonuses,
                                      category or NORMAL, stat_bonuses, rarity, mods,

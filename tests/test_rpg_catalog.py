@@ -372,3 +372,33 @@ class ElvenBonusTest(unittest.TestCase):
     def test_rare_loot_only(self):
         from rpg.equipment import can_be_starting_gear
         self.assertFalse(can_be_starting_gear(create_item("Elf Queen's Bow")))
+
+
+class TomeOfVolcanoTest(unittest.TestCase):
+    def test_reference_item(self):
+        from rpg.equipment import can_be_starting_gear
+        tome = create_item("Tome of Volcano")
+        self.assertEqual((tome.weapon_type, tome.attack, tome.element, tome.innate_skill),
+                         ("tome", 60, "fire", "Volcano"))
+        self.assertEqual(tome.requirements, {"STR": 100, "INT": 200})
+        self.assertEqual((tome.rarity, tome.kind, len(tome.mods)), ("unique", "weapon", 6))
+        self.assertFalse(can_be_starting_gear(tome))
+        self.assertEqual(tome.effects("after_innate_skill_gain"),
+                         [{"INT": 100}, {"magical_defense": 250}])
+
+    def test_grants_its_skill(self):
+        c = Character("Pyro")
+        c.equip(create_item("Tome of Volcano"))
+        self.assertIn("Volcano", c.skills())
+
+    def test_staffs_still_need_one(self):
+        with self.assertRaises(ValueError):
+            Weapon("Stick", "staff")
+        with self.assertRaises(ValueError):
+            Weapon("Blade", "sword", innate_skill="Slash")
+
+    def test_saved(self):
+        c = Character("Pyro")
+        c.equip(create_item("Tome of Volcano"))
+        tome = Character.from_dict(c.to_dict()).equipment["weapon"]
+        self.assertEqual(tome.to_dict(), create_item("Tome of Volcano").to_dict())

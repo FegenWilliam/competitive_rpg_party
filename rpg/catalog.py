@@ -89,6 +89,23 @@ ITEMS = {
                  {"effect": "defense_bypass", "value": 20},
                  {"effect": "magical_damage_to_attack", "value": 50}],
     },
+    # --- Tomes (all Unique, Rare Special) ---------------------------------
+    "Tome of Volcano": {
+        "type": "weapon",
+        "weapon_type": "tome",
+        "requirements": {"STR": 100, "INT": 200},
+        "attack": 60,
+        "innate_skill": "Volcano",
+        "element": "fire",
+        "damage_type": "magical",   # PLACEHOLDER - not given yet
+        "reach": (1, 2),            # PLACEHOLDER - not given yet (staff's range)
+        "mods": [{"effect": "innate_skill_mp_cost", "value": 50},
+                 {"effect": "innate_skill_damage", "value": 200},
+                 {"effect": "innate_skill_ignores_defense", "value": True},
+                 {"effect": "after_innate_skill_gain", "value": {"INT": 100}},
+                 {"effect": "after_innate_skill_gain", "value": {"magical_defense": 250}},
+                 {"effect": "only_element_spells", "value": "fire"}],
+    },
 }
 
 
