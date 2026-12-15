@@ -49,7 +49,7 @@ class Character(object):
 
     def weapon_type(self):
         weapon = self.equipment.get("weapon")
-        return weapon.weapon_type if weapon is not None else None
+        return weapon.acts_as if weapon is not None else None
 
     def subweapon_type(self):
         """dagger/quiver/mark/orb, "tome" for a tome subweapon, or None."""
@@ -118,7 +118,7 @@ class Character(object):
         """(gain, cap, save) from the bow plus quiver bonuses, or None
         without a bow."""
         weapon = self.equipment.get("weapon")
-        if weapon is None or weapon.weapon_type != "bow":
+        if weapon is None or weapon.acts_as != "bow":
             return None
         bonus = getattr(self.equipment.get("subweapon"), "barrage_bonus", {}) or {}
         gain = weapon.barrage_gain + bonus.get("gain", 0)

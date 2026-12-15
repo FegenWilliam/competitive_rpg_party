@@ -3,7 +3,7 @@ import unittest
 from rpg.catalog import ITEMS, create_item
 from rpg.character import Character
 from rpg.damage import hit_damage
-from rpg.equipment import RARITIES, Equipment, Subweapon, Weapon, mod_slots_for
+from rpg.equipment import RARITIES, Equipment, Subweapon, Weapon, can_be_starting_gear, mod_slots_for
 
 
 class RarityTest(unittest.TestCase):
@@ -12,7 +12,7 @@ class RarityTest(unittest.TestCase):
         self.assertEqual([mod_slots_for(r) for r in RARITIES], [3, 4, 5, 6, 6])
 
     def test_tomes_are_always_unique(self):
-        tome = Weapon("Codex", "tome", reach=(1, 2), rarity="normal")
+        tome = Weapon("Codex", "tome", mimics="sword", rarity="normal")
         self.assertEqual(tome.rarity, "unique")
         self.assertEqual(len(tome.mods), 6)
 
@@ -32,7 +32,7 @@ class RarityTest(unittest.TestCase):
             registry.register(Equipment("Crown of Ash", "helmet", rarity="unique"))
 
     def test_tome_damage_type(self):
-        tome = Weapon("Codex", "tome", reach=(1, 2), damage_type="physical", attack=10)
+        tome = Weapon("Codex", "tome", mimics="staff", innate_skill="X", damage_type="physical", attack=10)
         self.assertEqual(tome.damage_type, "physical")
         self.assertEqual(hit_damage({"physical_damage": 5}, {"physical_defense": 0},
                                     "physical", tome), 15)
@@ -402,3 +402,49 @@ class TomeOfVolcanoTest(unittest.TestCase):
         c.equip(create_item("Tome of Volcano"))
         tome = Character.from_dict(c.to_dict()).equipment["weapon"]
         self.assertEqual(tome.to_dict(), create_item("Tome of Volcano").to_dict())
+
+
+class TomeMimicTest(unittest.TestCase):
+    def test_volcano_acts_as_staff(self):
+        tome = create_item("Tome of Volcano")
+        self.assertEqual((tome.mimics, tome.acts_as), ("staff", "staff"))
+        self.assertEqual(tome.reach, (1, 2))
+        self.assertEqual(tome.damage_type, "magical")
+        c = Character("Pyro")
+        c.equip(tome)
+        self.assertEqual(c.basic_attack(), "Bolt")
+        self.assertEqual(c.weapon_type(), "staff")
+
+    def test_every_main_tome_mimics(self):
+        with self.assertRaises(ValueError):
+            Weapon("Blank", "tome", reach=(1, 1))
+        with self.assertRaises(ValueError):
+            Weapon("Loop", "tome", mimics="tome")
+        with self.assertRaises(ValueError):
+            Weapon("Sword", "sword", mimics="axe")
+
+    def test_gets_the_mimicked_type_s_things(self):
+        sword_tome = Weapon("Blade Codex", "tome", mimics="sword", cleave=2)
+        self.assertEqual((sword_tome.cleave, sword_tome.reach), (2, (0, 1)))
+        with self.assertRaises(ValueError):
+            Weapon("Blade Codex", "tome", mimics="sword", element="fire")
+        with self.assertRaises(ValueError):
+            Weapon("Ember Codex", "tome", mimics="staff")    # staff-tome needs an innate
+        bow_tome = Weapon("Wind Codex", "tome", mimics="bow")
+        self.assertEqual((bow_tome.barrage_gain, bow_tome.barrage_cap), (1, 2))
+        c = Character("Archer")
+        c.equip(bow_tome)
+        c.equip(Subweapon("Q", "quiver", barrage_bonus={"cap": 1}))   # bow-tome takes quivers
+        self.assertEqual(c.barrage(), (1, 3, 0))
+
+    def test_axe_tome_is_an_axe(self):
+        c = Character("Brute")
+        c.allocate("STR", 40)
+        c.allocate("AGI", 10)
+        c.equip(Weapon("Brute Codex", "tome", mimics="axe"))
+        self.assertEqual(c.stats()["heavy_hitter_damage"], 40)   # 2 x 0.5 x 40
+
+    def test_still_a_tome(self):
+        tome = Weapon("Codex", "tome", mimics="spear", reach=(3, 2), damage_type="magical")
+        self.assertEqual((tome.reach, tome.damage_type, tome.rarity), ((3, 2), "magical", "unique"))
+        self.assertFalse(can_be_starting_gear(tome))

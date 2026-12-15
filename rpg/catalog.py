@@ -19,6 +19,7 @@ Entry fields:
                    mods {"effect", "value"} (see equipment.EFFECTS)
                    (the rest of the rarity's slots stay empty)
     element:       e.g. "wind" (elements not designed yet)
+    mimics:        tomes: the weapon type it acts as ("staff")
     ...plus any special field of that type (cleave, innate_skill, reach...)
 """
 
@@ -90,6 +91,7 @@ ITEMS = {
                  {"effect": "magical_damage_to_attack", "value": 50}],
     },
     # --- Tomes (all Unique, Rare Special) ---------------------------------
+    # Mimics a staff, so it has staff things (innate skill, element).
     "Tome of Volcano": {
         "type": "weapon",
         "weapon_type": "tome",
@@ -97,8 +99,7 @@ ITEMS = {
         "attack": 60,
         "innate_skill": "Volcano",
         "element": "fire",
-        "damage_type": "magical",   # PLACEHOLDER - not given yet
-        "reach": (1, 2),            # PLACEHOLDER - not given yet (staff's range)
+        "mimics": "staff",   # staff range, magical, basic attack Bolt
         "mods": [{"effect": "innate_skill_mp_cost", "value": 50},
                  {"effect": "innate_skill_damage", "value": 200},
                  {"effect": "innate_skill_ignores_defense", "value": True},

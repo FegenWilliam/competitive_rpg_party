@@ -128,11 +128,11 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   - The extra-attack bar **multiplies**: double attack at 3 stacks = 6 hits.
 - **Staff - Innate Skill.** Every staff has a skill you get by equipping it.
   Every staff's basic attack is the skill **Bolt**.
-- **Tome - Unique.** Its own special category: every tome differs in range,
-  stats, everything; usually a unique skill or two and stats unique to it.
+- **Tome - Unique.** **Tomes mimic another weapon type, and are always
+  Unique.** Its own special category: usually a unique skill or two and
+  stats unique to it; it can override its mimicked range or damage type.
   **Rare Special** equipment: can't start with one, only found as rare
-  loot. Damage type (physical or magical) is set per tome. Some tomes are
-  subweapons.
+  loot. Some tomes are subweapons.
 
 ### Subweapons
 - **Dagger - Follow Up.** The pick for an extra attack on a melee weapon.
@@ -192,8 +192,12 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   INT after using it · gain +250 Magical Defense after using it · Non-Fire
   spells are disabled. (Skill mods are stored; they take effect with
   skills.)
-- **Tomes can have an innate skill** (staffs must; tomes may) **and an
-  element.** Elements: staffs, tomes and quivers.
+- **"Tomes mimic another weapon type, and are always Unique."** A tome
+  gets everything of the type it mimics: range, damage type, basic attack
+  and mechanics. Tome of Volcano mimics a staff, so it has an innate skill,
+  an element, staff range, magical ATK and Bolt. A sword-tome can cleave, a
+  bow-tome has barrage and takes quivers, an axe-tome gets Heavy Hitter.
+  A tome may still override its range or damage type.
 - **Effect mods:** a mod can be a rule, not just a bonus (see
   `EFFECTS` in `rpg/equipment.py`). Working now: max barrage gain (caps
   quiver gain bonuses), set quiver element, defense bypass (defense can't
@@ -202,7 +206,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - **Skill mods:** a mod can change a skill instead of the character
   ("Innate Skill reduces target's Magical Defense by 10"). Stored now,
   takes effect once skills exist.
-- **Elements: staffs, tomes and quivers only** (Swirling Staff = Wind). **No
+- **Elements: staffs (and staff-tomes) and quivers only** (Swirling Staff = Wind). **No
   elemental damage or resistance:** each element just has a special effect.
 
 ### Damage (`rpg/damage.py`)
@@ -241,9 +245,10 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - **Combat**: turn order, party initiative (how a party's number is
   formed), movement rules, enemy movement, crits, damage types (e.g. fire
   from quiver arrows).
-- **Tome of Volcano**: range and damage type not given yet (placeholders
-  in the catalog: staff range 1/2, magical). "Gain after using Innate
-  Skill": how long it lasts, and whether it stacks per use.
+- **Tome of Volcano**: "gain after using Innate Skill" - how long it
+  lasts, and whether it stacks per use.
+- **Subweapon tomes**: what do they mimic (a subweapon type?). For now
+  they don't have to mimic anything.
 - **Quiver requirements**: not decided.
 - **Exp curve**: placeholder `100 x level`.
 - **Loot**: Rare Special gear only drops as rare loot; Unique items have

@@ -296,24 +296,27 @@ DEFAULT_BASIC_ATTACK = "Attack"
 WEAPON_PROPERTIES = {
     "cleave": ("sword",),        # see weapon_mechanics.cleave_targets
     "barrage": ("bow",),         # gain/cap/save, see weapon_mechanics.BarrageTracker
-    "innate_skill": ("staff", "tome"),  # every staff grants one; tomes may
-    "reach": ("tome",),          # required: every tome has its own range
+    "innate_skill": ("staff",),  # required: every staff grants its own skill
+    "reach": ("tome",),          # a tome may override its mimicked range
     "unique_skills": ("tome",),  # usually a skill or two
 }
 
-# Tomes: their own special category. Every tome is different (range,
-# unique skills, stats unique to the tome). They are Rare Special
-# equipment: found only as rare loot, never starting gear, and unique -
-# no duplicates (an Iron Sword can exist many times, a tome only once).
+# Tomes: their own special category. **A tome mimics another weapon type**
+# (mimics="staff") and gets that type's things: range, damage type, basic
+# attack, mechanics (a staff-tome has an innate skill and an element, a
+# sword-tome can cleave...). On top: unique skills, stats unique to the tome,
+# and it may override its range or damage type. Tomes are always Unique (no
+# duplicates) and Rare Special (only rare loot, never starting gear).
 RARE_SPECIAL_WEAPON_TYPES = ("tome",)
 UNIQUE_WEAPON_TYPES = ("tome",)
 SUBWEAPON_TOMES = ("tome",)
 
-# Elements: staffs and quivers only. Each element has a special effect;
-# no elemental damage or resistance.
-ELEMENT_WEAPONS = ("staff", "tome")
-INNATE_SKILL_REQUIRED = ("staff",)
-ELEMENT_SUBWEAPONS = ("quiver",)   # some tomes are subweapons (is_subweapon=True)
+# some tomes are subweapons (is_subweapon=True)
+
+# Elements: staffs (and tomes mimicking one) and quivers. Each element has a
+# special effect; no elemental damage or resistance.
+ELEMENT_WEAPONS = ("staff",)
+ELEMENT_SUBWEAPONS = ("quiver",)
 
 
 class Weapon(Equipment):
@@ -322,7 +325,7 @@ class Weapon(Equipment):
                  innate_skill=None, reach=None, category=None, unique_skills=None,
                  is_subweapon=False, stat_bonuses=None, attack=0, rarity="normal",
                  mods=None, damage_type=None, enhancement=0, enhancement_attack=0,
-                 element=None):
+                 element=None, mimics=None):
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("Unknown weapon type: {}".format(weapon_type))
         allowed = WEAPON_REQUIREMENTS[weapon_type]
@@ -330,24 +333,33 @@ class Weapon(Equipment):
             if attr not in allowed:
                 raise ValueError("A {} can't require {} (allowed: {}).".format(
                     weapon_type, attr, ", ".join(allowed)))
-        if cleave and weapon_type not in WEAPON_PROPERTIES["cleave"]:
+        if mimics is not None:
+            if weapon_type != "tome":
+                raise ValueError("Only tomes mimic another weapon type.")
+            if mimics not in WEAPON_TYPES or mimics == "tome":
+                raise ValueError("A tome mimics sword, spear, axe, staff or bow.")
+        elif weapon_type == "tome" and not is_subweapon:
+            raise ValueError("Every tome mimics another weapon type (mimics=...).")
+        acts_as = mimics or weapon_type
+        if cleave and acts_as not in WEAPON_PROPERTIES["cleave"]:
             raise ValueError("Only swords can cleave.")
         if cleave < 0:
             raise ValueError("Cleave can't be negative.")
         barrage = (barrage_gain, barrage_cap, barrage_save)
-        if weapon_type in WEAPON_PROPERTIES["barrage"]:
+        if acts_as in WEAPON_PROPERTIES["barrage"]:
             barrage_gain = BASE_BARRAGE_GAIN if barrage_gain is None else barrage_gain
             barrage_cap = BASE_BARRAGE_CAP if barrage_cap is None else barrage_cap
             barrage_save = BASE_BARRAGE_SAVE if barrage_save is None else barrage_save
         elif any(v is not None for v in barrage):
             raise ValueError("Only bows have barrage.")
-        if weapon_type in INNATE_SKILL_REQUIRED and not innate_skill:
-            raise ValueError("Every staff needs an innate skill.")
-        if innate_skill and weapon_type not in WEAPON_PROPERTIES["innate_skill"]:
-            raise ValueError("Only staffs and tomes have an innate skill.")
+        has_innate = acts_as in WEAPON_PROPERTIES["innate_skill"]
+        if has_innate and not innate_skill:
+            raise ValueError("Every staff (and staff-tome) needs an innate skill.")
+        if innate_skill and not has_innate:
+            raise ValueError("Only staffs (and staff-tomes) have an innate skill.")
         has_reach = weapon_type in WEAPON_PROPERTIES["reach"]
-        if has_reach and reach is None:
-            raise ValueError("Every tome needs its own reach (sides, rows ahead).")
+        if has_reach and reach is None and acts_as == "tome":
+            raise ValueError("A tome that mimics nothing needs its own reach.")
         if reach is not None and not has_reach:
             raise ValueError("Only tomes set their own reach.")
         if unique_skills and weapon_type not in WEAPON_PROPERTIES["unique_skills"]:
@@ -363,7 +375,7 @@ class Weapon(Equipment):
                 raise ValueError("Only tomes choose their damage type.")
             if damage_type not in ("physical", "magical"):
                 raise ValueError("Damage type must be physical or magical.")
-        if element and weapon_type not in ELEMENT_WEAPONS:
+        if element and acts_as not in ELEMENT_WEAPONS:
             raise ValueError("Only staffs, tomes and quivers can have an element.")
         kind = "subweapon" if is_subweapon else "weapon"
         super(Weapon, self).__init__(name, kind, requirements, attribute_bonuses,
@@ -372,6 +384,7 @@ class Weapon(Equipment):
         self.base_attack = attack                     # ATK before enhancement
         self.enhancement_attack = enhancement_attack  # ATK added by enhancement
         self.weapon_type = weapon_type
+        self.mimics = mimics               # tomes: the weapon type it acts as
         self.cleave = cleave
         self.barrage_gain = barrage_gain   # all three None for non-bows
         self.barrage_cap = barrage_cap
@@ -395,9 +408,14 @@ class Weapon(Equipment):
         return self.base_attack + self.enhancement_attack
 
     @property
+    def acts_as(self):
+        """The weapon type this fights as: a tome's mimicked type, else its own."""
+        return self.mimics or self.weapon_type
+
+    @property
     def damage_type(self):
         """physical or magical - which damage the weapon's ATK adds to."""
-        return self._damage_type or WEAPON_DAMAGE_TYPE.get(self.weapon_type)
+        return self._damage_type or WEAPON_DAMAGE_TYPE.get(self.acts_as)
 
     def granted_skills(self):
         """Skills you get by equipping this weapon."""
@@ -407,12 +425,13 @@ class Weapon(Equipment):
     @property
     def reach(self):
         """(columns to each side, rows ahead) - see battlefield.WEAPON_RANGE."""
-        return self._reach if self._reach is not None else WEAPON_RANGE[self.weapon_type]
+        return self._reach if self._reach is not None else WEAPON_RANGE[self.acts_as]
 
     def to_dict(self):
         d = super(Weapon, self).to_dict()
         d["type"] = "weapon"
         d["weapon_type"] = self.weapon_type
+        d["mimics"] = self.mimics
         d["cleave"] = self.cleave
         d["barrage_gain"] = self.barrage_gain
         d["barrage_cap"] = self.barrage_cap
@@ -444,7 +463,7 @@ def item_from_dict(d):
                       damage_type=d.get("damage_type"),
                       enhancement=d.get("enhancement", 0),
                       enhancement_attack=d.get("enhancement_attack", 0),
-                      element=d.get("element"))
+                      element=d.get("element"), mimics=d.get("mimics"))
     if d["type"] == "subweapon":
         return Subweapon(d["name"], d["subweapon_type"], d["requirements"], bonuses,
                          d.get("category", NORMAL), d.get("arrow_effects"),

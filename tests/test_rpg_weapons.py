@@ -203,6 +203,7 @@ class InnateSkillTest(unittest.TestCase):
 class TomeTest(unittest.TestCase):
     def make(self, **kw):
         kw.setdefault("reach", (3, 2))
+        kw.setdefault("mimics", "spear")
         return Weapon("Codex of Storms", "tome", {"INT": 60, "DEX": 10, "STR": 5}, **kw)
 
     def test_needs_its_own_reach(self):
