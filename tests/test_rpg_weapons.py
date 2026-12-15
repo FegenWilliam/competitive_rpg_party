@@ -168,6 +168,30 @@ class HeavyHitterTest(unittest.TestCase):
         self.assertEqual(heavy_hitter_damage(2, 40, skill_multiplier=0.25), 10)
 
 
+class InnateSkillTest(unittest.TestCase):
+    def test_every_staff_needs_one(self):
+        with self.assertRaises(ValueError):
+            Weapon("Plain Staff", "staff")
+        Weapon("Ember Staff", "staff", {"INT": 20}, innate_skill="Fireball")
+
+    def test_only_staffs(self):
+        with self.assertRaises(ValueError):
+            Weapon("Sword", "sword", innate_skill="Fireball")
+
+    def test_gained_by_equipping(self):
+        c = Character("A")
+        self.assertEqual(c.skills(), [])
+        c.equip(Weapon("Ember Staff", "staff", innate_skill="Fireball"))
+        self.assertEqual(c.skills(), ["Fireball"])
+        c.unequip("weapon")
+        self.assertEqual(c.skills(), [])
+
+    def test_saved(self):
+        c = Character("A")
+        c.equip(Weapon("Ember Staff", "staff", innate_skill="Fireball"))
+        self.assertEqual(Character.from_dict(c.to_dict()).skills(), ["Fireball"])
+
+
 class RangeTest(unittest.TestCase):
     def test_melee_hits_only_directly_in_front(self):
         self.assertEqual(attack_tiles("sword", (FRONT_ROW, 4)), [(ENEMY_ROW, 4)])

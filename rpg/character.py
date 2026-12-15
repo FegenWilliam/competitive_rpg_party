@@ -51,6 +51,14 @@ class Character(object):
         weapon = self.equipment.get("weapon")
         return weapon.weapon_type if weapon is not None else None
 
+    def skills(self):
+        """Skills this character can use right now. So far only innate
+        skills from an equipped staff (class skills come later)."""
+        weapon = self.equipment.get("weapon")
+        if weapon is not None and weapon.innate_skill:
+            return [weapon.innate_skill]
+        return []
+
     # --- equipment ----------------------------------------------------
     def equip(self, item, slot=None):
         """Put item in a slot and return what was there (or None).

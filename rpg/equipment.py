@@ -77,12 +77,14 @@ class Equipment(object):
 WEAPON_PROPERTIES = {
     "cleave": ("sword",),        # see weapon_mechanics.cleave_targets
     "barrage": ("bow",),         # gain/cap/save, see weapon_mechanics.BarrageTracker
+    "innate_skill": ("staff",),  # required: every staff grants its own skill
 }
 
 
 class Weapon(Equipment):
     def __init__(self, name, weapon_type, requirements=None, attribute_bonuses=None,
-                 cleave=0, barrage_gain=None, barrage_cap=None, barrage_save=None):
+                 cleave=0, barrage_gain=None, barrage_cap=None, barrage_save=None,
+                 innate_skill=None):
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("Unknown weapon type: {}".format(weapon_type))
         allowed = WEAPON_REQUIREMENTS[weapon_type]
@@ -101,12 +103,18 @@ class Weapon(Equipment):
             barrage_save = BASE_BARRAGE_SAVE if barrage_save is None else barrage_save
         elif any(v is not None for v in barrage):
             raise ValueError("Only bows have barrage.")
+        has_innate = weapon_type in WEAPON_PROPERTIES["innate_skill"]
+        if has_innate and not innate_skill:
+            raise ValueError("Every staff needs an innate skill.")
+        if innate_skill and not has_innate:
+            raise ValueError("Only staffs have an innate skill.")
         super(Weapon, self).__init__(name, "weapon", requirements, attribute_bonuses)
         self.weapon_type = weapon_type
         self.cleave = cleave
         self.barrage_gain = barrage_gain   # all three None for non-bows
         self.barrage_cap = barrage_cap
         self.barrage_save = barrage_save
+        self.innate_skill = innate_skill   # skill name; skills not designed yet
 
     def to_dict(self):
         d = super(Weapon, self).to_dict()
@@ -116,6 +124,7 @@ class Weapon(Equipment):
         d["barrage_gain"] = self.barrage_gain
         d["barrage_cap"] = self.barrage_cap
         d["barrage_save"] = self.barrage_save
+        d["innate_skill"] = self.innate_skill
         return d
 
 
@@ -126,5 +135,6 @@ def item_from_dict(d):
     if d["type"] == "weapon":
         return Weapon(d["name"], d["weapon_type"], d["requirements"], bonuses,
                       cleave=d.get("cleave", 0), barrage_gain=d.get("barrage_gain"),
-                      barrage_cap=d.get("barrage_cap"), barrage_save=d.get("barrage_save"))
+                      barrage_cap=d.get("barrage_cap"), barrage_save=d.get("barrage_save"),
+                      innate_skill=d.get("innate_skill"))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses)
