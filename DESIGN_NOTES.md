@@ -3,6 +3,180 @@
 The rebuild lives in `rpg/`. The old prototype in `game/` and `main.py` is
 kept only as reference.
 
+**How we work:** the designer describes each system; Claude builds only
+what's described, step by step, asks about gaps instead of guessing, and
+records confirmed rules here. Python 3.6, standard library only, runs in
+PyCharm. Run tests: `python -m unittest discover tests`.
+
+---
+
+## Decisions log (confirmed rules)
+
+### The game
+- Up to 4 rival **parties** (up to 2 human, the rest AI), each with its own
+  party of 4 characters. Leaderboard. Shared map.
+- Main loop: the party whose turn it is picks a dungeon from the list,
+  crawls until wiped, then respawns.
+- **Prep before entering is the whole game.** Combat is auto-battle.
+  Stats and gearing are the core.
+- Everything is saved in a JSON file; save and load are required.
+- A Claude handover system (like the designer's previous project) is
+  planned; design later.
+
+### Base rules (`rpg/constants.py`)
+- Level cap **100**.
+- **Exp is gained only when the dungeon run ends** (after the wipe).
+  Nobody levels up mid-dungeon. Extra exp at the cap is discarded.
+- Each battle has at most **8 enemies** (2x party size).
+- Attributes: **STR, INT, DEX, VIT, AGI, LUK**.
+- Weapon types: **sword, spear, axe, staff, bow, tome**.
+- Equipment slots: weapon, subweapon, helmet, body armor, gloves, boots,
+  belt, pants, **2 rings**, amulet.
+- Ability points: **100 at character creation, 5 per level up.**
+  Most power comes from gear, not points.
+
+### Attributes -> stats (`rpg/attributes.py`)
+"Attributes" are what you put points into; "stats" are what they produce.
+**Threshold system:** an effect gives its amount for every *full* block of
+points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
+
+| Attribute | Gives |
+|---|---|
+| STR | 1 phys damage per 1 · 1 phys defense per 2 · 5 HP per 5 |
+| INT | 1 mag damage per 1 · 1 mag defense per 2 · 4 MP per 1 |
+| DEX | bows: 2 phys & 2 mag damage per 1 · other weapons: 1 & 1 per 5 · 1 extra attack per 10 · 2% crit damage per 5 |
+| VIT | 2 HP per 1 · 1 phys defense per 1 · 1 mag defense per 4 |
+| AGI | 1% evasion per 10 · 1 extra attack per 5 · 1 party initiative per 20 · 1% evasion cap per 50 |
+| LUK | 1% crit rate per 20 · 1% exp & gold gain per 10 (one combined stat) · 1% lucky roll (equipment) per 100 |
+
+- **Main attribute for requirements:** STR = equipment weight,
+  INT = equipment complexity, DEX = weapon handling.
+- Healing is based on magical damage.
+- **Base stats:** 100 HP, 0 MP, 5 phys defense, 5 mag defense,
+  1 attack per turn, movement 4, evasion cap 50%. Everything else 0.
+- **Evasion cap:** base 50%, going higher is a premium. **Hard cap 95%,
+  can never be bypassed by any means.**
+- **Crit damage base is 0.** That's fine: weapon-related stats have crit
+  synergies that don't deal extra damage.
+- Percent stats are whole numbers (crit_rate 3 = 3%).
+- **Extra-attack bar:** attacks per turn and extra attack are separate.
+  Every attack adds your extra attack stat to a bar of size 10; when full,
+  the next attack hits twice. 10 AGI = 2 per attack -> the 6th attack is
+  doubled. Gear never gives a full attack per turn, only extra attack
+  points (if it ever did, 1 attack = 10 points).
+- **Party initiative:** a simple number check deciding whether the party
+  or the enemy acts first. (How a party's number is formed is not decided.)
+- **Defense never goes below 0.** 0 defense = full damage taken.
+
+### Requirements (`rpg/equipment.py`)
+- Each item can require **STR, INT and/or DEX** as **raw values**, checked
+  **per item** (requirement 40 = you need 40).
+- **Checked at the dungeon door, not when equipping.** A mage can wear full
+  plate; they just can't enter. One member failing blocks the **whole
+  party**. The player can leave that member home.
+- **Attribute bonuses from gear count** toward requirements.
+- Weapon requirement types: axe STR · staff INT · bow DEX ·
+  spear STR + INT (INT much lower) · sword STR + DEX ·
+  tome STR + DEX + INT (which is highest depends on the tome).
+- Dagger: one value, "20 STR or DEX" - the character's higher one counts.
+- Marks: **never** have requirements (their drawback is the cost).
+- Orbs: INT (decently high).
+
+### Battlefield (`rpg/battlefield.py`)
+```
+1 2 3 4 5 6 7 8   enemy tiles
+1 2 3 4 5 6 7 8   empty tiles the party can move into
+1 2 3 4 5 6 7 8   party starting tiles
+```
+- Base movement 4 (changed by gear and weapon later).
+- **Reach is relative to the attacker.** You usually move up to attack,
+  unless an enemy got initiative and moved to you first.
+- Enemies can move; enemy movement is designed later.
+
+| Weapon | Columns to each side | Rows ahead |
+|---|---|---|
+| Sword, axe, unarmed (melee) | 0 | 1 |
+| Spear (Long Range) | 1 | 1 |
+| Staff | 1 | 2 |
+| Bow | 2 | 2 (from the start row at col 5: hits enemies 3-7, no move needed) |
+| Tome | its own | its own |
+
+### Weapons (`rpg/weapon_mechanics.py`, `rpg/attributes.py`)
+- **Sword - Cleave.** Ring AOE on the **basic attack only** (not skills).
+  Hitting 5: cleave 1 = lower-HP of 4/6; cleave 2 = 4 and 6;
+  cleave 3 = 4, 6 + lower-HP of 3/7; cleave 4 = 3, 4, 6, 7. No hard cap
+  (no plans past 4). Dead/empty tiles aren't hit and cleave doesn't skip
+  past them; at the edge the missing side is lost; HP ties pick the left;
+  cleaved enemies take the same damage.
+- **Spear - Long Range.** Also hits diagonally. "Not that good on paper,
+  but very funny once built" - the weapon with the most planned extra
+  attack. Diagonal-block spear spam is expected to be fun.
+- **Axe - Heavy Hitter.** The "unga bunga" big-hit weapon. Attacks per turn
+  hard-capped at 1; **no extra-attack bar**. Every extra attack point
+  becomes bonus damage: **extra attack x 0.5 x STR** (rounded down). Expect
+  balance passes - it could be broken. Applies to skills too, each skill
+  with its own multiplier. Always physical, added before defense.
+- **Bow - Barrage.** "The true bossing weapon." Single target basic attack.
+  - Stacks = hits per basic attack. First attack on a target = 1.
+  - **Gain** (base 1): stacks added per further attack on the same target.
+  - **Cap** (base 2): max stacks. e.g. gain 2, cap 10: 1, 3, 5, 7, 9, 10...
+  - **Save** (base 0): stacks kept when switching targets (first attack on
+    the new target then adds 1). Save 1 + cap 2 = always 2 once built.
+    Higher caps need more save.
+  - Only switching targets breaks it. A skill on the same target keeps
+    stacks but doesn't add (unless the skill says so).
+  - The extra-attack bar **multiplies**: double attack at 3 stacks = 6 hits.
+- **Staff - Innate Skill.** Every staff has a skill you get by equipping it.
+  Every staff's basic attack is the skill **Bolt**.
+- **Tome - Unique.** Its own special category: every tome differs in range,
+  stats, everything; usually a unique skill or two and stats unique to it.
+  **Rare Special** equipment: can't start with one, only found as rare
+  loot. Damage type (physical or magical) is set per tome. Some tomes are
+  subweapons.
+
+### Subweapons
+- **Dagger - Follow Up.** The pick for an extra attack on a melee weapon.
+  After a basic attack with sword/axe/unarmed (not spear), the dagger
+  attacks once more. Bows get it when attacking at melee range (tile
+  directly in front). **Once per turn** unless something says otherwise.
+  Fills the extra-attack bar at **half rate**, never doubled by it. Axes
+  (no bar) just get the extra damage - though axes usually want marks.
+- **Quiver - Arrows.** Bow only (can't equip without a bow; if the bow is
+  swapped out, the door blocks). Arrows buff all attacks including skills
+  with whatever the quiver gives (e.g. fire damage). The best quivers give
+  barrage bonuses. "Simplest one."
+- **Mark** - physical enhancement; the alternative to daggers for melee.
+  Powerful but specific. Base stack cap 5.
+  - **Aggression:** physical damage + defense. +1 stack per turn you end
+    next to an enemy (8 surrounding tiles). Not next to an enemy = reset,
+    unless the enemy was killed and is gone. Axes want this most.
+  - **Turtle:** physical + magical defense. +1 stack per turn you don't move
+    by choice; any chosen move fully resets. Knockback doesn't count.
+  - **Nimble:** extra movement, costs a lot of defense.
+  - **Stacking bonus grows:** a mark giving 5 at 5 stacks =
+    5x1 + 5x2 + 5x3 + 5x4 + 5x5 = 75. Higher caps continue (5x6...).
+- **Orb** - tons of MP and some magical defense, nothing else. The main MP
+  source in the game; the cost is the subweapon slot. INT requirement.
+
+### Items (`rpg/equipment.py`, `rpg/catalog.py`)
+- **Rarity:** Normal (3 mod slots), Rare (4), Epic (5), Legendary (6),
+  **Unique** (6). Any item can be Unique; **all tomes are Unique.**
+  **Unique items have no duplicates** (an Iron Sword can exist many times).
+- **Modifier slots** hold mods (a bonus to an attribute or stat, e.g.
+  +2 Extra Attack). Attribute mods count toward requirements.
+- Gear can give attribute bonuses and flat stat bonuses.
+- Reference items: **Iron Sword** (15 STR / 10 DEX, ATK 16, cleave 0,
+  Normal) and **Bone Spear+2** (45 STR / 15 INT, ATK 34, Normal,
+  +2 Extra Attack mod) - "decently good early-mid spear".
+
+### Damage (`rpg/damage.py`)
+- **Physical = weapon ATK + physical damage - enemy physical defense.**
+- **Magical = weapon (staff) ATK + magical damage - enemy magical defense.**
+- A weapon's ATK only counts for its own damage type.
+- **Minimum damage 1.**
+
+---
+
 ## Open rabbit holes (not designed yet)
 
 ### Enhancement
@@ -20,10 +194,13 @@ kept only as reference.
 - **Skills**: Bolt, staff innate skills, tome unique skills, Heavy Hitter
   multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.
-- **Combat**: turn order, party initiative check, movement rules, enemy
-  movement, crits (crit damage base is 0; crits mostly matter through
-  weapon synergies), damage types (e.g. fire from quiver arrows).
+- **Combat**: turn order, party initiative (how a party's number is
+  formed), movement rules, enemy movement, crits, damage types (e.g. fire
+  from quiver arrows).
 - **Tomes**: first example tome still to come.
+- **Quiver requirements**: not decided.
 - **Exp curve**: placeholder `100 x level`.
 - **Loot**: Rare Special gear only drops as rare loot; Unique items have
   no duplicates (`UniqueRegistry`).
+- **Example items**: more catalog entries to come (armor slots,
+  subweapons, staff, bow, axe, tome).
