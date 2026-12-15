@@ -3,6 +3,7 @@
 from .attributes import derive_stats
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
+from .equipment import SLOTS_FOR_KIND, item_from_dict
 
 
 def exp_to_next(level):
@@ -41,7 +42,41 @@ class Character(object):
         return dict(self.attributes)
 
     def weapon_type(self):
-        return None   # weapons not designed yet
+        weapon = self.equipment.get("weapon")
+        return weapon.weapon_type if weapon is not None else None
+
+    # --- equipment ----------------------------------------------------
+    def equip(self, item, slot=None):
+        """Put item in a slot and return what was there (or None).
+        Allowed even if requirements aren't met: that only blocks dungeon
+        entry. slot is only needed to pick a ring slot (defaults to an
+        empty one, else ring_1)."""
+        allowed = SLOTS_FOR_KIND[item.kind]
+        if slot is None:
+            empty = [s for s in allowed if self.equipment[s] is None]
+            slot = empty[0] if empty else allowed[0]
+        if slot not in allowed:
+            raise ValueError("A {} can't go in {}.".format(item.kind, slot))
+        old = self.equipment[slot]
+        self.equipment[slot] = item
+        return old
+
+    def unequip(self, slot):
+        old = self.equipment[slot]
+        self.equipment[slot] = None
+        return old
+
+    def unmet_requirements(self):
+        """{slot: {attribute: (needed, have)}} for gear this character
+        can't use yet. Empty means they can enter a dungeon."""
+        attributes = self.total_attributes()
+        problems = {}
+        for slot, item in self.equipment.items():
+            if item is not None:
+                unmet = item.unmet_requirements(attributes)
+                if unmet:
+                    problems[slot] = unmet
+        return problems
 
     def stats(self):
         return derive_stats(self.total_attributes(), self.weapon_type())
@@ -72,10 +107,13 @@ class Character(object):
             "exp": self.exp,
             "attributes": dict(self.attributes),
             "ability_points": self.ability_points,
-            "equipment": dict(self.equipment),   # items not designed yet
+            "equipment": dict((slot, item.to_dict() if item else None)
+                              for slot, item in self.equipment.items()),
         }
 
     @classmethod
     def from_dict(cls, d):
+        equipment = dict((slot, item_from_dict(item))
+                         for slot, item in d["equipment"].items())
         return cls(d["name"], d["level"], d["exp"], dict(d["attributes"]),
-                   d["ability_points"], dict(d["equipment"]))
+                   d["ability_points"], equipment)
