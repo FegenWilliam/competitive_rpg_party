@@ -6,7 +6,8 @@ from rpg.battlefield import (ENEMY_FACING, ENEMY_ROW, FRONT_ROW, PARTY_ROW,
                              attack_tiles)
 from rpg.character import Character
 from rpg.battlefield import weapon_attack_tiles
-from rpg.equipment import RARE_SPECIAL, Equipment, Weapon, can_be_starting_gear
+from rpg.equipment import (RARE_SPECIAL, Equipment, UniqueRegistry, Weapon,
+                           can_be_starting_gear)
 from rpg.weapon_mechanics import BarrageTracker, cleave_targets
 
 FULL = [100, 100, 100, 100, 100, 100, 100, 100]
@@ -224,6 +225,33 @@ class TomeTest(unittest.TestCase):
         self.assertTrue(can_be_starting_gear(Weapon("Sword", "sword")))
         self.assertTrue(can_be_starting_gear(Equipment("Helm", "helmet")))
 
+    def test_unique_skills(self):
+        tome = self.make(unique_skills=["Chain Lightning", "Static Field"])
+        c = Character("A")
+        c.equip(tome)
+        self.assertEqual(c.skills(), ["Chain Lightning", "Static Field"])
+        with self.assertRaises(ValueError):
+            Weapon("Sword", "sword", unique_skills=["Spin"])
+
+    def test_no_duplicates(self):
+        registry = UniqueRegistry()
+        registry.register(self.make())
+        with self.assertRaises(ValueError):
+            registry.register(self.make())
+        self.assertTrue(registry.exists("Codex of Storms"))
+
+    def test_normal_weapons_can_repeat(self):
+        registry = UniqueRegistry()
+        registry.register(Weapon("Iron Sword", "sword"))
+        registry.register(Weapon("Iron Sword", "sword"))
+        self.assertFalse(registry.exists("Iron Sword"))
+
+    def test_registry_saved(self):
+        registry = UniqueRegistry()
+        registry.register(self.make())
+        again = UniqueRegistry.from_dict(registry.to_dict())
+        self.assertTrue(again.exists("Codex of Storms"))
+
     def test_other_weapons_keep_type_reach(self):
         self.assertEqual(Weapon("Longbow", "bow").reach, (2, 2))
 
@@ -233,6 +261,11 @@ class TomeTest(unittest.TestCase):
         tome = Character.from_dict(c.to_dict()).equipment["weapon"]
         self.assertEqual(tome.reach, (3, 2))
         self.assertEqual(tome.category, RARE_SPECIAL)
+
+    def test_unique_skills_saved(self):
+        c = Character("A")
+        c.equip(self.make(unique_skills=["Chain Lightning"]))
+        self.assertEqual(Character.from_dict(c.to_dict()).skills(), ["Chain Lightning"])
 
 
 class RangeTest(unittest.TestCase):

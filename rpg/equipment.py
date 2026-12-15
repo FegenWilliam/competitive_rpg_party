@@ -100,17 +100,21 @@ WEAPON_PROPERTIES = {
     "barrage": ("bow",),         # gain/cap/save, see weapon_mechanics.BarrageTracker
     "innate_skill": ("staff",),  # required: every staff grants its own skill
     "reach": ("tome",),          # required: every tome has its own range
+    "unique_skills": ("tome",),  # usually a skill or two
 }
 
-# Tomes: every tome is different (range, stats, everything). They are
-# Rare Special equipment: found only as rare loot, never starting gear.
+# Tomes: their own special category. Every tome is different (range,
+# unique skills, stats unique to the tome). They are Rare Special
+# equipment: found only as rare loot, never starting gear, and unique -
+# no duplicates (an Iron Sword can exist many times, a tome only once).
 RARE_SPECIAL_WEAPON_TYPES = ("tome",)
+UNIQUE_WEAPON_TYPES = ("tome",)
 
 
 class Weapon(Equipment):
     def __init__(self, name, weapon_type, requirements=None, attribute_bonuses=None,
                  cleave=0, barrage_gain=None, barrage_cap=None, barrage_save=None,
-                 innate_skill=None, reach=None, category=None):
+                 innate_skill=None, reach=None, category=None, unique_skills=None):
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("Unknown weapon type: {}".format(weapon_type))
         allowed = WEAPON_REQUIREMENTS[weapon_type]
@@ -139,6 +143,8 @@ class Weapon(Equipment):
             raise ValueError("Every tome needs its own reach (sides, rows ahead).")
         if reach is not None and not has_reach:
             raise ValueError("Only tomes set their own reach.")
+        if unique_skills and weapon_type not in WEAPON_PROPERTIES["unique_skills"]:
+            raise ValueError("Only tomes have unique skills.")
         if weapon_type in RARE_SPECIAL_WEAPON_TYPES:
             category = RARE_SPECIAL
         super(Weapon, self).__init__(name, "weapon", requirements, attribute_bonuses,
@@ -150,6 +156,17 @@ class Weapon(Equipment):
         self.barrage_save = barrage_save
         self.innate_skill = innate_skill   # skill name; skills not designed yet
         self._reach = tuple(reach) if reach is not None else None
+        self.unique_skills = list(unique_skills or [])   # skill names for now
+
+    @property
+    def is_unique(self):
+        """Unique items exist at most once per game (see UniqueRegistry)."""
+        return self.weapon_type in UNIQUE_WEAPON_TYPES
+
+    def granted_skills(self):
+        """Skills you get by equipping this weapon."""
+        skills = [self.innate_skill] if self.innate_skill else []
+        return skills + self.unique_skills
 
     @property
     def reach(self):
@@ -166,6 +183,7 @@ class Weapon(Equipment):
         d["barrage_save"] = self.barrage_save
         d["innate_skill"] = self.innate_skill
         d["reach"] = list(self._reach) if self._reach is not None else None
+        d["unique_skills"] = list(self.unique_skills)
         return d
 
 
@@ -178,6 +196,33 @@ def item_from_dict(d):
                       cleave=d.get("cleave", 0), barrage_gain=d.get("barrage_gain"),
                       barrage_cap=d.get("barrage_cap"), barrage_save=d.get("barrage_save"),
                       innate_skill=d.get("innate_skill"), reach=d.get("reach"),
-                      category=d.get("category"))
+                      category=d.get("category"), unique_skills=d.get("unique_skills"))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
                      d.get("category", NORMAL))
+
+
+class UniqueRegistry(object):
+    """Tracks which unique items (tomes) already exist in a game, so the
+    same one can never be created twice. Lives in the game state."""
+
+    def __init__(self, names=None):
+        self.names = set(names or [])
+
+    def exists(self, name):
+        return name in self.names
+
+    def register(self, item):
+        """Call when a unique item enters the game (e.g. drops as loot).
+        Raises if it already exists. Non-unique items are ignored."""
+        if not getattr(item, "is_unique", False):
+            return
+        if item.name in self.names:
+            raise ValueError("{} already exists - tomes have no duplicates.".format(item.name))
+        self.names.add(item.name)
+
+    def to_dict(self):
+        return sorted(self.names)
+
+    @classmethod
+    def from_dict(cls, names):
+        return cls(names)

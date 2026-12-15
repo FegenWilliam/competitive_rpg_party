@@ -55,12 +55,11 @@ class Character(object):
         return BASIC_ATTACKS.get(self.weapon_type(), DEFAULT_BASIC_ATTACK)
 
     def skills(self):
-        """Skills this character can use right now. So far only innate
-        skills from an equipped staff (class skills come later)."""
+        """Skills this character can use right now. So far only skills
+        granted by the weapon (staff innate skill, tome unique skills).
+        Class skills come later."""
         weapon = self.equipment.get("weapon")
-        if weapon is not None and weapon.innate_skill:
-            return [weapon.innate_skill]
-        return []
+        return weapon.granted_skills() if weapon is not None else []
 
     # --- equipment ----------------------------------------------------
     def equip(self, item, slot=None):
