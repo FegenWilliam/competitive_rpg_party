@@ -1,0 +1,169 @@
+"""Attributes -> stats.
+
+Attributes (STR, INT, ...) are what you put points into.
+Stats (HP, physical damage, ...) are what attributes produce.
+
+Threshold system: every effect gives `amount` for each full `per` points.
+"5 HP per 5 STR" means 4 STR gives 0 HP and 5 STR gives 5 HP.
+
+Percent stats are stored as whole percents: crit_rate 3 means 3%.
+"""
+
+STATS = (
+    "hp", "mp",
+    "physical_damage", "magical_damage",   # healing uses magical_damage
+    "physical_defense", "magical_defense",
+    "attacks_per_turn",    # whole attacks each turn (base 1)
+    "extra_attack",        # added to the extra-attack bar on every attack
+    "crit_rate",           # %
+    "crit_damage",         # % bonus damage on a crit (base 0: a crit can
+                           # matter through weapon synergies, not damage)
+    "evasion",             # % chance, limited by evasion_cap
+    "evasion_cap",         # %
+    "party_initiative",    # compared with the enemy's to decide who goes first
+    "exp_gold_gain",       # % bonus to both exp and gold
+    "lucky_roll",          # % chance to lucky roll an equipment drop
+    "movement",            # tiles per move on the battlefield
+    "heavy_hitter_damage", # axe only: bonus damage from extra attack x STR
+)
+
+# Every character starts with these before attributes. Anything not listed is 0.
+BASE_STATS = {
+    "hp": 100,
+    "mp": 0,
+    "physical_defense": 5,
+    "magical_defense": 5,
+    "attacks_per_turn": 1,
+    "evasion_cap": 50,
+    "movement": 4,         # changed by gear and weapon later
+}
+
+# Evasion cap can never go above this, by any means.
+EVASION_HARD_CAP = 95
+
+# attribute -> {stat: (amount, per points)}
+ATTRIBUTE_EFFECTS = {
+    "STR": {
+        "physical_damage": (1, 1),
+        "physical_defense": (1, 2),
+        "hp": (5, 5),
+    },
+    "INT": {
+        "magical_damage": (1, 1),
+        "magical_defense": (1, 2),
+        "mp": (4, 1),
+    },
+    "DEX": {
+        "physical_damage": (1, 5),   # non-bow; bows override below
+        "magical_damage": (1, 5),
+        "extra_attack": (1, 10),
+        "crit_damage": (2, 5),
+    },
+    "VIT": {
+        "hp": (2, 1),
+        "physical_defense": (1, 1),
+        "magical_defense": (1, 4),
+    },
+    "AGI": {
+        "evasion": (1, 10),
+        "extra_attack": (1, 5),
+        "party_initiative": (1, 20),
+        "evasion_cap": (1, 50),
+    },
+    "LUK": {
+        "crit_rate": (1, 20),
+        "exp_gold_gain": (1, 10),
+        "lucky_roll": (1, 100),
+    },
+}
+
+# Weapon types that replace some of an attribute's effects.
+WEAPON_OVERRIDES = {
+    "bow": {"DEX": {"physical_damage": (2, 1), "magical_damage": (2, 1)}},
+}
+
+# Which attribute governs each equipment requirement (mechanics come later).
+MAIN_ATTRIBUTE_FOR = {
+    "equipment_weight": "STR",
+    "equipment_complexity": "INT",
+    "weapon_handling": "DEX",
+}
+
+
+def effects_for(weapon_type=None):
+    """The ATTRIBUTE_EFFECTS table with weapon overrides applied."""
+    table = dict((a, dict(e)) for a, e in ATTRIBUTE_EFFECTS.items())
+    for attr, changes in WEAPON_OVERRIDES.get(weapon_type, {}).items():
+        table[attr].update(changes)
+    return table
+
+
+# --- Axe: Heavy Hitter ---------------------------------------------------
+# Axe users attack at most once per turn and have no extra-attack bar.
+# Instead, every point of extra_attack becomes bonus damage:
+#   heavy_hitter_damage = extra_attack x HEAVY_HITTER_STR_RATIO x STR
+# (rounded down). Expect balance passes on the ratio.
+# Attacks per turn above the cap count as extra attack (a full attack =
+# EXTRA_ATTACK_BAR_SIZE points). Heavy Hitter also applies to skills, each
+# skill with its own multiplier (the basic attack is 1.0).
+EXTRA_ATTACK_BAR_SIZE = 10
+HEAVY_HITTER_STR_RATIO = 0.5
+AXE_ATTACKS_PER_TURN_CAP = 1
+WEAPONS_WITHOUT_EXTRA_ATTACK_BAR = ("axe",)
+
+
+def uses_extra_attack_bar(weapon_type):
+    return weapon_type not in WEAPONS_WITHOUT_EXTRA_ATTACK_BAR
+
+
+def heavy_hitter_damage(extra_attack, strength, skill_multiplier=1.0):
+    """Bonus damage for one axe hit. skill_multiplier comes from the skill
+    used (1.0 for the basic attack)."""
+    return int(extra_attack * HEAVY_HITTER_STR_RATIO * strength * skill_multiplier)
+
+
+def derive_stats(attributes, weapon_type=None, flat_bonuses=None):
+    """attributes: {"STR": 10, ...} -> {"hp": ..., ...}
+    flat_bonuses: flat stat bonuses from gear, added before weapon rules
+    (Heavy Hitter) and caps."""
+    stats = dict((s, BASE_STATS.get(s, 0)) for s in STATS)
+    for stat, value in (flat_bonuses or {}).items():
+        stats[stat] += value
+    for attr, effects in effects_for(weapon_type).items():
+        points = int(attributes.get(attr, 0))
+        for stat, (amount, per) in effects.items():
+            stats[stat] += (points // per) * amount
+    if weapon_type == "axe":
+        overcap = stats["attacks_per_turn"] - AXE_ATTACKS_PER_TURN_CAP
+        if overcap > 0:
+            stats["attacks_per_turn"] = AXE_ATTACKS_PER_TURN_CAP
+            stats["extra_attack"] += overcap * EXTRA_ATTACK_BAR_SIZE
+        stats["heavy_hitter_damage"] = heavy_hitter_damage(
+            stats["extra_attack"], int(attributes.get("STR", 0)))
+    stats["evasion_cap"] = min(stats["evasion_cap"], EVASION_HARD_CAP)
+    stats["evasion"] = min(stats["evasion"], stats["evasion_cap"])
+    return stats
+
+
+
+class ExtraAttackBar(object):
+    """Every attack adds the character's extra_attack stat to the bar. When
+    the bar is full, the next attack is done twice and the bar drops by
+    EXTRA_ATTACK_BAR_SIZE.
+    Example: 10 AGI = 2 per attack -> the 6th attack is doubled."""
+
+    def __init__(self, fill=0):
+        self.fill = fill
+
+    def attack(self, extra_attack):
+        """Call once per attack. Returns how many times it hits (1 or 2)."""
+        hits = 1
+        if self.fill >= EXTRA_ATTACK_BAR_SIZE:
+            self.fill -= EXTRA_ATTACK_BAR_SIZE
+            hits = 2
+        self.fill += extra_attack
+        return hits
+
+    def follow_up(self, extra_attack):
+        """A dagger Follow Up fills the bar at half the normal rate."""
+        self.fill += extra_attack / 2.0

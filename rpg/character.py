@@ -1,0 +1,215 @@
+"""A character: level, exp, attributes, ability points, equipment slots."""
+
+from .attributes import EVASION_HARD_CAP, derive_stats
+from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
+                        LEVEL_CAP, STARTING_ABILITY_POINTS)
+from .equipment import mark_stack_bonus, BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SLOTS_FOR_KIND, item_from_dict
+
+
+def exp_to_next(level):
+    """Exp needed to go from `level` to `level + 1`.
+    PLACEHOLDER curve until we design it."""
+    return 100 * level
+
+
+class Character(object):
+    def __init__(self, name, level=1, exp=0, attributes=None,
+                 ability_points=STARTING_ABILITY_POINTS, equipment=None, strategy=None):
+        self.name = name
+        self.level = level
+        self.exp = exp
+        self.attributes = attributes or dict((a, 0) for a in ATTRIBUTES)
+        self.ability_points = ability_points
+        self.equipment = equipment or dict((slot, None) for slot in EQUIPMENT_SLOTS)
+        self.strategy = strategy   # combat.STRATEGIES key, picked during prep
+
+    @property
+    def at_cap(self):
+        return self.level >= LEVEL_CAP
+
+    # --- attributes / stats ------------------------------------------
+    def allocate(self, attribute, points=1):
+        """Spend ability points on an attribute."""
+        if attribute not in ATTRIBUTES:
+            raise ValueError("Unknown attribute: {}".format(attribute))
+        if points < 1 or points > self.ability_points:
+            raise ValueError("Can't spend {} points (have {}).".format(
+                points, self.ability_points))
+        self.attributes[attribute] += points
+        self.ability_points -= points
+
+    def total_attributes(self):
+        """Allocated attributes plus attribute bonuses from all gear.
+        Used for stats and for requirement checks."""
+        total = dict(self.attributes)
+        for item in self.equipment.values():
+            if item is not None:
+                for attr, n in item.total_attribute_bonuses().items():
+                    total[attr] = total.get(attr, 0) + n
+        return total
+
+    def weapon_type(self):
+        weapon = self.equipment.get("weapon")
+        return weapon.acts_as if weapon is not None else None
+
+    def subweapon_type(self):
+        """dagger/quiver/mark/orb (a tome: the type it mimics), or None."""
+        sub = self.equipment.get("subweapon")
+        return sub.subweapon_type if sub is not None else None
+
+    def basic_attack(self):
+        return BASIC_ATTACKS.get(self.weapon_type(), DEFAULT_BASIC_ATTACK)
+
+    def skills(self):
+        """Skills this character can use right now. So far only skills
+        granted by the weapon and subweapon (staff innate skill, tome
+        unique skills).
+        Class skills come later."""
+        skills = []
+        for slot in ("weapon", "subweapon"):
+            item = self.equipment.get(slot)
+            if item is not None:
+                skills.extend(item.granted_skills())
+        return skills
+
+    # --- equipment ----------------------------------------------------
+    def equip(self, item, slot=None):
+        """Put item in a slot and return what was there (or None).
+        Allowed even if requirements aren't met: that only blocks dungeon
+        entry. slot is only needed to pick a ring slot (defaults to an
+        empty one, else ring_1)."""
+        allowed = SLOTS_FOR_KIND[item.kind]
+        if slot is None:
+            empty = [s for s in allowed if self.equipment[s] is None]
+            slot = empty[0] if empty else allowed[0]
+        if slot not in allowed:
+            raise ValueError("A {} can't go in {}.".format(item.kind, slot))
+        needs = getattr(item, "needs_weapon", lambda: None)()
+        if needs and self.weapon_type() not in needs:
+            raise ValueError("A {} needs a {} in the main weapon slot.".format(
+                item.subweapon_type, " or ".join(needs)))
+        old = self.equipment[slot]
+        self.equipment[slot] = item
+        return old
+
+    def unequip(self, slot):
+        old = self.equipment[slot]
+        self.equipment[slot] = None
+        return old
+
+    def unmet_requirements(self):
+        """{slot: {attribute: (needed, have)}} for gear this character
+        can't use yet. Empty means they can enter a dungeon."""
+        attributes = self.total_attributes()
+        problems = {}
+        for slot, item in self.equipment.items():
+            if item is not None:
+                unmet = item.unmet_requirements(attributes)
+                needs = getattr(item, "needs_weapon", lambda: None)()
+                if needs and self.weapon_type() not in needs:
+                    # e.g. the bow was swapped out while a quiver stayed on
+                    unmet["main weapon"] = (" or ".join(needs), self.weapon_type() or "none")
+                if unmet:
+                    problems[slot] = unmet
+        return problems
+
+    def barrage(self):
+        """(gain, cap, save) from the bow plus quiver bonuses, or None
+        without a bow."""
+        weapon = self.equipment.get("weapon")
+        if weapon is None or weapon.acts_as != "bow":
+            return None
+        bonus = getattr(self.equipment.get("subweapon"), "barrage_bonus", {}) or {}
+        gain = weapon.barrage_gain + bonus.get("gain", 0)
+        for limit in weapon.effects("max_barrage_gain"):
+            gain = min(gain, limit)
+        cap = weapon.barrage_cap + bonus.get("cap", 0)
+        for item in (weapon, self.equipment.get("subweapon")):
+            if item is not None:
+                cap += sum(item.effects("barrage_cap_bonus"))
+        return (gain, cap, weapon.barrage_save + bonus.get("save", 0))
+
+    def weapon_attack_bonus(self):
+        """ATK the subweapon adds to the main weapon ("+12 ATK to Bow")."""
+        weapon = self.equipment.get("weapon")
+        sub = self.equipment.get("subweapon")
+        if weapon is None or weapon.acts_as != "bow":
+            return 0
+        return getattr(sub, "bow_attack", 0) or 0
+
+    def quiver_element(self):
+        """The equipped quiver's element. A weapon can override it
+        ("Set Quiver Element to [Elven]"). None without a quiver."""
+        sub = self.equipment.get("subweapon")
+        if getattr(sub, "subweapon_type", None) != "quiver":
+            return None
+        weapon = self.equipment.get("weapon")
+        overrides = weapon.effects("set_quiver_element") if weapon else []
+        return overrides[-1].lower() if overrides else sub.element
+
+    def arrow_effects(self):
+        """Effects every attack and skill gets from the quiver."""
+        return list(getattr(self.equipment.get("subweapon"), "arrow_effects", []) or [])
+
+    def stats(self, mark_stacks=0):
+        """Stats with gear. mark_stacks: current Aggression/Turtle stacks in
+        battle (from a MarkTracker)."""
+        flat = {}
+        for item in self.equipment.values():
+            if item is not None:
+                for stat, value in item.total_stat_bonuses().items():
+                    flat[stat] = flat.get(stat, 0) + value
+        stats = derive_stats(self.total_attributes(), self.weapon_type(), flat)
+        sub = self.equipment.get("subweapon")
+        mark = getattr(sub, "mark_type", None)
+        if mark == "nimble":
+            for stat, value in sub.mark_bonus.items():
+                stats[stat] += value
+        elif mark is not None:
+            stacks = min(mark_stacks, sub.mark_cap)
+            for stat, per_stack in sub.mark_bonus.items():
+                stats[stat] += mark_stack_bonus(per_stack, stacks)
+        # Defense never goes below 0 (0 = no damage reduction at all).
+        for stat in ("physical_defense", "magical_defense"):
+            stats[stat] = max(0, stats[stat])
+        stats["evasion_cap"] = min(stats["evasion_cap"], EVASION_HARD_CAP)
+        stats["evasion"] = min(stats["evasion"], stats["evasion_cap"])
+        return stats
+
+    # --- exp ----------------------------------------------------------
+    def gain_exp(self, amount):
+        """Add exp and level up. Only call this when a dungeon ends
+        (see DungeonRun.finish) - nobody levels up mid-dungeon.
+        Returns the number of levels gained."""
+        if self.at_cap:
+            return 0
+        self.exp += amount
+        gained = 0
+        while not self.at_cap and self.exp >= exp_to_next(self.level):
+            self.exp -= exp_to_next(self.level)
+            self.level += 1
+            self.ability_points += ABILITY_POINTS_PER_LEVEL
+            gained += 1
+        if self.at_cap:
+            self.exp = 0   # extra exp at the cap is discarded
+        return gained
+
+    # --- save/load ----------------------------------------------------
+    def to_dict(self):
+        return {
+            "name": self.name,
+            "level": self.level,
+            "exp": self.exp,
+            "attributes": dict(self.attributes),
+            "ability_points": self.ability_points,
+            "equipment": dict((slot, item.to_dict() if item else None)
+                              for slot, item in self.equipment.items()),
+            "strategy": self.strategy,
+        }
+
+    @classmethod
+    def from_dict(cls, d):
+        equipment = dict((slot, item_from_dict(item))
+                         for slot, item in d["equipment"].items())
+        return cls(d["name"], d["level"], d["exp"], dict(d["attributes"]),
+                   d["ability_points"], equipment, d.get("strategy"))

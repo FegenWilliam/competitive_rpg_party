@@ -1,0 +1,68 @@
+"""Damage calculation.
+
+    physical hit = weapon ATK + physical damage - enemy physical defense
+    magical hit  = weapon ATK + magical damage  - enemy magical defense
+
+A weapon's ATK only counts toward its own damage type (a staff's ATK is
+magical, a sword's is physical). Axes add their Heavy Hitter bonus to
+physical hits (always physical, before defense).
+
+Weapon effect mods: "defense_bypass" ignores that much defense (not below
+0); "magical_damage_to_attack" adds that % of Magical Damage to the
+weapon's ATK (rounded down).
+
+Every hit does at least MIN_DAMAGE. Crits aren't applied here yet.
+"""
+
+MIN_DAMAGE = 1
+
+
+def true_damage(amount):
+    """True damage ignores defense. Damage over time (e.g. delayed damage)
+    is always true damage - it can't be defended."""
+    return max(0, int(amount))
+
+
+def hit_damage(attacker_stats, defender_stats, damage_type, weapon=None,
+               heavy_hitter_multiplier=1.0, attack_bonus=0):
+    """Damage of one hit before crits and other effects.
+    attacker_stats/defender_stats: dicts from Character.stats().
+    weapon: the attacker's Weapon (None = unarmed, ATK 0).
+    heavy_hitter_multiplier: the skill's multiplier (1.0 = basic attack).
+    attack_bonus: ATK added to the weapon's (Character.weapon_attack_bonus).
+    A dagger can be passed as the weapon for its Follow Up hit."""
+    if damage_type not in ("physical", "magical"):
+        raise ValueError("Unknown damage type: {}".format(damage_type))
+    attack = 0
+    bypass = 0
+    if weapon is not None:
+        if weapon.damage_type == damage_type:
+            attack = weapon.attack + attack_bonus
+            for percent in weapon.effects("magical_damage_to_attack"):
+                attack += attacker_stats.get("magical_damage", 0) * percent // 100
+        bypass = sum(weapon.effects("defense_bypass"))
+    damage = attack + attacker_stats[damage_type + "_damage"]
+    if damage_type == "physical":
+        damage += int(attacker_stats.get("heavy_hitter_damage", 0) * heavy_hitter_multiplier)
+    damage -= max(0, defender_stats[damage_type + "_defense"] - bypass)
+    return max(MIN_DAMAGE, int(damage))
+
+
+def elven_bonus_damage(attacker_stats, defender_stats, weapon, element):
+    """Extra magical damage a hit adds when its damage is Elven (e.g. Elf
+    Queen's Bow sets the quiver element to Elven). Applies to every hit,
+    barrage hits included.
+
+        bonus = X% of the Physical Damage stat (not weapon ATK)
+                - enemy magical defense (weapon defense bypass applies)
+
+    Never negative; 0 when the hit isn't Elven or the weapon has no bonus."""
+    if weapon is None or element != "elven":
+        return 0
+    percents = weapon.effects("elven_bonus_damage")
+    if not percents:
+        return 0
+    bonus = attacker_stats.get("physical_damage", 0) * sum(percents) // 100
+    bypass = sum(weapon.effects("defense_bypass"))
+    bonus -= max(0, defender_stats.get("magical_defense", 0) - bypass)
+    return max(0, bonus)
