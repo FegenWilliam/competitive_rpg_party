@@ -56,7 +56,7 @@ class EquipTest(unittest.TestCase):
 
     def test_roundtrip_with_gear(self):
         c = Character("A")
-        c.equip(Weapon("Tome", "tome", {"INT": 30, "DEX": 5, "STR": 2}))
+        c.equip(Weapon("Tome", "tome", {"INT": 30, "DEX": 5, "STR": 2}, reach=(1, 2)))
         c.equip(Equipment("Ring", "ring", attribute_bonuses={"LUK": 5}))
         again = Character.from_dict(c.to_dict())
         self.assertEqual(again.to_dict(), c.to_dict())
