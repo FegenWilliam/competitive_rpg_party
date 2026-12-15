@@ -4,7 +4,7 @@ from rpg.attributes import ExtraAttackBar
 from rpg.battlefield import ENEMY_ROW, FRONT_ROW, PARTY_ROW
 from rpg.character import Character
 from rpg.dungeon import Dungeon, DungeonRun, EntryBlocked
-from rpg.equipment import Subweapon, Weapon
+from rpg.equipment import Equipment, Subweapon, Weapon
 from rpg.weapon_mechanics import FollowUpTracker, MarkTracker, follow_up_triggers, is_near
 
 
@@ -186,6 +186,50 @@ class MarkTest(unittest.TestCase):
         sub = Character.from_dict(c.to_dict()).equipment["subweapon"]
         self.assertEqual((sub.mark_type, sub.mark_cap), ("aggression", 4))
         self.assertEqual(sub.mark_bonus["physical_damage"], 5)
+
+
+class OrbTest(unittest.TestCase):
+    def orb(self):
+        return Subweapon("Sapphire Orb", "orb", {"INT": 60},
+                         stat_bonuses={"mp": 300, "magical_defense": 15})
+
+    def test_gives_mp_and_magical_defense(self):
+        c = Character("A")
+        base = c.stats()
+        c.equip(self.orb())
+        self.assertEqual(c.stats()["mp"] - base["mp"], 300)
+        self.assertEqual(c.stats()["magical_defense"] - base["magical_defense"], 15)
+
+    def test_nothing_else(self):
+        with self.assertRaises(ValueError):
+            Subweapon("Orb", "orb", stat_bonuses={"physical_damage": 5})
+
+    def test_int_requirement_only(self):
+        self.assertEqual(self.orb().unmet_requirements({"INT": 40}), {"INT": (60, 40)})
+        with self.assertRaises(ValueError):
+            Subweapon("Orb", "orb", {"STR": 10})
+
+    def test_saved(self):
+        c = Character("A")
+        c.equip(self.orb())
+        again = Character.from_dict(c.to_dict())
+        self.assertEqual(again.stats()["mp"], c.stats()["mp"])
+
+
+class GearStatTest(unittest.TestCase):
+    def test_any_gear_can_give_stats(self):
+        c = Character("A")
+        c.equip(Equipment("Boots of Speed", "boots", stat_bonuses={"movement": 1}))
+        self.assertEqual(c.stats()["movement"], 5)
+
+    def test_evasion_hard_cap_still_holds(self):
+        c = Character("A")
+        c.equip(Equipment("Cloak", "body_armor", stat_bonuses={"evasion": 200, "evasion_cap": 200}))
+        self.assertEqual(c.stats()["evasion"], 95)
+
+    def test_unknown_stat(self):
+        with self.assertRaises(ValueError):
+            Equipment("Hat", "helmet", stat_bonuses={"charisma": 5})
 
 
 class FollowUpTest(unittest.TestCase):

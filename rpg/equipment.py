@@ -10,6 +10,7 @@ The check happens at the dungeon door, and attribute bonuses from gear
 count toward it.
 """
 
+from .attributes import STATS
 from .battlefield import WEAPON_RANGE
 from .constants import ATTRIBUTES, SUBWEAPON_TYPES, WEAPON_TYPES
 from .weapon_mechanics import BASE_BARRAGE_CAP, BASE_BARRAGE_GAIN, BASE_BARRAGE_SAVE
@@ -59,7 +60,7 @@ def can_be_starting_gear(item):
 
 class Equipment(object):
     def __init__(self, name, kind, requirements=None, attribute_bonuses=None,
-                 category=NORMAL):
+                 category=NORMAL, stat_bonuses=None):
         if category not in CATEGORIES:
             raise ValueError("Unknown category: {}".format(category))
         if kind not in SLOTS_FOR_KIND:
@@ -75,7 +76,12 @@ class Equipment(object):
         self.name = name
         self.kind = kind
         self.requirements = requirements
+        stat_bonuses = dict(stat_bonuses or {})
+        for stat in stat_bonuses:
+            if stat not in STATS:
+                raise ValueError("Unknown stat: {}".format(stat))
         self.attribute_bonuses = attribute_bonuses   # e.g. {"STR": 10}
+        self.stat_bonuses = stat_bonuses             # flat stats, e.g. {"mp": 200}
         self.category = category
 
     def unmet_requirements(self, attributes):
@@ -94,6 +100,7 @@ class Equipment(object):
         return {"type": "equipment", "name": self.name, "kind": self.kind,
                 "requirements": dict(self.requirements),
                 "attribute_bonuses": dict(self.attribute_bonuses),
+                "stat_bonuses": dict(self.stat_bonuses),
                 "category": self.category}
 
 
@@ -123,7 +130,7 @@ class Weapon(Equipment):
     def __init__(self, name, weapon_type, requirements=None, attribute_bonuses=None,
                  cleave=0, barrage_gain=None, barrage_cap=None, barrage_save=None,
                  innate_skill=None, reach=None, category=None, unique_skills=None,
-                 is_subweapon=False):
+                 is_subweapon=False, stat_bonuses=None):
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("Unknown weapon type: {}".format(weapon_type))
         allowed = WEAPON_REQUIREMENTS[weapon_type]
@@ -160,7 +167,7 @@ class Weapon(Equipment):
             category = RARE_SPECIAL
         kind = "subweapon" if is_subweapon else "weapon"
         super(Weapon, self).__init__(name, kind, requirements, attribute_bonuses,
-                                     category or NORMAL)
+                                     category or NORMAL, stat_bonuses)
         self.weapon_type = weapon_type
         self.cleave = cleave
         self.barrage_gain = barrage_gain   # all three None for non-bows
@@ -210,14 +217,15 @@ def item_from_dict(d):
                       barrage_cap=d.get("barrage_cap"), barrage_save=d.get("barrage_save"),
                       innate_skill=d.get("innate_skill"), reach=d.get("reach"),
                       category=d.get("category"), unique_skills=d.get("unique_skills"),
-                      is_subweapon=d.get("is_subweapon", False))
+                      is_subweapon=d.get("is_subweapon", False),
+                      stat_bonuses=d.get("stat_bonuses"))
     if d["type"] == "subweapon":
         return Subweapon(d["name"], d["subweapon_type"], d["requirements"], bonuses,
                          d.get("category", NORMAL), d.get("arrow_effects"),
                          d.get("barrage_bonus"), d.get("mark_type"),
-                         d.get("mark_bonus"), d.get("mark_cap"))
+                         d.get("mark_bonus"), d.get("mark_cap"), d.get("stat_bonuses"))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
-                     d.get("category", NORMAL))
+                     d.get("category", NORMAL), d.get("stat_bonuses"))
 
 
 # Which requirements each subweapon type may have (None = not decided yet).
@@ -225,8 +233,13 @@ SUBWEAPON_REQUIREMENTS = {
     "dagger": ("STR/DEX",),   # one value, met by the higher of STR or DEX
     "quiver": None,
     "mark": (),               # marks never have requirements
-    "orb": None,
+    "orb": ("INT",),          # decently high
 }
+
+# --- Orbs ---
+# The main source of MP in the game: lots of MP and some magical defense,
+# nothing else. The cost is the subweapon slot itself.
+SUBWEAPON_STATS = {"orb": ("mp", "magical_defense")}
 
 
 # Subweapons that only fit with a certain main weapon.
@@ -264,7 +277,7 @@ class Subweapon(Equipment):
 
     def __init__(self, name, subweapon_type, requirements=None, attribute_bonuses=None,
                  category=NORMAL, arrow_effects=None, barrage_bonus=None,
-                 mark_type=None, mark_bonus=None, mark_cap=None):
+                 mark_type=None, mark_bonus=None, mark_cap=None, stat_bonuses=None):
         if subweapon_type not in SUBWEAPON_TYPES:
             raise ValueError("Unknown subweapon type: {}".format(subweapon_type))
         allowed = SUBWEAPON_REQUIREMENTS[subweapon_type]
@@ -286,8 +299,14 @@ class Subweapon(Equipment):
                 mark_cap = BASE_MARK_CAP
         elif mark_type or mark_bonus or mark_cap is not None:
             raise ValueError("Only marks have mark effects.")
+        allowed_stats = SUBWEAPON_STATS.get(subweapon_type)
+        if allowed_stats is not None:
+            for stat in (stat_bonuses or {}):
+                if stat not in allowed_stats:
+                    raise ValueError("A {} can only give {}.".format(
+                        subweapon_type, " and ".join(allowed_stats)))
         super(Subweapon, self).__init__(name, "subweapon", requirements,
-                                        attribute_bonuses, category)
+                                        attribute_bonuses, category, stat_bonuses)
         self.subweapon_type = subweapon_type
         self.mark_type = mark_type
         self.mark_bonus = dict(mark_bonus or {})

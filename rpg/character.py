@@ -1,6 +1,6 @@
 """A character: level, exp, attributes, ability points, equipment slots."""
 
-from .attributes import derive_stats
+from .attributes import EVASION_HARD_CAP, derive_stats
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
 from .equipment import mark_stack_bonus, BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SLOTS_FOR_KIND, item_from_dict
@@ -133,6 +133,10 @@ class Character(object):
         """Stats with gear. mark_stacks: current Aggression/Turtle stacks in
         battle (from a MarkTracker)."""
         stats = derive_stats(self.total_attributes(), self.weapon_type())
+        for item in self.equipment.values():
+            if item is not None:
+                for stat, value in item.stat_bonuses.items():
+                    stats[stat] += value
         sub = self.equipment.get("subweapon")
         mark = getattr(sub, "mark_type", None)
         if mark == "nimble":
@@ -145,6 +149,8 @@ class Character(object):
         # Defense never goes below 0 (0 = no damage reduction at all).
         for stat in ("physical_defense", "magical_defense"):
             stats[stat] = max(0, stats[stat])
+        stats["evasion_cap"] = min(stats["evasion_cap"], EVASION_HARD_CAP)
+        stats["evasion"] = min(stats["evasion"], stats["evasion_cap"])
         return stats
 
     # --- exp ----------------------------------------------------------
