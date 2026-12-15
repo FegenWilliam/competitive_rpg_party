@@ -68,6 +68,10 @@ EFFECTS = {
     "defense_bypass": "attacks from this weapon ignore this much physical "
                       "and magical defense",
     "magical_damage_to_attack": "this weapon's ATK gains this % of Magical Damage",
+    "barrage_cap_bonus": "+this Max Barrage Stack (barrage cap)",
+    # Combat effects - stored, applied once combat exists.
+    "armor_break": "attacks from this weapon reduce enemy defense by this",
+    "delayed_damage": "deal this much damage at the start of the enemy's turn",
     # Innate skill rules. Skills aren't designed yet: stored, no effect.
     "innate_skill_mp_cost": "the innate skill costs this % of its MP (50 = half)",
     "innate_skill_damage": "the innate skill deals this % damage (200 = double)",
@@ -465,7 +469,8 @@ def item_from_dict(d):
                          d.get("mark_bonus"), d.get("mark_cap"), d.get("stat_bonuses"),
                          d.get("rarity", "normal"), d.get("mods"),
                          d.get("enhancement", 0), d.get("element"),
-                         d.get("tome", False), d.get("unique_skills"))
+                         d.get("tome", False), d.get("unique_skills"),
+                         d.get("attack", 0), d.get("bow_attack", 0))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
                      d.get("category", NORMAL), d.get("stat_bonuses"),
                      d.get("rarity", "normal"), d.get("mods"),
@@ -474,7 +479,9 @@ def item_from_dict(d):
 
 # Which requirements each subweapon type may have (None = not decided yet).
 SUBWEAPON_REQUIREMENTS = {
-    "dagger": ("STR/DEX",),   # one value, met by the higher of STR or DEX
+    # "20 STR or DEX" (met by the higher one), or separate STR and DEX
+    # ("45 STR, 45 DEX" on Mythril Dagger)
+    "dagger": ("STR/DEX", "STR", "DEX"),
     "quiver": None,
     "mark": (),               # marks never have requirements
     "orb": ("INT",),          # decently high
@@ -527,9 +534,13 @@ class Subweapon(Equipment):
                  category=NORMAL, arrow_effects=None, barrage_bonus=None,
                  mark_type=None, mark_bonus=None, mark_cap=None, stat_bonuses=None,
                  rarity="normal", mods=None, enhancement=0, element=None,
-                 tome=False, unique_skills=None):
+                 tome=False, unique_skills=None, attack=0, bow_attack=0):
         if subweapon_type not in SUBWEAPON_TYPES:
             raise ValueError("Unknown subweapon type: {}".format(subweapon_type))
+        if attack and subweapon_type != "dagger":
+            raise ValueError("Only daggers have their own ATK.")
+        if bow_attack and subweapon_type != "quiver":
+            raise ValueError("Only quivers give ATK to the bow.")
         if unique_skills and not tome:
             raise ValueError("Only tomes have unique skills.")
         if tome and subweapon_type not in TOME_SUBWEAPON_TYPES:
@@ -571,6 +582,8 @@ class Subweapon(Equipment):
                                         attribute_bonuses, category, stat_bonuses,
                                         rarity, mods, enhancement)
         self.subweapon_type = subweapon_type   # a tome: the type it mimics
+        self.attack = attack           # daggers: the dagger's own ATK (Follow Up)
+        self.bow_attack = bow_attack   # quivers: "+12 ATK to Bow"
         self.tome = tome
         self.unique_skills = list(unique_skills or [])
         self.element = element.lower() if element else None   # quivers only
@@ -588,6 +601,11 @@ class Subweapon(Equipment):
     def mimics(self):
         return self.subweapon_type if self.tome else None
 
+    @property
+    def damage_type(self):
+        """Daggers hit physically with their own ATK."""
+        return "physical" if self.subweapon_type == "dagger" else None
+
     def granted_skills(self):
         return list(self.unique_skills)
 
@@ -602,6 +620,8 @@ class Subweapon(Equipment):
         d["mark_cap"] = self.mark_cap
         d["element"] = self.element
         d["tome"] = self.tome
+        d["attack"] = self.attack
+        d["bow_attack"] = self.bow_attack
         d["unique_skills"] = list(self.unique_skills)
         return d
 

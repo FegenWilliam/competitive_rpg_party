@@ -107,6 +107,28 @@ ITEMS = {
                  {"effect": "after_innate_skill_gain", "value": {"magical_defense": 250}},
                  {"effect": "only_element_spells", "value": "fire"}],
     },
+    # --- Subweapons -------------------------------------------------------
+    # Enhanced 3 times, 2 mods. Mod wording isn't final (e.g. "Armor Break 20").
+    "Mythril Dagger+3": {
+        "type": "subweapon",
+        "name": "Mythril Dagger",
+        "subweapon_type": "dagger",
+        "requirements": {"STR": 45, "DEX": 45},
+        "attack": 35,
+        "enhancement": 3,
+        "mods": [{"effect": "armor_break", "value": 20},
+                 {"effect": "delayed_damage", "value": 20}],
+    },
+    "Leather Quiver+1": {
+        "type": "subweapon",
+        "name": "Leather Quiver",
+        "subweapon_type": "quiver",
+        "requirements": {"DEX": 25},
+        "bow_attack": 12,
+        "rarity": "legendary",
+        "enhancement": 1,
+        "mods": [{"effect": "barrage_cap_bonus", "value": 1}],
+    },
 }
 
 

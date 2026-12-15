@@ -448,3 +448,49 @@ class TomeMimicTest(unittest.TestCase):
         tome = Weapon("Codex", "tome", mimics="spear", reach=(3, 2), damage_type="magical")
         self.assertEqual((tome.reach, tome.damage_type, tome.rarity), ((3, 2), "magical", "unique"))
         self.assertFalse(can_be_starting_gear(tome))
+
+
+class MythrilDaggerTest(unittest.TestCase):
+    def test_reference_item(self):
+        dagger = create_item("Mythril Dagger+3")
+        self.assertEqual((dagger.subweapon_type, dagger.attack, dagger.display_name),
+                         ("dagger", 35, "Mythril Dagger+3"))
+        self.assertEqual(dagger.requirements, {"STR": 45, "DEX": 45})
+        self.assertEqual(dagger.unmet_requirements({"STR": 45, "DEX": 30}), {"DEX": (45, 30)})
+        self.assertEqual((dagger.effects("armor_break"), dagger.effects("delayed_damage")),
+                         ([20], [20]))
+        self.assertEqual(dagger.mods[2], None)
+
+    def test_follow_up_hit_uses_dagger_atk(self):
+        dagger = create_item("Mythril Dagger+3")
+        self.assertEqual(hit_damage({"physical_damage": 50}, {"physical_defense": 10},
+                                    "physical", dagger), 75)
+
+    def test_only_daggers_have_atk(self):
+        with self.assertRaises(ValueError):
+            Subweapon("Orb", "orb", attack=5)
+
+
+class LeatherQuiverTest(unittest.TestCase):
+    def test_reference_item(self):
+        quiver = create_item("Leather Quiver+1")
+        self.assertEqual((quiver.bow_attack, quiver.element, quiver.rarity, len(quiver.mods)),
+                         (12, None, "legendary", 6))
+        self.assertEqual(quiver.requirements, {"DEX": 25})
+
+    def test_on_a_bow(self):
+        c = Character("Archer")
+        c.equip(Weapon("Bow", "bow", attack=20))
+        c.equip(create_item("Leather Quiver+1"))
+        self.assertEqual(c.barrage(), (1, 3, 0))        # +1 max barrage stack
+        self.assertEqual(c.weapon_attack_bonus(), 12)
+        stats = {"physical_damage": 0}
+        self.assertEqual(hit_damage(stats, {"physical_defense": 0}, "physical",
+                                    c.equipment["weapon"],
+                                    attack_bonus=c.weapon_attack_bonus()), 32)
+
+    def test_saved(self):
+        for name in ("Leather Quiver+1", "Mythril Dagger+3"):
+            from rpg.equipment import item_from_dict
+            item = create_item(name)
+            self.assertEqual(item_from_dict(item.to_dict()).to_dict(), item.to_dict())

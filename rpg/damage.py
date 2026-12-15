@@ -18,18 +18,20 @@ MIN_DAMAGE = 1
 
 
 def hit_damage(attacker_stats, defender_stats, damage_type, weapon=None,
-               heavy_hitter_multiplier=1.0):
+               heavy_hitter_multiplier=1.0, attack_bonus=0):
     """Damage of one hit before crits and other effects.
     attacker_stats/defender_stats: dicts from Character.stats().
     weapon: the attacker's Weapon (None = unarmed, ATK 0).
-    heavy_hitter_multiplier: the skill's multiplier (1.0 = basic attack)."""
+    heavy_hitter_multiplier: the skill's multiplier (1.0 = basic attack).
+    attack_bonus: ATK added to the weapon's (Character.weapon_attack_bonus).
+    A dagger can be passed as the weapon for its Follow Up hit."""
     if damage_type not in ("physical", "magical"):
         raise ValueError("Unknown damage type: {}".format(damage_type))
     attack = 0
     bypass = 0
     if weapon is not None:
         if weapon.damage_type == damage_type:
-            attack = weapon.attack
+            attack = weapon.attack + attack_bonus
             for percent in weapon.effects("magical_damage_to_attack"):
                 attack += attacker_stats.get("magical_damage", 0) * percent // 100
         bypass = sum(weapon.effects("defense_bypass"))

@@ -73,8 +73,7 @@ class SubweaponTest(unittest.TestCase):
         self.assertEqual(dirk.unmet_requirements({"STR": 15, "DEX": 18}), {"STR/DEX": (20, 18)})
         with self.assertRaises(ValueError):
             Subweapon("Dirk", "dagger", {"INT": 5})
-        with self.assertRaises(ValueError):
-            Subweapon("Dirk", "dagger", {"DEX": 5})
+        Subweapon("Dirk", "dagger", {"STR": 5, "DEX": 5})   # separate STR and DEX is fine too
 
     def test_saved(self):
         c = Character("A")

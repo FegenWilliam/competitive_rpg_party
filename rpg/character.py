@@ -122,9 +122,19 @@ class Character(object):
         gain = weapon.barrage_gain + bonus.get("gain", 0)
         for limit in weapon.effects("max_barrage_gain"):
             gain = min(gain, limit)
-        return (gain,
-                weapon.barrage_cap + bonus.get("cap", 0),
-                weapon.barrage_save + bonus.get("save", 0))
+        cap = weapon.barrage_cap + bonus.get("cap", 0)
+        for item in (weapon, self.equipment.get("subweapon")):
+            if item is not None:
+                cap += sum(item.effects("barrage_cap_bonus"))
+        return (gain, cap, weapon.barrage_save + bonus.get("save", 0))
+
+    def weapon_attack_bonus(self):
+        """ATK the subweapon adds to the main weapon ("+12 ATK to Bow")."""
+        weapon = self.equipment.get("weapon")
+        sub = self.equipment.get("subweapon")
+        if weapon is None or weapon.acts_as != "bow":
+            return 0
+        return getattr(sub, "bow_attack", 0) or 0
 
     def quiver_element(self):
         """The equipped quiver's element. A weapon can override it
