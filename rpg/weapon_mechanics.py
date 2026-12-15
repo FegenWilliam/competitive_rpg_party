@@ -93,15 +93,19 @@ class BarrageTracker(object):
 
 
 # --- Dagger (subweapon): Follow Up ---------------------------------------
-# After a basic attack with a melee weapon (sword, axe - not spear), the
-# dagger attacks one extra time. Bows get it too when the target is at
-# melee range (the tile directly in front). A Follow Up fills the
-# extra-attack bar at half the normal rate (ExtraAttackBar.follow_up).
-FOLLOW_UP_WEAPONS = ("sword", "axe")
+# After a basic attack with a melee weapon (sword, axe, or unarmed - not
+# spear), the dagger attacks one extra time. Bows get it too when the
+# target is at melee range (the tile directly in front).
+#   - At most once per turn, unless something says otherwise.
+#   - It fills the extra-attack bar at half the normal rate
+#     (ExtraAttackBar.follow_up) and is never doubled by the bar.
+#   - Axe users have no bar: the Follow Up is just extra damage.
+FOLLOW_UP_WEAPONS = ("sword", "axe", None)   # None = unarmed
 
 
 def follow_up_triggers(subweapon_type, weapon_type, attacker, target, facing=-1):
-    """attacker/target are (row, col) tiles. True if the dagger follows up."""
+    """attacker/target are (row, col) tiles. True if this attack qualifies
+    for a dagger Follow Up (ignoring the once-per-turn limit)."""
     if subweapon_type != "dagger":
         return False
     if weapon_type in FOLLOW_UP_WEAPONS:
@@ -109,3 +113,23 @@ def follow_up_triggers(subweapon_type, weapon_type, attacker, target, facing=-1)
     if weapon_type == "bow":
         return target == (attacker[0] + facing, attacker[1])
     return False
+
+
+class FollowUpTracker(object):
+    """One per dagger user; enforces once per turn."""
+
+    def __init__(self, per_turn=1):
+        self.per_turn = per_turn   # raise this for effects that "say otherwise"
+        self.used = 0
+
+    def new_turn(self):
+        self.used = 0
+
+    def try_follow_up(self, subweapon_type, weapon_type, attacker, target, facing=-1):
+        """True (and counts it) if the dagger follows up this attack."""
+        if self.used >= self.per_turn:
+            return False
+        if not follow_up_triggers(subweapon_type, weapon_type, attacker, target, facing):
+            return False
+        self.used += 1
+        return True

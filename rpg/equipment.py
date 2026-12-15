@@ -15,6 +15,10 @@ from .constants import ATTRIBUTES, SUBWEAPON_TYPES, WEAPON_TYPES
 from .weapon_mechanics import BASE_BARRAGE_CAP, BASE_BARRAGE_GAIN, BASE_BARRAGE_SAVE
 
 REQUIREMENT_ATTRIBUTES = ("STR", "INT", "DEX")
+
+# Requirements that can be met with either attribute - the character's
+# higher one counts. Daggers use "STR/DEX".
+EITHER_REQUIREMENTS = {"STR/DEX": ("STR", "DEX")}
 REQUIREMENT_NAMES = {"STR": "weight", "INT": "complexity", "DEX": "handling"}
 
 # Which requirements each weapon type may have. The values are set per weapon.
@@ -62,7 +66,7 @@ class Equipment(object):
             raise ValueError("Unknown equipment kind: {}".format(kind))
         requirements = dict(requirements or {})
         for attr in requirements:
-            if attr not in REQUIREMENT_ATTRIBUTES:
+            if attr not in REQUIREMENT_ATTRIBUTES and attr not in EITHER_REQUIREMENTS:
                 raise ValueError("{} can't be a requirement.".format(attr))
         attribute_bonuses = dict(attribute_bonuses or {})
         for attr in attribute_bonuses:
@@ -78,7 +82,10 @@ class Equipment(object):
         """{attribute: (needed, have)} for every requirement not met."""
         unmet = {}
         for attr, needed in self.requirements.items():
-            have = attributes.get(attr, 0)
+            if attr in EITHER_REQUIREMENTS:
+                have = max(attributes.get(a, 0) for a in EITHER_REQUIREMENTS[attr])
+            else:
+                have = attributes.get(attr, 0)
             if have < needed:
                 unmet[attr] = (needed, have)
         return unmet
@@ -211,6 +218,15 @@ def item_from_dict(d):
                      d.get("category", NORMAL))
 
 
+# Which requirements each subweapon type may have (None = not decided yet).
+SUBWEAPON_REQUIREMENTS = {
+    "dagger": ("STR/DEX",),   # one value, met by the higher of STR or DEX
+    "quiver": None,
+    "mark": None,
+    "orb": None,
+}
+
+
 class Subweapon(Equipment):
     """Dagger, quiver, mark or orb. (Tome subweapons are Weapons with
     is_subweapon=True.)"""
@@ -219,6 +235,12 @@ class Subweapon(Equipment):
                  category=NORMAL):
         if subweapon_type not in SUBWEAPON_TYPES:
             raise ValueError("Unknown subweapon type: {}".format(subweapon_type))
+        allowed = SUBWEAPON_REQUIREMENTS[subweapon_type]
+        if allowed is not None:
+            for attr in (requirements or {}):
+                if attr not in allowed:
+                    raise ValueError("A {} can't require {} (allowed: {}).".format(
+                        subweapon_type, attr, ", ".join(allowed)))
         super(Subweapon, self).__init__(name, "subweapon", requirements,
                                         attribute_bonuses, category)
         self.subweapon_type = subweapon_type

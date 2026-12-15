@@ -4,7 +4,7 @@ from rpg.attributes import ExtraAttackBar
 from rpg.battlefield import ENEMY_ROW, FRONT_ROW, PARTY_ROW
 from rpg.character import Character
 from rpg.equipment import Subweapon, Weapon
-from rpg.weapon_mechanics import follow_up_triggers
+from rpg.weapon_mechanics import FollowUpTracker, follow_up_triggers
 
 
 class SubweaponTest(unittest.TestCase):
@@ -34,9 +34,19 @@ class SubweaponTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             Weapon("Sword", "sword", is_subweapon=True)
 
+    def test_dagger_requirement_uses_higher_of_str_dex(self):
+        dirk = Subweapon("Dirk", "dagger", {"STR/DEX": 20})
+        self.assertEqual(dirk.unmet_requirements({"STR": 20, "DEX": 5}), {})
+        self.assertEqual(dirk.unmet_requirements({"STR": 5, "DEX": 20}), {})
+        self.assertEqual(dirk.unmet_requirements({"STR": 15, "DEX": 18}), {"STR/DEX": (20, 18)})
+        with self.assertRaises(ValueError):
+            Subweapon("Dirk", "dagger", {"INT": 5})
+        with self.assertRaises(ValueError):
+            Subweapon("Dirk", "dagger", {"DEX": 5})
+
     def test_saved(self):
         c = Character("A")
-        c.equip(Subweapon("Dirk", "dagger", {"DEX": 10}))
+        c.equip(Subweapon("Dirk", "dagger", {"STR/DEX": 10}))
         again = Character.from_dict(c.to_dict())
         self.assertEqual(again.subweapon_type(), "dagger")
         c.equip(Weapon("Pocket Grimoire", "tome", reach=(1, 2), is_subweapon=True))
@@ -51,6 +61,21 @@ class FollowUpTest(unittest.TestCase):
     def test_melee_weapons(self):
         self.assertTrue(follow_up_triggers("dagger", "sword", self.me, self.ahead))
         self.assertTrue(follow_up_triggers("dagger", "axe", self.me, self.ahead))
+
+    def test_unarmed_counts(self):
+        self.assertTrue(follow_up_triggers("dagger", None, self.me, self.ahead))
+
+    def test_once_per_turn(self):
+        t = FollowUpTracker()
+        self.assertTrue(t.try_follow_up("dagger", "sword", self.me, self.ahead))
+        self.assertFalse(t.try_follow_up("dagger", "sword", self.me, self.ahead))
+        t.new_turn()
+        self.assertTrue(t.try_follow_up("dagger", "sword", self.me, self.ahead))
+
+    def test_more_per_turn_if_something_says_so(self):
+        t = FollowUpTracker(per_turn=2)
+        hits = [t.try_follow_up("dagger", "sword", self.me, self.ahead) for _ in range(3)]
+        self.assertEqual(hits, [True, True, False])
 
     def test_not_spear_or_staff(self):
         self.assertFalse(follow_up_triggers("dagger", "spear", self.me, self.ahead))
