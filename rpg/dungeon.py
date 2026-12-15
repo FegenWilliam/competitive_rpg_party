@@ -45,7 +45,8 @@ def describe_entry_problems(problems):
 
 class DungeonRun(object):
     def __init__(self, members, dungeon):
-        """members: the characters going in (anyone left out stays home).
+        """members: the characters going in, in turn order (set before going
+        in). Anyone left out stays home.
         Raises EntryBlocked if any of them can't use their gear."""
         if not members:
             raise ValueError("At least one member has to enter.")

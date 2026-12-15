@@ -14,13 +14,14 @@ def exp_to_next(level):
 
 class Character(object):
     def __init__(self, name, level=1, exp=0, attributes=None,
-                 ability_points=STARTING_ABILITY_POINTS, equipment=None):
+                 ability_points=STARTING_ABILITY_POINTS, equipment=None, strategy=None):
         self.name = name
         self.level = level
         self.exp = exp
         self.attributes = attributes or dict((a, 0) for a in ATTRIBUTES)
         self.ability_points = ability_points
         self.equipment = equipment or dict((slot, None) for slot in EQUIPMENT_SLOTS)
+        self.strategy = strategy   # combat.STRATEGIES key, picked during prep
 
     @property
     def at_cap(self):
@@ -203,6 +204,7 @@ class Character(object):
             "ability_points": self.ability_points,
             "equipment": dict((slot, item.to_dict() if item else None)
                               for slot, item in self.equipment.items()),
+            "strategy": self.strategy,
         }
 
     @classmethod
@@ -210,4 +212,4 @@ class Character(object):
         equipment = dict((slot, item_from_dict(item))
                          for slot, item in d["equipment"].items())
         return cls(d["name"], d["level"], d["exp"], dict(d["attributes"]),
-                   d["ability_points"], equipment)
+                   d["ability_points"], equipment, d.get("strategy"))

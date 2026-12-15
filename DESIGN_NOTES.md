@@ -247,6 +247,29 @@ specializes in:
 | Helmet | some special mods (later) |
 | Belt, rings, amulet | **accessories:** less defense, more utility; special mods only accessories can get |
 
+### Combat (`rpg/combat.py`) - auto-battle
+- **Initiative:** add up the party initiative of every party member and of
+  every enemy; **the higher total goes first.**
+- **Turn order** inside the party is **set before going in**.
+- **Strategies** are picked per character during prep and drive what they
+  do (targeting, movement, skill use). Example: **Aggressive** - go close,
+  hit as many enemies as possible, ignore own HP, never run, spam skills
+  while MP lasts. Great with Mark of Aggression. (More strategies later.)
+- **Movement:** no diagonal moves. Move and attack in the same turn;
+  leftover movement can be used after attacking until it's spent.
+- **Evasion:** a straight % roll per hit. **No accuracy stat** - a hit lands
+  or is evaded.
+- **Crits stagger:** the target gets -1 movement on its next turn. That's
+  the base effect; crit damage % adds on top.
+- **Death:** characters stay down. Some revival skills exist, but high MP
+  cost and rarity hamper them.
+- **Floors:** 5 battles per floor (4 normal, then a boss room), each up to
+  8 enemies.
+- **HP and MP carry over** between battles; **between floors everyone heals
+  10% of max HP and max MP.**
+- **Enemies are simpler stat blocks** (a goblin vs a lesser demon), not
+  attribute-and-gear characters.
+
 ### Damage (`rpg/damage.py`)
 - **Physical = weapon ATK + physical damage - enemy physical defense.**
 - **Magical = weapon (staff) ATK + magical damage - enemy magical defense.**
@@ -282,9 +305,11 @@ specializes in:
 - **Skills**: Bolt (discuss in skills), Gale, staff innate skills, tome unique skills, Heavy Hitter
   multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.
-- **Combat**: turn order, party initiative (how a party's number is
-  formed), movement rules, enemy movement, crits, damage types (e.g. fire
-  from quiver arrows).
+- **Combat**: the battle loop itself; strategies (targeting, movement and
+  skill rules per strategy, more strategies than Aggressive); enemy
+  behaviour and movement; initiative ties (placeholder: party wins); can two
+  combatants share a tile, can characters step onto the enemy row; turn
+  order across the two sides (whole side, then the other?).
 - **Tome of Volcano**: "gain after using Innate Skill" - how long it
   lasts, and whether it stacks per use.
 - **Subweapon tomes** use tome requirements (any of STR/INT/DEX) -
