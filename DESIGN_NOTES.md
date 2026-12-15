@@ -171,6 +171,14 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   **Butcher's Axe+3** (120 STR, ATK 75+15, Rare, +1 Extra Attack and
   +20 STR mods) - "a really good midgame axe". Its +20 STR mod counts
   toward its own 120 STR requirement.
+  **Swirling Staff+2** (150 INT, ATK 60, Wind, innate skill Gale, Normal,
+  mods: "Innate Skill reduces Magical Defense of the target by 10" and
+  +50 MP).
+- **Skill mods:** a mod can change a skill instead of the character
+  ("Innate Skill reduces target's Magical Defense by 10"). Stored now,
+  takes effect once skills exist.
+- **Elements:** weapons can have one (Swirling Staff = Wind). Not designed
+  yet: stored, no effect.
 
 ### Damage (`rpg/damage.py`)
 - **Physical = weapon ATK + physical damage - enemy physical defense.**
@@ -182,7 +190,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 
 ## Open rabbit holes (not designed yet)
 
-### Enhancement
+### Enhancement (deep system - needs its own full session)
 - Gear can be enhanced. The name shows how many times: `Bone Spear+2` has
   been enhanced twice.
 - It's the way to improve gear **and** to add mods (fill modifier slots).
@@ -200,7 +208,9 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 
 ### Others
 - **Modifiers**: which mods exist, value ranges, how they roll.
-- **Skills**: Bolt, staff innate skills, tome unique skills, Heavy Hitter
+- **Elements**: which exist, what they do (Wind on Swirling Staff, fire
+  from quiver arrows).
+- **Skills**: Bolt (discuss in skills), Gale, staff innate skills, tome unique skills, Heavy Hitter
   multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.
 - **Combat**: turn order, party initiative (how a party's number is

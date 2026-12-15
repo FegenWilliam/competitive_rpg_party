@@ -54,28 +54,60 @@ RARE_SPECIAL = "rare_special"
 CATEGORIES = (NORMAL, RARE_SPECIAL)
 
 
-class Modifier(object):
-    """One filled modifier slot: a bonus to an attribute (STR...) or a stat
-    (extra_attack, hp...). e.g. Modifier("extra_attack", 2) = +2 Extra Attack."""
+# What a skill modifier can change. Skills aren't designed yet: these mods
+# are stored and saved, and take effect once skills exist.
+SKILL_MOD_TARGETS = ("innate_skill",)
 
-    def __init__(self, stat, value):
+
+class Modifier(object):
+    """One filled modifier slot.
+
+    Character mods: a bonus to an attribute (STR...) or a stat
+    (extra_attack, hp...). Modifier("extra_attack", 2) = +2 Extra Attack.
+
+    Skill mods (applies_to="innate_skill"): change what a skill does to its
+    target. Modifier("magical_defense", -10, applies_to="innate_skill") =
+    "Innate Skill reduces Magical Defense of the target by 10". They don't
+    change the character's own stats."""
+
+    def __init__(self, stat, value, applies_to=None):
         if stat not in ATTRIBUTES and stat not in STATS:
             raise ValueError("Unknown attribute or stat: {}".format(stat))
+        if applies_to is not None and applies_to not in SKILL_MOD_TARGETS:
+            raise ValueError("Unknown skill mod target: {}".format(applies_to))
         self.stat = stat
         self.value = value
+        self.applies_to = applies_to
+
+    @property
+    def is_skill_mod(self):
+        return self.applies_to is not None
 
     @property
     def is_attribute(self):
-        return self.stat in ATTRIBUTES
+        return self.stat in ATTRIBUTES and not self.is_skill_mod
+
+    @property
+    def is_stat(self):
+        return self.stat in STATS and not self.is_skill_mod
+
+    def same_kind(self, other):
+        """Same mod (for enhancement: a repeat improves it)."""
+        return (self.stat, self.applies_to) == (other.stat, other.applies_to)
 
     def to_dict(self):
-        return {"stat": self.stat, "value": self.value}
+        d = {"stat": self.stat, "value": self.value}
+        if self.applies_to:
+            d["applies_to"] = self.applies_to
+        return d
 
     @classmethod
     def from_dict(cls, d):
-        return cls(d["stat"], d["value"])
+        return cls(d["stat"], d["value"], d.get("applies_to"))
 
     def __repr__(self):
+        if self.applies_to:
+            return "{}: target {:+} {}".format(self.applies_to, self.value, self.stat)
         return "+{} {}".format(self.value, self.stat)
 
 
@@ -150,8 +182,9 @@ class Equipment(object):
         (+1 Extra Attack, then +1 again = +2 Extra Attack)."""
         mod = _to_mod(mod)
         for i, existing in enumerate(self.mods):
-            if existing is not None and existing.stat == mod.stat:
-                self.mods[i] = Modifier(mod.stat, existing.value + mod.value)
+            if existing is not None and existing.same_kind(mod):
+                self.mods[i] = Modifier(mod.stat, existing.value + mod.value,
+                                        mod.applies_to)
                 break
         else:
             if None not in self.mods:
@@ -183,9 +216,13 @@ class Equipment(object):
         """stat_bonuses plus stat modifiers."""
         total = dict(self.stat_bonuses)
         for m in self.mods:
-            if m is not None and not m.is_attribute:
+            if m is not None and m.is_stat:
                 total[m.stat] = total.get(m.stat, 0) + m.value
         return total
+
+    def skill_mods(self, applies_to):
+        """Mods that change a skill, e.g. skill_mods("innate_skill")."""
+        return [m for m in self.mods if m is not None and m.applies_to == applies_to]
 
     def unmet_requirements(self, attributes):
         """{attribute: (needed, have)} for every requirement not met."""
@@ -244,7 +281,8 @@ class Weapon(Equipment):
                  cleave=0, barrage_gain=None, barrage_cap=None, barrage_save=None,
                  innate_skill=None, reach=None, category=None, unique_skills=None,
                  is_subweapon=False, stat_bonuses=None, attack=0, rarity="normal",
-                 mods=None, damage_type=None, enhancement=0, enhancement_attack=0):
+                 mods=None, damage_type=None, enhancement=0, enhancement_attack=0,
+                 element=None):
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("Unknown weapon type: {}".format(weapon_type))
         allowed = WEAPON_REQUIREMENTS[weapon_type]
@@ -301,6 +339,8 @@ class Weapon(Equipment):
         self._reach = tuple(reach) if reach is not None else None
         self.unique_skills = list(unique_skills or [])   # skill names for now
         self._damage_type = damage_type
+        # e.g. "wind". Elements aren't designed yet: stored, no effect.
+        self.element = element.lower() if element else None
 
     def enhance_attack(self, amount):
         """One enhancement step that buffs ATK."""
@@ -342,6 +382,7 @@ class Weapon(Equipment):
         d["attack"] = self.base_attack
         d["enhancement_attack"] = self.enhancement_attack
         d["damage_type"] = self._damage_type
+        d["element"] = self.element
         return d
 
 
@@ -360,7 +401,8 @@ def item_from_dict(d):
                       rarity=d.get("rarity", "normal"), mods=d.get("mods"),
                       damage_type=d.get("damage_type"),
                       enhancement=d.get("enhancement", 0),
-                      enhancement_attack=d.get("enhancement_attack", 0))
+                      enhancement_attack=d.get("enhancement_attack", 0),
+                      element=d.get("element"))
     if d["type"] == "subweapon":
         return Subweapon(d["name"], d["subweapon_type"], d["requirements"], bonuses,
                          d.get("category", NORMAL), d.get("arrow_effects"),

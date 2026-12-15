@@ -16,6 +16,7 @@ Entry fields:
                    can still ask for another one
     mods:          filled modifier slots, e.g. [{"stat": "extra_attack", "value": 2}]
                    (the rest of the rarity's slots stay empty)
+    element:       e.g. "wind" (elements not designed yet)
     ...plus any special field of that type (cleave, innate_skill, reach...)
 """
 
@@ -53,6 +54,19 @@ ITEMS = {
         "rarity": "rare",
         "mods": [{"stat": "extra_attack", "value": 1},
                  {"stat": "STR", "value": 20}],
+    },
+    # Enhanced twice: both steps were mods.
+    "Swirling Staff+2": {
+        "type": "weapon",
+        "name": "Swirling Staff",
+        "weapon_type": "staff",
+        "requirements": {"INT": 150},
+        "attack": 60,
+        "element": "wind",
+        "innate_skill": "Gale",
+        "enhancement": 2,
+        "mods": [{"stat": "magical_defense", "value": -10, "applies_to": "innate_skill"},
+                 {"stat": "mp", "value": 50}],
     },
 }
 

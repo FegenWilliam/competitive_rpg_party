@@ -231,3 +231,45 @@ class EnhanceStepTest(unittest.TestCase):
         self.assertEqual(helm.mods[0].value, 6)
         with self.assertRaises(ValueError):
             helm.enhance_with_mod({"stat": "STR", "value": 1})
+
+
+class SwirlingStaffTest(unittest.TestCase):
+    def test_reference_item(self):
+        staff = create_item("Swirling Staff+2")
+        self.assertEqual(staff.display_name, "Swirling Staff+2")
+        self.assertEqual((staff.weapon_type, staff.attack, staff.element),
+                         ("staff", 60, "wind"))
+        self.assertEqual(staff.requirements, {"INT": 150})
+        self.assertEqual(staff.innate_skill, "Gale")
+        self.assertEqual(staff.damage_type, "magical")
+        self.assertEqual(staff.mods[2], None)
+
+    def test_skill_mod_does_not_touch_own_stats(self):
+        c = Character("Mage")
+        c.allocate("INT", 100)
+        plain = c.stats()
+        c.equip(create_item("Swirling Staff+2"))
+        stats = c.stats()
+        self.assertEqual(stats["magical_defense"], plain["magical_defense"])
+        self.assertEqual(stats["mp"], plain["mp"] + 50)
+        self.assertEqual(c.skills(), ["Gale"])
+        self.assertEqual(c.basic_attack(), "Bolt")
+
+    def test_skill_mods(self):
+        staff = create_item("Swirling Staff+2")
+        (mod,) = staff.skill_mods("innate_skill")
+        self.assertEqual((mod.stat, mod.value), ("magical_defense", -10))
+
+    def test_saved(self):
+        c = Character("Mage")
+        c.equip(create_item("Swirling Staff+2"))
+        staff = Character.from_dict(c.to_dict()).equipment["weapon"]
+        self.assertEqual(staff.to_dict(), create_item("Swirling Staff+2").to_dict())
+
+    def test_repeated_skill_mod_improves(self):
+        staff = Weapon("Staff", "staff", innate_skill="Gale")
+        staff.enhance_with_mod({"stat": "magical_defense", "value": -10, "applies_to": "innate_skill"})
+        staff.enhance_with_mod({"stat": "magical_defense", "value": -5, "applies_to": "innate_skill"})
+        staff.enhance_with_mod({"stat": "magical_defense", "value": 5})   # a different mod
+        self.assertEqual(staff.mods[0].value, -15)
+        self.assertTrue(staff.mods[1].is_stat)
