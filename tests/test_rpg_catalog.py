@@ -156,10 +156,13 @@ if __name__ == "__main__":
 
 class ButchersAxeTest(unittest.TestCase):
     def test_reference_item(self):
-        axe = create_item("Bucher's Axe+3")
+        axe = create_item("Butcher's Axe+3")
         self.assertEqual(axe.weapon_type, "axe")
         self.assertEqual(axe.requirements, {"STR": 120})
-        self.assertEqual(axe.attack, 90)
+        self.assertEqual(axe.name, "Butcher's Axe")
+        self.assertEqual(axe.display_name, "Butcher's Axe+3")
+        self.assertEqual((axe.base_attack, axe.enhancement_attack, axe.attack), (75, 15, 90))
+        self.assertEqual(axe.enhancement, 3)
         self.assertEqual(axe.rarity, "rare")
         self.assertEqual(len(axe.mods), 4)
         self.assertEqual(axe.mods[2:], [None, None])
@@ -167,14 +170,14 @@ class ButchersAxeTest(unittest.TestCase):
     def test_str_mod_counts_toward_its_own_requirement(self):
         c = Character("Brute")
         c.allocate("STR", 100)
-        c.equip(create_item("Bucher's Axe+3"))
+        c.equip(create_item("Butcher's Axe+3"))
         self.assertEqual(c.total_attributes()["STR"], 120)
         self.assertEqual(c.unmet_requirements(), {})
 
     def test_heavy_hitter(self):
         c = Character("Brute")
         c.allocate("STR", 100)
-        c.equip(create_item("Bucher's Axe+3"))
+        c.equip(create_item("Butcher's Axe+3"))
         stats = c.stats()
         # 1 extra attack from the mod, 120 STR -> 1 x 0.5 x 120 = 60
         self.assertEqual(stats["heavy_hitter_damage"], 60)
@@ -182,3 +185,23 @@ class ButchersAxeTest(unittest.TestCase):
         # 90 ATK + 120 phys damage + 60 heavy hitter - 0 defense
         self.assertEqual(hit_damage(stats, {"physical_defense": 0},
                                     "physical", c.equipment["weapon"]), 270)
+
+
+class EnhancementTest(unittest.TestCase):
+    def test_display_name(self):
+        self.assertEqual(create_item("Iron Sword").display_name, "Iron Sword")
+        self.assertEqual(create_item("Bone Spear+2").display_name, "Bone Spear+2")
+
+    def test_saved(self):
+        c = Character("A")
+        c.equip(create_item("Butcher's Axe+3"))
+        axe = Character.from_dict(c.to_dict()).equipment["weapon"]
+        self.assertEqual((axe.display_name, axe.base_attack, axe.attack),
+                         ("Butcher's Axe+3", 75, 90))
+        helm = Equipment("Helm", "helmet", enhancement=1)
+        from rpg.equipment import item_from_dict
+        self.assertEqual(item_from_dict(helm.to_dict()).display_name, "Helm+1")
+
+    def test_negative(self):
+        with self.assertRaises(ValueError):
+            Equipment("Helm", "helmet", enhancement=-1)

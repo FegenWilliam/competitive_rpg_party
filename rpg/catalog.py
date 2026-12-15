@@ -7,7 +7,11 @@ Entry fields:
     type:          "weapon", "subweapon" or "equipment"
     weapon_type / subweapon_type / kind
     requirements:  {"STR": 15, "DEX": 10}
-    attack:        weapon ATK
+    name:          the item's own name, when the key is an enhanced example
+                   ("Butcher's Axe+3" -> "Butcher's Axe")
+    attack:        weapon ATK before enhancement
+    enhancement:   times enhanced (the "+3"); each step is a mod or an ATK buff
+    enhancement_attack: ATK added by enhancement ("ATK: 75+15" -> 15)
     rarity:        the item's usual rarity (default "normal"); create_item()
                    can still ask for another one
     mods:          filled modifier slots, e.g. [{"stat": "extra_attack", "value": 2}]
@@ -26,22 +30,25 @@ ITEMS = {
         "attack": 16,
         "cleave": 0,
     },
-    # "+2" = enhanced twice. Enhancement (improving gear, adding mods) is not
-    # designed yet - see DESIGN_NOTES.md. For now it's only part of the name.
+    # Enhanced twice (enhancement is not fully designed - see DESIGN_NOTES.md).
     "Bone Spear+2": {
         "type": "weapon",
+        "name": "Bone Spear",
         "weapon_type": "spear",
         "requirements": {"STR": 45, "INT": 15},
         "attack": 34,
+        "enhancement": 2,
         "mods": [{"stat": "extra_attack", "value": 2}],
     },
-    # "+3" = enhanced three times. Written as "ATK: 75+15": 75 base, +15
-    # (presumably from enhancement - not designed yet). Stored as the total.
-    "Bucher's Axe+3": {
+    # Enhanced three times: 2 mods + 1 ATK buff. "ATK: 75+15".
+    "Butcher's Axe+3": {
         "type": "weapon",
+        "name": "Butcher's Axe",
         "weapon_type": "axe",
         "requirements": {"STR": 120},
-        "attack": 90,
+        "attack": 75,
+        "enhancement": 3,
+        "enhancement_attack": 15,
         "rarity": "rare",
         "mods": [{"stat": "extra_attack", "value": 1},
                  {"stat": "STR", "value": 20}],
@@ -56,6 +63,7 @@ def create_item(name, rarity=None):
     item_type = entry.pop("type")
     default_rarity = entry.pop("rarity", "normal")
     rarity = rarity or default_rarity
+    name = entry.pop("name", name)
     if item_type == "weapon":
         return Weapon(name, entry.pop("weapon_type"), rarity=rarity, **entry)
     if item_type == "subweapon":

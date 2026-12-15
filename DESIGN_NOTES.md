@@ -168,7 +168,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - Reference items: **Iron Sword** (15 STR / 10 DEX, ATK 16, cleave 0,
   Normal) and **Bone Spear+2** (45 STR / 15 INT, ATK 34, Normal,
   +2 Extra Attack mod) - "decently good early-mid spear", and
-  **Bucher's Axe+3** (120 STR, ATK 75+15, Rare, +1 Extra Attack and
+  **Butcher's Axe+3** (120 STR, ATK 75+15, Rare, +1 Extra Attack and
   +20 STR mods) - "a really good midgame axe". Its +20 STR mod counts
   toward its own 120 STR requirement.
 
@@ -186,11 +186,14 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - Gear can be enhanced. The name shows how many times: `Bone Spear+2` has
   been enhanced twice.
 - It's the way to improve gear **and** to add mods (fill modifier slots).
-- Example: `Bone Spear+2` in `rpg/catalog.py` (its +2 Extra Attack mod).
-- To decide: cost, what each enhancement step changes (ATK? stats?), how
-  mods are chosen, max level, failure chance (if any).
-- Right now "+2" is just part of the item name; there's no enhancement
-  level field yet.
+- **Each enhancement step is either a mod or an ATK buff.**
+  `Butcher's Axe+3` = 2 mods + 1 ATK buff, shown as "ATK: 75+15"
+  (75 base, +15 from enhancement).
+- In code: every item has an `enhancement` level (`display_name` adds the
+  "+N"); weapons have `base_attack` + `enhancement_attack` = `attack`.
+- To decide: cost, size of an ATK buff (fixed? % of base?), how mods are
+  chosen, max level, failure chance (if any), whether armor gets a
+  non-ATK buff.
 
 ### Others
 - **Modifiers**: which mods exist, value ranges, how they roll.
