@@ -13,7 +13,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 ## Handover: where we are (read this first in a new chat)
 
 **Starting a new chat:** read this whole file first, then run the tests.
-Work on branch `claude/upbeat-brown-mfuaow`. Only commit when all tests
+Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
 **Status (2026-12-15):** 218 `rpg` tests, all passing. Nothing is
@@ -48,8 +48,9 @@ Uniques), armor slot roles, damage, combat rules.
 - **Classes** - planned, built on top of the base.
 - **Modifiers** - the mod list and keywords (e.g. "Armor Break 20"),
   helmet and accessory-only mods.
-- **Battle loop** - each strategy's behaviour in detail, so a fight can
-  actually run.
+- **Battle loop** - rules answered (see "Battle loop" under Combat); a
+  few follow-ups are open (see Open rabbit holes -> Battle loop), then
+  build it.
 - Later: the main game loop (parties, turns, dungeon list, leaderboard),
   JSON save/load for a whole game, the Claude handover system.
 
@@ -338,6 +339,57 @@ specializes in:
   for the back line), **Support** (heal/buff first), **Focus** (stay on one
   target - Barrage, Armor Break).
 
+### Battle loop (answered 2026-12-15, not built yet)
+- **Two kinds of turn:** the *whole turn* (both sides act) and each
+  *unit's own turn*. Inside the party the order is set in prep; **enemies
+  act left to right** by column.
+- A unit with several attacks per turn can **pick a different target for
+  each attack and move between attacks.**
+- **Delayed damage** (e.g. Mythril Dagger) lands **once**, at the start of
+  the **affected enemy's own next turn** (party acts first, hits it; the
+  enemy takes it when its own turn comes - no waiting a full round).
+  **Each hit adds a separate tick.** Lasts longer only if the mod says
+  "for X turns".
+- **Marks** are checked at the end of that character's own turn.
+  **Follow Up**: once per that character's own turn.
+- **Between battles everything resets** (barrage, marks, extra-attack bar,
+  stagger, Armor Break) **except HP and MP.** The party goes back to its
+  prep formation; dead members stay dead and aren't placed.
+- **Evasion and crits roll per hit** (each barrage hit, the Follow Up...).
+  **Exception: enemies hit by cleave (the side targets) can't evade it.**
+- **Crit damage % multiplies the main hit only** (not bonus damage like
+  Elven).
+- **Melee reach (1 tile) also counts the sides and behind**, so a unit
+  can hit an adjacent enemy in its own row or behind it.
+- **Enemies hit with a pure attack value** - no weapon, no equipment.
+- If a target dies partway through several hits, **the remaining hits are
+  lost.** A dead unit's tile frees up at once.
+- **Pathing:** depends on strategy, but mainly the shortest path to the
+  goal. Ties go right.
+- **Target can't be reached:** try the next best target; if none can be
+  reached, move closer instead.
+- **General fallback:** target the **lowest-HP enemy**. Strategies other
+  than Aggressive, Turtle and Guardian **run away when low on HP**.
+- **Strategy behaviour:**
+  - **Aggressive** - "kill as many enemies as possible": aim for the most
+    damage. The reckless DPS.
+  - **Kiting** - after attacking, move **as far from the nearest enemy as
+    possible**; still tries when cornered.
+  - **Turtle** - lowest-HP target in reach, always.
+  - **Guardian** - defends the ally with the **lowest current HP**.
+  - **Support** - check every ally's HP and cast a healing spell as the
+    priority; otherwise act like normal, kiting-style.
+  - **Focus** - the **highest-HP target it can reach** (usually the boss).
+  - **Heat-seeking (enemies)** - **lowest HP**: the enemies' Aggressive.
+- **Bolt** (staff basic attack) **costs no MP** and deals **magical
+  damage** (MDMG).
+- **MP comes back only through consumables** in battle (plus the 10%
+  between floors). Consumables aren't designed yet.
+- **Enemy lineups** come from the dungeon and **get harder each floor.**
+  **A boss room holds only the boss.**
+- **Output:** a **summary** per battle, plus **some highlights** - not
+  the full log.
+
 ### Damage (`rpg/damage.py`)
 - **Physical = weapon ATK + physical damage - enemy physical defense.**
 - **Magical = weapon (staff) ATK + magical damage - enemy magical defense.**
@@ -378,9 +430,24 @@ specializes in:
 - **Skills**: Bolt (discuss in skills), Gale, staff innate skills, tome unique skills, Heavy Hitter
   multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.
-- **Combat**: the battle loop itself; each strategy's behaviour in detail
-  (targeting, movement, skill use); which target a heat-seeker picks first
-  (placeholder: nearest, then leftmost).
+- **Battle loop follow-ups** (rules above, these still need answers):
+  - Skills: build the loop with basic attacks first and plug skills in
+    later, or design skills first? (Aggressive's skill spam, Support's
+    heals, Gale, Volcano and enemy skills all need skills.)
+  - "Run away when low on HP": below what % HP? Run where (away from
+    the nearest enemy, like Kiting)?
+  - Aggressive "most damage": the target/tile that deals the most total
+    damage this turn (counting cleave)? Prefer targets it can kill?
+  - Guardian "defends" the lowest-HP ally how: stands between it and the
+    nearest enemy? Attacks whatever comes close?
+  - Melee reach on the sides and behind: diagonals too, or only
+    up/down/left/right? Does a bow's Follow Up (melee range) count those
+    tiles as well?
+  - Highlights: which events (kills, crits, biggest hit, deaths, boss)?
+  - Floor scaling: by how much enemies get harder per floor
+    (stats? count? which enemies?) - may belong to the dungeon/rewards
+    session.
+- **Consumables**: a new system (MP and probably HP in battle).
 - **Tome of Volcano**: "gain after using Innate Skill" - how long it
   lasts, and whether it stacks per use.
 - **Subweapon tomes** use tome requirements (any of STR/INT/DEX) -
