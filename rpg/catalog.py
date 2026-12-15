@@ -24,6 +24,8 @@ ITEMS = {
         "attack": 16,
         "cleave": 0,
     },
+    # "+2" = enhanced twice. Enhancement (improving gear, adding mods) is not
+    # designed yet - see DESIGN_NOTES.md. For now it's only part of the name.
     "Bone Spear+2": {
         "type": "weapon",
         "weapon_type": "spear",
