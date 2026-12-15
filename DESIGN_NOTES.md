@@ -321,6 +321,11 @@ specializes in:
   chosen, max level, failure chance (if any), whether armor gets a
   non-ATK buff.
 
+### Rewards & economy (deep system - needs its own full session, like enhancement)
+- How much exp, gold and loot per enemy and boss; loot tables and rarity
+  rolls; does exp & gold gain (LUK) count per character or for the party;
+  the exp curve.
+
 ### Others
 - **Modifiers**: which mods exist, value ranges, how they roll.
 - **Elements**: which exist and each one's special effect (Wind on
@@ -328,13 +333,9 @@ specializes in:
 - **Skills**: Bolt (discuss in skills), Gale, staff innate skills, tome unique skills, Heavy Hitter
   multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.
-### Rewards & economy (deep system - needs its own full session, like enhancement)
-- How much exp, gold and loot per enemy and boss; loot tables and rarity
-  rolls; does exp & gold gain (LUK) count per character or for the party;
-  the exp curve.
-- **Combat**: the battle loop itself; strategy behaviour in detail; strategies (targeting, movement and
-  skill rules per strategy, more strategies than Aggressive); which target a
-  heat-seeker picks first (placeholder: nearest, then leftmost).
+- **Combat**: the battle loop itself; each strategy's behaviour in detail
+  (targeting, movement, skill use); which target a heat-seeker picks first
+  (placeholder: nearest, then leftmost).
 - **Tome of Volcano**: "gain after using Innate Skill" - how long it
   lasts, and whether it stacks per use.
 - **Subweapon tomes** use tome requirements (any of STR/INT/DEX) -
