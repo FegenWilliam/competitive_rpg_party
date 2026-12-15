@@ -10,6 +10,51 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 
 ---
 
+## Handover: where we are (read this first in a new chat)
+
+**Starting a new chat:** read this whole file first, then run the tests.
+Work on branch `claude/upbeat-brown-mfuaow`. Only commit when all tests
+pass. Keep logging every confirmed rule below.
+
+**Status (2026-12-15):** 218 `rpg` tests, all passing. Nothing is
+playable yet: there's no battle loop, no menus and no save file for a
+whole game. What exists are tested rules and items.
+
+| File | What's in it |
+|---|---|
+| `rpg/constants.py` | level cap, party size, slots, weapon and subweapon types |
+| `rpg/attributes.py` | attributes -> stats, extra-attack bar, Heavy Hitter |
+| `rpg/character.py` | character: points, gear, stats, barrage, skills, save/load |
+| `rpg/equipment.py` | items, requirements, rarity, mods (stat, skill, effect), enhancement, Unique registry, slot roles |
+| `rpg/catalog.py` | the reference items (see Items) |
+| `rpg/battlefield.py` | 3x8 grid, weapon reach |
+| `rpg/weapon_mechanics.py` | Cleave, Barrage, Follow Up, marks, Armor Break |
+| `rpg/damage.py` | hit damage, Elven bonus, true damage |
+| `rpg/combat.py` | initiative, turn sides, movement, evasion, crits, floors, setup, enemies, strategies |
+| `rpg/dungeon.py` | dungeon door check, run (exp/gold/loot held until the wipe) |
+
+**Done:** base rules, attributes, requirements, battlefield, all six
+weapon types, all four subweapon types plus tomes, items (rarity, mods,
+Uniques), armor slot roles, damage, combat rules.
+
+**Deep systems - each needs its own full session:**
+1. Enhancement
+2. Rewards & economy (exp/gold/loot numbers, loot tables, exp curve)
+
+**Next topics (pick one):**
+- **Skills** - probably the biggest gap: Bolt, Gale, Volcano, MP costs,
+  enemy skills, revival. Staffs, tomes, Aggressive ("spam skills"), Support
+  (heals) and the skill mods all wait on it.
+- **Classes** - planned, built on top of the base.
+- **Modifiers** - the mod list and keywords (e.g. "Armor Break 20"),
+  helmet and accessory-only mods.
+- **Battle loop** - each strategy's behaviour in detail, so a fight can
+  actually run.
+- Later: the main game loop (parties, turns, dungeon list, leaderboard),
+  JSON save/load for a whole game, the Claude handover system.
+
+---
+
 ## Decisions log (confirmed rules)
 
 ### The game
