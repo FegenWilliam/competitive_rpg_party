@@ -47,6 +47,20 @@ SLOTS_FOR_KIND = {
 }
 
 
+# What each armor slot is for (design intent; mostly defense stat sticks and
+# mod containers). Accessories get special mods only they can have (later).
+SLOT_ROLES = {
+    "body_armor": "most of your defenses",
+    "pants": "2nd best source of defense",
+    "gloves": "extra attack bonuses as a base on most gloves",
+    "boots": "main source of movement",
+    "helmet": "has some special mods (later)",
+    "belt": "accessory: utility, special accessory-only mods, less defense",
+    "ring": "accessory: utility, special accessory-only mods, less defense",
+    "amulet": "accessory: utility, special accessory-only mods, less defense",
+}
+ACCESSORY_KINDS = ("belt", "ring", "amulet")
+
 # Equipment categories. Rare Special gear only drops as rare loot and can
 # never be starting gear.
 NORMAL = "normal"

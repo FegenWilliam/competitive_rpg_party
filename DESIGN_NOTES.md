@@ -234,6 +234,19 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - **Elements: staffs (and staff-tomes) and quivers only** (Swirling Staff = Wind). **No
   elemental damage or resistance:** each element just has a special effect.
 
+### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)
+Armor is mostly a defense stat stick and a mod container. What each slot
+specializes in:
+
+| Slot | Specializes in |
+|---|---|
+| Body armor | most of your defenses |
+| Pants | 2nd best source of defense |
+| Gloves | extra attack bonuses as a base on most gloves |
+| Boots | main source of movement |
+| Helmet | some special mods (later) |
+| Belt, rings, amulet | **accessories:** less defense, more utility; special mods only accessories can get |
+
 ### Damage (`rpg/damage.py`)
 - **Physical = weapon ATK + physical damage - enemy physical defense.**
 - **Magical = weapon (staff) ATK + magical damage - enemy magical defense.**
@@ -281,5 +294,5 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - **Exp curve**: placeholder `100 x level`.
 - **Loot**: Rare Special gear only drops as rare loot; Unique items have
   no duplicates (`UniqueRegistry`).
-- **Example items**: more catalog entries to come (armor slots,
-  subweapons, staff, bow, axe, tome).
+- **Example items**: armor examples optional (slot roles are set).
+- **Helmet and accessory special mods**: what they are (modifiers session).
