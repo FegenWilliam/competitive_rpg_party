@@ -2,19 +2,26 @@
 
 Attributes (STR, INT, ...) are what you put points into.
 Stats (HP, physical damage, ...) are what attributes produce.
-"""
 
-from .constants import ATTRIBUTES
+Threshold system: every effect gives `amount` for each full `per` points.
+"5 HP per 5 STR" means 4 STR gives 0 HP and 5 STR gives 5 HP.
+
+Percent stats are stored as whole percents: crit_rate 3 means 3%.
+"""
 
 STATS = (
     "hp", "mp",
     "physical_damage", "magical_damage",   # healing uses magical_damage
     "physical_defense", "magical_defense",
     "attacks_per_turn",    # whole attacks each turn (base 1)
-    "extra_attack",        # fills the extra-attack bar on every attack
-    "crit_rate", "crit_damage",
-    "evasion", "party_initiative",
-    "exp_gain", "gold_gain", "item_rarity",
+    "extra_attack",        # added to the extra-attack bar on every attack
+    "crit_rate",           # %
+    "crit_damage",         # % bonus damage on a crit
+    "evasion",             # % chance, limited by evasion_cap
+    "evasion_cap",         # %
+    "party_initiative",    # compared with the enemy's to decide who goes first
+    "exp_gold_gain",       # % bonus to both exp and gold
+    "lucky_roll",          # % chance to lucky roll an equipment drop
 )
 
 # Every character starts with these before attributes. Anything not listed is 0.
@@ -24,22 +31,48 @@ BASE_STATS = {
     "physical_defense": 5,
     "magical_defense": 5,
     "attacks_per_turn": 1,
+    "evasion_cap": 0,      # PLACEHOLDER: base evasion cap not decided yet
 }
 
-# attribute -> {stat: points of stat per attribute point}
+# attribute -> {stat: (amount, per points)}
 ATTRIBUTE_EFFECTS = {
-    "STR": {"physical_damage": 1.0, "physical_defense": 0.5, "hp": 0.25},
-    "INT": {"magical_damage": 1.0, "magical_defense": 0.5, "mp": 1.5},
-    "DEX": {"physical_damage": 0.25, "magical_damage": 0.25,
-            "extra_attack": 0.1, "crit_damage": 1.0},
-    "VIT": {"hp": 1.0, "physical_defense": 1.0, "magical_defense": 0.25},
-    "AGI": {"evasion": 1.0, "extra_attack": 0.2, "party_initiative": 1.0},
-    "LUK": {"crit_rate": 1.0, "exp_gain": 0.2, "gold_gain": 0.2, "item_rarity": 0.01},
+    "STR": {
+        "physical_damage": (1, 1),
+        "physical_defense": (1, 2),
+        "hp": (5, 5),
+    },
+    "INT": {
+        "magical_damage": (1, 1),
+        "magical_defense": (1, 2),
+        "mp": (4, 1),
+    },
+    "DEX": {
+        "physical_damage": (1, 3),   # PLACEHOLDER: non-bow scale-down not decided
+        "magical_damage": (1, 3),    # PLACEHOLDER: non-bow scale-down not decided
+        "extra_attack": (1, 10),
+        "crit_damage": (2, 5),
+    },
+    "VIT": {
+        "hp": (2, 1),
+        "physical_defense": (1, 1),
+        "magical_defense": (1, 4),
+    },
+    "AGI": {
+        "evasion": (1, 10),
+        "extra_attack": (1, 5),
+        "party_initiative": (1, 20),
+        "evasion_cap": (1, 50),
+    },
+    "LUK": {
+        "crit_rate": (1, 20),
+        "exp_gold_gain": (1, 10),
+        "lucky_roll": (1, 100),
+    },
 }
 
-# Weapon types that change an attribute's effects (replaces the base value).
+# Weapon types that replace some of an attribute's effects.
 WEAPON_OVERRIDES = {
-    "bow": {"DEX": {"physical_damage": 1.5, "magical_damage": 1.5}},
+    "bow": {"DEX": {"physical_damage": (2, 1), "magical_damage": (2, 1)}},
 }
 
 # Which attribute governs each equipment requirement (mechanics come later).
@@ -60,11 +93,12 @@ def effects_for(weapon_type=None):
 
 def derive_stats(attributes, weapon_type=None):
     """attributes: {"STR": 10, ...} -> {"hp": ..., ...}"""
-    stats = dict((s, float(BASE_STATS.get(s, 0))) for s in STATS)
+    stats = dict((s, BASE_STATS.get(s, 0)) for s in STATS)
     for attr, effects in effects_for(weapon_type).items():
-        points = attributes.get(attr, 0)
-        for stat, per_point in effects.items():
-            stats[stat] += points * per_point
+        points = int(attributes.get(attr, 0))
+        for stat, (amount, per) in effects.items():
+            stats[stat] += (points // per) * amount
+    stats["evasion"] = min(stats["evasion"], stats["evasion_cap"])
     return stats
 
 
@@ -77,7 +111,7 @@ class ExtraAttackBar(object):
     EXTRA_ATTACK_BAR_SIZE.
     Example: 10 AGI = 2 per attack -> the 6th attack is doubled."""
 
-    def __init__(self, fill=0.0):
+    def __init__(self, fill=0):
         self.fill = fill
 
     def attack(self, extra_attack):

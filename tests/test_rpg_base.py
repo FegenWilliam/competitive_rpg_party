@@ -50,11 +50,11 @@ class BaseRulesTest(unittest.TestCase):
 
 
 class AttributeTest(unittest.TestCase):
-    def one(self, attr, weapon=None):
-        """What 1 point of attr adds on top of the base stats."""
+    def gain(self, attr, points, weapon=None):
+        """What `points` of attr add on top of the base stats."""
         base = derive_stats({}, weapon)
-        with_point = derive_stats({attr: 1}, weapon)
-        return dict((k, with_point[k] - base[k]) for k in base)
+        after = derive_stats({attr: points}, weapon)
+        return dict((k, after[k] - base[k]) for k in base if after[k] != base[k])
 
     def test_base_stats(self):
         stats = derive_stats({})
@@ -66,47 +66,48 @@ class AttributeTest(unittest.TestCase):
         others = [k for k in stats if k not in BASE_STATS]
         self.assertTrue(all(stats[k] == 0 for k in others))
 
+    def test_thresholds(self):
+        self.assertEqual(self.gain("STR", 4), {"physical_damage": 4, "physical_defense": 2})
+        self.assertEqual(self.gain("STR", 5), {"physical_damage": 5, "physical_defense": 2, "hp": 5})
+
+    def test_str(self):
+        self.assertEqual(self.gain("STR", 10), {"physical_damage": 10, "physical_defense": 5, "hp": 10})
+
+    def test_int(self):
+        self.assertEqual(self.gain("INT", 10), {"magical_damage": 10, "magical_defense": 5, "mp": 40})
+
+    def test_dex(self):
+        self.assertEqual(self.gain("DEX", 10, "bow"), {
+            "physical_damage": 20, "magical_damage": 20, "extra_attack": 1, "crit_damage": 4})
+        sword = self.gain("DEX", 10, "sword")
+        self.assertLess(sword["physical_damage"], 20)
+
+    def test_vit(self):
+        self.assertEqual(self.gain("VIT", 8), {"hp": 16, "physical_defense": 8, "magical_defense": 2})
+
+    def test_agi(self):
+        g = self.gain("AGI", 100)
+        self.assertEqual(g["extra_attack"], 20)
+        self.assertEqual(g["party_initiative"], 5)
+        self.assertEqual(g["evasion_cap"], 2)
+        self.assertEqual(g["evasion"], 2)   # 10% earned, held to the 2% cap
+
+    def test_luk(self):
+        self.assertEqual(self.gain("LUK", 100), {"crit_rate": 5, "exp_gold_gain": 10, "lucky_roll": 1})
+
     def test_extra_attack_bar(self):
         extra = derive_stats({"AGI": 10})["extra_attack"]
-        self.assertEqual(extra, 2.0)
+        self.assertEqual(extra, 2)
         bar = ExtraAttackBar()
         hits = [bar.attack(extra) for _ in range(12)]
         self.assertEqual(hits, [1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1])
-
-    def test_each_attribute(self):
-        self.assertEqual(self.one("STR")["physical_damage"], 1.0)
-        self.assertEqual(self.one("STR")["physical_defense"], 0.5)
-        self.assertEqual(self.one("STR")["hp"], 0.25)
-        self.assertEqual(self.one("INT")["magical_damage"], 1.0)
-        self.assertEqual(self.one("INT")["magical_defense"], 0.5)
-        self.assertEqual(self.one("INT")["mp"], 1.5)
-        self.assertEqual(self.one("DEX")["physical_damage"], 0.25)
-        self.assertEqual(self.one("DEX")["magical_damage"], 0.25)
-        self.assertAlmostEqual(self.one("DEX")["extra_attack"], 0.1)
-        self.assertEqual(self.one("DEX")["crit_damage"], 1.0)
-        self.assertEqual(self.one("VIT")["hp"], 1.0)
-        self.assertEqual(self.one("VIT")["physical_defense"], 1.0)
-        self.assertEqual(self.one("VIT")["magical_defense"], 0.25)
-        self.assertEqual(self.one("AGI")["evasion"], 1.0)
-        self.assertEqual(self.one("AGI")["extra_attack"], 0.2)
-        self.assertEqual(self.one("AGI")["party_initiative"], 1.0)
-        self.assertEqual(self.one("LUK")["crit_rate"], 1.0)
-        self.assertEqual(self.one("LUK")["exp_gain"], 0.2)
-        self.assertEqual(self.one("LUK")["gold_gain"], 0.2)
-        self.assertEqual(self.one("LUK")["item_rarity"], 0.01)
-
-    def test_bow_boosts_dex_damage(self):
-        bow = self.one("DEX", "bow")
-        self.assertEqual(bow["physical_damage"], 1.5)
-        self.assertEqual(bow["magical_damage"], 1.5)
-        self.assertEqual(self.one("DEX", "sword")["physical_damage"], 0.25)
 
     def test_allocate_points(self):
         c = Character("A")
         c.allocate("STR", 4)
         self.assertEqual(c.attributes["STR"], 4)
         self.assertEqual(c.ability_points, STARTING_ABILITY_POINTS - 4)
-        self.assertEqual(c.stats()["physical_damage"], 4.0)
+        self.assertEqual(c.stats()["physical_damage"], 4)
         with self.assertRaises(ValueError):
             c.allocate("STR", 999)
 
