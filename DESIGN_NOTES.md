@@ -202,6 +202,10 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   an element, staff range, magical ATK and Bolt. A sword-tome can cleave, a
   bow-tome has barrage and takes quivers, an axe-tome gets Heavy Hitter.
   A tome may still override its range or damage type.
+  **A tome copies the mimicked type's things but does not fully count as
+  that type** - it's still a tome. (In code: `weapon.weapon_type` stays
+  "tome"; `acts_as` / `Character.weapon_type()` give the mimicked type for
+  combat rules.)
 - **Effect mods:** a mod can be a rule, not just a bonus (see
   `EFFECTS` in `rpg/equipment.py`). Working now: max barrage gain (caps
   quiver gain bonuses), set quiver element, defense bypass (defense can't
