@@ -10,6 +10,7 @@ The check happens at the dungeon door, and attribute bonuses from gear
 count toward it.
 """
 
+from .battlefield import WEAPON_RANGE
 from .constants import ATTRIBUTES, WEAPON_TYPES
 from .weapon_mechanics import BASE_BARRAGE_CAP, BASE_BARRAGE_GAIN, BASE_BARRAGE_SAVE
 
@@ -41,8 +42,22 @@ SLOTS_FOR_KIND = {
 }
 
 
+# Equipment categories. Rare Special gear only drops as rare loot and can
+# never be starting gear.
+NORMAL = "normal"
+RARE_SPECIAL = "rare_special"
+CATEGORIES = (NORMAL, RARE_SPECIAL)
+
+
+def can_be_starting_gear(item):
+    return item.category != RARE_SPECIAL
+
+
 class Equipment(object):
-    def __init__(self, name, kind, requirements=None, attribute_bonuses=None):
+    def __init__(self, name, kind, requirements=None, attribute_bonuses=None,
+                 category=NORMAL):
+        if category not in CATEGORIES:
+            raise ValueError("Unknown category: {}".format(category))
         if kind not in SLOTS_FOR_KIND:
             raise ValueError("Unknown equipment kind: {}".format(kind))
         requirements = dict(requirements or {})
@@ -57,6 +72,7 @@ class Equipment(object):
         self.kind = kind
         self.requirements = requirements
         self.attribute_bonuses = attribute_bonuses   # e.g. {"STR": 10}
+        self.category = category
 
     def unmet_requirements(self, attributes):
         """{attribute: (needed, have)} for every requirement not met."""
@@ -70,7 +86,8 @@ class Equipment(object):
     def to_dict(self):
         return {"type": "equipment", "name": self.name, "kind": self.kind,
                 "requirements": dict(self.requirements),
-                "attribute_bonuses": dict(self.attribute_bonuses)}
+                "attribute_bonuses": dict(self.attribute_bonuses),
+                "category": self.category}
 
 
 # Basic attack per weapon type. Staffs all use the skill "Bolt".
@@ -82,13 +99,18 @@ WEAPON_PROPERTIES = {
     "cleave": ("sword",),        # see weapon_mechanics.cleave_targets
     "barrage": ("bow",),         # gain/cap/save, see weapon_mechanics.BarrageTracker
     "innate_skill": ("staff",),  # required: every staff grants its own skill
+    "reach": ("tome",),          # required: every tome has its own range
 }
+
+# Tomes: every tome is different (range, stats, everything). They are
+# Rare Special equipment: found only as rare loot, never starting gear.
+RARE_SPECIAL_WEAPON_TYPES = ("tome",)
 
 
 class Weapon(Equipment):
     def __init__(self, name, weapon_type, requirements=None, attribute_bonuses=None,
                  cleave=0, barrage_gain=None, barrage_cap=None, barrage_save=None,
-                 innate_skill=None):
+                 innate_skill=None, reach=None, category=None):
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("Unknown weapon type: {}".format(weapon_type))
         allowed = WEAPON_REQUIREMENTS[weapon_type]
@@ -112,13 +134,27 @@ class Weapon(Equipment):
             raise ValueError("Every staff needs an innate skill.")
         if innate_skill and not has_innate:
             raise ValueError("Only staffs have an innate skill.")
-        super(Weapon, self).__init__(name, "weapon", requirements, attribute_bonuses)
+        has_reach = weapon_type in WEAPON_PROPERTIES["reach"]
+        if has_reach and reach is None:
+            raise ValueError("Every tome needs its own reach (sides, rows ahead).")
+        if reach is not None and not has_reach:
+            raise ValueError("Only tomes set their own reach.")
+        if weapon_type in RARE_SPECIAL_WEAPON_TYPES:
+            category = RARE_SPECIAL
+        super(Weapon, self).__init__(name, "weapon", requirements, attribute_bonuses,
+                                     category or NORMAL)
         self.weapon_type = weapon_type
         self.cleave = cleave
         self.barrage_gain = barrage_gain   # all three None for non-bows
         self.barrage_cap = barrage_cap
         self.barrage_save = barrage_save
         self.innate_skill = innate_skill   # skill name; skills not designed yet
+        self._reach = tuple(reach) if reach is not None else None
+
+    @property
+    def reach(self):
+        """(columns to each side, rows ahead) - see battlefield.WEAPON_RANGE."""
+        return self._reach if self._reach is not None else WEAPON_RANGE[self.weapon_type]
 
     def to_dict(self):
         d = super(Weapon, self).to_dict()
@@ -129,6 +165,7 @@ class Weapon(Equipment):
         d["barrage_cap"] = self.barrage_cap
         d["barrage_save"] = self.barrage_save
         d["innate_skill"] = self.innate_skill
+        d["reach"] = list(self._reach) if self._reach is not None else None
         return d
 
 
@@ -140,5 +177,7 @@ def item_from_dict(d):
         return Weapon(d["name"], d["weapon_type"], d["requirements"], bonuses,
                       cleave=d.get("cleave", 0), barrage_gain=d.get("barrage_gain"),
                       barrage_cap=d.get("barrage_cap"), barrage_save=d.get("barrage_save"),
-                      innate_skill=d.get("innate_skill"))
-    return Equipment(d["name"], d["kind"], d["requirements"], bonuses)
+                      innate_skill=d.get("innate_skill"), reach=d.get("reach"),
+                      category=d.get("category"))
+    return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
+                     d.get("category", NORMAL))

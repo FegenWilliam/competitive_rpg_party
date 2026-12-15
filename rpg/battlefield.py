@@ -32,18 +32,19 @@ WEAPON_RANGE = {
     "spear": (1, 1),
     "staff": (1, 2),
     "bow": (2, 2),
-    "tome": None,      # not designed yet
+    "tome": None,      # every tome sets its own reach (see equipment.Weapon)
 }
 UNARMED_RANGE = (0, 1)
 
 
-def attack_tiles(weapon_type, position, facing=PARTY_FACING):
-    """Tiles (row, col) an attacker at `position` can hit with this weapon.
-    Raises NotImplementedError for weapon types whose range isn't designed."""
+def attack_tiles(weapon_type, position, facing=PARTY_FACING, reach=None):
+    """Tiles (row, col) an attacker at `position` can hit.
+    reach overrides the weapon type's range (tomes always pass their own)."""
     row, col = position
-    reach = WEAPON_RANGE[weapon_type] if weapon_type else UNARMED_RANGE
     if reach is None:
-        raise NotImplementedError("Range for {} isn't designed yet.".format(weapon_type))
+        reach = WEAPON_RANGE[weapon_type] if weapon_type else UNARMED_RANGE
+    if reach is None:
+        raise ValueError("A {} needs its own reach.".format(weapon_type))
     sides, depth = reach
     tiles = []
     for step in range(1, depth + 1):
@@ -53,3 +54,10 @@ def attack_tiles(weapon_type, position, facing=PARTY_FACING):
         tiles.extend((target_row, col + o) for o in range(-sides, sides + 1)
                      if 0 <= col + o < COLUMNS)
     return tiles
+
+
+def weapon_attack_tiles(weapon, position, facing=PARTY_FACING):
+    """attack_tiles for an equipped weapon (None = unarmed)."""
+    if weapon is None:
+        return attack_tiles(None, position, facing)
+    return attack_tiles(weapon.weapon_type, position, facing, weapon.reach)

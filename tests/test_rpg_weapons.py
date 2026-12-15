@@ -5,7 +5,8 @@ from rpg.attributes import derive_stats, heavy_hitter_damage, uses_extra_attack_
 from rpg.battlefield import (ENEMY_FACING, ENEMY_ROW, FRONT_ROW, PARTY_ROW,
                              attack_tiles)
 from rpg.character import Character
-from rpg.equipment import Weapon
+from rpg.battlefield import weapon_attack_tiles
+from rpg.equipment import RARE_SPECIAL, Equipment, Weapon, can_be_starting_gear
 from rpg.weapon_mechanics import BarrageTracker, cleave_targets
 
 FULL = [100, 100, 100, 100, 100, 100, 100, 100]
@@ -198,6 +199,42 @@ class InnateSkillTest(unittest.TestCase):
         self.assertEqual(Character.from_dict(c.to_dict()).skills(), ["Fireball"])
 
 
+class TomeTest(unittest.TestCase):
+    def make(self, **kw):
+        kw.setdefault("reach", (3, 2))
+        return Weapon("Codex of Storms", "tome", {"INT": 60, "DEX": 10, "STR": 5}, **kw)
+
+    def test_needs_its_own_reach(self):
+        with self.assertRaises(ValueError):
+            Weapon("Blank Tome", "tome")
+        with self.assertRaises(ValueError):
+            Weapon("Sword", "sword", reach=(3, 3))
+
+    def test_uses_its_own_reach(self):
+        tiles = weapon_attack_tiles(self.make(), (PARTY_ROW, 4))
+        self.assertEqual([t for t in tiles if t[0] == ENEMY_ROW],
+                         [(ENEMY_ROW, c) for c in range(1, 8)])
+        narrow = weapon_attack_tiles(self.make(reach=(0, 2)), (PARTY_ROW, 4))
+        self.assertEqual([t for t in narrow if t[0] == ENEMY_ROW], [(ENEMY_ROW, 4)])
+
+    def test_rare_special_and_never_starting_gear(self):
+        tome = self.make()
+        self.assertEqual(tome.category, RARE_SPECIAL)
+        self.assertFalse(can_be_starting_gear(tome))
+        self.assertTrue(can_be_starting_gear(Weapon("Sword", "sword")))
+        self.assertTrue(can_be_starting_gear(Equipment("Helm", "helmet")))
+
+    def test_other_weapons_keep_type_reach(self):
+        self.assertEqual(Weapon("Longbow", "bow").reach, (2, 2))
+
+    def test_saved(self):
+        c = Character("A")
+        c.equip(self.make())
+        tome = Character.from_dict(c.to_dict()).equipment["weapon"]
+        self.assertEqual(tome.reach, (3, 2))
+        self.assertEqual(tome.category, RARE_SPECIAL)
+
+
 class RangeTest(unittest.TestCase):
     def test_melee_hits_only_directly_in_front(self):
         self.assertEqual(attack_tiles("sword", (FRONT_ROW, 4)), [(ENEMY_ROW, 4)])
@@ -234,8 +271,8 @@ class RangeTest(unittest.TestCase):
                          [(ENEMY_ROW, c) for c in pos(4, 5, 6)])
         self.assertIn((FRONT_ROW, 3), tiles)
 
-    def test_undesigned_ranges(self):
-        with self.assertRaises(NotImplementedError):
+    def test_tome_type_has_no_default_range(self):
+        with self.assertRaises(ValueError):
             attack_tiles("tome", (PARTY_ROW, 4))
 
     def test_base_movement(self):
