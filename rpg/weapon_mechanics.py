@@ -138,8 +138,8 @@ class FollowUpTracker(object):
 # --- Marks: Aggression and Turtle stacks ---------------------------------
 # Call end_turn once per turn for the mark's wearer.
 #   aggression: +1 stack if you end the turn next to an enemy (any of the 8
-#     surrounding tiles). Killing the enemy you were next to doesn't reset
-#     it. Fleeing (not next to an enemy) without attacking anyone resets it.
+#     surrounding tiles). If the enemy you were next to was killed (and is
+#     gone), stacks are kept. Otherwise not being next to an enemy resets.
 #   turtle: +1 stack if you didn't move by choice this turn; any chosen
 #     move resets it. Knockback doesn't count as moving.
 
@@ -155,12 +155,11 @@ class MarkTracker(object):
         self.cap = cap
         self.stacks = stacks
 
-    def end_turn(self, near_enemy=False, attacked=False, killed=False,
-                 moved_by_choice=False):
+    def end_turn(self, near_enemy=False, killed=False, moved_by_choice=False):
         if self.mark_type == "aggression":
             if near_enemy:
                 self.stacks = min(self.stacks + 1, self.cap)
-            elif not (attacked or killed):
+            elif not killed:
                 self.stacks = 0
         elif self.mark_type == "turtle":
             if moved_by_choice:

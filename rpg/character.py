@@ -3,7 +3,7 @@
 from .attributes import derive_stats
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
-from .equipment import BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SLOTS_FOR_KIND, item_from_dict
+from .equipment import mark_stack_bonus, BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SLOTS_FOR_KIND, item_from_dict
 
 
 def exp_to_next(level):
@@ -141,7 +141,10 @@ class Character(object):
         elif mark is not None:
             stacks = min(mark_stacks, sub.mark_cap)
             for stat, per_stack in sub.mark_bonus.items():
-                stats[stat] += per_stack * stacks
+                stats[stat] += mark_stack_bonus(per_stack, stacks)
+        # Defense never goes below 0 (0 = no damage reduction at all).
+        for stat in ("physical_defense", "magical_defense"):
+            stats[stat] = max(0, stats[stat])
         return stats
 
     # --- exp ----------------------------------------------------------

@@ -109,13 +109,19 @@ class MarkTest(unittest.TestCase):
         return Subweapon("Mark of Aggression", "mark", mark_type="aggression",
                          mark_bonus={"physical_damage": 5, "physical_defense": 3}, mark_cap=4)
 
-    def test_mark_needs_type_and_cap(self):
+    def test_mark_needs_type(self):
         with self.assertRaises(ValueError):
             Subweapon("Mark", "mark")
         with self.assertRaises(ValueError):
-            Subweapon("Mark", "mark", mark_type="turtle")
-        with self.assertRaises(ValueError):
             Subweapon("Dirk", "dagger", mark_type="turtle")
+
+    def test_base_cap_5(self):
+        self.assertEqual(Subweapon("M", "mark", mark_type="turtle").mark_cap, 5)
+        self.assertEqual(Subweapon("M", "mark", mark_type="aggression").mark_cap, 5)
+
+    def test_no_requirements(self):
+        with self.assertRaises(ValueError):
+            Subweapon("M", "mark", {"STR": 10}, mark_type="turtle")
 
     def test_near(self):
         self.assertTrue(is_near((1, 4), (0, 4)))
@@ -129,7 +135,6 @@ class MarkTest(unittest.TestCase):
     def test_aggression_kill_keeps(self):
         t = MarkTracker("aggression", cap=5, stacks=3)
         self.assertEqual(t.end_turn(killed=True), 3)
-        self.assertEqual(t.end_turn(attacked=True), 3)
 
     def test_aggression_flee_resets(self):
         t = MarkTracker("aggression", cap=5, stacks=3)
@@ -140,15 +145,30 @@ class MarkTest(unittest.TestCase):
         self.assertEqual([t.end_turn() for _ in range(3)], [1, 2, 3])
         self.assertEqual(t.end_turn(moved_by_choice=True), 0)   # knockback: just don't pass it
 
-    def test_stacks_feed_stats(self):
+    def test_stack_bonus_grows(self):
+        turtle = Subweapon("Mark of the Turtle", "mark", mark_type="turtle",
+                           mark_bonus={"physical_defense": 5, "magical_defense": 5})
+        c = Character("A")
+        c.equip(turtle)
+        base = c.stats()
+        gains = [c.stats(mark_stacks=n)["physical_defense"] - base["physical_defense"]
+                 for n in range(7)]
+        self.assertEqual(gains, [0, 5, 15, 30, 50, 75, 75])   # capped at 5 stacks
+
+    def test_higher_cap_keeps_growing(self):
+        turtle = Subweapon("Ancient Shell", "mark", mark_type="turtle",
+                           mark_bonus={"physical_defense": 5}, mark_cap=6)
+        c = Character("A")
+        c.equip(turtle)
+        self.assertEqual(c.stats(mark_stacks=6)["physical_defense"] - c.stats()["physical_defense"], 105)
+
+    def test_aggression_stats(self):
         c = Character("A")
         c.equip(self.aggression())
         base = c.stats()
         boosted = c.stats(mark_stacks=2)
-        self.assertEqual(boosted["physical_damage"] - base["physical_damage"], 10)
-        self.assertEqual(boosted["physical_defense"] - base["physical_defense"], 6)
-        capped = c.stats(mark_stacks=99)
-        self.assertEqual(capped["physical_damage"] - base["physical_damage"], 20)
+        self.assertEqual(boosted["physical_damage"] - base["physical_damage"], 15)
+        self.assertEqual(boosted["physical_defense"] - base["physical_defense"], 9)
 
     def test_nimble_is_flat(self):
         c = Character("A")
@@ -157,7 +177,8 @@ class MarkTest(unittest.TestCase):
                                       "magical_defense": -10}))
         stats = c.stats()
         self.assertEqual(stats["movement"], 6)
-        self.assertEqual(stats["physical_defense"], -5)
+        self.assertEqual(stats["physical_defense"], 0)   # never below 0
+        self.assertEqual(stats["magical_defense"], 0)
 
     def test_saved(self):
         c = Character("A")

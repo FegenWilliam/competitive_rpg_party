@@ -224,7 +224,7 @@ def item_from_dict(d):
 SUBWEAPON_REQUIREMENTS = {
     "dagger": ("STR/DEX",),   # one value, met by the higher of STR or DEX
     "quiver": None,
-    "mark": None,
+    "mark": (),               # marks never have requirements
     "orb": None,
 }
 
@@ -239,15 +239,23 @@ SUBWEAPON_NEEDS_WEAPON = {"quiver": ("bow",)}
 BARRAGE_KEYS = ("gain", "cap", "save")
 
 # --- Marks: physical enhancement (see weapon_mechanics.MarkTracker) ---
-#   aggression: physical damage + defense per stack; stacks build each turn
-#               you stand near an enemy, up to the mark's cap
-#   turtle:     physical + magical defense per stack; stacks build each turn
-#               you don't move by choice
+#   aggression: physical damage + defense; stacks build each turn you end
+#               next to an enemy
+#   turtle:     physical + magical defense; stacks build each turn you
+#               don't move by choice
 #   nimble:     flat extra movement, paid for with a big defense cut
-# mark_bonus holds stat changes (per stack for aggression/turtle, flat for
-# nimble); mark_cap is the stack cap.
+# Stacking bonus grows with each stack: a mark giving 5 at 5 stacks gives
+# 5x1 + 5x2 + 5x3 + 5x4 + 5x5 = 75 (see mark_stack_bonus).
+# mark_bonus holds stat changes (per stack step for aggression/turtle, flat
+# for nimble). Marks have no requirements: their drawback is the cost.
 MARK_TYPES = ("aggression", "turtle", "nimble")
 STACKING_MARKS = ("aggression", "turtle")
+BASE_MARK_CAP = 5
+
+
+def mark_stack_bonus(per_stack, stacks):
+    """per x 1 + per x 2 + ... + per x stacks."""
+    return per_stack * stacks * (stacks + 1) // 2 if stacks > 0 else 0
 
 
 class Subweapon(Equipment):
@@ -264,7 +272,7 @@ class Subweapon(Equipment):
             for attr in (requirements or {}):
                 if attr not in allowed:
                     raise ValueError("A {} can't require {} (allowed: {}).".format(
-                        subweapon_type, attr, ", ".join(allowed)))
+                        subweapon_type, attr, ", ".join(allowed) or "nothing"))
         if (arrow_effects or barrage_bonus) and subweapon_type != "quiver":
             raise ValueError("Only quivers have arrows.")
         barrage_bonus = dict(barrage_bonus or {})
@@ -275,7 +283,7 @@ class Subweapon(Equipment):
             if mark_type not in MARK_TYPES:
                 raise ValueError("A mark needs a type: {}".format(", ".join(MARK_TYPES)))
             if mark_type in STACKING_MARKS and mark_cap is None:
-                raise ValueError("A mark of {} needs a stack cap.".format(mark_type))
+                mark_cap = BASE_MARK_CAP
         elif mark_type or mark_bonus or mark_cap is not None:
             raise ValueError("Only marks have mark effects.")
         super(Subweapon, self).__init__(name, "subweapon", requirements,
