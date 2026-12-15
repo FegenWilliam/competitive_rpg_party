@@ -54,13 +54,28 @@ RARE_SPECIAL = "rare_special"
 CATEGORIES = (NORMAL, RARE_SPECIAL)
 
 
+# Rarity: every rarity step adds one modifier slot.
+RARITIES = ("normal", "rare", "epic", "legendary")
+BASE_MOD_SLOTS = 3   # normal: 3, rare: 4, epic: 5, legendary: 6
+
+
+def mod_slots_for(rarity):
+    return BASE_MOD_SLOTS + RARITIES.index(rarity)
+
+
 def can_be_starting_gear(item):
     return item.category != RARE_SPECIAL
 
 
 class Equipment(object):
     def __init__(self, name, kind, requirements=None, attribute_bonuses=None,
-                 category=NORMAL, stat_bonuses=None):
+                 category=NORMAL, stat_bonuses=None, rarity="normal", mods=None):
+        if rarity not in RARITIES:
+            raise ValueError("Unknown rarity: {}".format(rarity))
+        slots = mod_slots_for(rarity)
+        mods = list(mods) if mods is not None else [None] * slots
+        if len(mods) != slots:
+            raise ValueError("A {} item has {} modifier slots.".format(rarity, slots))
         if category not in CATEGORIES:
             raise ValueError("Unknown category: {}".format(category))
         if kind not in SLOTS_FOR_KIND:
@@ -83,6 +98,8 @@ class Equipment(object):
         self.attribute_bonuses = attribute_bonuses   # e.g. {"STR": 10}
         self.stat_bonuses = stat_bonuses             # flat stats, e.g. {"mp": 200}
         self.category = category
+        self.rarity = rarity
+        self.mods = mods          # one entry per slot, None = empty (mods not designed yet)
 
     def unmet_requirements(self, attributes):
         """{attribute: (needed, have)} for every requirement not met."""
@@ -101,7 +118,9 @@ class Equipment(object):
                 "requirements": dict(self.requirements),
                 "attribute_bonuses": dict(self.attribute_bonuses),
                 "stat_bonuses": dict(self.stat_bonuses),
-                "category": self.category}
+                "category": self.category,
+                "rarity": self.rarity,
+                "mods": list(self.mods)}
 
 
 # Basic attack per weapon type. Staffs all use the skill "Bolt".
@@ -130,7 +149,8 @@ class Weapon(Equipment):
     def __init__(self, name, weapon_type, requirements=None, attribute_bonuses=None,
                  cleave=0, barrage_gain=None, barrage_cap=None, barrage_save=None,
                  innate_skill=None, reach=None, category=None, unique_skills=None,
-                 is_subweapon=False, stat_bonuses=None):
+                 is_subweapon=False, stat_bonuses=None, attack=0, rarity="normal",
+                 mods=None):
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("Unknown weapon type: {}".format(weapon_type))
         allowed = WEAPON_REQUIREMENTS[weapon_type]
@@ -167,7 +187,8 @@ class Weapon(Equipment):
             category = RARE_SPECIAL
         kind = "subweapon" if is_subweapon else "weapon"
         super(Weapon, self).__init__(name, kind, requirements, attribute_bonuses,
-                                     category or NORMAL, stat_bonuses)
+                                     category or NORMAL, stat_bonuses, rarity, mods)
+        self.attack = attack      # the weapon's ATK
         self.weapon_type = weapon_type
         self.cleave = cleave
         self.barrage_gain = barrage_gain   # all three None for non-bows
@@ -204,6 +225,7 @@ class Weapon(Equipment):
         d["reach"] = list(self._reach) if self._reach is not None else None
         d["unique_skills"] = list(self.unique_skills)
         d["is_subweapon"] = self.kind == "subweapon"
+        d["attack"] = self.attack
         return d
 
 
@@ -218,14 +240,17 @@ def item_from_dict(d):
                       innate_skill=d.get("innate_skill"), reach=d.get("reach"),
                       category=d.get("category"), unique_skills=d.get("unique_skills"),
                       is_subweapon=d.get("is_subweapon", False),
-                      stat_bonuses=d.get("stat_bonuses"))
+                      stat_bonuses=d.get("stat_bonuses"), attack=d.get("attack", 0),
+                      rarity=d.get("rarity", "normal"), mods=d.get("mods"))
     if d["type"] == "subweapon":
         return Subweapon(d["name"], d["subweapon_type"], d["requirements"], bonuses,
                          d.get("category", NORMAL), d.get("arrow_effects"),
                          d.get("barrage_bonus"), d.get("mark_type"),
-                         d.get("mark_bonus"), d.get("mark_cap"), d.get("stat_bonuses"))
+                         d.get("mark_bonus"), d.get("mark_cap"), d.get("stat_bonuses"),
+                         d.get("rarity", "normal"), d.get("mods"))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
-                     d.get("category", NORMAL), d.get("stat_bonuses"))
+                     d.get("category", NORMAL), d.get("stat_bonuses"),
+                     d.get("rarity", "normal"), d.get("mods"))
 
 
 # Which requirements each subweapon type may have (None = not decided yet).
@@ -277,7 +302,8 @@ class Subweapon(Equipment):
 
     def __init__(self, name, subweapon_type, requirements=None, attribute_bonuses=None,
                  category=NORMAL, arrow_effects=None, barrage_bonus=None,
-                 mark_type=None, mark_bonus=None, mark_cap=None, stat_bonuses=None):
+                 mark_type=None, mark_bonus=None, mark_cap=None, stat_bonuses=None,
+                 rarity="normal", mods=None):
         if subweapon_type not in SUBWEAPON_TYPES:
             raise ValueError("Unknown subweapon type: {}".format(subweapon_type))
         allowed = SUBWEAPON_REQUIREMENTS[subweapon_type]
@@ -306,7 +332,8 @@ class Subweapon(Equipment):
                     raise ValueError("A {} can only give {}.".format(
                         subweapon_type, " and ".join(allowed_stats)))
         super(Subweapon, self).__init__(name, "subweapon", requirements,
-                                        attribute_bonuses, category, stat_bonuses)
+                                        attribute_bonuses, category, stat_bonuses,
+                                        rarity, mods)
         self.subweapon_type = subweapon_type
         self.mark_type = mark_type
         self.mark_bonus = dict(mark_bonus or {})
