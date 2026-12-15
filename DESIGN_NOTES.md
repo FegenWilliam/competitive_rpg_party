@@ -41,7 +41,9 @@ Uniques), armor slot roles, damage, combat rules.
 1. Enhancement
 2. Rewards & economy (exp/gold/loot numbers, loot tables, exp curve)
 
-**Next topics (pick one):**
+**Next topic: Skills** (decided 2026-12-15), then the battle loop.
+
+**Other topics:**
 - **Skills** - probably the biggest gap: Bolt, Gale, Volcano, MP costs,
   enemy skills, revival. Staffs, tomes, Aggressive ("spam skills"), Support
   (heals) and the skill mods all wait on it.
@@ -431,9 +433,7 @@ specializes in:
   multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.
 - **Battle loop follow-ups** (rules above, these still need answers):
-  - Skills: build the loop with basic attacks first and plug skills in
-    later, or design skills first? (Aggressive's skill spam, Support's
-    heals, Gale, Volcano and enemy skills all need skills.)
+  - **Decided: design skills first**, then build the loop with them in.
   - "Run away when low on HP": below what % HP? Run where (away from
     the nearest enemy, like Kiting)?
   - Aggressive "most damage": the target/tile that deals the most total
