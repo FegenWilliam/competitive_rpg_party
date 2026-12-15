@@ -16,7 +16,8 @@ STATS = (
     "attacks_per_turn",    # whole attacks each turn (base 1)
     "extra_attack",        # added to the extra-attack bar on every attack
     "crit_rate",           # %
-    "crit_damage",         # % bonus damage on a crit
+    "crit_damage",         # % bonus damage on a crit (base 0: a crit can
+                           # matter through weapon synergies, not damage)
     "evasion",             # % chance, limited by evasion_cap
     "evasion_cap",         # %
     "party_initiative",    # compared with the enemy's to decide who goes first
@@ -31,8 +32,11 @@ BASE_STATS = {
     "physical_defense": 5,
     "magical_defense": 5,
     "attacks_per_turn": 1,
-    "evasion_cap": 0,      # PLACEHOLDER: base evasion cap not decided yet
+    "evasion_cap": 50,
 }
+
+# Evasion cap can never go above this, by any means.
+EVASION_HARD_CAP = 95
 
 # attribute -> {stat: (amount, per points)}
 ATTRIBUTE_EFFECTS = {
@@ -47,8 +51,8 @@ ATTRIBUTE_EFFECTS = {
         "mp": (4, 1),
     },
     "DEX": {
-        "physical_damage": (1, 3),   # PLACEHOLDER: non-bow scale-down not decided
-        "magical_damage": (1, 3),    # PLACEHOLDER: non-bow scale-down not decided
+        "physical_damage": (1, 5),   # non-bow; bows override below
+        "magical_damage": (1, 5),
         "extra_attack": (1, 10),
         "crit_damage": (2, 5),
     },
@@ -98,6 +102,7 @@ def derive_stats(attributes, weapon_type=None):
         points = int(attributes.get(attr, 0))
         for stat, (amount, per) in effects.items():
             stats[stat] += (points // per) * amount
+    stats["evasion_cap"] = min(stats["evasion_cap"], EVASION_HARD_CAP)
     stats["evasion"] = min(stats["evasion"], stats["evasion_cap"])
     return stats
 

@@ -1,6 +1,6 @@
 import unittest
 
-from rpg.attributes import BASE_STATS, ExtraAttackBar, derive_stats
+from rpg.attributes import BASE_STATS, EVASION_HARD_CAP, ExtraAttackBar, derive_stats
 from rpg.character import Character, exp_to_next
 from rpg.constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                            LEVEL_CAP, MAX_ENEMIES_PER_BATTLE,
@@ -63,6 +63,7 @@ class AttributeTest(unittest.TestCase):
         self.assertEqual(stats["physical_defense"], 5)
         self.assertEqual(stats["magical_defense"], 5)
         self.assertEqual(stats["attacks_per_turn"], 1)
+        self.assertEqual(stats["evasion_cap"], 50)
         others = [k for k in stats if k not in BASE_STATS]
         self.assertTrue(all(stats[k] == 0 for k in others))
 
@@ -79,8 +80,8 @@ class AttributeTest(unittest.TestCase):
     def test_dex(self):
         self.assertEqual(self.gain("DEX", 10, "bow"), {
             "physical_damage": 20, "magical_damage": 20, "extra_attack": 1, "crit_damage": 4})
-        sword = self.gain("DEX", 10, "sword")
-        self.assertLess(sword["physical_damage"], 20)
+        self.assertEqual(self.gain("DEX", 10, "sword"), {
+            "physical_damage": 2, "magical_damage": 2, "extra_attack": 1, "crit_damage": 4})
 
     def test_vit(self):
         self.assertEqual(self.gain("VIT", 8), {"hp": 16, "physical_defense": 8, "magical_defense": 2})
@@ -90,7 +91,15 @@ class AttributeTest(unittest.TestCase):
         self.assertEqual(g["extra_attack"], 20)
         self.assertEqual(g["party_initiative"], 5)
         self.assertEqual(g["evasion_cap"], 2)
-        self.assertEqual(g["evasion"], 2)   # 10% earned, held to the 2% cap
+        self.assertEqual(g["evasion"], 10)
+
+    def test_evasion_caps(self):
+        stats = derive_stats({"AGI": 600})        # 60% earned, cap 50 + 12
+        self.assertEqual(stats["evasion_cap"], 62)
+        self.assertEqual(stats["evasion"], 60)
+        stats = derive_stats({"AGI": 10000})      # way past everything
+        self.assertEqual(stats["evasion_cap"], EVASION_HARD_CAP)
+        self.assertEqual(stats["evasion"], 95)
 
     def test_luk(self):
         self.assertEqual(self.gain("LUK", 100), {"crit_rate": 5, "exp_gold_gain": 10, "lucky_roll": 1})
