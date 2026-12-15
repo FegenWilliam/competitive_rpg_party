@@ -287,7 +287,7 @@ specializes in:
   type**, otherwise the basic attack. They can **crit and evade** but get
   **no extra attacks**.
 - **Strategies** (character list in `combat.STRATEGIES`): Aggressive
-  (designer). Proposed from the archetypes, to confirm: **Kiting** (bows,
+  (designer), plus these, confirmed: **Kiting** (bows,
   staffs: attack from max range, back off - "some strategies purposefully
   move away from enemies"), **Turtle** (never move), **Guardian** (block
   for the back line), **Support** (heal/buff first), **Focus** (stay on one
@@ -328,8 +328,10 @@ specializes in:
 - **Skills**: Bolt (discuss in skills), Gale, staff innate skills, tome unique skills, Heavy Hitter
   multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.
-- **Rewards**: how much exp/gold/loot per enemy or boss; does exp & gold
-  gain (LUK) count per character or for the party?
+### Rewards & economy (deep system - needs its own full session, like enhancement)
+- How much exp, gold and loot per enemy and boss; loot tables and rarity
+  rolls; does exp & gold gain (LUK) count per character or for the party;
+  the exp curve.
 - **Combat**: the battle loop itself; strategy behaviour in detail; strategies (targeting, movement and
   skill rules per strategy, more strategies than Aggressive); which target a
   heat-seeker picks first (placeholder: nearest, then leftmost).

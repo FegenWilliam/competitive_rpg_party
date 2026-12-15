@@ -42,8 +42,8 @@ from .battlefield import COLUMNS, ENEMY_ROW, PARTY_ROW, UNARMED_RANGE
 
 # --- Strategies ---------------------------------------------------------
 # Picked per character during prep. Behaviour comes later; only the names
-# and intent are set. Only "aggressive" and "heat_seeking" come from the
-# designer; the rest are PROPOSALS built from the archetypes so far.
+# and intent are set. Aggressive and heat_seeking came from the designer;
+# the rest were proposed from the archetypes and confirmed.
 STRATEGIES = {
     "aggressive": "go close and hit as many enemies as possible; ignore your "
                   "own HP, never run; spam skills while MP lasts "
