@@ -10,8 +10,9 @@ from rpg.weapon_mechanics import FollowUpTracker, MarkTracker, follow_up_trigger
 
 class SubweaponTest(unittest.TestCase):
     def test_types(self):
-        for t in ("dagger", "quiver", "mark", "orb"):
+        for t in ("dagger", "quiver", "orb"):
             Subweapon(t.title(), t)
+        Subweapon("Mark", "mark", mark_type="nimble")
         with self.assertRaises(ValueError):
             Subweapon("Shield", "shield")
 
