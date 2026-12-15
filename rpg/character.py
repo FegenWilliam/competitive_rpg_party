@@ -52,11 +52,9 @@ class Character(object):
         return weapon.acts_as if weapon is not None else None
 
     def subweapon_type(self):
-        """dagger/quiver/mark/orb, "tome" for a tome subweapon, or None."""
+        """dagger/quiver/mark/orb (a tome: the type it mimics), or None."""
         sub = self.equipment.get("subweapon")
-        if sub is None:
-            return None
-        return getattr(sub, "subweapon_type", None) or sub.weapon_type
+        return sub.subweapon_type if sub is not None else None
 
     def basic_attack(self):
         return BASIC_ATTACKS.get(self.weapon_type(), DEFAULT_BASIC_ATTACK)

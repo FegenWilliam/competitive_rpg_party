@@ -24,17 +24,36 @@ class SubweaponTest(unittest.TestCase):
             c.equip(Subweapon("Dirk", "dagger"), slot="weapon")
 
     def test_tome_subweapon(self):
-        tome = Weapon("Pocket Grimoire", "tome", reach=(1, 2), is_subweapon=True,
-                      unique_skills=["Hex"])
+        tome = Subweapon("Pocket Grimoire", "dagger", {"INT": 40}, tome=True,
+                         unique_skills=["Hex"])
         c = Character("A")
         c.equip(Weapon("Sword", "sword"))
         c.equip(tome)
         self.assertEqual(c.equipment["subweapon"].name, "Pocket Grimoire")
         self.assertEqual(c.weapon_type(), "sword")
-        self.assertEqual(c.subweapon_type(), "tome")
+        self.assertEqual(c.subweapon_type(), "dagger")   # mimics a dagger
+        self.assertEqual(tome.mimics, "dagger")
         self.assertEqual(c.skills(), ["Hex"])
+        self.assertEqual((tome.rarity, tome.category), ("unique", "rare_special"))
         with self.assertRaises(ValueError):
-            Weapon("Sword", "sword", is_subweapon=True)
+            Subweapon("Dirk", "dagger", unique_skills=["Hex"])   # not a tome
+
+    def test_tome_subweapon_gets_mimicked_things(self):
+        quiver_tome = Subweapon("Gale Folio", "quiver", {"DEX": 50, "INT": 10}, tome=True,
+                                barrage_bonus={"cap": 3}, element="wind")
+        c = Character("Archer")
+        c.equip(Weapon("Bow", "bow"))
+        c.equip(quiver_tome)
+        self.assertEqual(c.barrage(), (1, 5, 0))
+        self.assertEqual(c.quiver_element(), "wind")
+        sword_user = Character("B")
+        sword_user.equip(Weapon("Sword", "sword"))
+        with self.assertRaises(ValueError):
+            sword_user.equip(quiver_tome)     # still needs a bow
+        mark_tome = Subweapon("Rage Codex", "mark", tome=True, mark_type="aggression")
+        self.assertEqual(mark_tome.mark_cap, 5)
+        orb_tome = Subweapon("Mind Codex", "orb", tome=True, stat_bonuses={"hp": 100})
+        self.assertEqual(orb_tome.stat_bonuses, {"hp": 100})   # tome stats aren't limited
 
     def test_dagger_requirement_uses_higher_of_str_dex(self):
         dirk = Subweapon("Dirk", "dagger", {"STR/DEX": 20})
@@ -51,9 +70,11 @@ class SubweaponTest(unittest.TestCase):
         c.equip(Subweapon("Dirk", "dagger", {"STR/DEX": 10}))
         again = Character.from_dict(c.to_dict())
         self.assertEqual(again.subweapon_type(), "dagger")
-        c.equip(Weapon("Pocket Grimoire", "tome", reach=(1, 2), is_subweapon=True))
+        c.equip(Subweapon("Pocket Grimoire", "dagger", tome=True, unique_skills=["Hex"]))
         again = Character.from_dict(c.to_dict())
-        self.assertEqual(again.equipment["subweapon"].kind, "subweapon")
+        sub = again.equipment["subweapon"]
+        self.assertEqual((sub.kind, sub.tome, sub.mimics, sub.unique_skills),
+                         ("subweapon", True, "dagger", ["Hex"]))
 
 
 class QuiverTest(unittest.TestCase):

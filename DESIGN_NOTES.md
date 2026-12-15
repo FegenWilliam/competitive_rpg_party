@@ -132,7 +132,9 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   Unique.** Its own special category: usually a unique skill or two and
   stats unique to it; it can override its mimicked range or damage type.
   **Rare Special** equipment: can't start with one, only found as rare
-  loot. Some tomes are subweapons.
+  loot. **Subweapon tomes mimic a subweapon type** (dagger, quiver, mark,
+  orb) and get its things: a dagger-tome has Follow Up, a quiver-tome needs
+  a bow and gives arrows/barrage bonuses/an element, and so on.
 
 ### Subweapons
 - **Dagger - Follow Up.** The pick for an extra attack on a melee weapon.
@@ -247,8 +249,9 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   from quiver arrows).
 - **Tome of Volcano**: "gain after using Innate Skill" - how long it
   lasts, and whether it stacks per use.
-- **Subweapon tomes**: what do they mimic (a subweapon type?). For now
-  they don't have to mimic anything.
+- **Subweapon tomes** use tome requirements (any of STR/INT/DEX) and
+  aren't held to orb-only stats or marks' no-requirement rule. Assumed -
+  confirm.
 - **Quiver requirements**: not decided.
 - **Exp curve**: placeholder `100 x level`.
 - **Loot**: Rare Special gear only drops as rare loot; Unique items have

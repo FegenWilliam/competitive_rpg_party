@@ -309,9 +309,7 @@ WEAPON_PROPERTIES = {
 # duplicates) and Rare Special (only rare loot, never starting gear).
 RARE_SPECIAL_WEAPON_TYPES = ("tome",)
 UNIQUE_WEAPON_TYPES = ("tome",)
-SUBWEAPON_TOMES = ("tome",)
-
-# some tomes are subweapons (is_subweapon=True)
+# Subweapon tomes are Subweapons with tome=True: they mimic a subweapon type.
 
 # Elements: staffs (and tomes mimicking one) and quivers. Each element has a
 # special effect; no elemental damage or resistance.
@@ -323,7 +321,7 @@ class Weapon(Equipment):
     def __init__(self, name, weapon_type, requirements=None, attribute_bonuses=None,
                  cleave=0, barrage_gain=None, barrage_cap=None, barrage_save=None,
                  innate_skill=None, reach=None, category=None, unique_skills=None,
-                 is_subweapon=False, stat_bonuses=None, attack=0, rarity="normal",
+                 stat_bonuses=None, attack=0, rarity="normal",
                  mods=None, damage_type=None, enhancement=0, enhancement_attack=0,
                  element=None, mimics=None):
         if weapon_type not in WEAPON_TYPES:
@@ -338,7 +336,7 @@ class Weapon(Equipment):
                 raise ValueError("Only tomes mimic another weapon type.")
             if mimics not in WEAPON_TYPES or mimics == "tome":
                 raise ValueError("A tome mimics sword, spear, axe, staff or bow.")
-        elif weapon_type == "tome" and not is_subweapon:
+        elif weapon_type == "tome":
             raise ValueError("Every tome mimics another weapon type (mimics=...).")
         acts_as = mimics or weapon_type
         if cleave and acts_as not in WEAPON_PROPERTIES["cleave"]:
@@ -364,8 +362,6 @@ class Weapon(Equipment):
             raise ValueError("Only tomes set their own reach.")
         if unique_skills and weapon_type not in WEAPON_PROPERTIES["unique_skills"]:
             raise ValueError("Only tomes have unique skills.")
-        if is_subweapon and weapon_type not in SUBWEAPON_TOMES:
-            raise ValueError("Only tomes can be weapons that go in the subweapon slot.")
         if weapon_type in RARE_SPECIAL_WEAPON_TYPES:
             category = RARE_SPECIAL
         if weapon_type in UNIQUE_WEAPON_TYPES:
@@ -377,8 +373,7 @@ class Weapon(Equipment):
                 raise ValueError("Damage type must be physical or magical.")
         if element and acts_as not in ELEMENT_WEAPONS:
             raise ValueError("Only staffs, tomes and quivers can have an element.")
-        kind = "subweapon" if is_subweapon else "weapon"
-        super(Weapon, self).__init__(name, kind, requirements, attribute_bonuses,
+        super(Weapon, self).__init__(name, "weapon", requirements, attribute_bonuses,
                                      category or NORMAL, stat_bonuses, rarity, mods,
                                      enhancement)
         self.base_attack = attack                     # ATK before enhancement
@@ -439,7 +434,6 @@ class Weapon(Equipment):
         d["innate_skill"] = self.innate_skill
         d["reach"] = list(self._reach) if self._reach is not None else None
         d["unique_skills"] = list(self.unique_skills)
-        d["is_subweapon"] = self.kind == "subweapon"
         d["attack"] = self.base_attack
         d["enhancement_attack"] = self.enhancement_attack
         d["damage_type"] = self._damage_type
@@ -457,7 +451,6 @@ def item_from_dict(d):
                       barrage_cap=d.get("barrage_cap"), barrage_save=d.get("barrage_save"),
                       innate_skill=d.get("innate_skill"), reach=d.get("reach"),
                       category=d.get("category"), unique_skills=d.get("unique_skills"),
-                      is_subweapon=d.get("is_subweapon", False),
                       stat_bonuses=d.get("stat_bonuses"), attack=d.get("attack", 0),
                       rarity=d.get("rarity", "normal"), mods=d.get("mods"),
                       damage_type=d.get("damage_type"),
@@ -470,7 +463,8 @@ def item_from_dict(d):
                          d.get("barrage_bonus"), d.get("mark_type"),
                          d.get("mark_bonus"), d.get("mark_cap"), d.get("stat_bonuses"),
                          d.get("rarity", "normal"), d.get("mods"),
-                         d.get("enhancement", 0), d.get("element"))
+                         d.get("enhancement", 0), d.get("element"),
+                         d.get("tome", False), d.get("unique_skills"))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
                      d.get("category", NORMAL), d.get("stat_bonuses"),
                      d.get("rarity", "normal"), d.get("mods"),
@@ -521,16 +515,28 @@ def mark_stack_bonus(per_stack, stacks):
 
 
 class Subweapon(Equipment):
-    """Dagger, quiver, mark or orb. (Tome subweapons are Weapons with
-    is_subweapon=True.)"""
+    """Dagger, quiver, mark or orb.
+
+    Subweapon tomes: tome=True. The tome mimics subweapon_type and gets its
+    things (Follow Up, arrows and barrage bonus, mark stacks, ...). As a tome
+    it is always Unique and Rare Special, can have unique skills and stats
+    unique to it, and uses tome requirements (any of STR, INT, DEX)."""
 
     def __init__(self, name, subweapon_type, requirements=None, attribute_bonuses=None,
                  category=NORMAL, arrow_effects=None, barrage_bonus=None,
                  mark_type=None, mark_bonus=None, mark_cap=None, stat_bonuses=None,
-                 rarity="normal", mods=None, enhancement=0, element=None):
+                 rarity="normal", mods=None, enhancement=0, element=None,
+                 tome=False, unique_skills=None):
         if subweapon_type not in SUBWEAPON_TYPES:
             raise ValueError("Unknown subweapon type: {}".format(subweapon_type))
-        allowed = SUBWEAPON_REQUIREMENTS[subweapon_type]
+        if unique_skills and not tome:
+            raise ValueError("Only tomes have unique skills.")
+        if tome:
+            category = RARE_SPECIAL
+            rarity = "unique"
+            allowed = WEAPON_REQUIREMENTS["tome"] + tuple(EITHER_REQUIREMENTS)
+        else:
+            allowed = SUBWEAPON_REQUIREMENTS[subweapon_type]
         if allowed is not None:
             for attr in (requirements or {}):
                 if attr not in allowed:
@@ -551,7 +557,7 @@ class Subweapon(Equipment):
                 mark_cap = BASE_MARK_CAP
         elif mark_type or mark_bonus or mark_cap is not None:
             raise ValueError("Only marks have mark effects.")
-        allowed_stats = SUBWEAPON_STATS.get(subweapon_type)
+        allowed_stats = None if tome else SUBWEAPON_STATS.get(subweapon_type)
         if allowed_stats is not None:
             for stat in (stat_bonuses or {}):
                 if stat not in allowed_stats:
@@ -560,7 +566,9 @@ class Subweapon(Equipment):
         super(Subweapon, self).__init__(name, "subweapon", requirements,
                                         attribute_bonuses, category, stat_bonuses,
                                         rarity, mods, enhancement)
-        self.subweapon_type = subweapon_type
+        self.subweapon_type = subweapon_type   # a tome: the type it mimics
+        self.tome = tome
+        self.unique_skills = list(unique_skills or [])
         self.element = element.lower() if element else None   # quivers only
         self.mark_type = mark_type
         self.mark_bonus = dict(mark_bonus or {})
@@ -572,8 +580,12 @@ class Subweapon(Equipment):
         """Main weapon types this subweapon needs, or None if any."""
         return SUBWEAPON_NEEDS_WEAPON.get(self.subweapon_type)
 
+    @property
+    def mimics(self):
+        return self.subweapon_type if self.tome else None
+
     def granted_skills(self):
-        return []
+        return list(self.unique_skills)
 
     def to_dict(self):
         d = super(Subweapon, self).to_dict()
@@ -585,6 +597,8 @@ class Subweapon(Equipment):
         d["mark_bonus"] = dict(self.mark_bonus)
         d["mark_cap"] = self.mark_cap
         d["element"] = self.element
+        d["tome"] = self.tome
+        d["unique_skills"] = list(self.unique_skills)
         return d
 
 
