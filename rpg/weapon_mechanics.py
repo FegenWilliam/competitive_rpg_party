@@ -13,7 +13,7 @@ Enemy line: up to 8 positions in a row, 1 2 3 4 5 6 7 8 (index 0-7 here).
 #   cleave 1: lower-HP of 4/6     cleave 2: 4 and 6
 #   cleave 3: 4, 6 + lower of 3/7 cleave 4: 3, 4, 6, 7
 #
-# DEFAULT RULES (not confirmed yet):
+# Edge-case rules (confirmed):
 #   - Empty or dead positions are not hit, and cleave does not skip
 #     past them to the next enemy.
 #   - At the edge of the line, the missing side is simply lost.

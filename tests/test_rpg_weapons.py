@@ -1,5 +1,7 @@
 import unittest
 
+from rpg.attributes import derive_stats
+from rpg.battlefield import FRONT_ROW, PARTY_ROW, attackable_columns
 from rpg.character import Character
 from rpg.equipment import Weapon
 from rpg.weapon_mechanics import cleave_targets
@@ -61,6 +63,29 @@ class SwordTest(unittest.TestCase):
         c.equip(Weapon("Broadsword", "sword", {"STR": 20}, cleave=3))
         again = Character.from_dict(c.to_dict())
         self.assertEqual(again.equipment["weapon"].cleave, 3)
+
+
+class RangeTest(unittest.TestCase):
+    def test_melee_hits_only_directly_in_front(self):
+        self.assertEqual(attackable_columns("sword", (FRONT_ROW, 4)), [4])
+        self.assertEqual(attackable_columns("axe", (FRONT_ROW, 0)), [0])
+        self.assertEqual(attackable_columns(None, (FRONT_ROW, 2)), [2])   # unarmed
+
+    def test_spear_hits_diagonally(self):
+        self.assertEqual(attackable_columns("spear", (FRONT_ROW, 4)), [3, 4, 5])
+        self.assertEqual(attackable_columns("spear", (FRONT_ROW, 0)), [0, 1])
+        self.assertEqual(attackable_columns("spear", (FRONT_ROW, 7)), [6, 7])
+
+    def test_must_be_in_front_row(self):
+        self.assertEqual(attackable_columns("sword", (PARTY_ROW, 4)), [])
+        self.assertEqual(attackable_columns("spear", (PARTY_ROW, 4)), [])
+
+    def test_undesigned_ranges(self):
+        with self.assertRaises(NotImplementedError):
+            attackable_columns("bow", (PARTY_ROW, 4))
+
+    def test_base_movement(self):
+        self.assertEqual(derive_stats({})["movement"], 4)
 
 
 if __name__ == "__main__":

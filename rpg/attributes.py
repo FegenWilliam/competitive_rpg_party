@@ -23,6 +23,7 @@ STATS = (
     "party_initiative",    # compared with the enemy's to decide who goes first
     "exp_gold_gain",       # % bonus to both exp and gold
     "lucky_roll",          # % chance to lucky roll an equipment drop
+    "movement",            # tiles per move on the battlefield
 )
 
 # Every character starts with these before attributes. Anything not listed is 0.
@@ -33,6 +34,7 @@ BASE_STATS = {
     "magical_defense": 5,
     "attacks_per_turn": 1,
     "evasion_cap": 50,
+    "movement": 4,         # changed by gear and weapon later
 }
 
 # Evasion cap can never go above this, by any means.
