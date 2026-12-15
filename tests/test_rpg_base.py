@@ -15,6 +15,8 @@ class BaseRulesTest(unittest.TestCase):
         self.assertEqual(len(ATTRIBUTES), 6)
         self.assertEqual(len(WEAPON_TYPES), 6)
         self.assertEqual(len(EQUIPMENT_SLOTS), 11)
+        self.assertEqual(STARTING_ABILITY_POINTS, 100)
+        self.assertEqual(ABILITY_POINTS_PER_LEVEL, 5)
 
     def test_new_character_has_every_slot_and_attribute(self):
         c = Character("A")

@@ -9,9 +9,8 @@ MAX_ENEMIES_PER_BATTLE = PARTY_SIZE * 2   # 8
 ATTRIBUTES = ("STR", "INT", "DEX", "VIT", "AGI", "LUK")
 
 # Ability points: given at character creation and on every level up.
-# PLACEHOLDER amounts until decided.
-STARTING_ABILITY_POINTS = 10
-ABILITY_POINTS_PER_LEVEL = 3
+STARTING_ABILITY_POINTS = 100
+ABILITY_POINTS_PER_LEVEL = 5
 
 # Weapons are their own rabbit hole: only the types are fixed so far.
 WEAPON_TYPES = ("sword", "spear", "axe", "staff", "bow", "tome")
