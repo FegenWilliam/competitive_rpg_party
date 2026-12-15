@@ -213,7 +213,8 @@ def item_from_dict(d):
                       is_subweapon=d.get("is_subweapon", False))
     if d["type"] == "subweapon":
         return Subweapon(d["name"], d["subweapon_type"], d["requirements"], bonuses,
-                         d.get("category", NORMAL))
+                         d.get("category", NORMAL), d.get("arrow_effects"),
+                         d.get("barrage_bonus"))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
                      d.get("category", NORMAL))
 
@@ -227,12 +228,22 @@ SUBWEAPON_REQUIREMENTS = {
 }
 
 
+# Subweapons that only fit with a certain main weapon.
+SUBWEAPON_NEEDS_WEAPON = {"quiver": ("bow",)}
+
+# --- Quiver: Arrows ---
+# A quiver buffs the bow's attacks, skills included: arrow effects (e.g.
+# "fire damage" - damage types aren't designed yet, so stored as names)
+# and barrage bonuses added on top of the bow's gain/cap/save.
+BARRAGE_KEYS = ("gain", "cap", "save")
+
+
 class Subweapon(Equipment):
     """Dagger, quiver, mark or orb. (Tome subweapons are Weapons with
     is_subweapon=True.)"""
 
     def __init__(self, name, subweapon_type, requirements=None, attribute_bonuses=None,
-                 category=NORMAL):
+                 category=NORMAL, arrow_effects=None, barrage_bonus=None):
         if subweapon_type not in SUBWEAPON_TYPES:
             raise ValueError("Unknown subweapon type: {}".format(subweapon_type))
         allowed = SUBWEAPON_REQUIREMENTS[subweapon_type]
@@ -241,9 +252,21 @@ class Subweapon(Equipment):
                 if attr not in allowed:
                     raise ValueError("A {} can't require {} (allowed: {}).".format(
                         subweapon_type, attr, ", ".join(allowed)))
+        if (arrow_effects or barrage_bonus) and subweapon_type != "quiver":
+            raise ValueError("Only quivers have arrows.")
+        barrage_bonus = dict(barrage_bonus or {})
+        for key in barrage_bonus:
+            if key not in BARRAGE_KEYS:
+                raise ValueError("Unknown barrage bonus: {}".format(key))
         super(Subweapon, self).__init__(name, "subweapon", requirements,
                                         attribute_bonuses, category)
         self.subweapon_type = subweapon_type
+        self.arrow_effects = list(arrow_effects or [])   # e.g. ["fire damage"]
+        self.barrage_bonus = barrage_bonus               # e.g. {"cap": 2, "save": 1}
+
+    def needs_weapon(self):
+        """Main weapon types this subweapon needs, or None if any."""
+        return SUBWEAPON_NEEDS_WEAPON.get(self.subweapon_type)
 
     def granted_skills(self):
         return []
@@ -252,6 +275,8 @@ class Subweapon(Equipment):
         d = super(Subweapon, self).to_dict()
         d["type"] = "subweapon"
         d["subweapon_type"] = self.subweapon_type
+        d["arrow_effects"] = list(self.arrow_effects)
+        d["barrage_bonus"] = dict(self.barrage_bonus)
         return d
 
 

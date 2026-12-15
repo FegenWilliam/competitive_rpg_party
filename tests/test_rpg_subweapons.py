@@ -3,6 +3,7 @@ import unittest
 from rpg.attributes import ExtraAttackBar
 from rpg.battlefield import ENEMY_ROW, FRONT_ROW, PARTY_ROW
 from rpg.character import Character
+from rpg.dungeon import Dungeon, DungeonRun, EntryBlocked
 from rpg.equipment import Subweapon, Weapon
 from rpg.weapon_mechanics import FollowUpTracker, follow_up_triggers
 
@@ -52,6 +53,54 @@ class SubweaponTest(unittest.TestCase):
         c.equip(Weapon("Pocket Grimoire", "tome", reach=(1, 2), is_subweapon=True))
         again = Character.from_dict(c.to_dict())
         self.assertEqual(again.equipment["subweapon"].kind, "subweapon")
+
+
+class QuiverTest(unittest.TestCase):
+    def archer(self):
+        c = Character("A")
+        c.equip(Weapon("Longbow", "bow"))
+        return c
+
+    def test_needs_a_bow_to_equip(self):
+        c = Character("A")
+        with self.assertRaises(ValueError):
+            c.equip(Subweapon("Quiver", "quiver"))
+        c.equip(Weapon("Sword", "sword"))
+        with self.assertRaises(ValueError):
+            c.equip(Subweapon("Quiver", "quiver"))
+        self.archer().equip(Subweapon("Quiver", "quiver"))
+
+    def test_swapping_bow_out_blocks_the_door(self):
+        c = self.archer()
+        c.equip(Subweapon("Quiver", "quiver"))
+        c.equip(Weapon("Sword", "sword"))
+        with self.assertRaises(EntryBlocked):
+            DungeonRun([c], Dungeon("Test", 1, []))
+
+    def test_barrage_bonuses_add_to_bow(self):
+        c = self.archer()
+        self.assertEqual(c.barrage(), (1, 2, 0))
+        c.equip(Subweapon("Hunter's Quiver", "quiver", barrage_bonus={"cap": 2, "save": 1}))
+        self.assertEqual(c.barrage(), (1, 4, 1))
+
+    def test_arrow_effects(self):
+        c = self.archer()
+        self.assertEqual(c.arrow_effects(), [])
+        c.equip(Subweapon("Ember Quiver", "quiver", arrow_effects=["fire damage"]))
+        self.assertEqual(c.arrow_effects(), ["fire damage"])
+
+    def test_only_quivers_have_arrows(self):
+        with self.assertRaises(ValueError):
+            Subweapon("Dirk", "dagger", arrow_effects=["fire damage"])
+        with self.assertRaises(ValueError):
+            Subweapon("Q", "quiver", barrage_bonus={"speed": 1})
+
+    def test_saved(self):
+        c = self.archer()
+        c.equip(Subweapon("Q", "quiver", arrow_effects=["fire damage"], barrage_bonus={"gain": 1}))
+        again = Character.from_dict(c.to_dict())
+        self.assertEqual(again.barrage(), (2, 2, 0))
+        self.assertEqual(again.arrow_effects(), ["fire damage"])
 
 
 class FollowUpTest(unittest.TestCase):

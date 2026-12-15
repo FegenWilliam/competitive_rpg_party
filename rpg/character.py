@@ -85,6 +85,10 @@ class Character(object):
             slot = empty[0] if empty else allowed[0]
         if slot not in allowed:
             raise ValueError("A {} can't go in {}.".format(item.kind, slot))
+        needs = getattr(item, "needs_weapon", lambda: None)()
+        if needs and self.weapon_type() not in needs:
+            raise ValueError("A {} needs a {} in the main weapon slot.".format(
+                item.subweapon_type, " or ".join(needs)))
         old = self.equipment[slot]
         self.equipment[slot] = item
         return old
@@ -102,9 +106,28 @@ class Character(object):
         for slot, item in self.equipment.items():
             if item is not None:
                 unmet = item.unmet_requirements(attributes)
+                needs = getattr(item, "needs_weapon", lambda: None)()
+                if needs and self.weapon_type() not in needs:
+                    # e.g. the bow was swapped out while a quiver stayed on
+                    unmet["main weapon"] = (" or ".join(needs), self.weapon_type() or "none")
                 if unmet:
                     problems[slot] = unmet
         return problems
+
+    def barrage(self):
+        """(gain, cap, save) from the bow plus quiver bonuses, or None
+        without a bow."""
+        weapon = self.equipment.get("weapon")
+        if weapon is None or weapon.weapon_type != "bow":
+            return None
+        bonus = getattr(self.equipment.get("subweapon"), "barrage_bonus", {}) or {}
+        return (weapon.barrage_gain + bonus.get("gain", 0),
+                weapon.barrage_cap + bonus.get("cap", 0),
+                weapon.barrage_save + bonus.get("save", 0))
+
+    def arrow_effects(self):
+        """Effects every attack and skill gets from the quiver."""
+        return list(getattr(self.equipment.get("subweapon"), "arrow_effects", []) or [])
 
     def stats(self):
         return derive_stats(self.total_attributes(), self.weapon_type())
