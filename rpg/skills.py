@@ -53,7 +53,8 @@ class Skill(object):
                  stun=0, aggro=False, defensive=False, dual_wield=False,
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
                  defense_ignore_percent=0, fills_meter_once=False,
-                 crit_damage_bonus=0, class_skill=False, parry=None):
+                 crit_damage_bonus=0, class_skill=False, parry=None,
+                 aggro_reach=0, aggro_ring=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -117,6 +118,11 @@ class Skill(object):
         self.class_skill = class_skill or dual_wield
         # Parry: (% damage taken off, counterattack % of PATK)
         self.parry = parry
+        # Aggro skills: how far it reaches (tiles). aggro_ring False = one
+        # enemy in a straight line (Taunt); True = every enemy in the ring
+        # around the user (Provoking Cry).
+        self.aggro_reach = aggro_reach
+        self.aggro_ring = aggro_ring
 
     @property
     def arts_type(self):
@@ -211,6 +217,14 @@ SKILLS = {
                     "strike has 200% Heavy Hitter and +50% CRIT DMG.",
         damage_type="physical", strikes=(125, 125),
         heavy_hitter_multiplier=2.0, crit_damage_bonus=50),
+    "Taunt": Skill(
+        "Taunt", WEAPON_ART, mp_cost=20, class_skill=True, aggro=True, aggro_reach=2,
+        description="Target an enemy within 2 tiles of you (no diagonals) and force "
+                    "them to move and attack you (Aggro)."),
+    "Provoking Cry": Skill(
+        "Provoking Cry", WEAPON_ART, mp_cost=50, class_skill=True, aggro=True,
+        aggro_reach=2, aggro_ring=True,
+        description="Applies Aggro to all enemies in a 2 tile ring radius around you."),
     "Parry": Skill(
         "Parry", WEAPON_ART, mp_cost=30, dual_wield=True, defensive=True,
         description="Dual Wield only. Enter Parry Stance for the turn: the next melee "

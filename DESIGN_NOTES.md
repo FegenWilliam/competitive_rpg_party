@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 496 tests (with the old prototype's), all
+**Status (2026-12-16):** 501 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -86,8 +86,8 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); how Aggro works
-(no Aggro skills yet); Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); who gets Taunt
+and Provoking Cry, plus the Aggro guesses (see Aggro); Demon Lord's Token thresholds (600/650 placeholders);
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -147,7 +147,9 @@ Confirmed 2026-12-16. Code names follow these where it matters
   End). **Cycle Start / Cycle End** may become keywords too (noted only).
 - **Low HP** - **40% of max HP or less.** A keyword: strategies and many
   modifiers check it.
-- **Aggro** - any skill that makes enemies focus on the user.
+- **Aggro** - a forced taunt: the enemy must **move toward and attack the
+  user** on its next turn. Lasts **1 turn** unless something adds to it.
+  **Aggro skill** - a skill that applies Aggro (Taunt, Provoking Cry).
 - **Attack** - the action of attacking something. Three kinds:
   - **Basic Attack** - costs nothing, deals 100% PATK to the target,
     range from the weapon. **Bolt is a Basic Attack** (the staff's;
@@ -1034,8 +1036,33 @@ specializes in:
   - Burn, Poison and stall damage aren't attacks: they don't touch it.
   - Using Parry is the turn's action. **Turtle is the main user** (a
     defensive skill, used first when no stance is up). **Guardian** uses
-    it **once it holds Aggro** (after using an Aggro skill - none exist
-    yet, so for now Guardian never parries). How long Aggro lasts is open.
+    it **once it holds Aggro** (an enemy is under its Aggro).
+
+### Aggro (`rpg/battle.py`, skills in `rpg/skills.py`)
+- **Aggro** = a forced taunt: on its next turn the enemy **must move
+  toward and attack** the user (skill on its skill turns, else a Basic
+  Attack). If it can't reach, it moves as close as it can. **Always 1
+  turn**, unless anything else adds to it.
+- **Taunt** - MP 20: target an enemy **within 2 tiles** of you, **no
+  diagonals** (same row or column), and apply Aggro.
+- **Provoking Cry** - MP 50: apply Aggro to **all enemies in a 2 tile ring
+  radius** around you.
+- **Turtle** uses Aggro skills first (on enemies not already under its
+  Aggro, from where it stands), then Parry Stance, then attacks.
+  **Guardian**: Stun -> Stagger -> Knockback -> Aggro skills (from its
+  blocking tile, Taunt aimed at the enemy closest to its ward); once it
+  holds Aggro it uses Parry first.
+- *Guesses (to confirm):*
+  1. "2 tile ring radius" = the 5x5 square around you, **diagonals
+     included** (unlike Taunt).
+  2. Who gets them: not decided. Built as class skills (any weapon,
+     Weapon Mastery of the equipped weapon), not given to a class yet.
+  3. The Aggro turn is the enemy's next turn; a stunned turn uses it up.
+  4. A new Aggro replaces an old one (the newest taunter wins); it ends
+     early if the taunter dies.
+  5. Strategies: Provoking Cry when it catches 2+ enemies not already
+     under your Aggro, else Taunt (Turtle: on the hardest hitter).
+  6. Only allies apply Aggro for now (no enemy Aggro skills).
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,

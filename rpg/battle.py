@@ -52,6 +52,18 @@ HEALERS = ("support", "guardian")   # strategies that cast healing spells
 RETREATING = ("kiting", "support", "focus")   # retreat at Low HP
 
 
+AGGRO_TURNS = 1                  # Aggro lasts the enemy's next turn
+
+
+def in_aggro_reach(skill, user_tile, tile):
+    """Taunt: same row or column, within reach (no diagonals). Provoking
+    Cry: the ring around the user, diagonals included."""
+    dr, dc = abs(user_tile[0] - tile[0]), abs(user_tile[1] - tile[1])
+    if skill.aggro_ring:
+        return 0 < max(dr, dc) <= skill.aggro_reach
+    return (dr == 0 or dc == 0) and 0 < dr + dc <= skill.aggro_reach
+
+
 PARRY_RANGED_REDUCTION = 50      # % off ranged attacks while in Parry Stance
 MELEE_RANGES = (WEAPON_RANGE["sword"], WEAPON_RANGE["axe"], WEAPON_RANGE["spear"])
 MELEE_WEAPONS = ("sword", "axe", "spear")
@@ -133,6 +145,10 @@ class Unit(object):
         self.skill_turn = False     # enemies: this turn uses the skill
         self.poison = []            # [(amount, source uid)] - one tick each
         self.stunned = 0
+        self.aggro_on = None        # uid of the unit whose Aggro it's under
+        self.aggro_turns = 0
+        self.forced = None          # this turn's Aggro target
+        self.parry = None           # Parry Stance: (% off, counter %)
         self.moved_by_choice = False
         self.killed_next_to = False
 
@@ -241,7 +257,8 @@ class Plan(object):
     """One possible action: what, from which tile, at whom."""
 
     def __init__(self, skill, tile, path, target=None, center=None, hits=(),
-                 heal_target=None):
+                 heal_target=None, aggro_targets=()):
+        self.aggro_targets = list(aggro_targets)   # Taunt / Provoking Cry
         self.skill = skill            # None = plain Basic Attack
         self.tile = tile
         self.path = path
@@ -499,6 +516,49 @@ class Battle(object):
                 self.strike(unit, victim, skill, name, weapon=weapon, amount=amount,
                             crit=crit_pct is not None)
 
+    # --- Aggro ------------------------------------------------------------
+    def holds_aggro(self, unit):
+        """True if an enemy is under this unit's Aggro."""
+        return any(getattr(o, "aggro_on", None) == unit.uid and o.aggro_turns > 0
+                   for o in self.opponents(unit))
+
+    def aggro_plans(self, unit, tile, path=()):
+        """Taunt / Provoking Cry plans from `tile`, on enemies not already
+        under this unit's Aggro."""
+        plans = []
+        fresh = [o for o in self.opponents(unit)
+                 if not (getattr(o, "aggro_on", None) == unit.uid and o.aggro_turns > 0)]
+        for s in unit.usable_skills():
+            if not s.aggro or not s.aggro_reach:
+                continue
+            caught = [o for o in fresh if in_aggro_reach(s, tile, o.tile)]
+            if not caught:
+                continue
+            if s.aggro_ring:
+                plans.append(Plan(s, tile, list(path), aggro_targets=caught))
+            else:
+                plans.extend(Plan(s, tile, list(path), target=o, aggro_targets=[o])
+                             for o in caught)
+        return plans
+
+    def pick_aggro(self, unit, plans, prefer=None):
+        """Provoking Cry if it catches 2+ enemies, else Taunt on `prefer`
+        (Guardian: the threat to its ward) or the hardest hitter."""
+        if not plans:
+            return None
+        cries = [p for p in plans if p.skill.aggro_ring and len(p.aggro_targets) >= 2]
+        if cries:
+            return max(cries, key=lambda p: len(p.aggro_targets))
+        taunts = [p for p in plans if not p.skill.aggro_ring]
+        if not taunts:
+            return None
+        for p in taunts:
+            if p.target is prefer:
+                return p
+        return max(taunts, key=lambda p: (p.target.stats().get("physical_damage", 0) +
+                                          p.target.stats().get("magical_damage", 0),
+                                          -p.target.hp))
+
     def evades(self, target):
         """Evasion roll. No evading while in Parry Stance."""
         if getattr(target, "parry", None):
@@ -622,6 +682,13 @@ class Battle(object):
         opponents = self.opponents(unit)
         if not opponents:
             return None
+        forced = getattr(unit, "forced", None)
+        if forced is not None and forced.alive:   # under Aggro: move and attack it
+            plans = [p for p in self.plans(unit) if p.target is forced]
+            if not plans:
+                return self.move_closer(unit, forced)
+            pick = [p for p in plans if not p.is_basic] or plans
+            return min(pick, key=lambda p: (p.moves, -p.tile[1]))
         if strategy in HEALERS:
             patient_id = low_hp_target([(u.uid, u.hp, u.max_hp) for u in self.friends(unit)])
             if patient_id is not None:
@@ -678,7 +745,10 @@ class Battle(object):
         return None
 
     def _turtle(self, unit, opponents):
-        stance = self.stance_plan(unit)     # defensive skills first
+        aggro = self.pick_aggro(unit, self.aggro_plans(unit, unit.tile))
+        if aggro is not None:                # Aggro first, then Parry Stance
+            return aggro
+        stance = self.stance_plan(unit)     # defensive skills
         if stance is not None:
             return stance
         plans = self.plans(unit, tiles={unit.tile})
@@ -729,7 +799,7 @@ class Battle(object):
             if best is None or key > best[0]:
                 best = (key, tile)
         block = best[1] if best else unit.tile
-        if getattr(unit, "has_aggro", False):
+        if self.holds_aggro(unit):
             stance = self.stance_plan(unit)     # Parry once it holds aggro
             if stance is not None:
                 return stance
@@ -740,6 +810,10 @@ class Battle(object):
         if cc:
             return min(cc, key=lambda p: (guardian_skill_priority(p.skill),
                                           p.target is not threat, p.target.hp))
+        path = self.reachable(unit).get(block, [])
+        aggro = self.pick_aggro(unit, self.aggro_plans(unit, block, path), prefer=threat)
+        if aggro is not None:                # Aggro skills after CC
+            return aggro
         basics = [p for p in plans if p.is_basic]
         if basics:
             return min(basics, key=lambda p: (p.target.hp, -p.target.tile[1]))
@@ -839,8 +913,12 @@ class Battle(object):
         if skill is not None and not plan.is_basic:
             if unit.character is not None:
                 unit.mp -= unit.character.skill_mp_cost(skill)
-        if skill is not None and skill.aggro:
-            unit.has_aggro = True             # enemies now focus on it
+        if skill is not None and skill.aggro and plan.aggro_targets:
+            for victim in plan.aggro_targets:
+                if victim.alive:
+                    victim.aggro_on = unit.uid     # a new Taunt replaces an old one
+                    victim.aggro_turns = AGGRO_TURNS
+            return 0
         if skill is not None and skill.parry:
             unit.parry = skill.parry          # Parry Stance until its next Turn Start
             return 0
@@ -979,6 +1057,10 @@ class Battle(object):
         if not unit.alive:
             return
         unit.movement.start_turn(unit.stats().get("movement", 0))
+        unit.forced = None
+        if unit.aggro_turns > 0:              # Aggro: this turn is forced
+            unit.aggro_turns -= 1             # (a stunned turn uses it up too)
+            unit.forced = self._unit(unit.aggro_on)
         if unit.stunned:
             unit.stunned -= 1
             return

@@ -545,10 +545,10 @@ class DuelistClassTest(unittest.TestCase):
         b = Battle([(g, (FRONT_ROW, 3), None, None), (friend, (PARTY_ROW, 3), None, None)],
                    [(Enemy("Ogre", {"hp": 10 ** 6, "physical_damage": 1}), (ENEMY_ROW, 3))],
                    type("D", (), {"random": lambda self: 0.99})())
-        u = b.units[0]
+        u, e = b.units[0], b.units[2]
         plan = b.decide(u)
         self.assertFalse(plan.skill is not None and plan.skill.parry)
-        u.has_aggro = True
+        e.aggro_on, e.aggro_turns = u.uid, 1     # the Ogre is under its Aggro
         self.assertTrue(b.decide(u).skill.parry)
 
     def test_parry_stance_ends_at_turn_start(self):
@@ -662,6 +662,69 @@ class RankTest(unittest.TestCase):
             self.assertEqual(c.class_rank("Axe Trainee"), 5)
         finally:
             del CLASSES["Axe Warrior"]
+
+
+class AggroTest(unittest.TestCase):
+    def battle(self, enemy_tiles, tank_tile=(2, 3), strategy="turtle", skills=("Taunt",)):
+        from rpg.battle import Battle
+        from rpg.combat import Enemy
+        from rpg.equipment import Weapon
+        tank = Character("T", attributes=dict(ATTRS, INT=40), strategy=strategy)
+        tank.equip(Weapon("Sword", "sword", attack=10))
+        tank.skills = lambda: list(skills)
+        weak = Character("W", attributes=dict(ATTRS))
+        weak.equip(Weapon("Sword", "sword", attack=10))
+        enemies = [(Enemy("G{}".format(i), {"hp": 1000, "physical_damage": 10 + i}), t)
+                   for i, t in enumerate(enemy_tiles)]
+        b = Battle([(tank, tank_tile, None, None), (weak, (4, 7), None, None)], enemies,
+                   type("D", (), {"random": lambda self: 0.99})())
+        return b, b.units[0], b.units[1], b.units[2:]
+
+    def test_taunt_reach_no_diagonals(self):
+        from rpg.battle import in_aggro_reach
+        from rpg.skills import get_skill
+        t = get_skill("Taunt")
+        self.assertTrue(in_aggro_reach(t, (2, 3), (0, 3)))
+        self.assertTrue(in_aggro_reach(t, (2, 3), (2, 5)))
+        self.assertFalse(in_aggro_reach(t, (2, 3), (1, 4)))    # diagonal
+        self.assertFalse(in_aggro_reach(t, (2, 3), (2, 6)))    # 3 tiles
+        cry = get_skill("Provoking Cry")
+        self.assertTrue(in_aggro_reach(cry, (2, 3), (0, 1)))   # ring: corners too
+        self.assertFalse(in_aggro_reach(cry, (2, 3), (2, 6)))
+
+    def test_taunted_enemy_moves_and_attacks_the_taunter(self):
+        b, tank, weak, (g,) = self.battle([(0, 3)])
+        g.lock = weak                            # it was after the weak one
+        plan = b.decide(tank)
+        self.assertEqual(plan.skill.name, "Taunt")
+        b.execute(tank, plan)
+        self.assertEqual(tank.mp, tank.max_mp - 20)
+        self.assertEqual((g.aggro_on, g.aggro_turns), (tank.uid, 1))
+        weak_hp, tank_hp = weak.hp, tank.hp
+        b.take_turn(g)
+        self.assertLess(tank.hp, tank_hp)
+        self.assertEqual(weak.hp, weak_hp)
+        self.assertEqual(g.aggro_turns, 0)       # 1 turn only
+        b.take_turn(g)
+        self.assertIsNone(g.forced)
+
+    def test_provoking_cry_catches_the_ring(self):
+        b, tank, weak, gs = self.battle([(0, 1), (1, 4), (0, 7)],
+                                        skills=("Taunt", "Provoking Cry"))
+        plan = b.decide(tank)
+        self.assertEqual(plan.skill.name, "Provoking Cry")
+        b.execute(tank, plan)
+        self.assertEqual([g.aggro_on for g in gs], [tank.uid, tank.uid, None])
+
+    def test_no_aggro_skill_on_enemies_already_held(self):
+        b, tank, weak, (g,) = self.battle([(0, 3)])
+        g.aggro_on, g.aggro_turns = tank.uid, 1
+        self.assertEqual(b.aggro_plans(tank, tank.tile), [])
+
+    def test_guardian_taunts_the_threat(self):
+        b, tank, weak, gs = self.battle([(0, 3), (2, 5)], strategy="guardian")
+        plan = b.decide(tank)
+        self.assertEqual(plan.skill.name, "Taunt")
 
 
 if __name__ == "__main__":
