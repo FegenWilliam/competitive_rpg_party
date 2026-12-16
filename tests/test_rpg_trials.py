@@ -48,11 +48,11 @@ class TrialDefinitionTest(unittest.TestCase):
         for seed in range(100):
             rng, ts = random.Random(seed), TrialSet()
             for floor in range(2, 101):
-                name = ts.offer(1, floor, rng)
-                if name is None:
+                offered = ts.offer(1, floor, rng)
+                if not offered:
                     empty += 1
                 else:
-                    ts.take(name)
+                    ts.take(offered[0])
         self.assertEqual(empty, 0)
 
     def test_every_trial_has_three_grades_and_known_effects(self):
@@ -104,7 +104,7 @@ class TrialSetTest(unittest.TestCase):
         for name in pool_for(1, 1):
             for _ in range(MAX_GRADE):
                 ts.take(name)
-        self.assertIsNone(ts.offer(1, 2, random.Random(1)))
+        self.assertEqual(ts.offer(1, 2, random.Random(1)), [])
         with self.assertRaises(ValueError):
             ts.take("Sharpened Blade")
 
@@ -158,15 +158,15 @@ class RunTest(unittest.TestCase):
         run.run()
         self.assertTrue(run.cleared)
         self.assertEqual([h[0] for h in run.trials.history], [1, 2])
-        self.assertTrue(all(h[2] for h in run.trials.history))
+        self.assertTrue(all(len(h[1]) == 3 and h[2] in h[1] for h in run.trials.history))
 
     def test_passing(self):
         run = DungeonRun([hero()], self.dungeon(), rng=random.Random(2),
-                         trial_choice=lambda name, grade, r: False)
+                         trial_choice=lambda offered, r: None)
         run.run()
         self.assertEqual(run.trials.grades, {})
         self.assertEqual(len(run.trials.history), 2)
-        self.assertFalse(any(h[2] for h in run.trials.history))
+        self.assertTrue(all(h[2] is None for h in run.trials.history))
 
     def test_reward_bonus_applies_after_taking(self):
         run = DungeonRun([hero()], self.dungeon(), rng=random.Random(3))
@@ -184,32 +184,82 @@ class RunTest(unittest.TestCase):
         self.assertEqual(sizes, {3, 4, 5, 6})
 
 
-if __name__ == "__main__":
-    unittest.main()
+class OfferTest(unittest.TestCase):
+    def test_three_different_trials(self):
+        ts = TrialSet()
+        for seed in range(50):
+            offered = ts.offer(1, 2, random.Random(seed))
+            self.assertEqual(len(offered), 3)
+            self.assertEqual(len(set(offered)), 3)
+
+    def test_fewer_when_the_pool_is_nearly_empty(self):
+        ts = TrialSet()
+        pool = pool_for(1, 2)
+        for name in pool[2:]:
+            for _ in range(MAX_GRADE):
+                ts.take(name)
+        self.assertEqual(sorted(ts.offer(1, 2, random.Random(1))), sorted(pool[:2]))
 
 
 class PreferenceTest(unittest.TestCase):
-    def test_lists(self):
+    def setUp(self):
         from rpg.trials import TrialPreference
-        p = TrialPreference(take=["Thick Hide"], skip=["Bloodlust"], unlisted="skip")
-        self.assertTrue(p("Thick Hide", 1))
-        self.assertFalse(p("Bloodlust", 1))
-        self.assertFalse(p("Swarm", 1))
-        self.assertTrue(TrialPreference()("Swarm", 1))
+        self.P = TrialPreference
+        self.ts = TrialSet()
 
-    def test_bad_lists(self):
-        from rpg.trials import TrialPreference
+    def test_whitelist_first(self):
+        p = self.P(take=["Thick Hide"])
+        self.assertEqual(p.choose(["Swarm", "Thick Hide", "Scouts"], self.ts), "Thick Hide")
+
+    def test_blacklist_picks_another(self):
+        p = self.P(skip=["Swarm"])
+        self.assertEqual(p.choose(["Swarm", "Scouts", "Big Game"], self.ts), "Scouts")
+
+    def test_all_blacklisted_passes(self):
+        p = self.P(skip=["Swarm", "Scouts", "Big Game"])
+        self.assertIsNone(p.choose(["Swarm", "Scouts", "Big Game"], self.ts))
+
+    def test_limit_on_a_stat(self):
+        self.ts.take("Sharpened Blade")                       # damage 5
+        p = self.P(limits={"damage": 10})
+        # Sharpened Blade II would make damage 15: over the limit.
+        self.assertEqual(p.choose(["Sharpened Blade", "Thick Hide"], self.ts), "Thick Hide")
+        self.assertIsNone(p.choose(["Sharpened Blade"], self.ts))
+        self.assertEqual(self.P(limits={"damage": 15}).choose(["Sharpened Blade"], self.ts),
+                         "Sharpened Blade")
+
+    def test_limit_counts_bosses_too(self):
+        p = self.P(limits={"damage": 5})
+        self.assertIsNone(p.choose(["Champion's Guard"], self.ts))     # boss damage 10
+
+    def test_whitelist_ignores_limits(self):
+        p = self.P(take=["Sharpened Blade"], limits={"damage": 0})
+        self.assertEqual(p.choose(["Sharpened Blade"], self.ts), "Sharpened Blade")
+
+    def test_focus_on_a_reward(self):
+        p = self.P(focus="gold")
+        self.assertEqual(p.choose(["Sharpened Blade", "Thick Hide", "Scouts"], self.ts),
+                         "Thick Hide")
+
+    def test_bad_settings(self):
         with self.assertRaises(ValueError):
-            TrialPreference(take=["Nope"])
+            self.P(take=["Nope"])
         with self.assertRaises(ValueError):
-            TrialPreference(take=["Swarm"], skip=["Swarm"])
+            self.P(take=["Swarm"], skip=["Swarm"])
+        with self.assertRaises(ValueError):
+            self.P(limits={"element": 1})
+        with self.assertRaises(ValueError):
+            self.P(focus="fame")
 
     def test_run_uses_it(self):
-        from rpg.trials import TrialPreference
         boss = Enemy("Imp", {"hp": 1}, boss=True)
         d = Dungeon("Cave", 1, [Enemy("Rat", {"hp": 1})], boss=boss, floors=6)
-        pool = pool_for(1, 2)
         run = DungeonRun([hero()], d, rng=random.Random(5),
-                         trial_choice=TrialPreference(skip=pool))
+                         trial_choice=self.P(skip=pool_for(1, 2)))
         run.run()
         self.assertEqual(run.trials.grades, {})
+        self.assertEqual(len(run.trials.history), 5)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 421 tests (with the old prototype's), all
+**Status (2026-12-16):** 429 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -725,8 +725,8 @@ specializes in:
 ### Floor Trials (`rpg/trials.py`, 2026-12-16)
 - A Trial **makes enemies stronger and gives the party a reward bonus**
   (exp, gold or loot; some guarantee things, e.g. a rare item).
-- **After beating a floor's boss, one Trial is offered at random** from the
-  pool. It applies from the next floor on, for the current run only.
+- **After beating a floor's boss, 3 different Trials are offered at
+  random** from the pool, and the Trial Preference picks one (or passes). It applies from the next floor on, for the current run only.
   Floor 1 has none; clearing floor 100 ends the run, so no Trial there.
 - **The party can pass.** It misses the bonus, but avoids the risk: it's a
   race, and a bad Trial can cost floors through a wipe.
@@ -735,8 +735,17 @@ specializes in:
   each other, they don't multiply. **Sharpened Blade: enemies +5 / 15 / 25%
   damage, party +10 / 25 / 50% exp** at I-III (IV-V drafted: 35 / 50%,
   75 / 100%). **A Trial at V leaves the pool.** Different Trials add up.
-- **Trial Preference** (`TrialPreference`, set before entering): a
-  **whitelist** of Trials always taken and a **blacklist** always skipped.
+- **Trial Preference** (`TrialPreference`, set before entering) picks one
+  of the 3 offered:
+  - **Whitelist:** always taken first.
+  - **Blacklist:** never taken - **another offered Trial is picked
+    instead.** If all 3 are blacklisted (or otherwise not allowed), pass.
+  - **Limits:** take any other Trial only while a stat buff stays under an
+    amount, e.g. "enemy damage at most +50%" (counts the total after taking
+    it, for bosses and normal enemies alike). Otherwise it's skipped.
+  - *Guesses:* the whitelist ignores limits; with several allowed, an
+    optional **reward focus** (exp, gold or loot) takes the one giving the
+    most of it, otherwise the first one offered.
 - **Who it hits:** some are boss-only, some non-boss only; unstated = all.
 - **The pool depends on difficulty and floor:** one pool per 20 floors
   (1-20, 21-40, 41-60, 61-80, 81-100).
@@ -824,9 +833,9 @@ specializes in:
 - **Floor Trials - numbers:** every Trial and pool for difficulty 1 is a
   first draft for the designer's balance pass. Difficulty 3+ has no pool
   yet (no Trials are offered there).
-- **Trial Preference - open:** what happens to a Trial on neither list
-  (built as a setting, default take); whether a blacklisted Trial is
-  offered and skipped (the floor gets nothing) or left out of the roll.
+- **Trial Preference - to confirm:** whitelist beats limits? how to pick
+  between several allowed Trials (reward focus, or something else)? Limits
+  on the party's reward side too (e.g. "only if it gives gold")?
 - **Trial supply:** cap 5 plus 10 new Trials (29 in all) means every floor
   gets one even when a party takes everything, with spare choice: each
   20-floor pool has 40-75 grade slots for 20 picks. Designer's aim: real

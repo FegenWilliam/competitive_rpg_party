@@ -27,9 +27,9 @@ from .trials import TRIALS, TrialSet, apply_to_enemy
 FLOORS_PER_DUNGEON = 100
 
 
-def always_take(name, grade, run):
-    """Default Trial choice: take every Trial offered."""
-    return True
+def always_take(offered, run):
+    """Default Trial choice: take the first of the Trials offered."""
+    return offered[0] if offered else None
 
 
 def no_rewards(enemies, floor, boss):
@@ -140,9 +140,9 @@ class DungeonRun(object):
     def __init__(self, members, dungeon, formation=None, rng=None, trial_choice=None):
         """members: the characters going in, in turn order (set before going
         in). Anyone left out stays home. formation: {name: party-row
-        column}; default columns 1, 3, 5, 7. trial_choice(name, next grade,
-        run) -> True takes the Trial offered after a boss, False passes
-        (default: take every one; Trial Preference is undecided).
+        column}; default columns 1, 3, 5, 7. trial_choice(offered names, run)
+        -> the name to take after a boss, or None to pass; usually a
+        TrialPreference (default: always take the first offered).
         Raises EntryBlocked if any of them can't use their gear."""
         if not members:
             raise ValueError("At least one member has to enter.")
@@ -224,17 +224,21 @@ class DungeonRun(object):
         return record
 
     def offer_trial(self, next_floor):
-        """After a boss: one Trial at random for the next floor; take or
-        pass. Returns the name taken, or None."""
-        name = self.trials.offer(self.dungeon.difficulty, next_floor, self.rng)
-        if name is None:
+        """After a boss: 3 Trials at random for the next floor; the Trial
+        Preference takes one or passes. Returns the name taken, or None."""
+        offered = self.trials.offer(self.dungeon.difficulty, next_floor, self.rng)
+        if not offered:
             return None
-        grade = self.trials.grades.get(name, 0) + 1
-        taken = bool(self.trial_choice(name, grade, self))
-        if taken:
+        titles = [TRIALS[n].title(self.trials.next_grade(n)) for n in offered]
+        name = self.trial_choice(list(offered), self)
+        if name is not None and name not in offered:
+            raise ValueError("{} wasn't offered.".format(name))
+        taken = None
+        if name is not None:
+            taken = TRIALS[name].title(self.trials.next_grade(name))
             self.trials.take(name)
-        self.trials.history.append((next_floor - 1, TRIALS[name].title(grade), taken))
-        return name if taken else None
+        self.trials.history.append((next_floor - 1, titles, taken))
+        return name
 
     def heal_floor(self):
         """Between floors: survivors heal 10% of max HP and MP."""

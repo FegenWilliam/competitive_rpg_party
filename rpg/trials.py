@@ -1,8 +1,9 @@
 """Floor Trials: modifiers for the enemies, with reward bonuses for the party.
 
-- After beating a floor's boss the party is offered one Trial, at random
-  from the pool for the next floor. It can take it or pass (passing misses
-  the bonus; taking it risks a wipe - the run is a race).
+- After beating a floor's boss the party is offered 3 Trials at random
+  from the pool for the next floor. Its Trial Preference picks one, or
+  passes (passing misses the bonus; taking one risks a wipe - the run is a
+  race).
 - A taken Trial applies from the next floor on, to every enemy it names
   ("all" unless it's boss-only or non-boss only), for the current run only.
 - The same Trial can be taken again, up to grade V. Each grade has its
@@ -20,6 +21,7 @@ Every number below is a FIRST DRAFT for the designer's balance pass.
 """
 
 MAX_GRADE = 5
+OFFERED = 3                      # Trials offered after each boss
 GRADE_NAMES = {1: "I", 2: "II", 3: "III", 4: "IV", 5: "V"}
 TIER_FLOORS = 20                 # one pool per 20 floors
 
@@ -230,16 +232,19 @@ class TrialSet(object):
 
     def __init__(self):
         self.grades = {}
-        self.history = []          # (floor, title or None, taken?)
+        self.history = []          # (floor, offered titles, title taken or None)
 
-    def offer(self, difficulty, floor, rng):
-        """One Trial name at random from the pool, leaving out any at V;
-        None if nothing is left."""
+    def offer(self, difficulty, floor, rng, count=OFFERED):
+        """Up to `count` different Trial names at random from the pool,
+        leaving out any at V. [] if nothing is left."""
         if difficulty not in POOLS:
-            return None            # no pool designed for this difficulty yet
+            return []              # no pool designed for this difficulty yet
         open_ = [n for n in pool_for(difficulty, floor)
                  if self.grades.get(n, 0) < MAX_GRADE]
-        return rng.choice(open_) if open_ else None
+        return rng.sample(open_, min(count, len(open_)))
+
+    def next_grade(self, name):
+        return self.grades.get(name, 0) + 1
 
     def take(self, name):
         self.grades[name] = self.grades.get(name, 0) + 1
@@ -251,10 +256,15 @@ class TrialSet(object):
         for name, n in self.grades.items():
             yield TRIALS[name], TRIALS[name].grade(n)
 
-    def enemy_effects(self, boss):
-        """Summed enemy effects for a boss or a non-boss enemy."""
+    def enemy_effects(self, boss, extra=None):
+        """Summed enemy effects for a boss or a non-boss enemy. extra: a
+        Trial name to count one grade higher (what taking it would do)."""
+        grades = dict(self.grades)
+        if extra is not None:
+            grades[extra] = grades.get(extra, 0) + 1
         total = {}
-        for trial, grade in self._active():
+        for name, n in grades.items():
+            trial, grade = TRIALS[name], TRIALS[name].grade(n)
             if not trial.hits(boss):
                 continue
             for key, value in grade.get("enemy", {}).items():
@@ -300,28 +310,61 @@ def apply_to_enemy(enemy, effects):
     return enemy
 
 
-class TrialPreference(object):
-    """Set before entering: a whitelist (always take) and a blacklist
-    (always skip) of Trials. Use it as a run's trial_choice.
-    unlisted: what to do with a Trial on neither list ("take" or "skip")."""
+LIMIT_KEYS = tuple(k for k in ENEMY_EFFECTS if k != "element")
 
-    def __init__(self, take=(), skip=(), unlisted="take"):
-        take, skip = set(take), set(skip)
-        for name in take | skip:
+
+class TrialPreference(object):
+    """Set before entering; picks one of the 3 Trials offered, or passes.
+
+    - skip (blacklist): never taken - another offered Trial is picked.
+    - take (whitelist): always taken first.
+    - limits: {enemy effect: highest total allowed}, e.g. {"damage": 50}:
+      any other Trial is taken only if taking it keeps every limited effect
+      at or under its limit (for bosses and normal enemies alike).
+    - focus: "exp", "gold" or "loot" - among the Trials still allowed,
+      take the one that gives most of it. Without a focus, the first one.
+    Passes when nothing offered is allowed (e.g. all 3 blacklisted)."""
+
+    def __init__(self, take=(), skip=(), limits=None, focus=None):
+        take, skip = list(take), set(skip)
+        for name in set(take) | skip:
             if name not in TRIALS:
                 raise ValueError("Unknown Trial: {}".format(name))
-        if take & skip:
-            raise ValueError("A Trial can't be on both lists: {}".format(
-                ", ".join(sorted(take & skip))))
-        if unlisted not in ("take", "skip"):
-            raise ValueError("unlisted is 'take' or 'skip'.")
+        both = set(take) & skip
+        if both:
+            raise ValueError("A Trial can't be on both lists: {}".format(", ".join(sorted(both))))
+        limits = dict(limits or {})
+        for key in limits:
+            if key not in LIMIT_KEYS:
+                raise ValueError("Can't limit: {}".format(key))
+        if focus not in (None, "exp", "gold", "loot"):
+            raise ValueError("focus is exp, gold or loot.")
         self.take = take
         self.skip = skip
-        self.unlisted = unlisted
+        self.limits = limits
+        self.focus = focus
 
-    def __call__(self, name, grade, run=None):
-        if name in self.take:
-            return True
-        if name in self.skip:
-            return False
-        return self.unlisted == "take"
+    def within_limits(self, name, trials):
+        for boss in (False, True):
+            after = trials.enemy_effects(boss, extra=name)
+            for key, cap in self.limits.items():
+                if after.get(key, 0) > cap:
+                    return False
+        return True
+
+    def choose(self, offered, trials):
+        """The name to take from `offered`, or None to pass."""
+        for name in self.take:
+            if name in offered:
+                return name
+        allowed = [n for n in offered if n not in self.skip and self.within_limits(n, trials)]
+        if not allowed:
+            return None
+        if self.focus:
+            def gain(n):
+                return TRIALS[n].grade(trials.next_grade(n)).get("reward", {}).get(self.focus, 0)
+            return max(allowed, key=lambda n: (gain(n), -allowed.index(n)))
+        return allowed[0]
+
+    def __call__(self, offered, run):
+        return self.choose(offered, run.trials)
