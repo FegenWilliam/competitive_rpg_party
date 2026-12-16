@@ -654,6 +654,9 @@ class Battle(object):
         if crit_pct is not None:
             target.movement.stagger(CRIT_STAGGER)
         self.damage(attacker, target, amount, source)
+        if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):
+            target.stat_mods["physical_defense"] = (     # Trial: Armor Breaker
+                target.stat_mods.get("physical_defense", 0) - attacker.enemy.armor_break)
         item = weapon or attacker.weapon
         if item is not None:
             for value in item.effects("armor_break"):
@@ -715,14 +718,18 @@ class Battle(object):
             if unit.character is not None and unit.weapon_type == "bow":
                 gain, cap, save = unit.character.barrage()
                 unit.barrage.skill(target.uid, save, cap=cap)
+            landed = set()
             for victim, _ in plan.hits:
-                if victim.alive:
-                    self.strike(unit, victim, skill, name)
+                if victim.alive and self.strike(unit, victim, skill, name) > 0:
+                    landed.add(victim.uid)
             for victim, _ in plan.hits:
                 if not victim.alive:
                     continue
                 if skill.stagger:
                     victim.movement.stagger(skill.stagger)
+                if (unit.enemy is not None and getattr(unit.enemy, "skill_stagger", 0)
+                        and victim.uid in landed):
+                    victim.movement.stagger(unit.enemy.skill_stagger)   # Trial: Earthen
                 if skill.stun:
                     victim.stunned += skill.stun
                 for mod in (unit.weapon.skill_mods("innate_spell")

@@ -259,6 +259,8 @@ class Enemy(object):
         self.damage_bonus = 0          # Floor Trials (rpg/trials.py)
         self.skill_damage_bonus = 0
         self.skill_every_cut = 0
+        self.skill_stagger = 0
+        self.armor_break = 0
         self.name = name
         self.stats = merged
         self.attack_range = tuple(attack_range)

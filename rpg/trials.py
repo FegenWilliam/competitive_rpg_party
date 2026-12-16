@@ -38,11 +38,15 @@ ALL, BOSS, NON_BOSS = "all", "boss", "non_boss"
 #   skill_every  - turns between enemy skills (3 -> 2, never below 1)
 #   element      enemies without an element get this one
 #   min_enemies / max_enemies   + to the 2-4 count (hard cap 8)
+#   skill_stagger  enemy skills Stagger this much on hit
+#   armor_break    every enemy hit takes this much PDEF off the target (stacks)
+#   glass          PDEF and MDEF become 0 and are added to PATK / MATK
 # Party rewards:
 #   exp / gold / loot   % more
 #   guarantee           text, e.g. "rare item from the next boss"
 ENEMY_EFFECTS = ("damage", "skill_damage", "hp", "pdef", "mdef", "evasion", "movement",
-                 "initiative", "skill_every", "element", "min_enemies", "max_enemies")
+                 "initiative", "skill_every", "element", "min_enemies", "max_enemies",
+                 "skill_stagger", "armor_break", "glass")
 REWARDS = ("exp", "gold", "loot", "guarantee")
 
 
@@ -113,8 +117,9 @@ TRIALS = dict((t.name, t) for t in [
     Trial("Big Game", "Bosses have more HP.",
           _five({"hp": (10, 25, 50, 75, 100)}, {"loot": (10, 25, 50, 75, 100)}),
           target=BOSS),
-    Trial("Scouts", "Enemies act sooner.",
-          _five({"initiative": (1, 2, 3, 4, 5)}, {"exp": (5, 10, 20, 30, 45)})),
+    Trial("Scouts", "Enemies act sooner and, later on, dodge a little.",
+          _five({"initiative": (1, 2, 2, 2, 3), "evasion": (0, 0, 2, 4, 4)},
+                {"exp": (5, 10, 20, 30, 50)})),
     Trial("Tough Crowd", "Normal enemies are sturdier all round.",
           _five({"hp": (5, 10, 15, 25, 35), "pdef": (5, 10, 15, 25, 35),
                  "mdef": (5, 10, 15, 25, 35)},
@@ -126,7 +131,7 @@ TRIALS = dict((t.name, t) for t in [
     Trial("Practiced Arts", "Enemy skills hit harder.",
           _five({"skill_damage": (10, 25, 50, 75, 100)}, {"gold": (15, 30, 60, 90, 120)})),
     Trial("Slippery", "Enemies are harder to hit.",
-          _five({"evasion": (5, 10, 15, 20, 25)}, {"loot": (10, 25, 50, 75, 100)}),
+          _five({"evasion": (2, 4, 6, 8, 10)}, {"loot": (10, 25, 50, 75, 100)}),
           target=NON_BOSS),
     Trial("Champion's Guard", "Bosses deal more damage.",
           _five({"damage": (10, 20, 35, 50, 70)}, {"loot": (15, 30, 50, 75, 100)},
@@ -152,9 +157,16 @@ TRIALS = dict((t.name, t) for t in [
           _five({"damage": (10, 15, 25, 35, 45), "movement": (1, 1, 1, 2, 2)},
                 {"exp": (15, 30, 45, 65, 90), "gold": (15, 30, 45, 65, 90)})),
     Trial("Ambush", "Normal enemies act sooner and dodge more.",
-          _five({"initiative": (1, 2, 2, 3, 4), "evasion": (5, 5, 10, 15, 20)},
+          _five({"initiative": (1, 2, 2, 3, 4), "evasion": (5, 5, 5, 5, 10)},
                 {"loot": (20, 40, 60, 85, 110)}), target=NON_BOSS),
+    Trial("Earthen", "Enemies without an element gain Earth: their skills Stagger 1 "
+          "on hit and hit harder.",
+          _five({"element": "earth", "skill_stagger": 1, "skill_damage": (10, 20, 30, 40, 50)},
+                {"loot": (20, 40, 60, 80, 100)})),
     # --- floors 61-80 ---
+    Trial("Armor Breaker", "Enemy hits break armor: Armor Break 1-5 per hit.",
+          _five({"armor_break": (1, 2, 3, 4, 5)},
+                {"exp": (10, 20, 30, 40, 50), "gold": (10, 20, 30, 40, 50)})),
     Trial("Relentless", "Enemies use their skill more often.",
           _five({"skill_every": 1, "skill_damage": (0, 15, 30, 45, 60)},
                 {"loot": (20, 40, 60, 85, 110)}, {3: RARE, 5: EPIC})),
@@ -163,7 +175,8 @@ TRIALS = dict((t.name, t) for t in [
                 {"exp": (25, 50, 80, 110, 150), "loot": (20, 40, 60, 85, 110)},
                 {3: EPIC, 5: EPIC}), target=BOSS),
     Trial("Phantom Step", "Normal enemies dodge much more.",
-          _five({"evasion": (10, 20, 30, 40, 50)}, {"exp": (20, 40, 70, 100, 140)}),
+          _five({"evasion": (5, 8, 10, 15, 20)},
+                {"exp": (20, 40, 60, 80, 100), "gold": (20, 40, 60, 80, 100)}),
           target=NON_BOSS),
     Trial("Elite Guard", "Normal enemies are tougher and hit harder.",
           _five({"hp": (15, 30, 45, 60, 80), "damage": (10, 20, 30, 40, 55)},
@@ -180,15 +193,22 @@ TRIALS = dict((t.name, t) for t in [
     Trial("Overlord", "Bosses are far stronger.",
           _five({"hp": (50, 100, 150, 200, 300), "damage": (20, 35, 50, 65, 80),
                  "pdef": (20, 35, 50, 65, 80), "mdef": (20, 35, 50, 65, 80)},
-                {"loot": (40, 70, 100, 140, 200)}, {3: LEGENDARY, 5: LEGENDARY}),
+                {"exp": (50, 100, 150, 200, 200), "gold": (50, 100, 150, 200, 200),
+                 "loot": (50, 100, 150, 200, 200)},
+                {3: LEGENDARY, 5: "3 legendary items from the next boss"}),
           target=BOSS),
     Trial("Bloodlust", "Enemies deal far more damage.",
           _five({"damage": (20, 35, 50, 70, 100)}, {"exp": (40, 70, 100, 140, 200)})),
     Trial("Titan", "Bosses are walls of HP and armour.",
           _five({"hp": (75, 150, 225, 300, 400), "pdef": (25, 50, 75, 100, 150),
                  "mdef": (25, 50, 75, 100, 150)},
-                {"exp": (30, 60, 90, 130, 180), "gold": (30, 60, 90, 130, 180)},
-                {5: LEGENDARY}), target=BOSS),
+                {"exp": (20, 40, 60, 80, 100), "gold": (20, 40, 60, 80, 100),
+                 "loot": (20, 40, 60, 80, 100)},
+                {5: "2 legendary items from the next boss"}), target=BOSS),
+    Trial("Glass Body", "Enemies drop all defense: PDEF and MDEF become PATK or MATK "
+          "(by enemy type), and they deal much more damage.",
+          _five({"glass": 1, "damage": (30, 60, 90, 120, 150)},
+                {"loot": (60, 120, 180, 240, 300)}, {5: EPIC})),
     Trial("Doom March", "Enemies come fast and hit hard.",
           _five({"movement": (1, 1, 2, 2, 3), "initiative": (1, 2, 2, 3, 3),
                  "damage": (15, 25, 35, 50, 65)},
@@ -198,9 +218,22 @@ TRIALS = dict((t.name, t) for t in [
 _STAPLES = ["Sharpened Blade", "Thick Hide", "Iron Skin", "Warded"]
 _T1 = ["Swarm", "Big Game", "Scouts", "Tough Crowd"]
 _T2 = ["Quick Feet", "Practiced Arts", "Slippery", "Champion's Guard", "Hardened", "Boss Fury"]
-_T3 = ["Horde", "Berserk", "Ember Coating", "War Drums", "Ambush"]
-_T4 = ["Relentless", "Juggernaut", "Phantom Step", "Elite Guard", "Infernal"]
-_T5 = ["Legion", "Overlord", "Bloodlust", "Titan", "Doom March"]
+_T3 = ["Horde", "Berserk", "Ember Coating", "War Drums", "Ambush", "Earthen"]
+_T4 = ["Relentless", "Juggernaut", "Phantom Step", "Elite Guard", "Infernal", "Armor Breaker"]
+_T5 = ["Legion", "Overlord", "Bloodlust", "Titan", "Doom March", "Glass Body"]
+
+# Secret rewards: clear the dungeon's floor-100 boss with these Trials
+# active (grade at least) for a guaranteed extra reward.
+# {difficulty: [(name, {Trial: grade}, reward)]}
+SECRETS = {
+    1: [("Hell Crowned", {"Overlord": 5, "Titan": 5}, "a unique item (guaranteed)")],
+}
+
+
+def secret_rewards(difficulty, grades):
+    """[(name, reward)] for every secret met by these Trial grades."""
+    return [(name, reward) for name, needs, reward in SECRETS.get(difficulty, [])
+            if all(grades.get(t, 0) >= g for t, g in needs.items())]
 
 # {difficulty: [pool for floors 1-20, 21-40, 41-60, 61-80, 81-100]}
 # Each pool keeps the previous tier's Trials so their grades can climb.
@@ -296,6 +329,11 @@ def apply_to_enemy(enemy, effects):
     pct("hp", effects.get("hp", 0))
     pct("physical_defense", effects.get("pdef", 0))
     pct("magical_defense", effects.get("mdef", 0))
+    if effects.get("glass"):
+        # Glass Body: all defense becomes attack of the enemy's type (1:1).
+        attack = "magical_damage" if enemy.damage_type == "magical" else "physical_damage"
+        s[attack] = s.get(attack, 0) + s.get("physical_defense", 0) + s.get("magical_defense", 0)
+        s["physical_defense"] = s["magical_defense"] = 0
     if effects.get("evasion"):
         s["evasion"] = s.get("evasion", 0) + effects["evasion"]
         s["evasion_cap"] = max(s.get("evasion_cap", 50), s["evasion"])
@@ -305,19 +343,22 @@ def apply_to_enemy(enemy, effects):
     enemy.damage_bonus = effects.get("damage", 0)
     enemy.skill_damage_bonus = effects.get("skill_damage", 0)
     enemy.skill_every_cut = effects.get("skill_every", 0)
+    enemy.skill_stagger = effects.get("skill_stagger", 0)
+    enemy.armor_break = effects.get("armor_break", 0)
     if effects.get("element") and enemy.element is None:
         enemy.element = effects["element"]
     return enemy
 
 
-LIMIT_KEYS = tuple(k for k in ENEMY_EFFECTS if k != "element")
+LIMIT_KEYS = tuple(k for k in ENEMY_EFFECTS if k not in ("element", "glass"))
 
 
 # How hard a Trial grade is, for the harder/easier tiebreak. PLACEHOLDER
 # weights: % effects count as they are; flat ones are scaled to compare.
 THREAT_WEIGHTS = {"damage": 1, "skill_damage": 0.5, "hp": 1, "pdef": 0.5, "mdef": 0.5,
                   "evasion": 2, "movement": 10, "initiative": 5, "skill_every": 20,
-                  "min_enemies": 20, "max_enemies": 10}
+                  "min_enemies": 20, "max_enemies": 10, "skill_stagger": 15,
+                  "armor_break": 5, "glass": 20}
 ELEMENT_THREAT = 10
 
 

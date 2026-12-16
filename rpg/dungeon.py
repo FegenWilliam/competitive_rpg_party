@@ -22,7 +22,7 @@ from .combat import (check_formation, floor_of, heal_between_floors,
                      is_boss_battle, place_enemies)
 from .constants import MAX_ENEMIES_PER_BATTLE
 from .enemies import EnemyTemplate, Spawn, enemy_count, pick
-from .trials import TRIALS, TrialSet, apply_to_enemy
+from .trials import TRIALS, TrialSet, apply_to_enemy, secret_rewards
 
 FLOORS_PER_DUNGEON = 100
 
@@ -170,6 +170,7 @@ class DungeonRun(object):
         self.trial_choice = trial_choice or always_take
         self.cleared = False   # cleared all floors
         self.clear_reward = None
+        self.secret_rewards = []   # [(secret name, reward)] earned on a clear
 
     def start_battle(self, enemies):
         if len(enemies) > MAX_ENEMIES_PER_BATTLE:
@@ -217,6 +218,7 @@ class DungeonRun(object):
         elif boss_room and floor >= self.dungeon.floors:
             self.cleared = True
             self.clear_reward = self.dungeon.clear_reward
+            self.secret_rewards = secret_rewards(self.dungeon.difficulty, self.trials.grades)
             self.levels_gained = self.finish()
         elif boss_room:
             self.heal_floor()

@@ -41,7 +41,7 @@ class TrialDefinitionTest(unittest.TestCase):
                     self.assertEqual(values, sorted(values), (t.name, key))
             totals = [sum(v for k, v in g["reward"].items() if k != "guarantee")
                       for g in t.grades]
-            self.assertEqual(totals, sorted(set(totals)), t.name)
+            self.assertEqual(totals, sorted(totals), t.name)     # never pays less
 
     def test_enough_trials_for_every_floor(self):
         empty = 0
@@ -182,6 +182,91 @@ class RunTest(unittest.TestCase):
             run.trials.take("Swarm")             # III: min +1, max +2
         sizes = set(len(run.dungeon.lineup(1, False, run.rng, 1, 2)) for _ in range(100))
         self.assertEqual(sizes, {3, 4, 5, 6})
+
+
+class BalancePassTest(unittest.TestCase):
+    def values(self, name, key, side="enemy"):
+        return [g[side].get(key, 0) for g in TRIALS[name].grades]
+
+    def test_designer_numbers(self):
+        self.assertEqual(self.values("Scouts", "initiative"), [1, 2, 2, 2, 3])
+        self.assertEqual(self.values("Scouts", "evasion"), [0, 0, 2, 4, 4])
+        self.assertEqual(self.values("Scouts", "exp", "reward")[4], 50)
+        self.assertEqual(self.values("Slippery", "evasion"), [2, 4, 6, 8, 10])
+        self.assertEqual(self.values("Ambush", "evasion"), [5, 5, 5, 5, 10])
+        self.assertEqual(self.values("Phantom Step", "evasion"), [5, 8, 10, 15, 20])
+        for r in ("exp", "gold"):
+            self.assertEqual(self.values("Phantom Step", r, "reward"), [20, 40, 60, 80, 100])
+        for r in ("exp", "gold", "loot"):
+            self.assertEqual(self.values("Overlord", r, "reward"), [50, 100, 150, 200, 200])
+            self.assertEqual(self.values("Titan", r, "reward"), [20, 40, 60, 80, 100])
+        self.assertEqual(TRIALS["Overlord"].grade(5)["reward"]["guarantee"],
+                         "3 legendary items from the next boss")
+        self.assertEqual(TRIALS["Titan"].grade(5)["reward"]["guarantee"],
+                         "2 legendary items from the next boss")
+
+    def test_new_trials_in_their_floors(self):
+        self.assertIn("Earthen", pool_for(1, 41))
+        self.assertIn("Armor Breaker", pool_for(1, 61))
+        self.assertIn("Glass Body", pool_for(1, 81))
+        self.assertEqual(TRIALS["Glass Body"].grade(5)["reward"]["guarantee"],
+                         "epic item from the next boss")
+
+    def test_glass_body(self):
+        e = Enemy("Goblin", {"hp": 100, "physical_damage": 20, "physical_defense": 8,
+                             "magical_defense": 4})
+        apply_to_enemy(e, {"glass": 1, "pdef": 50})
+        self.assertEqual((e.stats["physical_defense"], e.stats["magical_defense"]), (0, 0))
+        self.assertEqual(e.stats["physical_damage"], 20 + 12 + 4)
+        lich = Enemy("Lich", {"magical_damage": 30, "physical_defense": 5, "magical_defense": 5},
+                     damage_type="magical")
+        apply_to_enemy(lich, {"glass": 1})
+        self.assertEqual(lich.stats["magical_damage"], 40)
+
+    def test_armor_breaker(self):
+        e = Enemy("Goblin", {"hp": 100, "physical_damage": 10})
+        apply_to_enemy(e, {"armor_break": 3})
+        tank = hero(VIT=0, STR=40)
+        b = Battle([(tank, (FRONT_ROW, 3), None, None)], [(e, (ENEMY_ROW, 3))], Dice())
+        a, g = b.units
+        pdef = a.stats()["physical_defense"]
+        b.strike(g, a, None, "Basic Attack")
+        b.strike(g, a, None, "Basic Attack")
+        self.assertEqual(a.stats()["physical_defense"], max(0, pdef - 6))
+
+    def test_earthen_staggers_with_skills(self):
+        e = Enemy("Goblin", {"hp": 100, "physical_damage": 10}, skill="Hard Stab")
+        apply_to_enemy(e, TrialSet().enemy_effects(False, extra="Earthen"))
+        self.assertEqual(e.element, "earth")
+        b = Battle([(hero(), (FRONT_ROW, 3), None, None)], [(e, (ENEMY_ROW, 3))], Dice())
+        a, g = b.units
+        for _ in range(3):
+            b.take_turn(g)
+        self.assertEqual(a.movement.staggered, 1)
+
+
+class SecretTest(unittest.TestCase):
+    def test_overlord_v_and_titan_v(self):
+        from rpg.trials import secret_rewards
+        self.assertEqual(secret_rewards(1, {"Overlord": 5, "Titan": 4}), [])
+        self.assertEqual(secret_rewards(1, {"Overlord": 5, "Titan": 5}),
+                         [("Hell Crowned", "a unique item (guaranteed)")])
+        self.assertEqual(secret_rewards(2, {"Overlord": 5, "Titan": 5}), [])
+
+    def test_given_on_a_clear(self):
+        boss = Enemy("Imp", {"hp": 1}, boss=True)
+        d = Dungeon("Cave", 1, [Enemy("Rat", {"hp": 1})], boss=boss, floors=2)
+        champ = Character("Champ", attributes={"STR": 100, "INT": 0, "DEX": 0, "VIT": 100,
+                                               "AGI": 0, "LUK": 0}, strategy="aggressive")
+        champ.equip(Weapon("Big Sword", "sword", attack=500))
+        run = DungeonRun([champ], d, rng=random.Random(1),
+                         trial_choice=lambda offered, r: None)
+        for _ in range(5):
+            run.trials.take("Overlord")
+            run.trials.take("Titan")
+        run.run()
+        self.assertTrue(run.cleared)
+        self.assertEqual(run.secret_rewards, [("Hell Crowned", "a unique item (guaranteed)")])
 
 
 class OfferTest(unittest.TestCase):

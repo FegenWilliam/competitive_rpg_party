@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 432 tests (with the old prototype's), all
+**Status (2026-12-16):** 439 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -764,28 +764,46 @@ specializes in:
   3rd turn to every 2nd; an element Trial gives an element only to enemies
   without one. Exp and gold % multiply each battle's rewards; loot % and
   guarantees are stored for the rewards session.
-- **Difficulty 1 draft** (balance pass pending; numbers in `rpg/trials.py`):
+- **Difficulty 1 pool** (numbers in `rpg/trials.py`; designer's first
+  balance pass done 2026-12-16 on the EVA Trials, Scouts, Overlord, Titan):
   - All floors: Sharpened Blade (damage / exp), Thick Hide (HP / gold),
     Iron Skin (PDEF / exp), Warded (MDEF / exp).
   - 1-20: Swarm (more enemies, non-boss), Big Game (boss HP / loot),
-    **Scouts** (Initiative / exp), **Tough Crowd** (non-boss HP, PDEF,
-    MDEF / gold).
+    Scouts (Initiative 1/2/2/2/3, EVA 0/0/2/4/4 / exp, 50% at V), Tough
+    Crowd (non-boss HP, PDEF, MDEF / gold).
   - 21-40: Quick Feet (Movement, Initiative), Practiced Arts (skill
-    damage), Slippery (EVA, non-boss), Champion's Guard (boss damage; III
-    rare item, V epic), **Hardened** (PDEF and MDEF / loot), **Boss Fury**
-    (boss skills every 2nd turn and harder / gold).
+    damage), Slippery (EVA 2/4/6/8/10, non-boss / loot), Champion's Guard
+    (boss damage; III rare item, V epic), Hardened (PDEF and MDEF / loot),
+    Boss Fury (boss skills every 2nd turn and harder / gold).
   - 41-60: Horde (many more enemies), Berserk (more damage, less defense),
-    Ember Coating (fire attacks), **War Drums** (damage, Movement / exp,
-    gold), **Ambush** (non-boss Initiative, EVA / loot).
+    Ember Coating (fire attacks), War Drums (damage, Movement / exp, gold),
+    Ambush (non-boss Initiative, EVA 5/5/5/5/10 / loot), **Earthen**
+    (designer's: Earth element, enemy skills Stagger 1 on hit, skill damage
+    +10..50% / loot 20..100%).
   - 61-80: Relentless (skills every 2nd turn; III rare, V epic), Juggernaut
-    (boss HP and damage; III and V epic), Phantom Step (big EVA,
-    non-boss), **Elite Guard** (non-boss HP and damage / exp, loot),
-    **Infernal** (fire, much harder skills / gold, loot).
-  - 81-100: Legion (full battles), Overlord (boss everything; III and V
-    legendary), Bloodlust (far more damage), **Titan** (boss HP and
-    defenses; V legendary), **Doom March** (Movement, Initiative, damage).
+    (boss HP and damage; III and V epic), Phantom Step (non-boss EVA
+    5/8/10/15/20 / exp and gold 20..100%), Elite Guard (non-boss HP and
+    damage), Infernal (fire, much harder skills), **Armor Breaker**
+    (designer's: every enemy hit is Armor Break 1..5 / exp and gold 10..50%).
+  - 81-100: Legion (full battles), **Overlord** (boss everything / exp,
+    gold, loot 50/100/150/200/200%; III a legendary, **V 3 legendary
+    items**), Bloodlust (far more damage), **Titan** (boss HP and defenses /
+    exp, gold, loot 20..100%; **V 2 legendary items**), Doom March
+    (Movement, Initiative, damage), **Glass Body** (designer's: PDEF and
+    MDEF become 0 and are added to PATK or MATK by enemy type, +30..150%
+    damage / loot 60..300%; V epic).
   - Each pool keeps the previous tier's Trials (staples always), so grades
     can still climb after the pool moves on.
+- **EVA is very strong** (designer): an enemy at 50% EVA is close to
+  broken, and most enemies have base EVA by floor 60, so EVA Trials stay
+  small.
+- **Secret reward:** clear a **difficulty 1** dungeon's floor-100 boss with
+  **Overlord V and Titan V** active -> a **guaranteed unique item**
+  (`SECRETS` in `rpg/trials.py`; named "Hell Crowned" as a placeholder).
+- *Guesses:* Glass Body converts defense to attack 1:1, after the other
+  PDEF/MDEF Trials; an enemy keeps one element (the first element Trial
+  taken wins, its own element always wins); Earthen's Stagger needs the
+  skill to land (not evaded).
 - Test run: four basic sword users that cleared all 100 floors without
   Trials wipe on floor 20 taking every Trial.
 
