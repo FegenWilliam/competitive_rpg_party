@@ -861,6 +861,8 @@ specializes in:
     its **full** ATK.
   - **Novice:** -20% PATK, **-30 MAX EVA (flat: 50% -> 20%** unless
     raised; the 95% hard cap stays), -1 Movement.
+  - **Design intent:** Novice Duelist is **the best beginner class**, but
+    you have to live with its nerfs early on.
   - **It slowly loses Novice:** rank 3 - **Adept:** +1 Movement, +30 MAX
     EVA; rank 5 - **Not a Novice:** +20% PATK (Novice fully undone).
 - **Ranks 1-5:** each rank up costs **gold** (economy) and a **test (a
