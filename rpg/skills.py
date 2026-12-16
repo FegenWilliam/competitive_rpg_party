@@ -1,13 +1,16 @@
 """Skills.
 
 Two categories:
-- Spells: the simple kind. Anyone with a staff (or a tome that mimics a
-  staff) can cast them. Bolt is a spell. Spells are gained like Weapon
-  Arts, but by the staff's ELEMENT: a Wind staff gives level 1 Wind
-  spells.
-- Weapon Arts: belong to a weapon type. Equipping the weapon gives its
-  level 1 Arts; higher levels need more experience with that weapon
-  (weapon experience: its own exp bar, designed with progression).
+- Spells: the simple kind. Need a staff (or a tome that mimics a staff)
+  of the spell's element: Wind spells need a Wind staff. Bolt is a spell
+  for every staff (no element).
+- Weapon Arts: belong to a weapon type and need that weapon.
+
+Every character has a level in EVERY arts type - axe arts, sword arts,
+fire magic, wind magic... - starting at 1, each with its own exp bar
+(designed with progression). Fire and wind magic are separate. The
+level decides which skills of that type are known; the weapon or element
+decides whether they can be used right now.
 
 Skill damage = weapon ATK + X% of the damage stat (PATK = physical
 damage, MATK = magical damage) - defense. Bolt: staff ATK + 110% MATK.
@@ -64,19 +67,35 @@ class Skill(object):
         self.heavy_hitter_multiplier = heavy_hitter_multiplier
         self.fills_extra_attack_bar = fills_extra_attack_bar     # only Bolt so far
 
-    def unusable_reason(self, weapon_type, mp):
+    @property
+    def arts_type(self):
+        """Which arts level this skill counts toward: "axe" for Axe Arts,
+        "wind magic" for Wind spells. None for Bolt (every staff)."""
+        if self.category == WEAPON_ART:
+            return self.weapon_type
+        return magic_type(self.element) if self.element else None
+
+    def unusable_reason(self, weapon_type, mp, element=None):
         """None if the skill can be used, else why not.
-        weapon_type: Character.weapon_type() (a tome gives its mimicked type)."""
+        weapon_type: Character.weapon_type() (a tome gives its mimicked type).
+        element: the staff's element (spells)."""
         if self.category == WEAPON_ART and weapon_type != self.weapon_type:
             return "{} needs a {}.".format(self.name, self.weapon_type)
         if self.category == SPELL and weapon_type not in SPELL_WEAPONS:
             return "Spells need a staff."
+        if self.category == SPELL and self.element and element != self.element:
+            return "{} needs a {} staff.".format(self.name, self.element)
         if mp < self.mp_cost:
             return "Not enough MP for {} ({} needed).".format(self.name, self.mp_cost)
         return None
 
-    def can_use(self, weapon_type, mp):
-        return self.unusable_reason(weapon_type, mp) is None
+    def can_use(self, weapon_type, mp, element=None):
+        return self.unusable_reason(weapon_type, mp, element) is None
+
+
+def magic_type(element):
+    """The arts type of an element's spells: "wind" -> "wind magic"."""
+    return "{} magic".format(element)
 
 
 SKILLS = {

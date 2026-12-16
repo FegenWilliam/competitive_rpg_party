@@ -347,14 +347,18 @@ specializes in:
   cost**.
 - **A unit either basic attacks or uses a skill** - a skill replaces the
   attack.
-- **Weapon Arts** belong to a weapon type and have **levels**.
-  **Equipping the weapon gives its level 1 Arts**; higher levels need
-  **more experience with that weapon** - **weapon experience is its own
-  exp bar**, separate from character exp (details: progression rabbit
-  hole). A tome that mimics an axe gets Axe Arts.
+- **Weapon Arts** belong to a weapon type and need that weapon. A tome
+  that mimics an axe gets Axe Arts.
+- **Arts levels:** every character has a level in **every arts type**
+  (axe arts, sword arts, fire magic, wind magic...), **all starting at
+  1**, each with **its own exp bar** separate from character exp
+  (details: progression). **Fire magic and wind magic are separate.**
+  The level decides which skills are known; they're **only usable with
+  the matching weapon or element.** (In code: `Character.arts_levels`,
+  `Skill.arts_type`.)
 - **Spells:** anyone with a **staff, or a tome that counts as a staff**,
-  can cast them. **Spells are gained the same way as Weapon Arts, but by
-  the staff's element:** a Wind staff gives level 1 Wind spells.
+  can cast them, and only spells of **the staff's element** (Wind spells
+  need a Wind staff).
 - **Skill damage = weapon ATK + X% of the damage stat - defense**
   (PATK = Physical Damage, MATK = Magical Damage; rounded down, min 1).
 - **A skill's range is the weapon's range** unless it says otherwise.
@@ -458,12 +462,9 @@ specializes in:
 - **Modifiers**: which mods exist, value ranges, how they roll.
 - **Elements**: which exist and each one's special effect (Wind on
   Swirling Staff, Elven from Elf Queen's Bow; quivers can carry one too).
-- **Skills follow-ups:**
-  - Is staff weapon experience one bar for all staffs, or one per
-    element (Wind, Fire...)?
-- **Progression** (rabbit hole): character exp curve, and the separate
-  weapon experience bar (how it's gained, levels, which Art/Spell levels
-  unlock when).
+- **Progression** (rabbit hole): character exp curve, and the arts exp
+  bars (one per arts type: how exp is gained, max level, which skill
+  levels unlock when).
 - **Skills**: Gale, staff innate skills, tome unique skills, Heavy Hitter
   multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.

@@ -3,7 +3,7 @@
 from .attributes import EVASION_HARD_CAP, derive_stats
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
-from .skills import SPELL_WEAPONS, spells, weapon_arts
+from .skills import SPELL_WEAPONS, magic_type, spells, weapon_arts
 from .equipment import mark_stack_bonus, BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SLOTS_FOR_KIND, item_from_dict
 
 
@@ -15,7 +15,8 @@ def exp_to_next(level):
 
 class Character(object):
     def __init__(self, name, level=1, exp=0, attributes=None,
-                 ability_points=STARTING_ABILITY_POINTS, equipment=None, strategy=None):
+                 ability_points=STARTING_ABILITY_POINTS, equipment=None, strategy=None,
+                 arts_levels=None):
         self.name = name
         self.level = level
         self.exp = exp
@@ -23,6 +24,13 @@ class Character(object):
         self.ability_points = ability_points
         self.equipment = equipment or dict((slot, None) for slot in EQUIPMENT_SLOTS)
         self.strategy = strategy   # combat.STRATEGIES key, picked during prep
+        # Level per arts type ("axe", "wind magic"...). Every type starts at
+        # level 1, so only raised ones are stored. Each has its own exp bar
+        # (progression - not designed yet).
+        self.arts_levels = dict(arts_levels or {})
+
+    def arts_level(self, arts_type):
+        return self.arts_levels.get(arts_type, 1)
 
     @property
     def at_cap(self):
@@ -62,16 +70,17 @@ class Character(object):
         return BASIC_ATTACKS.get(self.weapon_type(), DEFAULT_BASIC_ATTACK)
 
     def skills(self):
-        """Skills this character can use right now: the level 1 Weapon Arts
-        of the weapon type and, with a staff, the level 1 Spells of its
-        element (higher levels need weapon experience - later),
+        """Skills this character can use right now: the Weapon Arts of the
+        weapon type and, with a staff, the Spells of its element - up to
+        the character's level in that arts type,
         plus skills granted by the weapon and subweapon (staff innate
         skill, tome unique skills). Class skills come later. The basic
         attack (e.g. Bolt) isn't listed - see basic_attack()."""
-        skills = weapon_arts(self.weapon_type()) if self.weapon_type() else []
+        weapon_type = self.weapon_type()
+        skills = weapon_arts(weapon_type, self.arts_level(weapon_type)) if weapon_type else []
         weapon = self.equipment.get("weapon")
-        if self.weapon_type() in SPELL_WEAPONS and weapon.element:
-            skills.extend(spells(weapon.element))
+        if weapon_type in SPELL_WEAPONS and weapon.element:
+            skills.extend(spells(weapon.element, self.arts_level(magic_type(weapon.element))))
         for slot in ("weapon", "subweapon"):
             item = self.equipment.get(slot)
             if item is not None:
@@ -211,6 +220,7 @@ class Character(object):
             "equipment": dict((slot, item.to_dict() if item else None)
                               for slot, item in self.equipment.items()),
             "strategy": self.strategy,
+            "arts_levels": dict(self.arts_levels),
         }
 
     @classmethod
@@ -218,4 +228,5 @@ class Character(object):
         equipment = dict((slot, item_from_dict(item))
                          for slot, item in d["equipment"].items())
         return cls(d["name"], d["level"], d["exp"], dict(d["attributes"]),
-                   d["ability_points"], equipment, d.get("strategy"))
+                   d["ability_points"], equipment, d.get("strategy"),
+                   d.get("arts_levels"))

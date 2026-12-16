@@ -146,5 +146,58 @@ class ElementSpellsTest(unittest.TestCase):
             Skill("X", WEAPON_ART, 0, "", weapon_type="axe", element="wind")
 
 
+class ArtsLevelTest(unittest.TestCase):
+    def setUp(self):
+        self.extra = {
+            "Cleaver": Skill("Cleaver", WEAPON_ART, 20, "", weapon_type="axe", level=2,
+                             damage_type="physical", damage_percent=150),
+            "Breeze": Skill("Breeze", SPELL, 5, "", element="wind"),
+            "Gust": Skill("Gust", SPELL, 15, "", element="wind", level=2),
+        }
+        skills_module.SKILLS.update(self.extra)
+
+    def tearDown(self):
+        for name in self.extra:
+            del skills_module.SKILLS[name]
+
+    def test_every_type_starts_at_one(self):
+        c = Character("A")
+        self.assertEqual(c.arts_level("axe"), 1)
+        self.assertEqual(c.arts_level("fire magic"), 1)
+
+    def test_arts_type(self):
+        self.assertEqual(get_skill("Heavy Strike").arts_type, "axe")
+        self.assertEqual(get_skill("Breeze").arts_type, "wind magic")
+        self.assertIsNone(get_skill("Bolt").arts_type)
+
+    def test_level_unlocks_more_arts(self):
+        c = Character("A")
+        c.equip(Weapon("Axe", "axe", attack=20))
+        self.assertEqual(c.skills(), ["Heavy Strike"])
+        c.arts_levels["axe"] = 2
+        self.assertEqual(c.skills(), ["Cleaver", "Heavy Strike"])
+
+    def test_wind_and_fire_magic_are_separate(self):
+        c = Character("A", arts_levels={"fire magic": 5})
+        c.equip(Weapon("Wind Staff", "staff", attack=10, innate_skill="Gale", element="wind"))
+        self.assertEqual(c.skills(), ["Breeze", "Gale"])
+        c.arts_levels["wind magic"] = 2
+        self.assertEqual(c.skills(), ["Breeze", "Gust", "Gale"])
+
+    def test_spell_needs_its_element(self):
+        breeze = get_skill("Breeze")
+        self.assertTrue(breeze.can_use("staff", 10, "wind"))
+        self.assertFalse(breeze.can_use("staff", 10, "fire"))
+        self.assertIn("wind staff", breeze.unusable_reason("staff", 10, "fire"))
+        self.assertTrue(get_skill("Bolt").can_use("staff", 0, "fire"))
+
+    def test_saved(self):
+        c = Character("A", arts_levels={"axe": 3, "wind magic": 2})
+        loaded = Character.from_dict(c.to_dict())
+        self.assertEqual(loaded.arts_level("axe"), 3)
+        self.assertEqual(loaded.arts_level("wind magic"), 2)
+        self.assertEqual(loaded.arts_level("sword"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
