@@ -397,15 +397,26 @@ class Battle(object):
 
     def cleave_victims(self, unit, target):
         """Side targets of a sword Basic Attack (same row as the target)."""
-        if unit.weapon_type != "sword" or not getattr(unit.weapon, "cleave", 0):
+        cleave = unit.character.cleave() if unit.character is not None else 0
+        if not cleave:
             return []
         row = target.tile[0]
         hp = [None] * COLUMNS
         for u in self.opponents(unit):
             if u.tile[0] == row:
                 hp[u.tile[1]] = u.hp
-        cols = cleave_targets(hp, target.tile[1], unit.weapon.cleave)
+        cols = cleave_targets(hp, target.tile[1], cleave)
         return [self.unit_at((row, c)) for c in cols]
+
+    def focused_slash(self, unit, victims, amount):
+        """Focused Slash: extra damage on the main target for each Cleave
+        that found nobody to hit (50% of the attack's damage each, capped)."""
+        if unit.character is None:
+            return 0
+        cap = unit.character.focused_slash_cap()
+        excess = max(0, unit.character.cleave() - len(victims))
+        from .classes import FOCUSED_SLASH_PERCENT
+        return amount * FOCUSED_SLASH_PERCENT * min(cap, excess) // 100
 
     # --- plans -----------------------------------------------------------
     def plans(self, unit, tiles=None):
@@ -427,8 +438,9 @@ class Battle(object):
                 else:
                     dmg = self.hit_amount(unit, t, None)
                     n = self.barrage_hits(unit, t) if unit.weapon_type == "bow" and unit.character else 1
-                    hits = [(t, dmg * n)]
-                    hits += [(v, dmg) for v in self.cleave_victims(unit, t)]
+                    victims = self.cleave_victims(unit, t)
+                    hits = [(t, dmg * n + self.focused_slash(unit, victims, dmg))]
+                    hits += [(v, dmg) for v in victims]
                 plans.append(Plan(basic, tile, path, t, hits=hits))
                 for s in skills:
                     if s.all_enemies or s.centered_area:
@@ -708,7 +720,10 @@ class Battle(object):
                 else:
                     if crit_pct is not None:
                         target.movement.stagger(CRIT_STAGGER)
-                    self.strike(unit, target, skill, name, dodgeable=False, amount=amount)
+                    main = amount
+                    if skill is None:
+                        main += self.focused_slash(unit, victims, amount)
+                    self.strike(unit, target, skill, name, dodgeable=False, amount=main)
                 for v in victims:                 # cleave can't be evaded
                     self.strike(unit, v, None, "Cleave", dodgeable=False, amount=amount)
             if unit.character is not None and uses_extra_attack_meter(unit.weapon_type):

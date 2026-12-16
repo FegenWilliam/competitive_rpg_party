@@ -40,7 +40,8 @@ INTERMEDIATE_LEVEL = 35          # Character Level needed for an intermediate cl
 class Perk(object):
     def __init__(self, name, description, mastery_exp=None, character_exp=0,
                  stat_percent=None, stat_flat=None, flags=(), rank=1, weapon=None,
-                 heavy_hitter_dex=0):
+                 heavy_hitter_dex=0, cleave_bonus=0, cleave_below=None,
+                 focused_slash_cap=0):
         """mastery_exp: {arts type (or ELEMENT_MAGIC): multiplier}.
         character_exp: % bonus to Character EXP.
         stat_percent: {stat: % change} (e.g. physical_damage +10).
@@ -48,8 +49,15 @@ class Perk(object):
         flags: special rules ("dual_wield", "second_weapon_follow_up").
         rank: the class rank that unlocks it (1, 3 or 5).
         weapon: only works while a weapon of this type is equipped.
-        heavy_hitter_dex: % of DEX that Heavy Hitter counts on top of STR."""
+        heavy_hitter_dex: % of DEX that Heavy Hitter counts on top of STR.
+        cleave_bonus: + Cleave (only if the weapon's Cleave is below
+        cleave_below, when given).
+        focused_slash_cap: Focused Slash - each excess Cleave adds 50% of
+        the attack's damage to the main target, up to this many."""
         self.heavy_hitter_dex = heavy_hitter_dex
+        self.cleave_bonus = cleave_bonus
+        self.cleave_below = cleave_below
+        self.focused_slash_cap = focused_slash_cap
         if rank not in PERK_RANKS:
             raise ValueError("Perks unlock at rank 1, 3 or 5.")
         self.rank = rank
@@ -106,6 +114,13 @@ class CharacterClass(object):
 
     def heavy_hitter_dex(self, rank=MAX_RANK, weapon_type=None):
         return sum(p.heavy_hitter_dex for p in self.active_perks(rank, weapon_type))
+
+    def cleave_bonus(self, base_cleave, rank=MAX_RANK, weapon_type=None):
+        return sum(p.cleave_bonus for p in self.active_perks(rank, weapon_type)
+                   if p.cleave_below is None or base_cleave < p.cleave_below)
+
+    def focused_slash_cap(self, rank=MAX_RANK, weapon_type=None):
+        return max([p.focused_slash_cap for p in self.active_perks(rank, weapon_type)] or [0])
 
     def has(self, flag, rank=MAX_RANK):
         return any(flag in p.flags for p in self.perks if p.rank <= rank)
@@ -179,6 +194,20 @@ CLASSES["Axe Adept"] = CharacterClass("Axe Adept", INTERMEDIATE, [
          heavy_hitter_dex=25, rank=3),
     Perk("See Weakpoint", "+10% CRIT", stat_flat={"crit_rate": 10}, rank=5),
 ], prerequisite="Axe Trainee")
+
+
+FOCUSED_SLASH_PERCENT = 50     # per excess Cleave
+
+CLASSES["Sword Adept"] = CharacterClass("Sword Adept", INTERMEDIATE, [
+    Perk("Sword User", "2x Sword Weapon Mastery EXP. +1 Cleave if it is below 2",
+         mastery_exp={"sword": 2}, cleave_bonus=1, cleave_below=2, weapon="sword"),
+    Perk("Focused Slash", "Excess Cleave deals 50% of the attack's damage as extra "
+         "damage to the main target. Max 100% (2 Cleave)", focused_slash_cap=2,
+         weapon="sword"),
+    Perk("Bigger Swings", "+1 Cleave", cleave_bonus=1, rank=3, weapon="sword"),
+    Perk("Pinpoint Slash", "Focused Slash is now capped at 200% (4 Cleave)",
+         focused_slash_cap=4, rank=5, weapon="sword"),
+], prerequisite="Sword Trainee")
 
 
 def get_class(name):

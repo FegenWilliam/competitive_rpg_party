@@ -74,6 +74,23 @@ class Character(object):
             raise ValueError("{} needs {} at rank {}.".format(name, new.prerequisite, MAX_RANK))
         self.character_class = name
 
+    def cleave(self):
+        """The sword's Cleave with class perks (0 without a sword)."""
+        weapon = self.equipment.get("weapon")
+        if weapon is None or self.weapon_type() != "sword":
+            return 0
+        base = weapon.cleave
+        c = self.class_info()
+        if c is not None:
+            base += c.cleave_bonus(weapon.cleave, self.class_rank(), "sword")
+        return base
+
+    def focused_slash_cap(self):
+        c = self.class_info()
+        if c is None or self.weapon_type() != "sword":
+            return 0
+        return c.focused_slash_cap(self.class_rank(), "sword")
+
     def dual_wielding(self):
         """True if a second main weapon is in the subweapon slot."""
         from .equipment import Weapon

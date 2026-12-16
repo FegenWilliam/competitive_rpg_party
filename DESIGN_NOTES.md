@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 469 tests (with the old prototype's), all
+**Status (2026-12-16):** 472 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -885,6 +885,19 @@ specializes in:
   - Rank 5: **See Weakpoint:** +10% CRIT.
   - Heavy Hitter is recounted after class perks, so Axe Graduate's +1
     Extra Attack also feeds it.
+- **Sword Adept** (from Sword Trainee; perks need a sword equipped):
+  - **Sword User:** 2x Sword Weapon Mastery EXP; **+1 Cleave if the sword's
+    Cleave is below 2.**
+  - **Focused Slash:** **excess Cleave** (Cleave that finds nobody to hit)
+    deals **50% of the attack's damage as extra damage** to the main
+    target, **max 100% (2 Cleave)**.
+  - Rank 3: **Bigger Swings:** +1 Cleave.
+  - Rank 5: **Pinpoint Slash:** Focused Slash capped at **200% (4 Cleave)**.
+  - Example: Cleave 2 against a lone enemy = the main hit x2; with one
+    enemy beside it = main hit x1.5, the side enemy x1.
+  - *Guesses:* excess = Cleave - side enemies actually hit; the extra
+    damage is part of the main hit (lost if it's evaded); Sword User checks
+    the sword's own Cleave (before Bigger Swings).
 - Confirmed: class % perks apply to the final stats (after gear).
 - Confirmed: a character keeps its ranks in old classes when it changes;
   "X is equipped" counts a tome copying X. % perks from one class add up

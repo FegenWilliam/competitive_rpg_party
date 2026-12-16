@@ -228,6 +228,59 @@ class AxeAdeptTest(unittest.TestCase):
         self.assertEqual(self.adept(5).stats()["crit_rate"], self.adept(4).stats()["crit_rate"] + 10)
 
 
+class SwordAdeptTest(unittest.TestCase):
+    def adept(self, rank=1, cleave=0):
+        from rpg.equipment import Weapon
+        c = Character("S", level=35, attributes=dict(ATTRS), character_class="Sword Trainee",
+                      strategy="aggressive")
+        for _ in range(4):
+            c.rank_up()
+        c.change_class("Sword Adept")
+        for _ in range(rank - 1):
+            c.rank_up()
+        c.equip(Weapon("Sword", "sword", attack=20, cleave=cleave))
+        return c
+
+    def test_cleave_bonuses(self):
+        self.assertEqual(self.adept(1, 0).cleave(), 1)     # Sword User: below 2
+        self.assertEqual(self.adept(1, 1).cleave(), 2)
+        self.assertEqual(self.adept(1, 2).cleave(), 2)     # not below 2
+        self.assertEqual(self.adept(3, 2).cleave(), 3)     # Bigger Swings
+        self.assertEqual(self.adept(3, 0).cleave(), 2)
+
+    def fight(self, c, enemy_cols):
+        from rpg.battle import Battle
+        from rpg.battlefield import ENEMY_ROW, FRONT_ROW
+        from rpg.combat import Enemy
+
+        class Dice(object):
+            def random(self):
+                return 0.99
+        enemies = [(Enemy("Dummy", {"hp": 5000, "physical_defense": 0}), (ENEMY_ROW, col))
+                   for col in enemy_cols]
+        b = Battle([(c, (FRONT_ROW, 3), None, None)], enemies, Dice())
+        u = b.units[0]
+        hit = b.hit_amount(u, b.units[1], None)
+        b.take_turn(u)
+        return hit, [5000 - e.hp for e in b.units[1:]]
+
+    def test_focused_slash(self):
+        # Cleave 2, nobody beside the target: 2 excess -> +100%.
+        hit, dealt = self.fight(self.adept(1, 1), [3])
+        self.assertEqual(dealt, [hit * 2])
+        # One side enemy: 1 excess -> +50% on the main target.
+        hit, dealt = self.fight(self.adept(1, 1), [3, 4])
+        self.assertEqual(sorted(dealt), [hit, hit + hit // 2])
+
+    def test_focused_slash_cap(self):
+        # Rank 3, Cleave 4 alone: capped at 2 excess (+100%).
+        hit, dealt = self.fight(self.adept(3, 3), [3])
+        self.assertEqual(dealt, [hit * 2])
+        # Rank 5: Pinpoint Slash caps at 4 (+200%).
+        hit, dealt = self.fight(self.adept(5, 3), [3])
+        self.assertEqual(dealt, [hit * 3])
+
+
 class RankTest(unittest.TestCase):
     def test_ranks_1_to_5(self):
         c = Character("A", character_class="Axe Trainee")
