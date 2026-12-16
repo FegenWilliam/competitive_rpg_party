@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 505 tests (with the old prototype's), all
+**Status (2026-12-16):** 507 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -87,8 +87,8 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); Block guesses
-(see Blocker / Defender); Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); redoing class
+perks now that prerequisite perks carry over (see Classes); Demon Lord's Token thresholds (600/650 placeholders);
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -979,6 +979,23 @@ specializes in:
   - **One stab per time the meter fills:** an attack with 20 Extra Attack
     fills it twice -> 2 stabs (up to the per-turn limit).
 - Confirmed: class % perks apply to the final stats (after gear).
+- **A prerequisite class's perks always apply to the later class** (the
+  ranks reached in it), **unless it's the exact same perk** (same name
+  and effect: it counts once). Chains go all the way down (an advanced
+  class gets its intermediate's and beginner's perks too). Built in
+  `classes.effective_class`; `Character.class_info()` returns it.
+  - **Weapon Mastery multipliers don't stack:** the best one counts (Axe
+    Learner 2x + Axe User 2x = 2x, not 4x). The designer may drop the
+    repeated "2x" lines from the Adepts.
+  - So now: Adepts also get their Trainee's Studious, X Experience and X
+    Graduate; Duelist gets Novice Duelist's perks (Novice's penalties and
+    their undoing net 0); Defender gets Blocker's Defensive, Taunter, Block
+    and Adept Blocker.
+  - *Guess (to confirm):* % perks add up **within** a class, and **each
+    class's total applies on its own**, one after another. Without that,
+    Defender's -50% PATK + Blocker's -70% = -120% (below 0). With it:
+    PATK x0.3 x0.5 = -85%, PDEF x1.5 x2 = x3. The designer may rather
+    redo Defensive / Bulky Defense.
 - Confirmed: a character keeps its ranks in old classes when it changes;
   "X is equipped" counts a tome copying X. % perks from one class add up
   before they're applied (Novice -20% PATK + Not a Novice +20% = 0).
@@ -1083,17 +1100,16 @@ specializes in:
     **Double Block Chance, but Block Damage Reduction is set to 60%**, or
     **+5% Block Damage Reduction**. Nothing until one is picked.
 - Stats `block_chance` and `block_reduction` (only characters Block).
-- *Guesses (to confirm):*
-  1. Blocker is a beginner class; Defender needs Blocker at rank 5.
-  2. Defender **keeps Taunt and Block** (25% / 90%) at rank 1 (not
-     listed in its perks); Blocker's Adept Blocker +15% doesn't carry over.
-     So a Defender: 25%, 35% at rank 3; double = 70% at 60%; or 35% at 95%.
-  3. "Double Block Chance" doubles the whole Block Chance (gear included
-     later), then sets the reduction to 60%.
-  4. Block is rolled on any hit that lands (not evaded): Basic Attacks,
-     skills, Special Attacks. Not on Burn, Poison or stall damage. After
-     Parry's reduction, so both can stack.
-  5. A Block can bring a hit down to 0 (no at-least-1 after a Block).
+- Confirmed: Blocker is a beginner class. "Double Block Chance" doubles the
+  whole Block Chance (gear included later). With everything (Blocker 25
+  + 15, Defender + 10 = 50) and that pick, it's **100%**; its **Block
+  Damage Reduction is hard capped at 60%**. **Swapping the pick costs
+  gold** (economy, not designed yet; `choose` allows a swap for now).
+- Confirmed: Block is rolled on any hit that lands (Basic Attacks, skills,
+  Special Attacks), not on Burn, Poison or stall damage; after Parry's
+  reduction (no class has both so far, but kept possible).
+- **A Block isn't an evade: a Blocked hit still deals at least 1.** (Same
+  for Parry's -80% and the ranged -50%.)
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,

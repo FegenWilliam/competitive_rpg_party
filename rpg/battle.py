@@ -571,7 +571,8 @@ class Battle(object):
             return amount
         if chance >= 100 or self.rng.random() * 100 < chance:
             self.blocks[target.uid] = self.blocks.get(target.uid, 0) + 1
-            return amount * (100 - stats.get("block_reduction", 0)) // 100
+            # Not an evade: a Blocked hit still deals at least 1.
+            return max(MIN_DAMAGE, amount * (100 - stats.get("block_reduction", 0)) // 100)
         return amount
 
     def evades(self, target):
@@ -891,9 +892,9 @@ class Battle(object):
         if parry and attacker is not None and target.character is not None:
             if is_melee(attacker):
                 target.parry = None           # only the next melee attack taken
-                amount = amount * (100 - parry[0]) // 100
+                amount = max(MIN_DAMAGE, amount * (100 - parry[0]) // 100)
             else:                             # ranged: -50%, the stance stays
-                amount = amount * (100 - PARRY_RANGED_REDUCTION) // 100
+                amount = max(MIN_DAMAGE, amount * (100 - PARRY_RANGED_REDUCTION) // 100)
                 parry = None
         amount = self.block(target, amount)
         if crit_pct is not None or crit:

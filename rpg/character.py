@@ -47,8 +47,8 @@ class Character(object):
     def class_info(self):
         if self.character_class is None:
             return None
-        from .classes import get_class
-        return get_class(self.character_class)
+        from .classes import effective_class
+        return effective_class(self.character_class, self.class_ranks)
 
     def class_rank(self, name=None):
         name = name or self.character_class
@@ -82,7 +82,8 @@ class Character(object):
 
     def change_class(self, name):
         """Move to another class. An intermediate class needs Character
-        Level 35+ and its prerequisite class at rank 5."""
+        Level 35+ and its prerequisite class at rank 5. The prerequisite's
+        perks keep working (classes.effective_class)."""
         from .classes import INTERMEDIATE, INTERMEDIATE_LEVEL, MAX_RANK, get_class
         new = get_class(name)
         if new.tier == INTERMEDIATE and self.level < INTERMEDIATE_LEVEL:
@@ -347,9 +348,10 @@ class Character(object):
         c = self.class_info()
         if c is not None:                  # class perks, after gear
             rank, wtype = self.class_rank(), self.weapon_type()
-            for stat, pct in c.stat_percent(rank, wtype).items():
-                if stat in stats:
-                    stats[stat] = stats[stat] * (100 + pct) // 100
+            for group in c.stat_percent_by_class(rank, wtype):
+                for stat, pct in group.items():
+                    if stat in stats:
+                        stats[stat] = max(0, stats[stat] * (100 + pct) // 100)
             for stat, value in c.stat_flat(rank, wtype).items():
                 stats[stat] = max(0, stats.get(stat, 0) + value)
             if wtype == "axe":
@@ -359,14 +361,16 @@ class Character(object):
                 strength += int(attributes.get("DEX", 0)) * c.heavy_hitter_dex(rank, wtype) // 100
                 stats["heavy_hitter_damage"] = heavy_hitter_damage(stats["extra_attack"], strength)
         if stats.get("block_chance"):      # Block (Blocker / Defender)
-            from .classes import (BLOCK_REDUCTION_CAP, DOUBLE_BLOCK, BETTER_BLOCK)
+            from .classes import (BLOCK_REDUCTION_CAP, DOUBLE_BLOCK, BETTER_BLOCK,
+                                  DOUBLE_BLOCK_REDUCTION)
             choice = self.class_choice() if c is not None and self.class_rank() >= 5 else None
+            cap = BLOCK_REDUCTION_CAP
             if choice == DOUBLE_BLOCK:
                 stats["block_chance"] *= 2
-                stats["block_reduction"] = 60
+                stats["block_reduction"] = cap = DOUBLE_BLOCK_REDUCTION
             elif choice == BETTER_BLOCK:
                 stats["block_reduction"] = stats.get("block_reduction", 0) + 5
-            stats["block_reduction"] = min(stats.get("block_reduction", 0), BLOCK_REDUCTION_CAP)
+            stats["block_reduction"] = min(stats.get("block_reduction", 0), cap)
         if self.dual_wielding():           # Dual Wielding: -1 Movement, -1 Initiative
             for stat in DUAL_WIELD_PENALTY:
                 stats[stat] = stats.get(stat, 0) - DUAL_WIELD_PENALTY[stat]

@@ -95,12 +95,14 @@ class CharacterClass(object):
 
     def mastery_exp_multiplier(self, arts_type, rank=MAX_RANK):
         """Multiplier on Weapon Mastery EXP for an arts type."""
+        # The best multiplier counts: they don't stack (Axe Learner 2x +
+        # Axe User 2x is still 2x, not 4x).
         mult = 1
         is_element_magic = arts_type.endswith(" magic") and arts_type != HEALING_MAGIC
         for perk in [p for p in self.perks if p.rank <= rank]:
             for kind, m in perk.mastery_exp.items():
                 if kind == arts_type or (kind == ELEMENT_MAGIC and is_element_magic):
-                    mult *= m
+                    mult = max(mult, m)
         return mult
 
     def character_exp_bonus(self, rank=MAX_RANK):
@@ -113,6 +115,21 @@ class CharacterClass(object):
             for stat, v in p.stat_percent.items():
                 total[stat] = total.get(stat, 0) + v
         return total
+
+    def stat_percent_by_class(self, rank=MAX_RANK, weapon_type=None):
+        """stat_percent, one dict per class (own first, then each
+        prerequisite): % perks add up within a class, and each class's
+        total applies on its own, one after another."""
+        groups = {}
+        order = []
+        for p in self.active_perks(rank, weapon_type):
+            src = getattr(p, "inherited_from", None) or self.name
+            if src not in groups:
+                groups[src] = {}
+                order.append(src)
+            for stat, v in p.stat_percent.items():
+                groups[src][stat] = groups[src].get(stat, 0) + v
+        return [groups[s] for s in order]
 
     def stat_flat(self, rank=MAX_RANK, weapon_type=None):
         total = {}
@@ -281,22 +298,49 @@ CLASSES["Blocker"] = CharacterClass("Blocker", BEGINNER, [
 
 DOUBLE_BLOCK = "double block chance"
 BETTER_BLOCK = "block damage reduction"
+DOUBLE_BLOCK_REDUCTION = 60     # set, and hard capped, with Double Block Chance
 
 CLASSES["Defender"] = CharacterClass("Defender", INTERMEDIATE, [
     Perk("Bulky Defense", "-50% PATK and MATK, +100% PDEF and MDEF",
          stat_percent={"physical_damage": -50, "magical_damage": -50,
                        "physical_defense": 100, "magical_defense": 100}),
     Perk("Provoker", "Gains the Provoking Cry skill", skills=("Provoking Cry",)),
-    # Guess: a Defender keeps Taunt and Block from Blocker.
-    Perk("Taunter", "Gains the Taunt skill", skills=("Taunt",)),
-    Perk("Block", "25% Block Chance; a Block reduces the damage by 90%",
-         stat_flat={"block_chance": BLOCK_CHANCE, "block_reduction": BLOCK_REDUCTION}),
     Perk("Master Blocker", "+10% Block Chance", stat_flat={"block_chance": 10}, rank=3),
     Perk("Choose", "Double Block Chance with Block Damage Reduction set to 60%, or "
          "+5% Block Damage Reduction", rank=5,
-         choices={DOUBLE_BLOCK: "Double Block Chance; Block Damage Reduction is 60%",
+         choices={DOUBLE_BLOCK: "Double Block Chance; Block Damage Reduction is 60% "
+                                "(hard capped at 60%)",
                   BETTER_BLOCK: "+5% Block Damage Reduction"}),
 ], prerequisite="Blocker")
+
+
+def same_perk(a, b):
+    """The exact same perk (name and effect): it only counts once."""
+    return a.name == b.name and a.description == b.description
+
+
+def effective_class(name, class_ranks=None):
+    """The class with its prerequisite classes' perks: a prerequisite's
+    perks always apply to the later class (at the rank reached in it),
+    unless the later class has the exact same perk."""
+    import copy
+    cls = get_class(name)
+    ranks = class_ranks or {}
+    perks = list(cls.perks)
+    pre = cls.prerequisite
+    seen = {name}
+    while pre and pre not in seen:
+        seen.add(pre)
+        older = get_class(pre)
+        reached = ranks.get(pre, 1)
+        for p in older.perks:
+            if p.rank <= reached and not any(same_perk(p, q) for q in perks):
+                inherited = copy.copy(p)
+                inherited.rank = 1          # already earned
+                inherited.inherited_from = pre
+                perks.append(inherited)
+        pre = older.prerequisite
+    return CharacterClass(cls.name, cls.tier, perks, cls.prerequisite)
 
 
 def get_class(name):

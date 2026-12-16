@@ -591,8 +591,9 @@ class SpearAdeptTest(unittest.TestCase):
         from rpg.equipment import Weapon
         plain.equip(Weapon("Spear", "spear", attack=20))
         base = plain.stats()["extra_attack"]
-        self.assertEqual(self.adept(1).stats()["extra_attack"], base + 2)
-        self.assertEqual(self.adept(3).stats()["extra_attack"], base + 5)
+        # + Spear Graduate's +1 from Spear Trainee (prerequisite perks carry over)
+        self.assertEqual(self.adept(1).stats()["extra_attack"], base + 1 + 2)
+        self.assertEqual(self.adept(3).stats()["extra_attack"], base + 1 + 5)
 
     def test_relentless_stabbing_on_a_full_meter(self):
         from rpg.damage import hit_damage
@@ -622,13 +623,13 @@ class SpearAdeptTest(unittest.TestCase):
             self.assertEqual(u.relentless_used, stabs, (agi, rank))
 
     def test_extra_attacks_do_not_fill_the_meter(self):
-        b = self.battle(self.adept(1, agi=50))           # 12 Extra Attack per attack
+        b = self.battle(self.adept(1, agi=50))           # 13 Extra Attack per attack
         u, e = b.units
         b.take_turn(u)
         hit = b.hit_amount(u, e, None)
-        # one attack fills the meter (12 -> 2 left) -> one stab, one Extra
+        # one attack fills the meter (13 -> 3 left) -> one stab, one Extra
         # Attack, which adds nothing: no endless chain.
-        self.assertEqual(u.meter.fill, 2)
+        self.assertEqual(u.meter.fill, 3)
         self.assertEqual(u.relentless_used, 1)
         self.assertLess(10 ** 6 - e.hp, hit * 3)
 
@@ -758,21 +759,43 @@ class BlockTest(unittest.TestCase):
         plain = Character("P", attributes=dict(ATTRS)).stats()
         d = self.blocker("Defender")
         st = d.stats()
-        self.assertEqual(st["physical_damage"], plain["physical_damage"] * 50 // 100)
-        self.assertEqual(st["magical_defense"], plain["magical_defense"] * 200 // 100)
+        # Blocker's -70% / +50% then Defender's -50% / +100%, one after another
+        self.assertEqual(st["physical_damage"], plain["physical_damage"] * 50 // 100 * 30 // 100)
+        self.assertEqual(st["magical_defense"], plain["magical_defense"] * 200 // 100 * 150 // 100)
         self.assertIn("Provoking Cry", d.skills())
-        self.assertIn("Taunt", d.skills())
-        self.assertEqual(st["block_chance"], 25)
-        self.assertEqual(self.blocker("Defender", 3).stats()["block_chance"], 35)
+        self.assertIn("Taunt", d.skills())                          # from Blocker
+        self.assertEqual(st["block_chance"], 40)                    # Blocker's 25 + 15
+        self.assertEqual(self.blocker("Defender", 3).stats()["block_chance"], 50)
         five = self.blocker("Defender", 5)
-        self.assertEqual(five.stats()["block_chance"], 35)          # nothing picked yet
+        self.assertEqual(five.stats()["block_chance"], 50)          # nothing picked yet
         five.choose(DOUBLE_BLOCK)
-        self.assertEqual((five.stats()["block_chance"], five.stats()["block_reduction"]), (70, 60))
+        self.assertEqual((five.stats()["block_chance"], five.stats()["block_reduction"]), (100, 60))
         five.choose(BETTER_BLOCK)
-        self.assertEqual((five.stats()["block_chance"], five.stats()["block_reduction"]), (35, 95))
+        self.assertEqual((five.stats()["block_chance"], five.stats()["block_reduction"]), (50, 95))
         with self.assertRaises(ValueError):
             self.blocker("Defender", 3).choose(DOUBLE_BLOCK)       # not before rank 5
         self.assertEqual(Character.from_dict(five.to_dict()).class_choice(), BETTER_BLOCK)
+
+    def test_mastery_multipliers_do_not_stack(self):
+        c = Character("A", level=35, attributes=dict(ATTRS), character_class="Axe Trainee")
+        for _ in range(4):
+            c.rank_up()
+        c.change_class("Axe Adept")
+        self.assertEqual(c.class_info().mastery_exp_multiplier("axe", c.class_rank()), 2)
+        self.assertEqual(c.class_info().character_exp_bonus(c.class_rank()), 25)  # Studious kept
+
+    def test_blocked_hit_deals_at_least_1(self):
+        from rpg.battle import Battle
+        from rpg.battlefield import ENEMY_ROW, FRONT_ROW
+        from rpg.combat import Enemy
+        b = Battle([(self.blocker(rank=3), (FRONT_ROW, 3), None, None)],
+                   [(Enemy("Rat", {"hp": 10, "physical_damage": 1}), (ENEMY_ROW, 3))],
+                   type("D", (), {"random": lambda self: 0.0})())
+        u, e = b.units
+        u.stat_mods["evasion"] = -1000
+        hp = u.hp
+        b.strike(e, u, None, "Basic Attack", dodgeable=False, amount=5)
+        self.assertEqual(hp - u.hp, 1)
 
     def test_block_reduction_hard_cap(self):
         from rpg.classes import BETTER_BLOCK, CLASSES
@@ -785,7 +808,7 @@ class BlockTest(unittest.TestCase):
             perk.stat_flat.clear()
             perk.stat_flat.update(saved)
         self.assertEqual(st["block_reduction"], 95)                 # hard cap
-        self.assertEqual(st["block_chance"], 225)                   # no cap
+        self.assertEqual(st["block_chance"], 240)                   # no cap
 
     def test_block_in_battle(self):
         from rpg.battle import Battle
