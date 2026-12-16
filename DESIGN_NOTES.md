@@ -18,9 +18,10 @@ pass. Keep logging every confirmed rule below.
 
 **Status (2026-12-16):** 479 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
-after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
-Enemy lineups and rewards are placeholders. Not yet: menus, the main game
-loop, and a save file for a whole game.
+after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
+`rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
+placeholders. Not yet: menus, the main game loop, a save file for a whole
+game.
 
 | File | What's in it |
 |---|---|
@@ -40,30 +41,73 @@ loop, and a save file for a whole game.
 | `rpg/battle.py` | the battle loop: units, Cycles and turns, every strategy, attacks, skills, effects, result |
 | `rpg/enemies.py` | enemy templates (speed, evasion, range classes), spawn tables by floor range, lineup size; the Goblin |
 | `rpg/trials.py` | Floor Trials: grades I-V, Trial Preference, enemy effects, reward bonuses, pools per 20 floors (difficulty 1 drafted) |
-| `rpg/classes.py` | classes and perks: the beginner Weapon Trainees |
+| `rpg/classes.py` | classes, perks, ranks 1-5: beginner classes (Trainees, All-Rounder, Novice Duelist), intermediate X Adepts |
 | `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp held until the wipe |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
 weapon types, all four subweapon types plus tomes, items (rarity, mods,
-Uniques), armor slot roles, damage, combat rules, skills, elements.
+Uniques), armor slot roles, damage, combat rules, skills, elements, battle
+loop, dungeon runs (100 floors, clear reward, secret reward), enemies and
+spawns, Floor Trials (grades I-V, 3 offered, Trial Preference, rarity
+weights, Trial Difficulty), Demon Lord's Tokens (temporary playtest),
+classes (all beginner classes with rank perks; intermediate: Axe, Sword,
+Spear Adept).
 
-**Deep systems - each needs its own full session:**
-1. Enhancement
-2. Rewards & economy (exp/gold/loot numbers, loot tables, exp curve)
+**Right now (2026-12-16): designing classes.** The designer is sending the
+**X Adept** intermediate classes one at a time. Done: Axe, Sword, Spear.
+**Still to come:** Bow Adept, Mage Adept, Cleric Adept (Cleric Trainee was
+a "maybe"), and whatever **All-Rounder** and **Novice Duelist** lead into.
+Each Adept: 2x its Weapon Mastery EXP + a unique perk, rank 3 and rank 5
+perks, perks only work with the weapon equipped. Pattern in
+`rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
+`tests/test_rpg_classes.py`.
 
-**Scope for now (2026-12-16): the game is one difficulty 1 dungeon of 100
-floors.** Skills, battle loop, dungeon runs, enemies and Floor Trials are
-built. **Next: gearing and the other unfinished systems** (designer's
-focus) - see Open rabbit holes. Skills still to add later: more per arts
-level (progression), tome unique skills, revival.
+**Designer's priority list (2026-12-16):**
+1. Enchantment and modifiers (**one system**: enhancement + mods)
+2. Classes (in progress)
+3. Economy (rewards, gold, rank-up cost and test, exp curve)
+**Save/load for a whole game comes LAST**, once every system is in place -
+don't keep bringing it up.
+
+**Working with the designer:**
+- **Keep reminding them of the glossary** - it's a big project; when a new
+  term comes up or an old word is used, point to the agreed term (e.g.
+  Weapon Mastery = arts level; Cycle vs Turn; Extra Attack Meter).
+- Build what's described, confirm guesses in a short numbered list, record
+  answers here. Numbers they give replace drafts; drafts are marked.
+- They answer numbered questions by number; "yes"/"yep" confirms the
+  guess as written.
+- Commit and push after every confirmed change (branch above), messages
+  end with the Co-Authored-By / Claude-Session lines.
+
+**Open questions waiting on the designer** (see the sections below too):
+rank-up test (which stat check) and gold cost (economy); Dual-Wield's new
+skills (skills); Demon Lord's Token thresholds (600/650 placeholders);
+the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
+Trial weights; dungeon clear reward; enemy numbers per template; more
+enemies, bosses and the unique floor-100 boss.
+
+**Testing aid (not in the repo):** a random-battle fuzzer was used to check
+the battle loop (no shared tiles, HP/MP in bounds, no crash). Rebuild one
+if big battle changes land: random parties of mixed weapons/strategies vs
+2-8 random Enemies (no crit stats - enemies can't crit), run `Battle.run()`
+a few hundred times and assert the invariants.
+
+**Gotchas found while building:**
+- Extra Attacks don't fill the Extra Attack Meter (else 10+ Extra Attack
+  chained forever). One attack can fill it several times (20 = 2).
+- Unit tests that need a staff must give it `innate_spell` and `element`.
+- Heavy Hitter is recounted after class perks in `Character.stats`.
+- Class % perks add up per class before applying (Novice -20% + Not a
+  Novice +20% = 0); flat perks (EVA, MAX EVA, Movement) are points.
+- When editing files with scripted replacements, assert each target text
+  occurs exactly once (an empty match once mangled a test file).
 
 **Other topics:**
-- **Classes** - beginner classes and ranks built, intermediate next; see
-  Classes.
 - **Modifiers** - the mod list and keywords (e.g. "Armor Break 20"),
-  helmet and accessory-only mods.
-- Later: the main game loop (parties, turns, dungeon list, leaderboard),
-  JSON save/load for a whole game, the Claude handover system.
+  helmet and accessory-only mods; tied to enhancement (one system).
+- Later: the main game loop (4 parties, turns, dungeon list, leaderboard,
+  the token race), then JSON save/load for a whole game.
 
 ---
 
