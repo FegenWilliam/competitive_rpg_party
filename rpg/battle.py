@@ -1,0 +1,817 @@
+"""The battle loop: one auto-battle from setup until one side is wiped.
+
+A battle is a series of Cycles. In a Cycle the side with the higher total
+Initiative takes all its turns (allies in the order set in prep, enemies
+left to right by column), then the other side does. Each unit's turn:
+
+1. Turn Start: Poison and Burn tick; a Stunned unit skips its turn;
+   movement = Movement - Stagger.
+2. The unit's strategy (rpg/strategies.py) picks an action - Basic Attack
+   or skill - a target and a tile; the unit moves there and acts.
+   Each attack per turn and each Extra Attack is another pick, with the
+   movement that's left.
+3. Leftover movement is spent the strategy's way.
+4. Turn End: marks update.
+
+Estimates used for decisions ignore crits and evasion; the real hits roll
+them. A summary (rpg/battle_summary.py) collects the highlights.
+"""
+
+from collections import deque
+
+from .attributes import uses_extra_attack_meter, ExtraAttackMeter
+from .battle_summary import BattleSummary
+from .battlefield import (COLUMNS, ENEMY_FACING, PARTY_FACING, ROWS, attack_tiles,
+                          weapon_attack_tiles)
+from .combat import (CRIT_STAGGER, Movement, evaded_damage, evades, first_side,
+                     is_crit, knockback)
+from .constants import ATTRIBUTES
+from .damage import MIN_DAMAGE, elven_bonus_damage, hit_damage, true_damage
+from .elements import BurnTracker
+from .skills import (BASIC_ATTACK, SKILLS, SPELL, area_tiles, can_target,
+                     centered_area_tiles, get_skill, heal_amount, skill_damage,
+                     skill_mp_cost)
+from .strategies import (EnemySkillTimer, Option, aggressive_choice,
+                         aggressive_moves_after, guardian_skill_priority, is_low_hp,
+                         kiting_uses_skill, low_hp_target, support_may_spend_mp,
+                         turtle_skill_priority)
+from .weapon_mechanics import (BarrageTracker, FollowUpTracker, MarkTracker,
+                               cleave_targets, follow_up_triggers, is_beside, is_near)
+
+ALLY, ENEMY = "ally", "enemy"
+DEFAULT_STRATEGY = "aggressive"   # a character with no strategy picked
+# Safety net only: the design has no turn limit. But two sides that can
+# never hurt each other would loop forever, so a battle where nobody takes
+# any damage for this many Cycles in a row ends as a "stalemate".
+STALL_CYCLES = 50
+MAX_CYCLES = 100000      # absolute backstop
+RETREATING = ("kiting", "support", "focus")   # retreat at Low HP
+
+
+def _on_board(tile):
+    return 0 <= tile[0] < ROWS and 0 <= tile[1] < COLUMNS
+
+
+def _neighbours(tile):
+    r, c = tile
+    for t in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
+        if _on_board(t):
+            yield t
+
+
+def _bfs(start, blocked, limit=None):
+    """Steps from start to every tile it can walk to (up/down/left/right),
+    never through `blocked`. Returns {tile: (distance, previous tile)}."""
+    seen = {start: (0, None)}
+    queue = deque([start])
+    while queue:
+        tile = queue.popleft()
+        dist = seen[tile][0]
+        if limit is not None and dist >= limit:
+            continue
+        for nxt in _neighbours(tile):
+            if nxt in seen or nxt in blocked:
+                continue
+            seen[nxt] = (dist + 1, tile)
+            queue.append(nxt)
+    return seen
+
+
+def _path(seen, tile):
+    path = []
+    while seen[tile][1] is not None:
+        path.append(tile)
+        tile = seen[tile][1]
+    return list(reversed(path))
+
+
+class Unit(object):
+    """A character or an enemy on the battlefield."""
+
+    def __init__(self, uid, side, tile, character=None, enemy=None, hp=None, mp=None):
+        self.uid = uid
+        self.side = side
+        self.tile = tile
+        self.character = character
+        self.enemy = enemy
+        self.attr_buffs = {}        # battle-only attribute gains (Volcano: INT)
+        self.stat_mods = {}         # battle-long stat changes (Armor Break, Gale...)
+        self.used_gains = set()     # one-stack buffs already gained
+        base = self.stats()
+        self.max_hp = base["hp"]
+        self.max_mp = base["mp"]
+        self.hp = self.max_hp if hp is None else hp
+        self.mp = self.max_mp if mp is None else mp
+        self.movement = Movement()
+        self.meter = ExtraAttackMeter()
+        self.barrage = BarrageTracker()
+        self.follow_up = FollowUpTracker()
+        sub = self.subweapon
+        mark_type = getattr(sub, "mark_type", None)
+        self.mark = (MarkTracker(mark_type, sub.mark_cap)
+                     if mark_type in ("aggression", "turtle") else None)
+        self.lock = None            # target kept until it dies (focus, heat-seeking)
+        self.skill_timer = EnemySkillTimer()
+        self.skill_turn = False     # enemies: this turn uses the skill
+        self.poison = []            # [(amount, source uid)] - one tick each
+        self.stunned = 0
+        self.moved_by_choice = False
+        self.killed_next_to = False
+
+    # --- who is this --------------------------------------------------
+    @property
+    def alive(self):
+        return self.hp > 0
+
+    @property
+    def is_character(self):
+        return self.character is not None
+
+    @property
+    def strategy(self):
+        if self.enemy is not None:
+            return self.enemy.strategy
+        return self.character.strategy or DEFAULT_STRATEGY
+
+    @property
+    def weapon(self):
+        return self.character.equipment.get("weapon") if self.character else None
+
+    @property
+    def subweapon(self):
+        return self.character.equipment.get("subweapon") if self.character else None
+
+    @property
+    def weapon_type(self):
+        """The type it fights as (a tome: the mimicked type)."""
+        return self.character.weapon_type() if self.character else None
+
+    @property
+    def own_weapon_type(self):
+        """The weapon's own type ("tome" stays "tome")."""
+        return self.weapon.weapon_type if self.weapon is not None else None
+
+    @property
+    def facing(self):
+        return PARTY_FACING if self.side == ALLY else ENEMY_FACING
+
+    def stats(self):
+        if self.character is not None:
+            stacks = self.mark.stacks if getattr(self, "mark", None) else 0
+            stats = self.character.stats(stacks, self.attr_buffs)
+        else:
+            stats = dict(self.enemy.stats)
+        for stat, value in self.stat_mods.items():
+            stats[stat] = stats.get(stat, 0) + value
+        for stat in ("physical_defense", "magical_defense"):
+            stats[stat] = max(0, stats.get(stat, 0))
+        return stats
+
+    # --- range ----------------------------------------------------------
+    def range_tiles(self, tile):
+        """Tiles it can attack from `tile`: the weapon's range ahead, plus
+        the 4 tiles right beside it (melee range counts sides and back)."""
+        if self.character is not None:
+            tiles = weapon_attack_tiles(self.weapon, tile, self.facing)
+        else:
+            tiles = attack_tiles(None, tile, self.facing, self.enemy.attack_range)
+        return set(tiles) | set(_neighbours(tile))
+
+    def heal_tiles(self, tile):
+        """Healing reaches allies within the weapon's range in any direction
+        (ahead or behind), plus itself and the tiles beside it."""
+        ahead = weapon_attack_tiles(self.weapon, tile, PARTY_FACING)
+        behind = weapon_attack_tiles(self.weapon, tile, ENEMY_FACING)
+        return set(ahead) | set(behind) | set(_neighbours(tile)) | {tile}
+
+    # --- actions --------------------------------------------------------
+    def basic_skill(self):
+        """Bolt for a staff, else None (the plain Basic Attack)."""
+        if self.character is not None and self.character.basic_attack() == "Bolt":
+            return get_skill("Bolt")
+        return None
+
+    def usable_skills(self):
+        """Skills it can use right now (MP, weapon, element)."""
+        if self.enemy is not None:
+            name = self.enemy.skill
+            if self.skill_turn and name in SKILLS:
+                return [SKILLS[name]]     # enemies have no MP
+            return []
+        weapon = self.weapon
+        element = getattr(weapon, "element", None)
+        only = weapon.effects("only_element_spells") if weapon is not None else []
+        skills = []
+        for name in self.character.skills():
+            if name not in SKILLS:
+                continue                  # not designed yet
+            skill = SKILLS[name]
+            if skill.category == BASIC_ATTACK:
+                continue
+            if only and skill.category == SPELL and skill.element not in only:
+                continue                  # "Non-Fire spells are disabled"
+            if skill.innate:
+                ok = weapon is not None and weapon.innate_spell == name
+            else:
+                ok = skill.can_use(self.weapon_type, self.mp + 10 ** 9, element)
+            if ok and self.mp >= skill_mp_cost(skill, weapon):
+                skills.append(skill)
+        return skills
+
+
+class Plan(object):
+    """One possible action: what, from which tile, at whom."""
+
+    def __init__(self, skill, tile, path, target=None, center=None, hits=(),
+                 heal_target=None):
+        self.skill = skill            # None = plain Basic Attack
+        self.tile = tile
+        self.path = path
+        self.target = target          # main target Unit
+        self.center = center          # centered AOE (Gale)
+        self.hits = list(hits)        # [(Unit, estimated damage)]
+        self.heal_target = heal_target
+
+    @property
+    def moves(self):
+        return len(self.path)
+
+    @property
+    def is_basic(self):
+        return self.skill is None or self.skill.category == BASIC_ATTACK
+
+    def option(self):
+        main = self.target if self.target is not None else (self.hits[0][0] if self.hits else None)
+        hits = [(u.uid, u.hp, dmg) for u, dmg in self.hits]
+        if main is not None:
+            hits.sort(key=lambda h: h[0] != main.uid)
+        return Option(self.skill.name if self.skill else "Basic Attack", hits,
+                      column=main.tile[1] if main is not None else 0)
+
+    @property
+    def total_damage(self):
+        return sum(d for _, d in self.hits)
+
+    @property
+    def kills(self):
+        return sum(1 for u, d in self.hits if d >= u.hp)
+
+
+class BattleResult(object):
+    def __init__(self, winner, cycles, summary, allies):
+        self.winner = winner          # "ally", "enemy" or "stalemate"
+        self.cycles = cycles
+        self.summary = summary
+        self.allies = allies          # {uid: (hp, mp)} after the battle
+
+
+class Battle(object):
+    def __init__(self, allies, enemies, rng):
+        """allies: [(Character, tile, hp, mp)] in turn order (hp/mp None =
+        full). enemies: [(Enemy, tile)]. rng: random.Random."""
+        self.rng = rng
+        self.units = []
+        for character, tile, hp, mp in allies:
+            self.units.append(Unit(character.name, ALLY, tile, character=character, hp=hp, mp=mp))
+        names = {}
+        for enemy, tile in enemies:
+            names[enemy.name] = names.get(enemy.name, 0) + 1
+            uid = "{} {}".format(enemy.name, names[enemy.name])
+            self.units.append(Unit(uid, ENEMY, tile, enemy=enemy))
+        self.burn = BurnTracker()
+        self.burner = {}              # unit uid -> who last dealt fire to it
+        self.summary = BattleSummary()
+        self.cycles = 0
+
+    # --- queries --------------------------------------------------------
+    def side(self, side):
+        return [u for u in self.units if u.side == side and u.alive]
+
+    def opponents(self, unit):
+        return self.side(ENEMY if unit.side == ALLY else ALLY)
+
+    def friends(self, unit):
+        return self.side(unit.side)
+
+    def winner(self):
+        if not self.side(ENEMY):
+            return ALLY
+        if not self.side(ALLY):
+            return ENEMY
+        return None
+
+    def unit_at(self, tile):
+        for u in self.units:
+            if u.alive and u.tile == tile:
+                return u
+        return None
+
+    def occupied(self, exclude=None):
+        return set(u.tile for u in self.units if u.alive and u is not exclude)
+
+    def reachable(self, unit):
+        """{stop tile: path} within the movement left. Allies can be
+        passed through but not stopped on; opponents block."""
+        blocked = set(u.tile for u in self.opponents(unit))
+        seen = _bfs(unit.tile, blocked, unit.movement.left)
+        friends = set(u.tile for u in self.friends(unit) if u is not unit)
+        return dict((t, _path(seen, t)) for t in seen if t not in friends)
+
+    def walk_distance(self, start, goals, mover_side):
+        """Steps from start to the nearest goal tile, for a unit of
+        mover_side (the other side's units block). None if impossible."""
+        blocked = set(u.tile for u in self.units
+                      if u.alive and u.side != mover_side and u.tile not in goals)
+        seen = _bfs(start, blocked)
+        dists = [seen[g][0] for g in goals if g in seen]
+        return min(dists) if dists else None
+
+    def nearest_enemy_distance(self, unit, tile):
+        opp = self.opponents(unit)
+        if not opp:
+            return 0
+        return min(abs(tile[0] - o.tile[0]) + abs(tile[1] - o.tile[1]) for o in opp)
+
+    # --- damage estimates and hits -----------------------------------
+    def hit_amount(self, attacker, defender, skill, crit_pct=None, weapon=None):
+        """Damage of one hit (before evasion). skill None = plain Basic
+        Attack; weapon overrides the weapon (the dagger's Follow Up)."""
+        stats = attacker.stats()
+        dstats = defender.stats()
+        if attacker.enemy is not None:
+            if skill is not None and skill.damage_type is not None:
+                return skill_damage(skill, stats, dstats, None, crit_damage_percent=crit_pct)
+            return hit_damage(stats, dstats, attacker.enemy.damage_type,
+                              crit_damage_percent=crit_pct)
+        weapon = weapon or attacker.weapon
+        bonus = attacker.character.weapon_attack_bonus() if weapon is attacker.weapon else 0
+        if skill is not None:
+            damage = skill_damage(skill, stats, dstats, weapon, bonus, crit_pct)
+        else:
+            dtype = getattr(weapon, "damage_type", None) or "physical"
+            damage = hit_damage(stats, dstats, dtype, weapon, attack_bonus=bonus,
+                                crit_damage_percent=crit_pct)
+        element = attacker.character.attack_element(skill)
+        if weapon is attacker.weapon:
+            damage += elven_bonus_damage(stats, dstats, weapon, element, bonus)
+        return damage
+
+    def barrage_hits(self, unit, target):
+        """Predicted stacks for a bow Basic Attack on target."""
+        gain, cap, save = unit.character.barrage()
+        b = unit.barrage
+        if target.uid == b.last_target:
+            return min(b.stacks + gain, cap)
+        return min(min(b.stacks, save) + 1, cap)
+
+    def cleave_victims(self, unit, target):
+        """Side targets of a sword Basic Attack (same row as the target)."""
+        if unit.weapon_type != "sword" or not getattr(unit.weapon, "cleave", 0):
+            return []
+        row = target.tile[0]
+        hp = [None] * COLUMNS
+        for u in self.opponents(unit):
+            if u.tile[0] == row:
+                hp[u.tile[1]] = u.hp
+        cols = cleave_targets(hp, target.tile[1], unit.weapon.cleave)
+        return [self.unit_at((row, c)) for c in cols]
+
+    # --- plans -----------------------------------------------------------
+    def plans(self, unit, tiles=None):
+        """Every attack plan from the tiles it can get to (or `tiles`)."""
+        reach = self.reachable(unit)
+        if tiles is not None:
+            reach = dict((t, p) for t, p in reach.items() if t in tiles)
+        opponents = self.opponents(unit)
+        basic = unit.basic_skill()
+        skills = [s for s in unit.usable_skills() if s.damage_type is not None]
+        plans = []
+        for tile, path in reach.items():
+            in_range = unit.range_tiles(tile)
+            targets = [o for o in opponents if o.tile in in_range]
+            for t in targets:
+                # Basic Attack (Bolt for a staff)
+                if basic is not None:
+                    hits = [(t, self.hit_amount(unit, t, basic))]
+                else:
+                    dmg = self.hit_amount(unit, t, None)
+                    n = self.barrage_hits(unit, t) if unit.weapon_type == "bow" and unit.character else 1
+                    hits = [(t, dmg * n)]
+                    hits += [(v, dmg) for v in self.cleave_victims(unit, t)]
+                plans.append(Plan(basic, tile, path, t, hits=hits))
+                for s in skills:
+                    if s.all_enemies or s.centered_area:
+                        continue
+                    if s.is_self and not can_target(s, tile, t.tile):
+                        continue
+                    if s.area:
+                        area = set(area_tiles(s, tile, t.tile))
+                        hit = [o for o in opponents if o.tile in area]
+                        if t not in hit:
+                            hit.append(t)
+                    else:
+                        hit = [t]
+                    plans.append(Plan(s, tile, path, t,
+                                      hits=[(o, self.hit_amount(unit, o, s)) for o in hit]))
+            for s in skills:
+                if s.centered_area:
+                    for center in in_range:
+                        area = set(centered_area_tiles(s, center))
+                        hit = [o for o in opponents if o.tile in area]
+                        if hit:
+                            main = self.unit_at(center) if self.unit_at(center) in hit else \
+                                min(hit, key=lambda o: o.hp)
+                            plans.append(Plan(s, tile, path, main, center=center,
+                                              hits=[(o, self.hit_amount(unit, o, s)) for o in hit]))
+                elif s.all_enemies and tile == unit.tile:
+                    plans.append(Plan(s, tile, path, min(opponents, key=lambda o: o.hp),
+                                      hits=[(o, self.hit_amount(unit, o, s)) for o in opponents]))
+        return plans
+
+    def heal_plans(self, unit, patient):
+        skills = [s for s in unit.usable_skills() if s.heal]
+        plans = []
+        for tile, path in self.reachable(unit).items():
+            if patient.tile in unit.heal_tiles(tile) or patient is unit:
+                for s in skills:
+                    plans.append(Plan(s, tile, path, heal_target=patient))
+        return plans
+
+    def move_closer(self, unit, target):
+        """A move-only plan toward target (when it can't be reached)."""
+        reach = self.reachable(unit)
+        goals = set(_neighbours(target.tile)) | unit.range_tiles(target.tile)
+        best = None
+        for tile, path in reach.items():
+            d = self.walk_distance(tile, goals, unit.side)
+            if d is None:
+                d = abs(tile[0] - target.tile[0]) + abs(tile[1] - target.tile[1]) + 100
+            key = (d, -tile[1], len(path))
+            if best is None or key < best[0]:
+                best = (key, tile, path)
+        if best is None or not best[2]:
+            return None
+        return Plan(None, best[1], best[2])
+
+    # --- strategies ------------------------------------------------------
+    def decide(self, unit):
+        """The next Plan for unit, or None (nothing to do)."""
+        strategy = unit.strategy
+        opponents = self.opponents(unit)
+        if not opponents:
+            return None
+        if strategy == "support":
+            patient_id = low_hp_target([(u.uid, u.hp, u.max_hp) for u in self.friends(unit)])
+            if patient_id is not None:
+                patient = [u for u in self.friends(unit) if u.uid == patient_id][0]
+                heals = self.heal_plans(unit, patient)
+                if heals:
+                    return min(heals, key=lambda p: (p.moves, -p.tile[1]))
+        if strategy in RETREATING and is_low_hp(unit.hp, unit.max_hp):
+            return self.retreat(unit)
+        return getattr(self, "_" + strategy)(unit, opponents)
+
+    def _aggressive(self, unit, opponents):
+        plans = self.plans(unit)
+        if not plans:
+            return self.move_closer(unit, min(opponents, key=lambda o: (o.hp, -o.tile[1])))
+        options = [p.option() for p in plans]
+        best = aggressive_choice(options)
+        key = lambda o: (o.kills, o.total_damage, -o.main_target_hp, o.column)
+        matching = [p for p, o in zip(plans, options) if key(o) == key(best)]
+        return min(matching, key=lambda p: (p.moves, -p.tile[1]))
+
+    def _kiting(self, unit, opponents, allow=None):
+        plans = [p for p in self.plans(unit) if allow is None or allow(p)]
+        if not plans:
+            return self.move_closer(unit, min(opponents, key=lambda o: (o.hp, -o.tile[1])))
+        target = min(set(p.target for p in plans), key=lambda o: (o.hp, -o.tile[1]))
+        on_target = [p for p in plans if p.target is target]
+        basics = [p for p in on_target if p.is_basic]
+        far = lambda p: (self.nearest_enemy_distance(unit, p.tile), -p.moves, p.tile[1])
+        best_basic = max(basics, key=far) if basics else None
+        min_basic_moves = min(p.moves for p in basics) if basics else None
+        for p in sorted([p for p in on_target if not p.is_basic], key=lambda p: p.moves):
+            kills = any(u is target and d >= u.hp for u, d in p.hits)
+            saves = min_basic_moves is not None and p.moves < min_basic_moves
+            if kiting_uses_skill(kills, saves) or best_basic is None:
+                return p
+        return best_basic
+
+    def _support(self, unit, opponents):
+        def allow(p):
+            if p.is_basic:
+                return True
+            return support_may_spend_mp(p.skill, unit.mp, unit.max_mp,
+                                        would_kill=p.kills > 0)
+        return self._kiting(unit, opponents, allow)
+
+    def _turtle(self, unit, opponents):
+        plans = self.plans(unit, tiles={unit.tile})
+        if not plans:
+            return None
+        special = [p for p in plans if p.skill is not None and not p.is_basic
+                   and turtle_skill_priority(p.skill) == 0]
+        if special:
+            return min(special, key=lambda p: p.target.hp)
+        basics = [p for p in plans if p.is_basic]
+        return min(basics, key=lambda p: (p.target.hp, -p.target.tile[1])) if basics else None
+
+    def _focus(self, unit, opponents):
+        if unit.lock is None or not unit.lock.alive:
+            plans = self.plans(unit)
+            pool = set(p.target for p in plans) or set(opponents)
+            unit.lock = max(pool, key=lambda o: (o.hp, o.tile[1]))
+        plans = [p for p in self.plans(unit) if p.target is unit.lock]
+        if not plans:
+            return self.move_closer(unit, unit.lock)
+        return max(plans, key=lambda p: (dict((u.uid, d) for u, d in p.hits).get(unit.lock.uid, 0),
+                                         -p.moves, p.tile[1]))
+
+    def _heat_seeking(self, unit, opponents):
+        if unit.lock is None or not unit.lock.alive:
+            unit.lock = min(opponents, key=lambda o: (o.hp, -o.tile[1]))
+        plans = [p for p in self.plans(unit) if p.target is unit.lock]
+        if not plans:
+            return self.move_closer(unit, unit.lock)
+        skills = [p for p in plans if not p.is_basic]
+        pick = skills or plans
+        return min(pick, key=lambda p: (p.moves, -p.tile[1]))
+
+    def _guardian(self, unit, opponents):
+        friends = [u for u in self.friends(unit) if u is not unit]
+        if not friends:
+            return self._aggressive(unit, opponents)
+        ward = min(friends, key=lambda u: (u.hp, -u.tile[1]))
+        goals = set(_neighbours(ward.tile))
+        best = None
+        for tile, path in self.reachable(unit).items():
+            saved, unit.tile = unit.tile, tile
+            dists = [self.walk_distance(o.tile, goals, o.side) for o in opponents]
+            unit.tile = saved
+            worst = min(d if d is not None else 999 for d in dists)
+            closeness = abs(tile[0] - ward.tile[0]) + abs(tile[1] - ward.tile[1])
+            key = (worst, -closeness, -len(path), tile[1])
+            if best is None or key > best[0]:
+                best = (key, tile)
+        block = best[1] if best else unit.tile
+        plans = self.plans(unit, tiles={block})
+        threat = min(opponents, key=lambda o: abs(o.tile[0] - ward.tile[0]) +
+                     abs(o.tile[1] - ward.tile[1]))
+        cc = [p for p in plans if not p.is_basic and guardian_skill_priority(p.skill) < 4]
+        if cc:
+            return min(cc, key=lambda p: (guardian_skill_priority(p.skill),
+                                          p.target is not threat, p.target.hp))
+        basics = [p for p in plans if p.is_basic]
+        if basics:
+            return min(basics, key=lambda p: (p.target.hp, -p.target.tile[1]))
+        path = self.reachable(unit).get(block, [])
+        return Plan(None, block, path) if path else None
+
+    def retreat(self, unit):
+        """Low HP: get behind or next to an ally, as far from enemies as
+        possible; attack only from there."""
+        friends = [u for u in self.friends(unit) if u is not unit]
+        reach = self.reachable(unit)
+        spots = [t for t in reach if any(is_near(t, f.tile) for f in friends)] or list(reach)
+        tile = max(spots, key=lambda t: (self.nearest_enemy_distance(unit, t),
+                                         -len(reach[t]), t[1]))
+        plans = [p for p in self.plans(unit, tiles={tile}) if p.is_basic]
+        if plans:
+            return min(plans, key=lambda p: (p.target.hp, -p.target.tile[1]))
+        return Plan(None, tile, reach[tile]) if reach[tile] else None
+
+    # --- doing things --------------------------------------------------
+    def move(self, unit, path):
+        enemies = set(o.tile for o in self.opponents(unit))
+        for step in path:
+            if unit.movement.left <= 0:
+                break
+            unit.tile = unit.movement.step(unit.tile, step, enemies)
+            unit.moved_by_choice = True
+
+    def damage(self, attacker, target, amount, source):
+        if not target.alive:
+            return
+        target.hp = max(0, target.hp - amount)
+        self.summary.hit(attacker.uid if attacker else source, target.uid, amount, source)
+        if not target.alive:
+            killer = attacker.uid if attacker else source
+            self.summary.death(target.uid, killer, source)
+            if attacker is not None and is_near(attacker.tile, target.tile):
+                attacker.killed_next_to = True
+
+    def strike(self, attacker, target, skill, source, weapon=None, dodgeable=True,
+               amount=None):
+        """One real hit: evasion, crit (Stagger 1), damage, on-hit effects.
+        Returns the damage dealt."""
+        if not target.alive:
+            return 0
+        crit_pct = None
+        if amount is None:
+            stats = attacker.stats()
+            if is_crit(stats.get("crit_rate", 0), self.rng):
+                crit_pct = stats.get("crit_damage", 0)
+            amount = self.hit_amount(attacker, target, skill, crit_pct, weapon)
+        if dodgeable and evades(target.stats().get("evasion", 0), self.rng):
+            amount = evaded_damage(amount)
+            if amount:
+                self.damage(attacker, target, amount, source)
+            return amount
+        if crit_pct is not None:
+            target.movement.stagger(CRIT_STAGGER)
+        self.damage(attacker, target, amount, source)
+        item = weapon or attacker.weapon
+        if item is not None:
+            for value in item.effects("armor_break"):
+                target.stat_mods["physical_defense"] = (
+                    target.stat_mods.get("physical_defense", 0) - value)
+            for value in item.effects("poison"):
+                target.poison.append((value, attacker.uid))
+        element = (attacker.character.attack_element(skill)
+                   if attacker.character is not None and weapon is None
+                   else getattr(skill, "element", None))
+        if element == "fire" and amount > 0:
+            self.burn.fire_hit(target.uid, amount)
+            self.burner[target.uid] = attacker.uid
+        return amount
+
+    def execute(self, unit, plan):
+        """Do the plan's action. Returns how many Extra Attacks it earned."""
+        skill, target = plan.skill, plan.target
+        bonus = 0
+        if skill is not None and not plan.is_basic:
+            if unit.character is not None:
+                unit.mp -= skill_mp_cost(skill, unit.weapon)
+        if plan.heal_target is not None:
+            patient = plan.heal_target
+            healed = heal_amount(skill, unit.stats(), unit.weapon)
+            patient.hp = min(patient.max_hp, patient.hp + healed)
+            return 0
+        name = skill.name if skill is not None else "Basic Attack"
+        if plan.is_basic:
+            if skill is None and unit.character is not None and unit.weapon_type == "bow":
+                gain, cap, save = unit.character.barrage()
+                hits = unit.barrage.attack(target.uid, gain, cap, save)
+                for _ in range(hits):
+                    if not target.alive:
+                        break                     # remaining hits are lost
+                    self.strike(unit, target, None, name)
+            else:
+                stats = unit.stats()
+                crit_pct = (stats.get("crit_damage", 0)
+                            if is_crit(stats.get("crit_rate", 0), self.rng) else None)
+                amount = self.hit_amount(unit, target, skill, crit_pct)
+                victims = self.cleave_victims(unit, target) if skill is None else []
+                if evades(target.stats().get("evasion", 0), self.rng):
+                    if evaded_damage(amount):
+                        self.damage(unit, target, evaded_damage(amount), name)
+                else:
+                    if crit_pct is not None:
+                        target.movement.stagger(CRIT_STAGGER)
+                    self.strike(unit, target, skill, name, dodgeable=False, amount=amount)
+                for v in victims:                 # cleave can't be evaded
+                    self.strike(unit, v, None, "Cleave", dodgeable=False, amount=amount)
+            if unit.character is not None and uses_extra_attack_meter(unit.weapon_type):
+                if skill is None or skill.fills_extra_attack_meter:
+                    bonus += unit.meter.gain(unit.stats().get("extra_attack", 0))
+        else:
+            if unit.character is not None and unit.weapon_type == "bow":
+                gain, cap, save = unit.character.barrage()
+                unit.barrage.skill(target.uid, save, cap=cap)
+            for victim, _ in plan.hits:
+                if victim.alive:
+                    self.strike(unit, victim, skill, name)
+            for victim, _ in plan.hits:
+                if not victim.alive:
+                    continue
+                if skill.stagger:
+                    victim.movement.stagger(skill.stagger)
+                if skill.stun:
+                    victim.stunned += skill.stun
+                for mod in (unit.weapon.skill_mods("innate_spell")
+                            if unit.weapon is not None and skill.innate else []):
+                    if mod.stat:
+                        victim.stat_mods[mod.stat] = victim.stat_mods.get(mod.stat, 0) + mod.value
+                if skill.knockback:
+                    victim.tile = knockback(unit.tile, victim.tile, skill.knockback,
+                                            self.occupied(exclude=victim))
+            if skill.innate and unit.weapon is not None:
+                for gain in unit.weapon.effects("after_innate_spell_gain"):
+                    key = repr(sorted(gain.items()))
+                    if key in unit.used_gains:
+                        continue              # one stack max, whole battle
+                    unit.used_gains.add(key)
+                    for stat, value in gain.items():
+                        bucket = unit.attr_buffs if stat in ATTRIBUTES else unit.stat_mods
+                        bucket[stat] = bucket.get(stat, 0) + value
+        # Follow Up: any attack on an enemy right beside, once per turn.
+        sub = unit.subweapon
+        if (target is not None and target.alive and sub is not None and
+                unit.follow_up.try_follow_up(sub.subweapon_type, unit.own_weapon_type,
+                                             unit.tile, target.tile)):
+            self.strike(unit, target, None, "Follow Up", weapon=sub)
+            if uses_extra_attack_meter(unit.weapon_type):
+                unit.meter.follow_up(unit.stats().get("extra_attack", 0))
+        return bonus
+
+    def leftover(self, unit):
+        """Spend leftover movement the strategy's way."""
+        if unit.movement.left <= 0 or not self.opponents(unit):
+            return
+        strategy = unit.strategy
+        reach = self.reachable(unit)
+        if strategy == "aggressive":
+            mark = getattr(unit.subweapon, "mark_type", None)
+            near = [t for t in reach if any(is_beside(t, o.tile) for o in self.opponents(unit))]
+            if not aggressive_moves_after(mark, bool(near)):
+                return
+            if any(is_beside(unit.tile, o.tile) for o in self.opponents(unit)):
+                return
+            if near:
+                tile = min(near, key=lambda t: (len(reach[t]), -t[1]))
+                self.move(unit, reach[tile])
+            else:
+                plan = self.move_closer(unit, min(self.opponents(unit),
+                                                  key=lambda o: (o.hp, -o.tile[1])))
+                if plan:
+                    self.move(unit, plan.path)
+        elif strategy in ("kiting", "support"):
+            tile = max(reach, key=lambda t: (self.nearest_enemy_distance(unit, t),
+                                             -len(reach[t]), t[1]))
+            self.move(unit, reach[tile])
+
+    def take_turn(self, unit):
+        # Turn Start
+        if unit.poison:
+            ticks, unit.poison = unit.poison, []
+            for amount, source in ticks:
+                attacker = self._unit(source)
+                self.damage(attacker, unit, true_damage(amount), "Poison")
+        burned = self.burn.start_turn(unit.uid, unit.stats().get("magical_defense", 0))
+        if burned:
+            self.damage(self._unit(self.burner.get(unit.uid)), unit, burned, "Burn")
+        if not unit.alive:
+            return
+        unit.movement.start_turn(unit.stats().get("movement", 0))
+        if unit.stunned:
+            unit.stunned -= 1
+            return
+        unit.follow_up.new_turn()
+        unit.moved_by_choice = False
+        unit.killed_next_to = False
+        if unit.enemy is not None:
+            unit.skill_turn = unit.skill_timer.next_turn_uses_skill()
+        actions = unit.stats().get("attacks_per_turn", 1)
+        while actions > 0 and self.winner() is None:
+            actions -= 1
+            plan = self.decide(unit)
+            if plan is None:
+                break
+            self.move(unit, plan.path)
+            if plan.skill is None and plan.target is None and plan.heal_target is None:
+                break                         # only moved closer
+            actions += self.execute(unit, plan)
+            if not unit.alive:
+                return
+        if self.winner() is None:
+            self.leftover(unit)
+        # Turn End
+        if unit.mark is not None:
+            near = any(is_near(unit.tile, o.tile) for o in self.opponents(unit))
+            unit.mark.end_turn(near_enemy=near, killed=unit.killed_next_to,
+                               moved_by_choice=unit.moved_by_choice)
+
+    def _unit(self, uid):
+        for u in self.units:
+            if u.uid == uid:
+                return u
+        return None
+
+    def run(self):
+        """Fight until one side is wiped. Returns a BattleResult."""
+        allies = [u for u in self.units if u.side == ALLY]
+        enemies = [u for u in self.units if u.side == ENEMY]
+        first = first_side([u.stats() for u in allies], [u.stats() for u in enemies])
+        order = (ALLY, ENEMY) if first == "party" else (ENEMY, ALLY)
+        winner = self.winner()
+        quiet = 0
+        while winner is None and self.cycles < MAX_CYCLES and quiet < STALL_CYCLES:
+            self.cycles += 1
+            hp_before = sum(u.hp for u in self.units)
+            for side in order:
+                if side == ALLY:
+                    queue = [u for u in allies if u.alive]
+                else:
+                    queue = sorted((u for u in enemies if u.alive), key=lambda u: u.tile[1])
+                for unit in queue:
+                    if unit.alive:
+                        self.take_turn(unit)
+                    winner = self.winner()
+                    if winner:
+                        break
+                if winner:
+                    break
+            quiet = quiet + 1 if sum(u.hp for u in self.units) >= hp_before else 0
+        return BattleResult(winner or "stalemate", self.cycles, self.summary,
+                            dict((u.uid, (u.hp, u.mp)) for u in allies))

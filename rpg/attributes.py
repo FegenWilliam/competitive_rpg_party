@@ -164,6 +164,17 @@ class ExtraAttackMeter(object):
         self.fill += extra_attack
         return hits
 
+    def gain(self, extra_attack):
+        """A Basic Attack adds Extra Attack to the meter. Each time the meter
+        is full it empties by EXTRA_ATTACK_METER_SIZE and gives one Extra
+        Attack: a bonus action to attack once more. Returns how many."""
+        self.fill += extra_attack
+        bonus = 0
+        while self.fill >= EXTRA_ATTACK_METER_SIZE:
+            self.fill -= EXTRA_ATTACK_METER_SIZE
+            bonus += 1
+        return bonus
+
     def follow_up(self, extra_attack):
         """A dagger Follow Up fills the meter at half the normal rate."""
         self.fill += extra_attack / 2.0

@@ -16,9 +16,10 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 294 `rpg` tests (307 with the old prototype's),
-all passing. Nothing is playable yet: there's no battle loop, no menus and no save file for a
-whole game. What exists are tested rules and items.
+**Status (2026-12-16):** 369 tests (with the old prototype's), all
+passing. **The battle loop runs:** a whole fight plays out from setup to a
+winner (`rpg/battle.py`). Not yet: dungeon runs that chain battles, menus,
+and a save file for a whole game.
 
 | File | What's in it |
 |---|---|
@@ -35,6 +36,7 @@ whole game. What exists are tested rules and items.
 | `rpg/elements.py` | elements, fire burn |
 | `rpg/strategies.py` | strategy decisions (Aggressive: kills, then most damage; cleave target, AOE center) |
 | `rpg/battle_summary.py` | battle highlights |
+| `rpg/battle.py` | the battle loop: units, Cycles and turns, every strategy, attacks, skills, effects, result |
 | `rpg/dungeon.py` | dungeon door check, run (exp/gold/loot held until the wipe) |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
@@ -45,17 +47,16 @@ Uniques), armor slot roles, damage, combat rules, skills, elements.
 1. Enhancement
 2. Rewards & economy (exp/gold/loot numbers, loot tables, exp curve)
 
-**Skills: done for now** (2026-12-16). **Next: the battle loop**, with
-the strategy decision file. Skills still to add later: more per arts
+**Skills: done for now** (2026-12-16). **Battle loop: built** (2026-12-16),
+see "Battle loop -> built" for the guesses to confirm. **Next:** chain
+battles into a dungeon run (floors, boss room, HP/MP carried over), or a
+deep system. Skills still to add later: more per arts
 level (progression), tome unique skills, revival.
 
 **Other topics:**
 - **Classes** - planned, built on top of the base.
 - **Modifiers** - the mod list and keywords (e.g. "Armor Break 20"),
   helmet and accessory-only mods.
-- **Battle loop** - rules answered (see "Battle loop" under Combat); a
-  few follow-ups are open (see Open rabbit holes -> Battle loop), then
-  build it.
 - Later: the main game loop (parties, turns, dungeon list, leaderboard),
   JSON save/load for a whole game, the Claude handover system.
 
@@ -550,7 +551,7 @@ specializes in:
 - **Elven bonus is separate from skill damage** - always 100% of PATK,
   not scaled by a skill's %.
 
-### Battle loop (answered 2026-12-15, not built yet)
+### Battle loop (answered 2026-12-15, built 2026-12-16 in `rpg/battle.py`)
 - **Cycle** = the whole party acts, then the whole enemy side (or the
   other way round). **Turn** = one character's (or enemy's) own turn. Inside the party the order is set in prep; **enemies
   act left to right** by column.
@@ -658,6 +659,23 @@ specializes in:
   the biggest hit, kills per party member, who died to what, and who
   took the most damage in total.** (`rpg/battle_summary.py`)
 
+- **Built** (`rpg/battle.py`): `Battle(allies, enemies, rng).run()`.
+  `allies` = (character, tile, hp, mp) with hp/mp `None` for full, so a
+  dungeon run can carry them over. Returns the winner ("ally", "enemy" or
+  "stalemate"), the number of Cycles, the summary, and each ally's HP/MP.
+- **Guesses made while building (confirm or change):**
+  - Heal range = the staff's range, in any direction (allies can be behind).
+  - Only Support heals; other strategies never cast healing spells.
+  - Turtle with no defensive/Aggro skill basic-attacks in range.
+  - Guardian protects the lowest-HP ally other than itself.
+  - Cleave side targets are hit even when the main target evades.
+  - A character with no strategy plays Aggressive.
+  - Enemy skills ignore weapon and MP requirements (enemies have no MP).
+  - Initiative is worked out once, at the start of the battle.
+  - **Stalemate:** if no unit's HP goes down for 50 Cycles, the battle
+    ends as a stalemate (stops endless fights where nobody can reach
+    anyone).
+
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,
   PDEF / MDEF reduce them.** (See Glossary.)
@@ -714,8 +732,8 @@ specializes in:
 - **Skills**: more skills per arts type and level (progression), tome
   unique skills, Heavy Hitter multiplier per Axe Art (default 1).
 - **Classes**: planned, built on top of the base.
-- **Battle loop follow-ups** (rules above, these still need answers):
-  - **Decided: design skills first** (done), then build the loop.
+- **Dungeon run**: chain battles into floors (4 battles + boss room),
+  carry HP/MP over, 10% heal between floors, until a wipe.
 - **Floor scaling** (rabbit hole of its own): how enemies get harder
   per floor (stats? count? which enemies?).
 - **Consumables**: a new system (MP and probably HP in battle).
