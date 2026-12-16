@@ -22,8 +22,14 @@ from .combat import (check_formation, floor_of, heal_between_floors,
                      is_boss_battle, place_enemies)
 from .constants import MAX_ENEMIES_PER_BATTLE
 from .enemies import EnemyTemplate, Spawn, enemy_count, pick
+from .trials import TRIALS, TrialSet, apply_to_enemy
 
 FLOORS_PER_DUNGEON = 100
+
+
+def always_take(name, grade, run):
+    """Default Trial choice: take every Trial offered."""
+    return True
 
 
 def no_rewards(enemies, floor, boss):
@@ -57,9 +63,10 @@ class Dungeon(object):
         self.clear_reward = clear_reward
         self.floors = floors
 
-    def lineup(self, floor, boss_room, rng):
-        """The enemies of one battle: 2-8 picked by chance from what spawns
-        on this floor; a boss room holds only one boss."""
+    def lineup(self, floor, boss_room, rng, extra_min=0, extra_max=0):
+        """The enemies of one battle: 2-4 (Floor Trials can add, max 8)
+        picked by chance from what spawns on this floor; a boss room holds
+        only one boss."""
         if self.lineup_rule is not None:
             return self.lineup_rule(self, floor, boss_room, rng)
         if boss_room:
@@ -69,7 +76,7 @@ class Dungeon(object):
                 raise ValueError("{} has no boss.".format(self.name))
             return [_create(pick(self.bosses, floor, rng))]
         return [_create(pick(self.enemies, floor, rng))
-                for _ in range(enemy_count(floor, rng))]
+                for _ in range(enemy_count(floor, rng, extra_min, extra_max))]
 
     def rewards(self, enemies, floor, boss_room):
         return self.rewards_rule(enemies, floor, boss_room)
@@ -130,10 +137,12 @@ class DungeonRun(object):
     """A run ends in a wipe or by clearing the last floor (there's no
     reason to leave early)."""
 
-    def __init__(self, members, dungeon, formation=None, rng=None):
+    def __init__(self, members, dungeon, formation=None, rng=None, trial_choice=None):
         """members: the characters going in, in turn order (set before going
         in). Anyone left out stays home. formation: {name: party-row
-        column}; default columns 1, 3, 5, 7.
+        column}; default columns 1, 3, 5, 7. trial_choice(name, next grade,
+        run) -> True takes the Trial offered after a boss, False passes
+        (default: take every one; Trial Preference is undecided).
         Raises EntryBlocked if any of them can't use their gear."""
         if not members:
             raise ValueError("At least one member has to enter.")
@@ -157,6 +166,8 @@ class DungeonRun(object):
         self.mp = {}
         self.finished = False
         self.levels_gained = None
+        self.trials = TrialSet()
+        self.trial_choice = trial_choice or always_take
         self.cleared = False   # cleared all floors
         self.clear_reward = None
 
@@ -174,7 +185,15 @@ class DungeonRun(object):
             raise RuntimeError("This run is already finished.")
         number = len(self.battles) + 1
         floor, boss_room = floor_of(number), is_boss_battle(number)
-        enemies = self.dungeon.lineup(floor, boss_room, self.rng)
+        effects = self.trials.enemy_effects(boss_room)
+        if self.dungeon.lineup_rule is not None:
+            enemies = self.dungeon.lineup(floor, boss_room, self.rng)
+        else:
+            enemies = self.dungeon.lineup(floor, boss_room, self.rng,
+                                          effects.get("min_enemies", 0),
+                                          effects.get("max_enemies", 0))
+        for e in enemies:
+            apply_to_enemy(e, effects)
         self.start_battle(enemies)
         allies = [(c, self.tiles[c.name], self.hp.get(c.name), self.mp.get(c.name))
                   for c in self.alive()]
@@ -187,6 +206,9 @@ class DungeonRun(object):
         self.battles.append(record)
         if record.reward_counting:
             exp, gold, loot = self.dungeon.rewards(enemies, floor, boss_room)
+            bonus = self.trials.reward_bonus()
+            exp = exp * (100 + bonus["exp"]) // 100
+            gold = gold * (100 + bonus["gold"]) // 100
             record.rewards = (exp, gold, list(loot))
             self.add_exp(exp)
             self.add_rewards(gold, loot)
@@ -198,7 +220,21 @@ class DungeonRun(object):
             self.levels_gained = self.finish()
         elif boss_room:
             self.heal_floor()
+            self.offer_trial(floor + 1)
         return record
+
+    def offer_trial(self, next_floor):
+        """After a boss: one Trial at random for the next floor; take or
+        pass. Returns the name taken, or None."""
+        name = self.trials.offer(self.dungeon.difficulty, next_floor, self.rng)
+        if name is None:
+            return None
+        grade = self.trials.grades.get(name, 0) + 1
+        taken = bool(self.trial_choice(name, grade, self))
+        if taken:
+            self.trials.take(name)
+        self.trials.history.append((next_floor - 1, TRIALS[name].title(grade), taken))
+        return name if taken else None
 
     def heal_floor(self):
         """Between floors: survivors heal 10% of max HP and MP."""

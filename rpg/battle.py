@@ -31,7 +31,7 @@ from .elements import BurnTracker
 from .skills import (BASIC_ATTACK, SKILLS, SPELL, area_tiles, can_target,
                      centered_area_tiles, get_skill, heal_amount, skill_damage,
                      skill_mp_cost)
-from .strategies import (EnemySkillTimer, Option, aggressive_choice,
+from .strategies import (ENEMY_SKILL_EVERY, EnemySkillTimer, Option, aggressive_choice,
                          aggressive_moves_after, guardian_skill_priority, is_low_hp,
                          kiting_uses_skill, low_hp_target, support_may_spend_mp,
                          turtle_skill_priority)
@@ -115,7 +115,8 @@ class Unit(object):
         self.mark = (MarkTracker(mark_type, sub.mark_cap)
                      if mark_type in ("aggression", "turtle") else None)
         self.lock = None            # target kept until it dies (focus, heat-seeking)
-        self.skill_timer = EnemySkillTimer()
+        cut = getattr(enemy, "skill_every_cut", 0) if enemy is not None else 0
+        self.skill_timer = EnemySkillTimer(every=ENEMY_SKILL_EVERY - cut)
         self.skill_turn = False     # enemies: this turn uses the skill
         self.poison = []            # [(amount, source uid)] - one tick each
         self.stunned = 0
@@ -363,10 +364,16 @@ class Battle(object):
         stats = attacker.stats()
         dstats = defender.stats()
         if attacker.enemy is not None:
+            enemy = attacker.enemy
+            bonus_pct = getattr(enemy, "damage_bonus", 0)
             if skill is not None and skill.damage_type is not None:
-                return skill_damage(skill, stats, dstats, None, crit_damage_percent=crit_pct)
-            return hit_damage(stats, dstats, attacker.enemy.damage_type,
-                              crit_damage_percent=crit_pct)
+                damage = skill_damage(skill, stats, dstats, None, crit_damage_percent=crit_pct)
+                bonus_pct += getattr(enemy, "skill_damage_bonus", 0)
+            else:
+                damage = hit_damage(stats, dstats, enemy.damage_type,
+                                    crit_damage_percent=crit_pct)
+            # Floor Trials: % more damage, after defense.
+            return damage * (100 + bonus_pct) // 100 if bonus_pct else damage
         weapon = weapon or attacker.weapon
         bonus = attacker.character.weapon_attack_bonus() if weapon is attacker.weapon else 0
         if skill is not None:

@@ -177,9 +177,10 @@ class EnemySkillTimer(object):
     """Counts an enemy's turns. Its skill comes on every 3rd turn (3, 6,
     9...); the other turns are Basic Attacks."""
 
-    def __init__(self, turns=0):
+    def __init__(self, turns=0, every=ENEMY_SKILL_EVERY):
         self.turns = turns
+        self.every = max(1, every)     # Floor Trials can make it more often
 
     def next_turn_uses_skill(self):
         self.turns += 1
-        return self.turns % ENEMY_SKILL_EVERY == 0
+        return self.turns % self.every == 0
