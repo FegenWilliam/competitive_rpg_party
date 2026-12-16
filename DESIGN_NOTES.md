@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 386 tests (with the old prototype's), all
+**Status (2026-12-16):** 397 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -38,6 +38,7 @@ loop, and a save file for a whole game.
 | `rpg/strategies.py` | strategy decisions (Aggressive: kills, then most damage; cleave target, AOE center) |
 | `rpg/battle_summary.py` | battle highlights |
 | `rpg/battle.py` | the battle loop: units, Cycles and turns, every strategy, attacks, skills, effects, result |
+| `rpg/enemies.py` | enemy templates (speed, evasion, range classes), spawn tables by floor range, lineup size; the Goblin |
 | `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp held until the wipe |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
@@ -690,6 +691,36 @@ specializes in:
   - **Both sides wiped at once:** the party is wiped, so the run ends,
     but the battle still has **Reward Counting** (see Glossary).
 
+### Enemies and spawns (`rpg/enemies.py`, 2026-12-16)
+- **An enemy is a template:** a **Name** (e.g. "Goblin"), **PATK or MATK**
+  (its type: a Goblin is a PATK enemy, a Lich an MATK one), **PDEF and
+  MDEF** (all enemies), a speed, an evasion class, a range class, an
+  **element** (none unless stated) and usually **one skill**.
+- **Speed:** **Slow** (Movement 3), **Normal** (4), **Fast** (6).
+  **Initiative follows speed: 1, 2, 3.**
+- **Evasion:** **Normal** 0%, **Nimble** 15%, **Quick** 40%, **Ghastly**
+  75% (its MAX EVA rises to match).
+- **Range:** **Melee** (sword/axe range), **Mage** (staff range),
+  **Ranged** (bow range).
+- **Enemies never crit** (no CRIT or CRIT DMG). They never get Extra Attacks.
+- An enemy's element applies to all its attacks (a fire enemy burns).
+- **Enemy skills** are their own kind (no weapon, MP or element rules).
+  **Hard Stab** (Goblin): deal 120% ATK - a slightly stronger basic attack.
+- **Spawning:** each template has a **chance to spawn in a dungeon inside a
+  floor range** (e.g. the easiest dungeon: Goblins on floors 1-20; from
+  21 something else). The chance is a weight against the other spawns open
+  on that floor.
+- **Normal battles: 2-8 enemies; boss rooms: always 1.** Floor Trials will
+  affect the count (random 2-8 for now).
+- **Bosses** come from a boss pool the same way (by floor range). **Only
+  the floor-100 boss is truly unique**, and **stall damage can't kill it**
+  (it stops at 1 HP), so nobody can stall it to death.
+- **Difficulty** is a number per dungeon (the first is 1; later ones 3, 5,
+  7...). It feeds stall damage and Floor Trials: the same floor at
+  difficulty 3 is much harder than at 1.
+- Stall damage stays 10 x floor x difficulty: if nobody takes damage for
+  3 Cycles on floor 100, everyone dying is fine.
+
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,
   PDEF / MDEF reduce them.** (See Glossary.)
@@ -737,10 +768,12 @@ specializes in:
   the exp curve.
 
 ### Others
-- **Dungeon run placeholders** (built in `rpg/dungeon.py`): every normal
-  battle uses the dungeon's enemy list as is, a boss room holds only the
-  boss, and rewards are 0 until the rewards session. Default formation:
-  columns 1, 3, 5, 7.
+- **Floor Trials** (next): how enemies get stronger per floor, how they
+  change the enemy count, how bosses scale, how difficulty feeds in.
+- **Enemy numbers:** HP, ATK/MATK, PDEF, MDEF per template (the Goblin's
+  are placeholders: 60 HP, 10 ATK, 2 PDEF, 2 MDEF). Probably Floor Trials.
+- **Dungeon run placeholders** (built in `rpg/dungeon.py`): rewards are 0
+  until the rewards session. Default formation: columns 1, 3, 5, 7.
 - **Dungeon clear reward:** what each dungeon's special reward is.
 - **Modifiers**: which mods exist, value ranges, how they roll.
 - **Skills follow-ups:** revival spell (later); when each strategy uses

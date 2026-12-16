@@ -8,6 +8,9 @@ from rpg.battlefield import ENEMY_ROW, PARTY_BACK_ROW
 from rpg.character import Character
 from rpg.combat import Enemy
 from rpg.dungeon import Dungeon, DungeonRun
+from rpg.enemies import EVASIONS, RANGES, SPEEDS, TEMPLATES, EnemyTemplate, Spawn, pick
+from rpg.skills import get_skill
+from rpg.battlefield import PARTY_ROW as PARTY_ROW_
 from rpg.equipment import Weapon
 
 
@@ -50,6 +53,91 @@ class RewardCountingTest(unittest.TestCase):
         self.assertTrue(result.reward_counting)
 
 
+class EnemyTemplateTest(unittest.TestCase):
+    def test_classes_set_the_numbers(self):
+        t = EnemyTemplate("Wisp", "magical", attack=20, hp=50, speed="fast", evasion="ghastly",
+                          attack_range="mage", element="fire")
+        e = t.create()
+        self.assertEqual((e.stats["movement"], e.stats["initiative"]), (6, 3))
+        self.assertEqual((e.stats["evasion"], e.stats["evasion_cap"]), (75, 75))
+        self.assertEqual(e.stats["magical_damage"], 20)
+        self.assertEqual(e.attack_range, (1, 2))
+        self.assertEqual(e.element, "fire")
+        self.assertEqual(e.stats.get("crit_rate", 0), 0)
+
+    def test_speed_and_evasion_tables(self):
+        self.assertEqual(SPEEDS, {"slow": (3, 1), "normal": (4, 2), "fast": (6, 3)})
+        self.assertEqual(EVASIONS, {"normal": 0, "nimble": 15, "quick": 40, "ghastly": 75})
+        self.assertEqual(RANGES["melee"], (0, 1))
+        self.assertEqual(RANGES["ranged"], (2, 2))
+
+    def test_enemies_cannot_crit(self):
+        with self.assertRaises(ValueError):
+            Enemy("Bad", {"crit_rate": 5})
+
+    def test_goblin_hard_stab(self):
+        goblin_t = TEMPLATES["Goblin"]
+        self.assertEqual(goblin_t.skill, "Hard Stab")
+        stab = get_skill("Hard Stab")
+        self.assertEqual((stab.damage_percent, stab.damage_type, stab.mp_cost),
+                         (120, "physical", 0))
+
+    def test_spawns_by_floor_range(self):
+        a = EnemyTemplate("A", "physical", 1, 1)
+        b = EnemyTemplate("B", "physical", 1, 1)
+        spawns = [Spawn(a, 1, 20), Spawn(b, 21, 40)]
+        rng = random.Random(1)
+        self.assertEqual(set(pick(spawns, 20, rng).name for _ in range(30)), {"A"})
+        self.assertEqual(set(pick(spawns, 21, rng).name for _ in range(30)), {"B"})
+        with self.assertRaises(ValueError):
+            pick(spawns, 41, rng)
+
+    def test_spawn_chance(self):
+        a = EnemyTemplate("A", "physical", 1, 1)
+        b = EnemyTemplate("B", "physical", 1, 1)
+        rng = random.Random(2)
+        names = [pick([Spawn(a, chance=9), Spawn(b, chance=1)], 1, rng).name for _ in range(1000)]
+        self.assertTrue(850 < names.count("A") < 950)
+
+    def test_lineup_sizes(self):
+        d = Dungeon("Cave", 1, [TEMPLATES["Goblin"]], boss=ogre())
+        rng = random.Random(3)
+        sizes = set(len(d.lineup(1, False, rng)) for _ in range(200))
+        self.assertEqual(sizes, set(range(2, 9)))
+        self.assertEqual(len(d.lineup(1, True, rng)), 1)
+
+    def test_lineup_makes_fresh_enemies(self):
+        d = Dungeon("Cave", 1, [TEMPLATES["Goblin"]])
+        a, b = d.lineup(1, False, random.Random(4))[:2]
+        self.assertIsNot(a, b)
+
+    def test_final_boss_on_the_last_floor(self):
+        king = EnemyTemplate("Goblin King", "physical", 50, 5000, boss=True)
+        d = Dungeon("Cave", 1, [TEMPLATES["Goblin"]], boss=ogre(), final_boss=king)
+        self.assertEqual(d.lineup(99, True, random.Random(5))[0].name, "Ogre")
+        last = d.lineup(100, True, random.Random(5))[0]
+        self.assertEqual(last.name, "Goblin King")
+        self.assertTrue(last.final_boss and last.boss)
+
+    def test_stall_damage_cannot_kill_the_final_boss(self):
+        tank = hero("Tank")
+        king = EnemyTemplate("Goblin King", "physical", 0, 15, speed="slow").create(final_boss=True)
+        b = Battle([(tank, (PARTY_BACK_ROW, 0), None, None)], [(king, (ENEMY_ROW, 7))],
+                   random.Random(6))
+        b.stall_damage()
+        b.stall_damage()
+        self.assertEqual(b.units[1].hp, 1)
+
+    def test_enemy_element_burns(self):
+        imp = EnemyTemplate("Imp", "magical", 50, 100, attack_range="mage", element="fire").create()
+        tank = hero("Tank")
+        b = Battle([(tank, (PARTY_ROW_, 3), None, None)], [(imp, (ENEMY_ROW, 3))],
+                   random.Random(7))
+        t, i = b.units
+        b.take_turn(i)
+        self.assertGreater(b.burn.pooled.get(t.uid, 0), 0)
+
+
 class DungeonRunTest(unittest.TestCase):
     def dungeon(self, boss=None, **kw):
         return Dungeon("Cave", 1, [goblin(), goblin()], boss=boss or ogre(), **kw)
@@ -76,8 +164,9 @@ class DungeonRunTest(unittest.TestCase):
         run.run()
         counted = [b for b in run.battles if b.reward_counting]
         self.assertEqual(len(counted), 4)            # the boss wiped the party
-        self.assertEqual(run.gold, 4 * 10)
-        self.assertEqual(run.pending_exp, 4 * 20)
+        fought = sum(len(b.result.summary.deaths) for b in counted)
+        self.assertEqual(run.gold, 5 * fought)
+        self.assertEqual(run.pending_exp, 10 * fought)
         self.assertEqual(run.battles[-1].rewards, (0, 0, []))
 
     def test_exp_given_after_the_wipe(self):

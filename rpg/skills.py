@@ -40,7 +40,8 @@ SPELL_WEAPONS = ("staff",)
 SPELL = "spell"
 WEAPON_ART = "weapon_art"
 BASIC_ATTACK = "basic_attack"    # Bolt: defined like a skill, but it isn't one
-SKILL_CATEGORIES = (SPELL, WEAPON_ART, BASIC_ATTACK)
+ENEMY_SKILL = "enemy_skill"      # unique to an enemy; no weapon, MP or element rules
+SKILL_CATEGORIES = (SPELL, WEAPON_ART, BASIC_ATTACK, ENEMY_SKILL)
 
 
 class Skill(object):
@@ -193,6 +194,11 @@ SKILLS = {
         description="Deal 110% MATK. The staff's Basic Attack: free, works "
                     "like a spell, fills the Extra Attack Meter.",
         damage_type="magical", damage_percent=110, fills_extra_attack_meter=True),
+    # --- enemy skills (used every 3rd turn, no MP) ---
+    "Hard Stab": Skill(
+        "Hard Stab", ENEMY_SKILL, mp_cost=0,
+        description="Goblin. Deal 120% ATK: a slightly stronger basic attack.",
+        damage_type="physical", damage_percent=120),
 }
 
 BASIC_ATTACK_SKILLS = ("Bolt",)   # basic attacks, not listed as skills

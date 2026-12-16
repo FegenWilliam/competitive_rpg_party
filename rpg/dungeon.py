@@ -21,6 +21,7 @@ from .battle import ALLY, Battle
 from .combat import (check_formation, floor_of, heal_between_floors,
                      is_boss_battle, place_enemies)
 from .constants import MAX_ENEMIES_PER_BATTLE
+from .enemies import EnemyTemplate, Spawn, enemy_count, pick
 
 FLOORS_PER_DUNGEON = 100
 
@@ -32,36 +33,59 @@ def no_rewards(enemies, floor, boss):
 
 class Dungeon(object):
     def __init__(self, name, difficulty, enemies, boss=None, lineup=None, rewards=None,
-                 clear_reward=None, floors=FLOORS_PER_DUNGEON):
-        """enemies: the enemy kinds that appear here. boss: the boss-room
-        enemy. lineup(dungeon, floor, boss_room, rng) -> [Enemy] and
-        rewards(enemies, floor, boss_room) -> (exp, gold, loot) can be
-        given; the defaults are placeholders (floor scaling and rewards are
-        not designed yet). clear_reward: the special reward for clearing
-        the last floor (what it is isn't designed yet)."""
+                 clear_reward=None, floors=FLOORS_PER_DUNGEON, final_boss=None):
+        """enemies: Spawns (or plain templates/Enemies, open on every floor)
+        for normal battles. boss: the boss pool, Spawns the same way (or one
+        template/Enemy). final_boss: the unique last-floor boss (a template
+        or Enemy); stall damage can't kill it. Without one the boss pool is
+        used. lineup(dungeon, floor, boss_room, rng) -> [Enemy] and
+        rewards(enemies, floor, boss_room) -> (exp, gold, loot) can replace
+        the defaults (rewards are placeholders). clear_reward: the special
+        reward for clearing the last floor (not designed yet). difficulty
+        feeds stall damage and Floor Trials."""
         self.name = name
         self.difficulty = difficulty
-        self.enemies = list(enemies)
-        self.boss = boss
+        self.enemies = [_spawn(e) for e in enemies]
+        if boss is None:
+            boss = []
+        elif not isinstance(boss, (list, tuple)):
+            boss = [boss]
+        self.bosses = [_spawn(b) for b in boss]
+        self.final_boss = final_boss
         self.lineup_rule = lineup
         self.rewards_rule = rewards or no_rewards
         self.clear_reward = clear_reward
         self.floors = floors
 
     def lineup(self, floor, boss_room, rng):
-        """The enemies of one battle. Placeholder: every normal battle has
-        the dungeon's enemy list as is (up to 8); a boss room holds only
-        the boss."""
+        """The enemies of one battle: 2-8 picked by chance from what spawns
+        on this floor; a boss room holds only one boss."""
         if self.lineup_rule is not None:
             return self.lineup_rule(self, floor, boss_room, rng)
         if boss_room:
-            if self.boss is None:
+            if floor >= self.floors and self.final_boss is not None:
+                return [_create(self.final_boss, final_boss=True)]
+            if not self.bosses:
                 raise ValueError("{} has no boss.".format(self.name))
-            return [self.boss]
-        return self.enemies[:MAX_ENEMIES_PER_BATTLE]
+            return [_create(pick(self.bosses, floor, rng))]
+        return [_create(pick(self.enemies, floor, rng))
+                for _ in range(enemy_count(floor, rng))]
 
     def rewards(self, enemies, floor, boss_room):
         return self.rewards_rule(enemies, floor, boss_room)
+
+
+def _spawn(entry):
+    return entry if isinstance(entry, Spawn) else Spawn(entry)
+
+
+def _create(entry, final_boss=False):
+    """A fresh Enemy from a template; a plain Enemy is used as is."""
+    if isinstance(entry, EnemyTemplate):
+        return entry.create(final_boss=final_boss)
+    if final_boss:
+        entry.final_boss = True
+    return entry
 
 
 class EntryBlocked(Exception):

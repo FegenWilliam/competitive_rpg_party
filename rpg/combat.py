@@ -236,19 +236,26 @@ class Movement(object):
 class Enemy(object):
     """A simple stat block (a goblin, a lesser demon...). Enemies don't use
     attributes or gear like characters do. Usually one skill per enemy type,
-    otherwise the basic attack. They can crit and evade but never get extra
-    attacks (extra_attack is always 0)."""
+    otherwise the basic attack. They evade but never crit and never get
+    extra attacks. Usually built from an EnemyTemplate (rpg/enemies.py).
+    element: the element of all its attacks (None = none). final_boss:
+    the dungeon's last boss - stall damage can't kill it."""
 
     def __init__(self, name, stats=None, attack_range=UNARMED_RANGE, damage_type="physical",
-                 boss=False, strategy="heat_seeking", skill=None):
+                 boss=False, strategy="heat_seeking", skill=None, element=None,
+                 final_boss=False):
         if strategy not in STRATEGIES:
             raise ValueError("Unknown strategy: {}".format(strategy))
         merged = dict(BASE_STATS)
         merged.update(stats or {})
         if merged.get("extra_attack"):
             raise ValueError("Enemies don't get extra attacks.")
+        if merged.get("crit_rate") or merged.get("crit_damage"):
+            raise ValueError("Enemies don't crit.")
         merged["attacks_per_turn"] = 1
-        self.skill = skill         # skill name; skills aren't designed yet
+        self.skill = skill         # skill name (an enemy skill)
+        self.element = element
+        self.final_boss = final_boss
         self.name = name
         self.stats = merged
         self.attack_range = tuple(attack_range)
@@ -259,12 +266,14 @@ class Enemy(object):
     def to_dict(self):
         return {"name": self.name, "stats": dict(self.stats), "attack_range": list(self.attack_range),
                 "damage_type": self.damage_type, "boss": self.boss,
-                "strategy": self.strategy, "skill": self.skill}
+                "strategy": self.strategy, "skill": self.skill,
+                "element": self.element, "final_boss": self.final_boss}
 
     @classmethod
     def from_dict(cls, d):
         return cls(d["name"], d["stats"], d["attack_range"], d["damage_type"], d["boss"],
-                   d.get("strategy", "heat_seeking"), d.get("skill"))
+                   d.get("strategy", "heat_seeking"), d.get("skill"), d.get("element"),
+                   d.get("final_boss", False))
 
 
 class TargetLock(object):

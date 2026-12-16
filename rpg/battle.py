@@ -310,7 +310,11 @@ class Battle(object):
         once."""
         amount = STALL_DAMAGE * self.floor * self.difficulty
         for u in [u for u in self.units if u.alive]:
-            self.damage(None, u, amount, STALL_SOURCE)
+            hit = amount
+            if u.enemy is not None and u.enemy.final_boss:
+                hit = min(amount, u.hp - 1)     # no stalling the last boss to death
+            if hit > 0:
+                self.damage(None, u, hit, STALL_SOURCE)
 
     def winner(self):
         # A party wipe is a loss even if the enemies fell at the same time.
@@ -650,9 +654,12 @@ class Battle(object):
                     target.stat_mods.get("physical_defense", 0) - value)
             for value in item.effects("poison"):
                 target.poison.append((value, attacker.uid))
-        element = (attacker.character.attack_element(skill)
-                   if attacker.character is not None and weapon is None
-                   else getattr(skill, "element", None))
+        if attacker.enemy is not None:
+            element = getattr(skill, "element", None) or attacker.enemy.element
+        elif weapon is None:
+            element = attacker.character.attack_element(skill)
+        else:
+            element = getattr(skill, "element", None)
         if element == "fire" and amount > 0:
             self.burn.fire_hit(target.uid, amount)
             self.burner[target.uid] = attacker.uid
