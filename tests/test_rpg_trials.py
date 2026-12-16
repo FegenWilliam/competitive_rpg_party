@@ -161,3 +161,30 @@ class RunTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PreferenceTest(unittest.TestCase):
+    def test_lists(self):
+        from rpg.trials import TrialPreference
+        p = TrialPreference(take=["Thick Hide"], skip=["Bloodlust"], unlisted="skip")
+        self.assertTrue(p("Thick Hide", 1))
+        self.assertFalse(p("Bloodlust", 1))
+        self.assertFalse(p("Swarm", 1))
+        self.assertTrue(TrialPreference()("Swarm", 1))
+
+    def test_bad_lists(self):
+        from rpg.trials import TrialPreference
+        with self.assertRaises(ValueError):
+            TrialPreference(take=["Nope"])
+        with self.assertRaises(ValueError):
+            TrialPreference(take=["Swarm"], skip=["Swarm"])
+
+    def test_run_uses_it(self):
+        from rpg.trials import TrialPreference
+        boss = Enemy("Imp", {"hp": 1}, boss=True)
+        d = Dungeon("Cave", 1, [Enemy("Rat", {"hp": 1})], boss=boss, floors=6)
+        pool = pool_for(1, 2)
+        run = DungeonRun([hero()], d, rng=random.Random(5),
+                         trial_choice=TrialPreference(skip=pool))
+        run.run()
+        self.assertEqual(run.trials.grades, {})

@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 416 tests (with the old prototype's), all
+**Status (2026-12-16):** 419 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -734,6 +734,8 @@ specializes in:
   has its own numbers; they **replace** each other, they don't multiply.
   **Sharpened Blade: enemies +5 / 15 / 25% damage, party +10 / 25 / 50% exp.**
   **A Trial at III leaves the pool.** Different Trials add up.
+- **Trial Preference** (`TrialPreference`, set before entering): a
+  **whitelist** of Trials always taken and a **blacklist** always skipped.
 - **Who it hits:** some are boss-only, some non-boss only; unstated = all.
 - **The pool depends on difficulty and floor:** one pool per 20 floors
   (1-20, 21-40, 41-60, 61-80, 81-100).
@@ -814,9 +816,13 @@ specializes in:
 - **Floor Trials - numbers:** every Trial and pool for difficulty 1 is a
   first draft for the designer's balance pass. Difficulty 3+ has no pool
   yet (no Trials are offered there).
-- **Trial Preference** (idea, undecided): auto-pick 1 of 3 each floor
-  using rules set before entering (fine / avoid / always grab a reward).
-  For now a run takes a `trial_choice` rule; the default takes every Trial.
+- **Trial Preference - open:** what happens to a Trial on neither list
+  (built as a setting, default take); whether a blacklisted Trial is
+  offered and skipped (the floor gets nothing) or left out of the roll.
+- **Trial supply (2026-12-16):** with every Trial taken, difficulty 1 runs
+  out on many floors. Simulated 2000 runs, floors without a Trial out of 99:
+  grade cap 3: 42; cap 4: 23; cap 5: 6 (all on floors 61-100). Designer
+  floated raising the cap to 5; undecided.
 - **Enemy numbers:** HP, ATK/MATK, PDEF, MDEF per template (the Goblin's
   are placeholders: 60 HP, 10 ATK, 2 PDEF, 2 MDEF). Probably Floor Trials.
 - **Dungeon run placeholders** (built in `rpg/dungeon.py`): rewards are 0

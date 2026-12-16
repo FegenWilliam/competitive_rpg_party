@@ -267,3 +267,30 @@ def apply_to_enemy(enemy, effects):
     if effects.get("element") and enemy.element is None:
         enemy.element = effects["element"]
     return enemy
+
+
+class TrialPreference(object):
+    """Set before entering: a whitelist (always take) and a blacklist
+    (always skip) of Trials. Use it as a run's trial_choice.
+    unlisted: what to do with a Trial on neither list ("take" or "skip")."""
+
+    def __init__(self, take=(), skip=(), unlisted="take"):
+        take, skip = set(take), set(skip)
+        for name in take | skip:
+            if name not in TRIALS:
+                raise ValueError("Unknown Trial: {}".format(name))
+        if take & skip:
+            raise ValueError("A Trial can't be on both lists: {}".format(
+                ", ".join(sorted(take & skip))))
+        if unlisted not in ("take", "skip"):
+            raise ValueError("unlisted is 'take' or 'skip'.")
+        self.take = take
+        self.skip = skip
+        self.unlisted = unlisted
+
+    def __call__(self, name, grade, run=None):
+        if name in self.take:
+            return True
+        if name in self.skip:
+            return False
+        return self.unlisted == "take"
