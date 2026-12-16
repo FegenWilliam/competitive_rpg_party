@@ -85,6 +85,13 @@ class Character(object):
             base += c.cleave_bonus(weapon.cleave, self.class_rank(), "sword")
         return base
 
+    def relentless(self):
+        """Relentless Stabbing (% of PATK, times per turn), or None."""
+        c = self.class_info()
+        if c is None:
+            return None
+        return c.relentless(self.class_rank(), self.weapon_type())
+
     def focused_slash_cap(self):
         c = self.class_info()
         if c is None or self.weapon_type() != "sword":

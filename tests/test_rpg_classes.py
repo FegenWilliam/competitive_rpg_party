@@ -281,6 +281,65 @@ class SwordAdeptTest(unittest.TestCase):
         self.assertEqual(dealt, [hit * 3])
 
 
+class SpearAdeptTest(unittest.TestCase):
+    def adept(self, rank=1, agi=0):
+        from rpg.equipment import Weapon
+        attrs = dict(ATTRS)
+        attrs["AGI"] = agi
+        c = Character("S", level=35, attributes=attrs, character_class="Spear Trainee",
+                      strategy="turtle")
+        for _ in range(4):
+            c.rank_up()
+        c.change_class("Spear Adept")
+        for _ in range(rank - 1):
+            c.rank_up()
+        c.equip(Weapon("Spear", "spear", attack=20))
+        return c
+
+    def battle(self, c, hp=10 ** 6):
+        from rpg.battle import Battle
+        from rpg.battlefield import ENEMY_ROW, FRONT_ROW
+        from rpg.combat import Enemy
+
+        class Dice(object):
+            def random(self):
+                return 0.99
+        return Battle([(c, (FRONT_ROW, 3), None, None)],
+                      [(Enemy("Dummy", {"hp": hp, "physical_defense": 0}),
+                        (ENEMY_ROW, 3))], Dice())
+
+    def test_extra_attack(self):
+        plain = Character("P", attributes=dict(ATTRS))
+        from rpg.equipment import Weapon
+        plain.equip(Weapon("Spear", "spear", attack=20))
+        base = plain.stats()["extra_attack"]
+        self.assertEqual(self.adept(1).stats()["extra_attack"], base + 2)
+        self.assertEqual(self.adept(3).stats()["extra_attack"], base + 5)
+
+    def test_relentless_stabbing_on_a_full_meter(self):
+        from rpg.damage import hit_damage
+        b = self.battle(self.adept(1))
+        u, e = b.units
+        u.meter.fill = 9                      # the next attack fills it
+        b.take_turn(u)
+        stab = hit_damage(u.stats(), e.stats(), "physical", u.weapon, stat_percent=50)
+        hit = b.hit_amount(u, e, None)
+        # basic attack + Relentless Stabbing + the Extra Attack itself
+        self.assertEqual(10 ** 6 - e.hp, hit + stab + hit)
+        self.assertEqual(u.relentless_used, 1)
+
+    def test_twice_per_turn_then_five_at_rank_5(self):
+        for rank, cap in ((1, 2), (5, 5)):
+            b = self.battle(self.adept(rank, agi=50), hp=3000)   # fills the meter every attack
+            u = b.units[0]
+            b.take_turn(u)
+            self.assertEqual(u.relentless_used, cap)
+
+    def test_rank_5_deals_75(self):
+        self.assertEqual(self.adept(5).relentless(), (75, 5))
+        self.assertEqual(self.adept(4).relentless(), (50, 2))
+
+
 class RankTest(unittest.TestCase):
     def test_ranks_1_to_5(self):
         c = Character("A", character_class="Axe Trainee")

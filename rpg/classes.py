@@ -41,7 +41,7 @@ class Perk(object):
     def __init__(self, name, description, mastery_exp=None, character_exp=0,
                  stat_percent=None, stat_flat=None, flags=(), rank=1, weapon=None,
                  heavy_hitter_dex=0, cleave_bonus=0, cleave_below=None,
-                 focused_slash_cap=0):
+                 focused_slash_cap=0, relentless=None):
         """mastery_exp: {arts type (or ELEMENT_MAGIC): multiplier}.
         character_exp: % bonus to Character EXP.
         stat_percent: {stat: % change} (e.g. physical_damage +10).
@@ -58,6 +58,8 @@ class Perk(object):
         self.cleave_bonus = cleave_bonus
         self.cleave_below = cleave_below
         self.focused_slash_cap = focused_slash_cap
+        # Relentless Stabbing: (% of PATK, times per turn)
+        self.relentless = relentless
         if rank not in PERK_RANKS:
             raise ValueError("Perks unlock at rank 1, 3 or 5.")
         self.rank = rank
@@ -121,6 +123,11 @@ class CharacterClass(object):
 
     def focused_slash_cap(self, rank=MAX_RANK, weapon_type=None):
         return max([p.focused_slash_cap for p in self.active_perks(rank, weapon_type)] or [0])
+
+    def relentless(self, rank=MAX_RANK, weapon_type=None):
+        """(% of PATK, times per turn) of the best Relentless Stabbing, or None."""
+        found = [p.relentless for p in self.active_perks(rank, weapon_type) if p.relentless]
+        return max(found) if found else None
 
     def has(self, flag, rank=MAX_RANK):
         return any(flag in p.flags for p in self.perks if p.rank <= rank)
@@ -208,6 +215,19 @@ CLASSES["Sword Adept"] = CharacterClass("Sword Adept", INTERMEDIATE, [
     Perk("Pinpoint Slash", "Focused Slash is now capped at 200% (4 Cleave)",
          focused_slash_cap=4, rank=5, weapon="sword"),
 ], prerequisite="Sword Trainee")
+
+
+CLASSES["Spear Adept"] = CharacterClass("Spear Adept", INTERMEDIATE, [
+    Perk("Spear User", "2x Spear Weapon Mastery EXP. +2 Extra Attack",
+         mastery_exp={"spear": 2}, stat_flat={"extra_attack": 2}, weapon="spear"),
+    Perk("Relentless Stabbing", "When an attack fills the Extra Attack Meter, first do a "
+         "Basic Attack follow up on the target (not the Extra Attack): a Special Attack "
+         "for 50% PATK, up to 2 times per turn", relentless=(50, 2), weapon="spear"),
+    Perk("Quick Stabs", "+3 Extra Attack", stat_flat={"extra_attack": 3}, rank=3,
+         weapon="spear"),
+    Perk("Endless Stabbings", "Relentless Stabbing deals 75% and triggers up to 5 times "
+         "per turn", relentless=(75, 5), rank=5, weapon="spear"),
+], prerequisite="Spear Trainee")
 
 
 def get_class(name):

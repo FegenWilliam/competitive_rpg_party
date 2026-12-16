@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 472 tests (with the old prototype's), all
+**Status (2026-12-16):** 476 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -899,6 +899,18 @@ specializes in:
     target loses its hit (side targets still take theirs, bonus included);
     Sword User only checks the sword's own Cleave, and only whether it's
     below 2.
+- **Spear Adept** (from Spear Trainee; perks need a spear equipped):
+  - **Spear User:** 2x Spear Weapon Mastery EXP, +2 Extra Attack.
+  - **Relentless Stabbing:** when an attack fills the Extra Attack Meter,
+    first do a **Basic Attack follow up on the target** (before the Extra
+    Attack; it isn't the Extra Attack). A **Special Attack** for **50%
+    PATK**, **2 times per turn**.
+  - Rank 3: **Quick Stabs:** +3 Extra Attack.
+  - Rank 5: **Endless Stabbings:** Relentless Stabbing deals **75%**, **5
+    times per turn**.
+  - *Guesses:* 50% PATK includes the weapon's ATK (as every "X% ATK");
+    the stab can be evaded but doesn't crit; it doesn't fill the meter
+    (Special Attack); lost if the target already died.
 - Confirmed: class % perks apply to the final stats (after gear).
 - Confirmed: a character keeps its ranks in old classes when it changes;
   "X is equipped" counts a tome copying X. % perks from one class add up
@@ -978,6 +990,10 @@ specializes in:
   unique skills, Heavy Hitter multiplier per Axe Art (default 1).
 - **Save/load for a whole game: LAST**, once every system is in place
   (designer: don't keep coming back to it).
+- **Extra Attack chains (found 2026-12-16):** with **Extra Attack 10 or
+  more**, every attack fills the meter by itself, so each Extra Attack
+  gives another one - a unit keeps attacking until its target dies (no
+  per-turn limit exists). Needs a rule (e.g. max Extra Attacks per turn).
 - **Gear that changes Trial odds:** equipment will lower the weight of
   rare Trials (make them show up more), so a party can build for better
   Trials.

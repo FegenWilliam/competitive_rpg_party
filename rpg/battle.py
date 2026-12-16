@@ -408,6 +408,24 @@ class Battle(object):
         cols = cleave_targets(hp, target.tile[1], cleave)
         return [self.unit_at((row, c)) for c in cols]
 
+    def relentless_stab(self, unit, target):
+        """Spear Adept's Relentless Stabbing: the meter just filled, so
+        follow up on the target first (a Special Attack, X% PATK with the
+        weapon's ATK; it doesn't fill the meter)."""
+        if unit.character is None or target is None or not target.alive:
+            return
+        stab = unit.character.relentless()
+        if stab is None:
+            return
+        percent, per_turn = stab
+        if getattr(unit, "relentless_used", 0) >= per_turn:
+            return
+        unit.relentless_used = getattr(unit, "relentless_used", 0) + 1
+        amount = hit_damage(unit.stats(), target.stats(), "physical", unit.weapon,
+                            attack_bonus=unit.character.weapon_attack_bonus(),
+                            stat_percent=percent)
+        self.strike(unit, target, None, "Relentless Stabbing", amount=amount)
+
     def focused_slash(self, unit, victims, amount):
         """Focused Slash: extra damage on every target hit (main and side)
         for each Cleave that found nobody to hit (50% of the attack's damage
@@ -730,7 +748,10 @@ class Battle(object):
                     self.strike(unit, v, None, "Cleave", dodgeable=False, amount=amount + slash)
             if unit.character is not None and uses_extra_attack_meter(unit.weapon_type):
                 if skill is None or skill.fills_extra_attack_meter:
-                    bonus += unit.meter.gain(unit.stats().get("extra_attack", 0))
+                    filled = unit.meter.gain(unit.stats().get("extra_attack", 0))
+                    if filled:
+                        self.relentless_stab(unit, target)
+                    bonus += filled
         else:
             if unit.character is not None and unit.weapon_type == "bow":
                 gain, cap, save = unit.character.barrage()
@@ -822,6 +843,7 @@ class Battle(object):
             unit.stunned -= 1
             return
         unit.follow_up.new_turn()
+        unit.relentless_used = 0
         unit.moved_by_choice = False
         unit.killed_next_to = False
         if unit.enemy is not None:
