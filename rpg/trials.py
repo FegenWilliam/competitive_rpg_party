@@ -5,10 +5,10 @@
   the bonus; taking it risks a wipe - the run is a race).
 - A taken Trial applies from the next floor on, to every enemy it names
   ("all" unless it's boss-only or non-boss only), for the current run only.
-- The same Trial can be taken again, up to grade III. Each grade has its
-  own numbers (Sharpened Blade I/II/III: enemies +5/15/25% damage, party
-  +10/25/50% exp); grades replace each other, they don't multiply. A
-  Trial at III leaves the pool.
+- The same Trial can be taken again, up to grade V. Each grade has its
+  own numbers (Sharpened Blade I-V: enemies +5/15/25/35/50% damage, party
+  +10/25/50/75/100% exp); grades replace each other, they don't multiply. A
+  Trial at V leaves the pool.
 - Different Trials add up.
 - The pool depends on the dungeon's difficulty and the floor: one pool per
   20 floors (1-20, 21-40, ...).
@@ -19,8 +19,8 @@
 Every number below is a FIRST DRAFT for the designer's balance pass.
 """
 
-MAX_GRADE = 3
-GRADE_NAMES = {1: "I", 2: "II", 3: "III"}
+MAX_GRADE = 5
+GRADE_NAMES = {1: "I", 2: "II", 3: "III", 4: "IV", 5: "V"}
 TIER_FLOORS = 20                 # one pool per 20 floors
 
 ALL, BOSS, NON_BOSS = "all", "boss", "non_boss"
@@ -46,9 +46,9 @@ REWARDS = ("exp", "gold", "loot", "guarantee")
 
 class Trial(object):
     def __init__(self, name, description, grades, target=ALL):
-        """grades: [grade I, II, III], each {"enemy": {...}, "reward": {...}}."""
+        """grades: [grade I .. V], each {"enemy": {...}, "reward": {...}}."""
         if len(grades) != MAX_GRADE:
-            raise ValueError("A Trial has grades I, II and III.")
+            raise ValueError("A Trial has grades I to V.")
         if target not in (ALL, BOSS, NON_BOSS):
             raise ValueError("Unknown Trial target: {}".format(target))
         for g in grades:
@@ -77,107 +77,138 @@ def _g(enemy, reward):
     return {"enemy": enemy, "reward": reward}
 
 
-def _three(enemy_key, enemy_values, reward_key, reward_values, extra=None):
-    """Three grades with one enemy effect and one reward."""
+def _five(enemy, reward, guarantee=None):
+    """Five grades. enemy / reward: {key: (I, II, III, IV, V)} (a plain
+    value is the same at every grade). guarantee: {grade: text}."""
     grades = []
     for i in range(MAX_GRADE):
-        enemy = {enemy_key: enemy_values[i]}
-        if extra:
-            enemy.update(extra[i])
-        grades.append(_g(enemy, {reward_key: reward_values[i]}))
+        e = dict((k, v[i] if isinstance(v, tuple) else v) for k, v in enemy.items())
+        r = dict((k, v[i]) for k, v in reward.items())
+        if guarantee and i + 1 in guarantee:
+            r["guarantee"] = guarantee[i + 1]
+        grades.append(_g(e, r))
     return grades
 
+
+RARE, EPIC, LEGENDARY = ("rare item from the next boss", "epic item from the next boss",
+                         "legendary item from the next boss")
 
 TRIALS = dict((t.name, t) for t in [
     # --- staples (every tier) ---
     Trial("Sharpened Blade", "Enemies deal more damage.",
-          _three("damage", (5, 15, 25), "exp", (10, 25, 50))),
+          _five({"damage": (5, 15, 25, 35, 50)}, {"exp": (10, 25, 50, 75, 100)})),
     Trial("Thick Hide", "Enemies have more HP.",
-          _three("hp", (5, 15, 25), "gold", (10, 25, 50))),
+          _five({"hp": (5, 15, 25, 35, 50)}, {"gold": (10, 25, 50, 75, 100)})),
     Trial("Iron Skin", "Enemies have more PDEF.",
-          _three("pdef", (10, 25, 50), "exp", (10, 20, 40))),
+          _five({"pdef": (10, 25, 50, 75, 100)}, {"exp": (10, 20, 40, 60, 85)})),
     Trial("Warded", "Enemies have more MDEF.",
-          _three("mdef", (10, 25, 50), "exp", (10, 20, 40))),
+          _five({"mdef": (10, 25, 50, 75, 100)}, {"exp": (10, 20, 40, 60, 85)})),
     # --- floors 1-20 ---
     Trial("Swarm", "Battles have more enemies.",
-          [_g({"max_enemies": 1}, {"exp": 10, "gold": 10}),
-           _g({"max_enemies": 2}, {"exp": 20, "gold": 20}),
-           _g({"min_enemies": 1, "max_enemies": 2}, {"exp": 35, "gold": 35})],
+          _five({"min_enemies": (0, 0, 1, 1, 1), "max_enemies": (1, 2, 2, 3, 4)},
+                {"exp": (10, 20, 35, 50, 70), "gold": (10, 20, 35, 50, 70)}),
           target=NON_BOSS),
     Trial("Big Game", "Bosses have more HP.",
-          _three("hp", (10, 25, 50), "loot", (10, 25, 50)), target=BOSS),
+          _five({"hp": (10, 25, 50, 75, 100)}, {"loot": (10, 25, 50, 75, 100)}),
+          target=BOSS),
+    Trial("Scouts", "Enemies act sooner.",
+          _five({"initiative": (1, 2, 3, 4, 5)}, {"exp": (5, 10, 20, 30, 45)})),
+    Trial("Tough Crowd", "Normal enemies are sturdier all round.",
+          _five({"hp": (5, 10, 15, 25, 35), "pdef": (5, 10, 15, 25, 35),
+                 "mdef": (5, 10, 15, 25, 35)},
+                {"gold": (15, 30, 50, 75, 100)}), target=NON_BOSS),
     # --- floors 21-40 ---
     Trial("Quick Feet", "Enemies move further and act sooner.",
-          [_g({"movement": 1}, {"exp": 15}),
-           _g({"movement": 1, "initiative": 1}, {"exp": 30}),
-           _g({"movement": 2, "initiative": 1}, {"exp": 50})]),
+          _five({"movement": (1, 1, 2, 2, 3), "initiative": (0, 1, 1, 2, 2)},
+                {"exp": (15, 30, 50, 75, 100)})),
     Trial("Practiced Arts", "Enemy skills hit harder.",
-          _three("skill_damage", (10, 25, 50), "gold", (15, 30, 60))),
+          _five({"skill_damage": (10, 25, 50, 75, 100)}, {"gold": (15, 30, 60, 90, 120)})),
     Trial("Slippery", "Enemies are harder to hit.",
-          _three("evasion", (5, 10, 15), "loot", (10, 25, 50)), target=NON_BOSS),
+          _five({"evasion": (5, 10, 15, 20, 25)}, {"loot": (10, 25, 50, 75, 100)}),
+          target=NON_BOSS),
     Trial("Champion's Guard", "Bosses deal more damage.",
-          [_g({"damage": 10}, {"loot": 15}),
-           _g({"damage": 20}, {"loot": 30}),
-           _g({"damage": 35}, {"loot": 50, "guarantee": "rare item from the next boss"})],
-          target=BOSS),
+          _five({"damage": (10, 20, 35, 50, 70)}, {"loot": (15, 30, 50, 75, 100)},
+                {3: RARE, 5: EPIC}), target=BOSS),
+    Trial("Hardened", "Enemies have more PDEF and MDEF.",
+          _five({"pdef": (10, 20, 35, 50, 70), "mdef": (10, 20, 35, 50, 70)},
+                {"loot": (15, 30, 50, 75, 100)})),
+    Trial("Boss Fury", "Bosses use their skill more often, and it hits harder.",
+          _five({"skill_every": 1, "skill_damage": (0, 10, 25, 40, 60)},
+                {"gold": (20, 40, 60, 90, 120)}), target=BOSS),
     # --- floors 41-60 ---
     Trial("Horde", "Battles have many more enemies.",
-          [_g({"min_enemies": 1, "max_enemies": 2}, {"exp": 25, "gold": 25}),
-           _g({"min_enemies": 1, "max_enemies": 3}, {"exp": 40, "gold": 40}),
-           _g({"min_enemies": 2, "max_enemies": 4}, {"exp": 60, "gold": 60})],
+          _five({"min_enemies": (1, 1, 2, 2, 3), "max_enemies": (2, 3, 4, 4, 4)},
+                {"exp": (25, 40, 60, 80, 100), "gold": (25, 40, 60, 80, 100)}),
           target=NON_BOSS),
     Trial("Berserk", "Enemies hit much harder but guard less.",
-          [_g({"damage": 15, "pdef": -10, "mdef": -10}, {"exp": 20}),
-           _g({"damage": 30, "pdef": -15, "mdef": -15}, {"exp": 40}),
-           _g({"damage": 45, "pdef": -20, "mdef": -20}, {"exp": 70})]),
+          _five({"damage": (15, 30, 45, 60, 80), "pdef": (-10, -15, -20, -25, -30),
+                 "mdef": (-10, -15, -20, -25, -30)}, {"exp": (20, 40, 70, 100, 140)})),
     Trial("Ember Coating", "Enemies without an element attack with fire (Burn).",
-          [_g({"element": "fire"}, {"gold": 20}),
-           _g({"element": "fire", "damage": 5}, {"gold": 40}),
-           _g({"element": "fire", "damage": 15}, {"gold": 70})]),
+          _five({"element": "fire", "damage": (0, 5, 15, 25, 35)},
+                {"gold": (20, 40, 70, 100, 140)})),
+    Trial("War Drums", "Enemies hit harder and close in faster.",
+          _five({"damage": (10, 15, 25, 35, 45), "movement": (1, 1, 1, 2, 2)},
+                {"exp": (15, 30, 45, 65, 90), "gold": (15, 30, 45, 65, 90)})),
+    Trial("Ambush", "Normal enemies act sooner and dodge more.",
+          _five({"initiative": (1, 2, 2, 3, 4), "evasion": (5, 5, 10, 15, 20)},
+                {"loot": (20, 40, 60, 85, 110)}), target=NON_BOSS),
     # --- floors 61-80 ---
     Trial("Relentless", "Enemies use their skill more often.",
-          [_g({"skill_every": 1}, {"loot": 20}),
-           _g({"skill_every": 1, "skill_damage": 15}, {"loot": 40}),
-           _g({"skill_every": 1, "skill_damage": 30},
-              {"loot": 60, "guarantee": "rare item from the next boss"})]),
+          _five({"skill_every": 1, "skill_damage": (0, 15, 30, 45, 60)},
+                {"loot": (20, 40, 60, 85, 110)}, {3: RARE, 5: EPIC})),
     Trial("Juggernaut", "Bosses are much tougher.",
-          [_g({"hp": 25, "damage": 10}, {"exp": 25, "loot": 20}),
-           _g({"hp": 50, "damage": 20}, {"exp": 50, "loot": 40}),
-           _g({"hp": 100, "damage": 30},
-              {"exp": 80, "loot": 60, "guarantee": "epic item from the next boss"})],
-          target=BOSS),
-    Trial("Phantom Step", "Enemies dodge much more.",
-          _three("evasion", (10, 20, 30), "exp", (20, 40, 70)), target=NON_BOSS),
+          _five({"hp": (25, 50, 100, 150, 200), "damage": (10, 20, 30, 40, 50)},
+                {"exp": (25, 50, 80, 110, 150), "loot": (20, 40, 60, 85, 110)},
+                {3: EPIC, 5: EPIC}), target=BOSS),
+    Trial("Phantom Step", "Normal enemies dodge much more.",
+          _five({"evasion": (10, 20, 30, 40, 50)}, {"exp": (20, 40, 70, 100, 140)}),
+          target=NON_BOSS),
+    Trial("Elite Guard", "Normal enemies are tougher and hit harder.",
+          _five({"hp": (15, 30, 45, 60, 80), "damage": (10, 20, 30, 40, 55)},
+                {"exp": (25, 45, 70, 95, 125), "loot": (15, 30, 45, 60, 80)}),
+          target=NON_BOSS),
+    Trial("Infernal", "Enemies burn, and their skills hit much harder.",
+          _five({"element": "fire", "skill_damage": (15, 30, 50, 70, 100)},
+                {"gold": (30, 55, 85, 120, 160), "loot": (10, 20, 35, 50, 70)})),
     # --- floors 81-100 ---
     Trial("Legion", "Battles are full of enemies.",
-          [_g({"min_enemies": 2, "max_enemies": 3}, {"exp": 40, "gold": 40}),
-           _g({"min_enemies": 3, "max_enemies": 4}, {"exp": 70, "gold": 70}),
-           _g({"min_enemies": 4, "max_enemies": 4}, {"exp": 100, "gold": 100})],
+          _five({"min_enemies": (2, 3, 4, 5, 6), "max_enemies": (3, 4, 4, 4, 4)},
+                {"exp": (40, 70, 100, 130, 170), "gold": (40, 70, 100, 130, 170)}),
           target=NON_BOSS),
     Trial("Overlord", "Bosses are far stronger.",
-          [_g({"hp": 50, "damage": 20, "pdef": 20, "mdef": 20}, {"loot": 40}),
-           _g({"hp": 100, "damage": 35, "pdef": 35, "mdef": 35}, {"loot": 70}),
-           _g({"hp": 150, "damage": 50, "pdef": 50, "mdef": 50},
-              {"loot": 100, "guarantee": "legendary item from the next boss"})],
+          _five({"hp": (50, 100, 150, 200, 300), "damage": (20, 35, 50, 65, 80),
+                 "pdef": (20, 35, 50, 65, 80), "mdef": (20, 35, 50, 65, 80)},
+                {"loot": (40, 70, 100, 140, 200)}, {3: LEGENDARY, 5: LEGENDARY}),
           target=BOSS),
     Trial("Bloodlust", "Enemies deal far more damage.",
-          _three("damage", (20, 35, 50), "exp", (40, 70, 100))),
+          _five({"damage": (20, 35, 50, 70, 100)}, {"exp": (40, 70, 100, 140, 200)})),
+    Trial("Titan", "Bosses are walls of HP and armour.",
+          _five({"hp": (75, 150, 225, 300, 400), "pdef": (25, 50, 75, 100, 150),
+                 "mdef": (25, 50, 75, 100, 150)},
+                {"exp": (30, 60, 90, 130, 180), "gold": (30, 60, 90, 130, 180)},
+                {5: LEGENDARY}), target=BOSS),
+    Trial("Doom March", "Enemies come fast and hit hard.",
+          _five({"movement": (1, 1, 2, 2, 3), "initiative": (1, 2, 2, 3, 3),
+                 "damage": (15, 25, 35, 50, 65)},
+                {"exp": (35, 60, 90, 120, 160), "gold": (20, 40, 60, 80, 110)})),
 ])
 
 _STAPLES = ["Sharpened Blade", "Thick Hide", "Iron Skin", "Warded"]
+_T1 = ["Swarm", "Big Game", "Scouts", "Tough Crowd"]
+_T2 = ["Quick Feet", "Practiced Arts", "Slippery", "Champion's Guard", "Hardened", "Boss Fury"]
+_T3 = ["Horde", "Berserk", "Ember Coating", "War Drums", "Ambush"]
+_T4 = ["Relentless", "Juggernaut", "Phantom Step", "Elite Guard", "Infernal"]
+_T5 = ["Legion", "Overlord", "Bloodlust", "Titan", "Doom March"]
 
 # {difficulty: [pool for floors 1-20, 21-40, 41-60, 61-80, 81-100]}
+# Each pool keeps the previous tier's Trials so their grades can climb.
 POOLS = {
     1: [
-        _STAPLES + ["Swarm", "Big Game"],
-        _STAPLES + ["Swarm", "Big Game", "Quick Feet", "Practiced Arts", "Slippery",
-                    "Champion's Guard"],
-        _STAPLES + ["Quick Feet", "Practiced Arts", "Slippery", "Champion's Guard",
-                    "Horde", "Berserk", "Ember Coating"],
-        _STAPLES + ["Horde", "Berserk", "Ember Coating", "Relentless", "Juggernaut",
-                    "Phantom Step"],
-        _STAPLES + ["Relentless", "Juggernaut", "Phantom Step", "Legion", "Overlord",
-                    "Bloodlust"],
+        _STAPLES + _T1,
+        _STAPLES + _T1 + _T2,
+        _STAPLES + _T2 + _T3,
+        _STAPLES + _T3 + _T4,
+        _STAPLES + _T4 + _T5,
     ],
 }
 
@@ -202,7 +233,7 @@ class TrialSet(object):
         self.history = []          # (floor, title or None, taken?)
 
     def offer(self, difficulty, floor, rng):
-        """One Trial name at random from the pool, leaving out any at III;
+        """One Trial name at random from the pool, leaving out any at V;
         None if nothing is left."""
         if difficulty not in POOLS:
             return None            # no pool designed for this difficulty yet
@@ -213,7 +244,7 @@ class TrialSet(object):
     def take(self, name):
         self.grades[name] = self.grades.get(name, 0) + 1
         if self.grades[name] > MAX_GRADE:
-            raise ValueError("{} is already at III.".format(name))
+            raise ValueError("{} is already at V.".format(name))
         return self.grades[name]
 
     def _active(self):

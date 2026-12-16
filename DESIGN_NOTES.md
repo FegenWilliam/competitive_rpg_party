@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 419 tests (with the old prototype's), all
+**Status (2026-12-16):** 421 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -39,7 +39,7 @@ loop, and a save file for a whole game.
 | `rpg/battle_summary.py` | battle highlights |
 | `rpg/battle.py` | the battle loop: units, Cycles and turns, every strategy, attacks, skills, effects, result |
 | `rpg/enemies.py` | enemy templates (speed, evasion, range classes), spawn tables by floor range, lineup size; the Goblin |
-| `rpg/trials.py` | Floor Trials: grades I-III, enemy effects, reward bonuses, pools per 20 floors (difficulty 1 drafted) |
+| `rpg/trials.py` | Floor Trials: grades I-V, Trial Preference, enemy effects, reward bonuses, pools per 20 floors (difficulty 1 drafted) |
 | `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp held until the wipe |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
@@ -730,10 +730,11 @@ specializes in:
   Floor 1 has none; clearing floor 100 ends the run, so no Trial there.
 - **The party can pass.** It misses the bonus, but avoids the risk: it's a
   race, and a bad Trial can cost floors through a wipe.
-- **Grades I-III:** the same Trial can come up again, up to III. Each grade
-  has its own numbers; they **replace** each other, they don't multiply.
-  **Sharpened Blade: enemies +5 / 15 / 25% damage, party +10 / 25 / 50% exp.**
-  **A Trial at III leaves the pool.** Different Trials add up.
+- **Grades I-V** (cap raised from III, 2026-12-16): the same Trial can
+  come up again, up to V. Each grade has its own numbers; they **replace**
+  each other, they don't multiply. **Sharpened Blade: enemies +5 / 15 / 25%
+  damage, party +10 / 25 / 50% exp** at I-III (IV-V drafted: 35 / 50%,
+  75 / 100%). **A Trial at V leaves the pool.** Different Trials add up.
 - **Trial Preference** (`TrialPreference`, set before entering): a
   **whitelist** of Trials always taken and a **blacklist** always skipped.
 - **Who it hits:** some are boss-only, some non-boss only; unstated = all.
@@ -748,23 +749,30 @@ specializes in:
   3rd turn to every 2nd; an element Trial gives an element only to enemies
   without one. Exp and gold % multiply each battle's rewards; loot % and
   guarantees are stored for the rewards session.
-- **Difficulty 1 draft** (balance pass pending):
+- **Difficulty 1 draft** (balance pass pending; numbers in `rpg/trials.py`):
   - All floors: Sharpened Blade (damage / exp), Thick Hide (HP / gold),
     Iron Skin (PDEF / exp), Warded (MDEF / exp).
-  - 1-20 adds Swarm (more enemies, non-boss), Big Game (boss HP / loot).
-  - 21-40 adds Quick Feet (Movement, Initiative), Practiced Arts (skill
+  - 1-20: Swarm (more enemies, non-boss), Big Game (boss HP / loot),
+    **Scouts** (Initiative / exp), **Tough Crowd** (non-boss HP, PDEF,
+    MDEF / gold).
+  - 21-40: Quick Feet (Movement, Initiative), Practiced Arts (skill
     damage), Slippery (EVA, non-boss), Champion's Guard (boss damage; III
-    guarantees a rare item from the next boss).
-  - 41-60 adds Horde (many more enemies), Berserk (much more damage, less
-    defense), Ember Coating (fire attacks).
-  - 61-80 adds Relentless (skills every 2nd turn), Juggernaut (boss HP and
-    damage; III: epic item), Phantom Step (big EVA, non-boss).
-  - 81-100 adds Legion (full battles), Overlord (boss everything; III:
-    legendary item), Bloodlust (far more damage).
-  - Each tier keeps the previous tier's newest Trials, so grades can still
-    climb after the pool moves on.
+    rare item, V epic), **Hardened** (PDEF and MDEF / loot), **Boss Fury**
+    (boss skills every 2nd turn and harder / gold).
+  - 41-60: Horde (many more enemies), Berserk (more damage, less defense),
+    Ember Coating (fire attacks), **War Drums** (damage, Movement / exp,
+    gold), **Ambush** (non-boss Initiative, EVA / loot).
+  - 61-80: Relentless (skills every 2nd turn; III rare, V epic), Juggernaut
+    (boss HP and damage; III and V epic), Phantom Step (big EVA,
+    non-boss), **Elite Guard** (non-boss HP and damage / exp, loot),
+    **Infernal** (fire, much harder skills / gold, loot).
+  - 81-100: Legion (full battles), Overlord (boss everything; III and V
+    legendary), Bloodlust (far more damage), **Titan** (boss HP and
+    defenses; V legendary), **Doom March** (Movement, Initiative, damage).
+  - Each pool keeps the previous tier's Trials (staples always), so grades
+    can still climb after the pool moves on.
 - Test run: four basic sword users that cleared all 100 floors without
-  Trials now wipe on floor 17 taking every Trial.
+  Trials wipe on floor 20 taking every Trial.
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,
@@ -819,10 +827,10 @@ specializes in:
 - **Trial Preference - open:** what happens to a Trial on neither list
   (built as a setting, default take); whether a blacklisted Trial is
   offered and skipped (the floor gets nothing) or left out of the roll.
-- **Trial supply (2026-12-16):** with every Trial taken, difficulty 1 runs
-  out on many floors. Simulated 2000 runs, floors without a Trial out of 99:
-  grade cap 3: 42; cap 4: 23; cap 5: 6 (all on floors 61-100). Designer
-  floated raising the cap to 5; undecided.
+- **Trial supply:** cap 5 plus 10 new Trials (29 in all) means every floor
+  gets one even when a party takes everything, with spare choice: each
+  20-floor pool has 40-75 grade slots for 20 picks. Designer's aim: real
+  choice, not "just take everything".
 - **Enemy numbers:** HP, ATK/MATK, PDEF, MDEF per template (the Goblin's
   are placeholders: 60 HP, 10 ATK, 2 PDEF, 2 MDEF). Probably Floor Trials.
 - **Dungeon run placeholders** (built in `rpg/dungeon.py`): rewards are 0

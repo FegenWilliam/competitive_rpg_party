@@ -28,9 +28,32 @@ def hero(name="Ann", **attrs):
 class TrialDefinitionTest(unittest.TestCase):
     def test_sharpened_blade_grades(self):
         t = TRIALS["Sharpened Blade"]
-        self.assertEqual([g["enemy"]["damage"] for g in t.grades], [5, 15, 25])
-        self.assertEqual([g["reward"]["exp"] for g in t.grades], [10, 25, 50])
-        self.assertEqual(t.title(3), "Sharpened Blade III")
+        self.assertEqual([g["enemy"]["damage"] for g in t.grades][:3], [5, 15, 25])
+        self.assertEqual([g["reward"]["exp"] for g in t.grades][:3], [10, 25, 50])
+        self.assertEqual(MAX_GRADE, 5)
+        self.assertEqual(t.title(5), "Sharpened Blade V")
+
+    def test_grades_get_harder_and_pay_more(self):
+        for t in TRIALS.values():
+            for key in ("hp", "damage", "pdef", "mdef", "evasion", "skill_damage"):
+                values = [g["enemy"].get(key, 0) for g in t.grades]
+                if any(v > 0 for v in values):
+                    self.assertEqual(values, sorted(values), (t.name, key))
+            totals = [sum(v for k, v in g["reward"].items() if k != "guarantee")
+                      for g in t.grades]
+            self.assertEqual(totals, sorted(set(totals)), t.name)
+
+    def test_enough_trials_for_every_floor(self):
+        empty = 0
+        for seed in range(100):
+            rng, ts = random.Random(seed), TrialSet()
+            for floor in range(2, 101):
+                name = ts.offer(1, floor, rng)
+                if name is None:
+                    empty += 1
+                else:
+                    ts.take(name)
+        self.assertEqual(empty, 0)
 
     def test_every_trial_has_three_grades_and_known_effects(self):
         for t in TRIALS.values():
@@ -90,6 +113,8 @@ class TrialSetTest(unittest.TestCase):
         for _ in range(3):
             ts.take("Champion's Guard")
         self.assertEqual(ts.reward_bonus()["guarantee"], ["rare item from the next boss"])
+        ts.take("Champion's Guard")
+        self.assertEqual(ts.reward_bonus()["guarantee"], [])
 
 
 class EnemyEffectTest(unittest.TestCase):
@@ -154,7 +179,7 @@ class RunTest(unittest.TestCase):
         run = DungeonRun([hero()], Dungeon("Cave", 1, [TEMPLATES["Goblin"]]),
                          rng=random.Random(4))
         for _ in range(3):
-            run.trials.take("Swarm")             # min +1, max +2
+            run.trials.take("Swarm")             # III: min +1, max +2
         sizes = set(len(run.dungeon.lineup(1, False, run.rng, 1, 2)) for _ in range(100))
         self.assertEqual(sizes, {3, 4, 5, 6})
 
