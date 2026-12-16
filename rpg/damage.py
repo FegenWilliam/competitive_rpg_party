@@ -24,12 +24,14 @@ def true_damage(amount):
 
 
 def hit_damage(attacker_stats, defender_stats, damage_type, weapon=None,
-               heavy_hitter_multiplier=1.0, attack_bonus=0):
+               heavy_hitter_multiplier=1.0, attack_bonus=0, stat_percent=100):
     """Damage of one hit before crits and other effects.
     attacker_stats/defender_stats: dicts from Character.stats().
     weapon: the attacker's Weapon (None = unarmed, ATK 0).
     heavy_hitter_multiplier: the skill's multiplier (1.0 = basic attack).
     attack_bonus: ATK added to the weapon's (Character.weapon_attack_bonus).
+    stat_percent: how much of the damage stat counts (skills: "110% MATK"
+    = 110; rounded down). Weapon ATK always counts in full.
     A dagger can be passed as the weapon for its Follow Up hit."""
     if damage_type not in ("physical", "magical"):
         raise ValueError("Unknown damage type: {}".format(damage_type))
@@ -41,7 +43,7 @@ def hit_damage(attacker_stats, defender_stats, damage_type, weapon=None,
             for percent in weapon.effects("magical_damage_to_attack"):
                 attack += attacker_stats.get("magical_damage", 0) * percent // 100
         bypass = sum(weapon.effects("defense_bypass"))
-    damage = attack + attacker_stats[damage_type + "_damage"]
+    damage = attack + attacker_stats[damage_type + "_damage"] * stat_percent // 100
     if damage_type == "physical":
         damage += int(attacker_stats.get("heavy_hitter_damage", 0) * heavy_hitter_multiplier)
     damage -= max(0, defender_stats[damage_type + "_defense"] - bypass)

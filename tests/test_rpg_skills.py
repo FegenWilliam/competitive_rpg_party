@@ -3,7 +3,9 @@ import unittest
 from rpg.character import Character
 from rpg.damage import hit_damage
 from rpg.equipment import Weapon
-from rpg.skills import SPELL, WEAPON_ART, Skill, get_skill, weapon_arts
+from rpg import skills as skills_module
+from rpg.skills import (SPELL, WEAPON_ART, Skill, get_skill, skill_damage, spells,
+                        weapon_arts)
 
 
 class SkillTest(unittest.TestCase):
@@ -31,7 +33,8 @@ class HeavyStrikeTest(unittest.TestCase):
         self.assertEqual(self.skill.weapon_type, "axe")
         self.assertEqual(self.skill.mp_cost, 10)
         self.assertEqual(self.skill.level, 1)
-        self.assertEqual(self.skill.physical_attack_percent, 100)
+        self.assertEqual(self.skill.damage_type, "physical")
+        self.assertEqual(self.skill.damage_percent, 100)
         self.assertFalse(self.skill.fills_extra_attack_bar)
         self.assertEqual(self.skill.heavy_hitter_multiplier, 2.0)
 
@@ -56,6 +59,7 @@ class HeavyStrikeTest(unittest.TestCase):
         strike = hit_damage(stats, enemy, "physical", axe,
                             heavy_hitter_multiplier=self.skill.heavy_hitter_multiplier)
         self.assertEqual(strike - basic, hh)
+        self.assertEqual(skill_damage(self.skill, stats, enemy, axe), strike)
 
 
 class WeaponArtsTest(unittest.TestCase):
@@ -95,6 +99,51 @@ class SpellTest(unittest.TestCase):
         self.assertTrue(bolt.can_use("staff", 0))      # a staff-tome gives "staff" too
         self.assertFalse(bolt.can_use("sword", 100))
         self.assertFalse(bolt.can_use(None, 100))
+
+
+class BoltDamageTest(unittest.TestCase):
+    def test_staff_atk_plus_110_percent_matk(self):
+        staff = Weapon("Staff", "staff", attack=60, innate_skill="Gale", element="wind")
+        attacker = {"magical_damage": 50, "physical_damage": 0}
+        enemy = {"physical_defense": 0, "magical_defense": 10}
+        # 60 + 55 - 10
+        self.assertEqual(skill_damage(get_skill("Bolt"), attacker, enemy, staff), 105)
+
+    def test_rounds_down(self):
+        staff = Weapon("Staff", "staff", attack=0, innate_skill="Gale")
+        attacker = {"magical_damage": 15}
+        enemy = {"magical_defense": 0}
+        self.assertEqual(skill_damage(get_skill("Bolt"), attacker, enemy, staff), 16)
+
+    def test_no_damage_skill(self):
+        with self.assertRaises(ValueError):
+            skill_damage(Skill("Buff", SPELL, 5, ""), {}, {})
+
+
+class ElementSpellsTest(unittest.TestCase):
+    def setUp(self):
+        self.added = Skill("Breeze", SPELL, 5, "", element="wind",
+                           damage_type="magical", damage_percent=100)
+        skills_module.SKILLS["Breeze"] = self.added
+
+    def tearDown(self):
+        del skills_module.SKILLS["Breeze"]
+
+    def test_by_staff_element(self):
+        self.assertEqual(spells("wind"), ["Breeze"])
+        self.assertEqual(spells("fire"), [])
+        self.assertNotIn("Bolt", spells(None))
+
+    def test_staff_gives_its_element_spells(self):
+        c = Character("A")
+        c.equip(Weapon("Wind Staff", "staff", attack=10, innate_skill="Gale", element="wind"))
+        self.assertEqual(c.skills(), ["Breeze", "Gale"])
+        c.equip(Weapon("Plain Staff", "staff", attack=10, innate_skill="Gale"))
+        self.assertEqual(c.skills(), ["Gale"])
+
+    def test_arts_have_no_element(self):
+        with self.assertRaises(ValueError):
+            Skill("X", WEAPON_ART, 0, "", weapon_type="axe", element="wind")
 
 
 if __name__ == "__main__":

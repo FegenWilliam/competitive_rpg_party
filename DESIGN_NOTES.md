@@ -31,7 +31,7 @@ whole game. What exists are tested rules and items.
 | `rpg/weapon_mechanics.py` | Cleave, Barrage, Follow Up, marks, Armor Break |
 | `rpg/damage.py` | hit damage, Elven bonus, true damage |
 | `rpg/combat.py` | initiative, turn sides, movement, evasion, crits, floors, setup, enemies, strategies |
-| `rpg/skills.py` | Spells and Weapon Arts, MP cost, Art levels, Heavy Strike, Bolt |
+| `rpg/skills.py` | Spells (by staff element) and Weapon Arts, MP cost, levels, skill damage, Heavy Strike, Bolt |
 | `rpg/dungeon.py` | dungeon door check, run (exp/gold/loot held until the wipe) |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
@@ -349,18 +349,26 @@ specializes in:
   attack.
 - **Weapon Arts** belong to a weapon type and have **levels**.
   **Equipping the weapon gives its level 1 Arts**; higher levels need
-  **more experience with that weapon** (weapon experience: not designed
-  yet). A tome that mimics an axe gets Axe Arts.
+  **more experience with that weapon** - **weapon experience is its own
+  exp bar**, separate from character exp (details: progression rabbit
+  hole). A tome that mimics an axe gets Axe Arts.
 - **Spells:** anyone with a **staff, or a tome that counts as a staff**,
-  can cast them.
+  can cast them. **Spells are gained the same way as Weapon Arts, but by
+  the staff's element:** a Wind staff gives level 1 Wind spells.
+- **Skill damage = weapon ATK + X% of the damage stat - defense**
+  (PATK = Physical Damage, MATK = Magical Damage; rounded down, min 1).
+- **A skill's range is the weapon's range** unless it says otherwise.
 - **"100% PATK"** = basic attack damage (weapon ATK + physical damage).
   A skill dealing it is **not a basic attack**: it doesn't fill the
   extra-attack bar (**only basic attacks do**) and doesn't cleave. A
-  dagger's **Follow Up still triggers** (it's about melee range).
+  dagger's **Follow Up triggers on any melee-range attack**, skill or
+  basic attack.
 - **Heavy Strike** - Axe Weapon Art, level 1, **MP 10**: "Deal 100% PATK
   with Double Heavy Hitter Bonus." The simplest skill.
 - **Bolt** - a **Spell**; the staff basic attack. **No MP cost, magical
-  damage**, and - unique to Bolt - it **fills the extra-attack bar**.
+  damage: Staff ATK + 110% MATK**, **exactly the staff's range**, and -
+  unique to Bolt - it **fills the extra-attack bar**. Every staff has it
+  (no element).
 
 ### Battle loop (answered 2026-12-15, not built yet)
 - **Two kinds of turn:** the *whole turn* (both sides act) and each
@@ -451,13 +459,11 @@ specializes in:
 - **Elements**: which exist and each one's special effect (Wind on
   Swirling Staff, Elven from Elf Queen's Bow; quivers can carry one too).
 - **Skills follow-ups:**
-  - Weapon experience: how it's gained (per character, per weapon
-    type?), its levels, and which Art levels unlock when.
-  - How Spells beyond Bolt and innate skills are gained.
-  - Bolt's damage: plain magical hit (staff ATK + magical damage), or a
-    % like "100% MATK"? Its range = staff range?
-  - Does Follow Up trigger on *every* melee-range skill, or only ones
-    that deal attack damage (not e.g. a self-buff)?
+  - Is staff weapon experience one bar for all staffs, or one per
+    element (Wind, Fire...)?
+- **Progression** (rabbit hole): character exp curve, and the separate
+  weapon experience bar (how it's gained, levels, which Art/Spell levels
+  unlock when).
 - **Skills**: Gale, staff innate skills, tome unique skills, Heavy Hitter
   multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.
@@ -483,7 +489,7 @@ specializes in:
   assumed. An orb-tome's base stats are MP / magical defense like any orb;
   its mods can be anything.
 - **Quiver requirements**: example uses DEX; not limited yet.
-- **Exp curve**: placeholder `100 x level`.
+- **Exp curve**: placeholder `100 x level` (progression).
 - **Loot**: Rare Special gear only drops as rare loot; Unique items have
   no duplicates (`UniqueRegistry`).
 - **Example items**: armor examples optional (slot roles are set).
