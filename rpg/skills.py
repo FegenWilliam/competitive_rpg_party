@@ -53,10 +53,11 @@ class Skill(object):
                  stun=0, aggro=False, defensive=False, dual_wield=False,
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
                  defense_ignore_percent=0, fills_meter_once=False,
-                 crit_damage_bonus=0):
+                 crit_damage_bonus=0, class_skill=False, parry=None):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
-        if category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None and not dual_wield:
+        if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
+                and not (dual_wield or class_skill)):
             raise ValueError("A Weapon Art or basic attack belongs to a weapon type.")
         if category == SPELL and weapon_type is not None:
             raise ValueError("Spells don't belong to a weapon type.")
@@ -110,7 +111,12 @@ class Skill(object):
         self.max_extra_targets = max_extra_targets
         self.defense_ignore_percent = defense_ignore_percent       # Cross Strike
         self.fills_meter_once = fills_meter_once                   # Cross Strike
-        self.crit_damage_bonus = crit_damage_bonus                 # Cross Swipe
+        self.crit_damage_bonus = crit_damage_bonus                 # Cross Strike
+        # Class skills: only from a class perk (Double Strike, the Cross
+        # trio, Parry); weapon_type None = any weapon.
+        self.class_skill = class_skill or dual_wield
+        # Parry: (% damage taken off, counterattack % of PATK)
+        self.parry = parry
 
     @property
     def arts_type(self):
@@ -141,6 +147,9 @@ class Skill(object):
             from .classes import DUAL_WIELD_TYPES
             if weapon_type not in DUAL_WIELD_TYPES:
                 return "{} needs a sword, axe or spear.".format(self.name)
+        elif self.class_skill and self.weapon_type is None:
+            if weapon_type is None:
+                return "{} needs a weapon.".format(self.name)
         elif self.category in (WEAPON_ART, BASIC_ATTACK) and weapon_type != self.weapon_type:
             return "{} needs a {}.".format(self.name, self.weapon_type)
         if self.category == SPELL and weapon_type not in SPELL_WEAPONS:
@@ -189,19 +198,25 @@ SKILLS = {
                     "an extra enemy for every 2 Cleave, up to 2.",
         damage_type="physical", strikes=(125, 125),
         extra_target_per_cleave=2, max_extra_targets=2),
-    "Cross Strike": Skill(
-        "Cross Strike", WEAPON_ART, mp_cost=35, weapon_type="spear", dual_wield=True,
+    "Cross Swipe": Skill(
+        "Cross Swipe", WEAPON_ART, mp_cost=35, weapon_type="spear", dual_wield=True,
         description="Dual Wield only. Deal 125%+125% of PATK as damage. Ignores "
                     "50% of the target's defense; fills the Extra Attack Meter "
                     "once (not on an Extra Attack).",
         damage_type="physical", strikes=(125, 125),
         defense_ignore_percent=50, fills_meter_once=True),
-    "Cross Swipe": Skill(
-        "Cross Swipe", WEAPON_ART, mp_cost=35, weapon_type="axe", dual_wield=True,
+    "Cross Strike": Skill(
+        "Cross Strike", WEAPON_ART, mp_cost=35, weapon_type="axe", dual_wield=True,
         description="Dual Wield only. Deal 125%+125% of PATK as damage. Each "
                     "strike has 200% Heavy Hitter and +50% CRIT DMG.",
         damage_type="physical", strikes=(125, 125),
         heavy_hitter_multiplier=2.0, crit_damage_bonus=50),
+    "Parry": Skill(
+        "Parry", WEAPON_ART, mp_cost=30, class_skill=True, defensive=True,
+        description="Enter Parry Stance for the turn: the next attack you take has "
+                    "its damage reduced by 80%, and you counterattack with 200% of "
+                    "your PATK as damage.",
+        parry=(80, 200)),
     "Gust": Skill(
         "Gust", SPELL, mp_cost=12, element="wind",
         description="Deal 60% of MATK as damage to 3 tiles in front of the caster.",
@@ -260,14 +275,14 @@ def weapon_arts(weapon_type, weapon_level=1):
     of weapon experience (1 = just equipped)."""
     return sorted(sk.name for sk in SKILLS.values()
                   if sk.category == WEAPON_ART and sk.weapon_type == weapon_type
-                  and not sk.dual_wield and sk.level <= weapon_level)
+                  and not sk.class_skill and sk.level <= weapon_level)
 
 
-def dual_wield_skills(weapon_type):
-    """Names of the Dual Wield skills for this weapon type (only usable
-    while dual wielding)."""
-    return sorted(sk.name for sk in SKILLS.values()
-                  if sk.dual_wield and sk.weapon_type in (None, weapon_type))
+def mastery_type(skill, weapon_type):
+    """The Weapon Mastery a use of this skill counts toward: its own arts
+    type, or for a class skill with no fixed weapon (Double Strike, Parry)
+    whatever weapon is equipped."""
+    return skill.arts_type or weapon_type
 
 
 def spells(element, weapon_level=1):

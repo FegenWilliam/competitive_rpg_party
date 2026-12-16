@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 488 tests (with the old prototype's), all
+**Status (2026-12-16):** 492 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -51,16 +51,17 @@ loop, dungeon runs (100 floors, clear reward, secret reward), enemies and
 spawns, Floor Trials (grades I-V, 3 offered, Trial Preference, rarity
 weights, Trial Difficulty), Demon Lord's Tokens (temporary playtest),
 classes (all beginner classes with rank perks; intermediate: Axe, Sword,
-Spear Adept).
+Spear Adept, Duelist), Dual Wield skills, Parry.
 
 **Scope for now: the game is one difficulty 1 dungeon of 100 floors.**
 First playtest goal: the first party to collect 10 Demon Lord's Tokens
 wins (temporary).
 
 **Right now (2026-12-16): designing classes.** The designer is sending the
-**X Adept** intermediate classes one at a time. Done: Axe, Sword, Spear.
-**Still to come:** Bow Adept, Mage Adept, Cleric Adept (Cleric Trainee was
-a "maybe"), and whatever **All-Rounder** and **Novice Duelist** lead into.
+intermediate classes one at a time. Done: Axe, Sword, Spear Adept;
+**Duelist** (from Novice Duelist). **Still to come:** Bow Adept, Mage
+Adept, Cleric Adept (Cleric Trainee was a "maybe"), and whatever
+**All-Rounder** leads into.
 Each Adept: 2x its Weapon Mastery EXP + a unique perk, rank 3 and rank 5
 perks, perks only work with the weapon equipped. Pattern in
 `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
@@ -85,8 +86,8 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); Dual Wield
-skill guesses (see Novice Duelist); Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); Parry guesses
+(see Duelist); Demon Lord's Token thresholds (600/650 placeholders);
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -133,6 +134,9 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Dual-Wield** - a second main weapon in the subweapon slot (Novice
   Duelist). **Dual Wield skills** - skills only usable while dual
   wielding; each counts as **2 different attacks** (strikes).
+- **Class skill** - a skill unlocked by a class perk (Double Strike, the
+  Cross trio, Parry). **Parry Stance** - Parry's stance until your next
+  Turn Start.
 - **Party** - a player's team of 4 characters. Each of the (up to) 4
   competitors has one party.
 - **Cycle** - the whole party takes its turns, then the whole enemy side
@@ -976,36 +980,57 @@ specializes in:
 - **Open:** the rank-up test (which stat check); its gold cost
   (economy).
 
-### Dual Wield skills (`rpg/skills.py`, `rpg/battle.py`)
-- Only usable **while dual wielding**. Unlike other skills, each one
-  **counts as 2 different attacks**: every strike rolls its own evasion
-  and crit (Stagger 1) and **triggers on-hit effects** on its own.
-- **Double Strike** - MP 15, Dual Wield only, any Dual-Wield weapon type:
-  deal **110% + 40% of PATK** as damage.
-- **Cross Slash / Cross Swipe / Cross Strike** - MP 35: deal **125% +
-  125% of PATK**. Name and extra by weapon:
+### Duelist (intermediate, from Novice Duelist)
+- Needs Character Level 35 and **Novice Duelist at rank 5**. No Novice
+  penalties.
+- **Dual-Wield:** same as Novice Duelist (also unlocks the Cross trio).
+- **Second-Weapon:** same as Novice Duelist.
+- **Adept:** +15% PATK.
+- Rank 3 - **Parry:** unlocks the skill Parry.
+- Rank 5 - **Parry Enthusiast:** halves Parry's MP cost (30 -> 15).
+
+### Class skills (`rpg/skills.py`, `rpg/classes.py`)
+- Skills a class perk unlocks (`Perk(skills=...)`); a perk can also cut a
+  skill's MP (`skill_mp_percent`, `Character.skill_mp_cost`).
+- **Weapon Mastery:** a skill with no fixed weapon (Double Strike, Parry)
+  counts toward **whatever weapon is equipped** (`skills.mastery_type`).
+- **Dual Wield skills:** only usable **while dual wielding**. Unlike other
+  skills, each one **counts as 2 different attacks**: every strike rolls
+  its own evasion and crit (Stagger 1) and **triggers on-hit effects** on
+  its own. Both strikes use the character's PATK (main ATK + half the
+  off-hand's); **strike 1 triggers the main weapon's on-hit effects,
+  strike 2 the off-hand's**. They don't fill the meter by their own hits,
+  and Follow Up can still trigger after. No Weapon Mastery level needed.
+- **Double Strike** - MP 15. **Novice Duelist** (and Duelist): deal
+  **110% + 40% of PATK** as damage.
+- **The Cross trio** - MP 35, **Duelist only**: deal **125% + 125% of
+  PATK**. By weapon:
   - **Sword - Cross Slash:** targets **an extra enemy for every 2 Cleave,
-    up to 2** (Cleave 2-3: 1, Cleave 4+: 2).
-  - **Spear - Cross Strike:** **ignores 50% of the target's defense**, and
-    **fills the Extra Attack Meter once** unless it's an Extra Attack.
-  - **Axe - Cross Swipe:** each strike has **200% Heavy Hitter** and
+    up to 2** (Cleave 2-3: 1, Cleave 4+: 2). Extra targets are picked
+    like Cleave's (same row, nearest first) and take both strikes; they
+    **can** evade (no-evasion is unique to Cleave).
+  - **Spear - Cross Swipe:** **ignores 50% of the target's defense**, and
+    **fills the Extra Attack Meter once** (+10, current fill kept)
+    unless it's an Extra Attack; that fill can trigger Relentless
+    Stabbing.
+  - **Axe - Cross Strike:** each strike has **200% Heavy Hitter** and
     **+50% CRIT DMG**.
-- Like all skills, they **don't** fill the meter by their own hits (only
-  Cross Strike's one fill), and Follow Up can still trigger after.
-- *Guesses (to confirm):*
-  1. Names: sword = Cross Slash, axe = Cross Swipe, spear = Cross Strike.
-  2. Cross is Dual Wield only too (like Double Strike).
-  3. Both strikes use the character's PATK (main ATK + half the
-     off-hand's); strike 1 triggers the main weapon's on-hit effects,
-     strike 2 the **off-hand's**.
-  4. Cross Slash's extra targets are picked like Cleave's (same row,
-     nearest first, each side) and take both strikes; they **can** evade
-     (Cleave's no-evasion is unique to Cleave).
-  5. Cross Strike's fill: +10 to the meter (one Extra Attack, keeps the
-     current fill); it can trigger Relentless Stabbing.
-  6. Which Weapon Mastery they count toward: Cross counts toward its
-     weapon; Double Strike none yet (open).
-  7. Known at Weapon Mastery 1 (no level needed).
+- **Parry** - MP 30 (Duelist rank 3): enter **Parry Stance for the turn**.
+  The **next attack you take** has its damage **reduced by 80%**, and you
+  **counterattack with 200% of your PATK**.
+  - *Guesses (to confirm):*
+    1. The stance lasts until your **next Turn Start** (through the enemy
+       side's turns); it's used up by the first attack that lands.
+    2. An evaded attack doesn't use it up. Damage over time and stall
+       damage aren't attacks.
+    3. Each strike of a multi-hit counts as an attack, so only the first
+       is reduced and countered.
+    4. The counter hits the attacker **whatever its range**; it's a
+       Special Attack (can crit and be evaded, doesn't fill the meter).
+    5. It needs any weapon equipped (not only dual wielding).
+    6. Using Parry is the turn's action (like any skill). **Turtle**
+       uses it first (a defensive skill) when no stance is up; other
+       strategies don't use it yet.
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,

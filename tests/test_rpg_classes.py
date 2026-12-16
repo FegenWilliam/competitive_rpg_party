@@ -282,10 +282,16 @@ class SwordAdeptTest(unittest.TestCase):
 
 
 class DualWieldSkillTest(unittest.TestCase):
-    def duelist(self, wtype, sub_effects=None, strategy="aggressive"):
+    def duelist(self, wtype, strategy="aggressive", cls="Duelist", rank=1):
         from rpg.equipment import Weapon
-        c = Character("D", attributes=dict(ATTRS), character_class="Novice Duelist",
-                      strategy=strategy)
+        c = Character("D", level=35, attributes=dict(ATTRS),
+                      character_class="Novice Duelist", strategy=strategy)
+        if cls == "Duelist":
+            for _ in range(4):
+                c.rank_up()
+            c.change_class("Duelist")
+            for _ in range(rank - 1):
+                c.rank_up()
         c.equip(Weapon("Main", wtype, attack=40))
         off = Weapon("Off", wtype, attack=30)
         c.equip(off, slot="subweapon")
@@ -305,12 +311,18 @@ class DualWieldSkillTest(unittest.TestCase):
 
     def test_skills_only_while_dual_wielding(self):
         from rpg.equipment import Weapon
+        novice = self.duelist("sword", cls="Novice Duelist")
+        self.assertIn("Double Strike", novice.skills())
+        self.assertNotIn("Cross Slash", novice.skills())      # Cross: Duelist only
         d = self.duelist("sword")
         self.assertIn("Double Strike", d.skills())
         self.assertIn("Cross Slash", d.skills())
-        self.assertNotIn("Cross Swipe", d.skills())
-        self.assertIn("Cross Swipe", self.duelist("axe").skills())
-        self.assertIn("Cross Strike", self.duelist("spear").skills())
+        self.assertNotIn("Cross Strike", d.skills())
+        self.assertIn("Cross Strike", self.duelist("axe").skills())
+        self.assertIn("Cross Swipe", self.duelist("spear").skills())
+        plain = Character("P", attributes=dict(ATTRS), character_class="Sword Trainee")
+        plain.equip(Weapon("Main", "sword", attack=40))
+        self.assertNotIn("Double Strike", plain.skills())
         single = Character("S", attributes=dict(ATTRS), character_class="Novice Duelist")
         single.equip(Weapon("Main", "sword", attack=40))
         self.assertNotIn("Double Strike", single.skills())
@@ -320,7 +332,7 @@ class DualWieldSkillTest(unittest.TestCase):
         from rpg.equipment import Weapon
         single = Character("S", attributes=dict(ATTRS), character_class="Novice Duelist")
         single.equip(Weapon("Main", "sword", attack=40))
-        d = self.duelist("sword")
+        d = self.duelist("sword", cls="Novice Duelist")
         self.assertEqual(d.stats()["movement"], single.stats()["movement"] - 1)
         self.assertEqual(d.stats()["initiative"], single.stats()["initiative"] - 1)
 
@@ -384,14 +396,14 @@ class DualWieldSkillTest(unittest.TestCase):
         d.equipment["weapon"].cleave = 8
         self.assertEqual(len(b.cross_extra_targets(u, main, s)), 2)    # up to 2
 
-    def test_cross_strike_ignores_half_defense_and_fills_the_meter(self):
+    def test_cross_swipe_ignores_half_defense_and_fills_the_meter(self):
         from rpg.battlefield import ENEMY_ROW
         from rpg.battle import Plan
         from rpg.skills import get_skill
         b = self.battle(self.duelist("spear"), [({"hp": 10 ** 6, "physical_defense": 51},
                                                  (ENEMY_ROW, 3))])
         u, e = b.units
-        s = get_skill("Cross Strike")
+        s = get_skill("Cross Swipe")
         total = u.stats()["physical_damage"] + 40 + 15
         self.assertEqual(self.strikes(b, u, e, s)[0], total * 125 // 100 - 26)  # 51 - 25
         u.meter.fill = 3
@@ -400,13 +412,13 @@ class DualWieldSkillTest(unittest.TestCase):
         self.assertEqual(b.execute(u, Plan(s, u.tile, [], e, hits=[(e, 0)]),
                                    extra_attack=True), 0)    # not on an Extra Attack
 
-    def test_cross_swipe_heavy_hitter_and_crit_damage(self):
+    def test_cross_strike_heavy_hitter_and_crit_damage(self):
         from rpg.battlefield import ENEMY_ROW
         from rpg.damage import hit_damage
         from rpg.skills import get_skill
         b = self.battle(self.duelist("axe"), [({"hp": 10 ** 6}, (ENEMY_ROW, 3))])
         u, e = b.units
-        s = get_skill("Cross Swipe")
+        s = get_skill("Cross Strike")
         st = u.stats()
         self.assertEqual(b.strike_amount(u, e, s, 125),
                          hit_damage(st, e.stats(), "physical", u.weapon,
@@ -427,6 +439,72 @@ class DualWieldSkillTest(unittest.TestCase):
                    [(Enemy("G", {"hp": 400, "physical_damage": 5}), (ENEMY_ROW, c))
                     for c in (2, 4)], random.Random(3)).run()
         self.assertEqual(r.winner, "ally")
+
+
+class DuelistClassTest(unittest.TestCase):
+    def duelist(self, rank=1, strategy="turtle"):
+        return DualWieldSkillTest.duelist(None, "sword", strategy=strategy, rank=rank)
+
+    def test_unlock_and_perks(self):
+        from rpg.equipment import Weapon
+        c = Character("D", level=35, attributes=dict(ATTRS), character_class="Novice Duelist")
+        with self.assertRaises(ValueError):
+            c.change_class("Duelist")                  # Novice Duelist not at rank 5
+        plain = Character("P", attributes=dict(ATTRS))
+        plain.equip(Weapon("Main", "sword", attack=40))
+        d = self.duelist()
+        d.unequip("subweapon")
+        st = d.stats()
+        self.assertEqual(st["physical_damage"], plain.stats()["physical_damage"] * 115 // 100)
+        self.assertEqual(st["evasion_cap"], plain.stats()["evasion_cap"])   # no Novice
+        self.assertEqual(st["movement"], plain.stats()["movement"])
+
+    def test_parry_unlocks_at_rank_3_and_costs_half_at_5(self):
+        from rpg.skills import get_skill
+        self.assertNotIn("Parry", self.duelist(1).skills())
+        self.assertIn("Parry", self.duelist(3).skills())
+        parry = get_skill("Parry")
+        self.assertEqual(self.duelist(3).skill_mp_cost(parry), 30)
+        self.assertEqual(self.duelist(5).skill_mp_cost(parry), 15)
+
+    def setup(self, enemy_evasion=0):
+        from rpg.battle import Battle
+        from rpg.battlefield import ENEMY_ROW, FRONT_ROW
+        from rpg.combat import Enemy
+
+        class Dice(object):
+            def random(self):
+                return 0.99                     # no crits, no evasion
+        b = Battle([(self.duelist(3), (FRONT_ROW, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "physical_damage": 100,
+                                    "physical_defense": 0}), (ENEMY_ROW, 3))], Dice())
+        return b, b.units[0], b.units[1]
+
+    def test_parry_reduces_the_next_attack_and_counters(self):
+        from rpg.damage import hit_damage
+        b, u, e = self.setup()
+        b.take_turn(u)                          # Turtle: Parry Stance first
+        self.assertEqual(u.parry, (80, 200))
+        self.assertEqual(u.mp, u.max_mp - 30)
+        self.assertEqual(e.hp, 10 ** 6)          # Parry deals no damage itself
+        full = b.hit_amount(e, u, None)
+        hp = u.hp
+        b.strike(e, u, None, "Basic Attack")
+        self.assertEqual(hp - u.hp, full * 20 // 100)
+        counter = hit_damage(u.stats(), e.stats(), "physical", u.weapon,
+                             attack_bonus=15, stat_percent=200)
+        self.assertEqual(10 ** 6 - e.hp, counter)
+        self.assertIsNone(u.parry)               # only the next attack
+        hp = u.hp
+        b.strike(e, u, None, "Basic Attack")
+        self.assertEqual(hp - u.hp, full)
+
+    def test_parry_stance_ends_at_turn_start(self):
+        b, u, e = self.setup()
+        u.parry = (80, 200)
+        u.mp = 0
+        b.take_turn(u)
+        self.assertIsNone(u.parry)
 
 
 class SpearAdeptTest(unittest.TestCase):

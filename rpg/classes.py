@@ -41,7 +41,7 @@ class Perk(object):
     def __init__(self, name, description, mastery_exp=None, character_exp=0,
                  stat_percent=None, stat_flat=None, flags=(), rank=1, weapon=None,
                  heavy_hitter_dex=0, cleave_bonus=0, cleave_below=None,
-                 focused_slash_cap=0, relentless=None):
+                 focused_slash_cap=0, relentless=None, skills=(), skill_mp_percent=None):
         """mastery_exp: {arts type (or ELEMENT_MAGIC): multiplier}.
         character_exp: % bonus to Character EXP.
         stat_percent: {stat: % change} (e.g. physical_damage +10).
@@ -71,6 +71,9 @@ class Perk(object):
         self.stat_percent = dict(stat_percent or {})
         self.stat_flat = dict(stat_flat or {})
         self.flags = set(flags)
+        self.skills = tuple(skills)          # skills this perk unlocks
+        # {skill name: % of its MP cost} (Parry Enthusiast: 50)
+        self.skill_mp_percent = dict(skill_mp_percent or {})
 
 
 class CharacterClass(object):
@@ -129,6 +132,20 @@ class CharacterClass(object):
         found = [p.relentless for p in self.active_perks(rank, weapon_type) if p.relentless]
         return max(found) if found else None
 
+    def skills(self, rank=MAX_RANK, weapon_type=None):
+        """Names of the skills the class's perks unlock."""
+        names = []
+        for p in self.active_perks(rank, weapon_type):
+            names.extend(n for n in p.skills if n not in names)
+        return names
+
+    def skill_mp_percent(self, skill_name, rank=MAX_RANK, weapon_type=None):
+        pct = 100
+        for p in self.active_perks(rank, weapon_type):
+            if skill_name in p.skill_mp_percent:
+                pct = pct * p.skill_mp_percent[skill_name] // 100
+        return pct
+
     def has(self, flag, rank=MAX_RANK):
         return any(flag in p.flags for p in self.perks if p.rank <= rank)
 
@@ -178,8 +195,8 @@ CLASSES = dict((c.name, c) for c in [
     ]),
     CharacterClass("Novice Duelist", BEGINNER, [
         Perk("Dual-Wield", "A melee main weapon can go in the subweapon slot, at half "
-             "ATK. Both weapons must be the same type. Enables some new skills.",
-             flags=("dual_wield",)),
+             "ATK. Both weapons must be the same type. Unlocks Double Strike.",
+             flags=("dual_wield",), skills=("Double Strike",)),
         Perk("Second-Weapon", "The second weapon Follows Up like a dagger.",
              flags=("second_weapon_follow_up",)),
         Perk("Novice", "-20% PATK, -30 MAX EVA (50% -> 20%), -1 Movement",
@@ -228,6 +245,19 @@ CLASSES["Spear Adept"] = CharacterClass("Spear Adept", INTERMEDIATE, [
     Perk("Endless Stabbings", "Relentless Stabbing deals 75% and triggers up to 5 times "
          "per turn", relentless=(75, 5), rank=5, weapon="spear"),
 ], prerequisite="Spear Trainee")
+
+
+CLASSES["Duelist"] = CharacterClass("Duelist", INTERMEDIATE, [
+    Perk("Dual-Wield", "Same as Novice Duelist. Also unlocks Cross Slash / Swipe / "
+         "Strike.", flags=("dual_wield",),
+         skills=("Double Strike", "Cross Slash", "Cross Swipe", "Cross Strike")),
+    Perk("Second-Weapon", "The second weapon Follows Up like a dagger.",
+         flags=("second_weapon_follow_up",)),
+    Perk("Adept", "+15% PATK", stat_percent={"physical_damage": 15}),
+    Perk("Parry", "Unlocks the skill Parry", skills=("Parry",), rank=3),
+    Perk("Parry Enthusiast", "Halves the MP cost of Parry",
+         skill_mp_percent={"Parry": 50}, rank=5),
+], prerequisite="Novice Duelist")
 
 
 def get_class(name):

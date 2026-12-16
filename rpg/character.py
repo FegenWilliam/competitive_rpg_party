@@ -4,7 +4,7 @@ from .attributes import EVASION_HARD_CAP, derive_stats, heavy_hitter_damage
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
 from .skills import (HEALING_MAGIC, SPELL_WEAPONS, healing_spells, magic_type, spells,
-                     weapon_arts, dual_wield_skills)
+                     weapon_arts, SKILLS)
 from .equipment import mark_stack_bonus, BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SLOTS_FOR_KIND, item_from_dict
 
 
@@ -106,6 +106,17 @@ class Character(object):
         from .equipment import Weapon
         return isinstance(self.equipment.get("subweapon"), Weapon)
 
+    def skill_mp_cost(self, skill):
+        """MP a skill costs this character: the weapon's rules (innate
+        spells) and class perks (Parry Enthusiast)."""
+        from .skills import skill_mp_cost
+        cost = skill_mp_cost(skill, self.equipment.get("weapon"))
+        c = self.class_info()
+        if c is not None:
+            cost = cost * c.skill_mp_percent(skill.name, self.class_rank(),
+                                             self.weapon_type()) // 100
+        return cost
+
     def character_exp_with_bonus(self, amount):
         """Character EXP after class perks (e.g. Studious +25%)."""
         c = self.class_info()
@@ -163,8 +174,17 @@ class Character(object):
         attack (e.g. Bolt) isn't listed - see basic_attack()."""
         weapon_type = self.weapon_type()
         skills = weapon_arts(weapon_type, self.arts_level(weapon_type)) if weapon_type else []
-        if self.dual_wielding():
-            skills.extend(dual_wield_skills(weapon_type))
+        c = self.class_info()
+        if c is not None:                  # class skills (Double Strike, Parry...)
+            for name in c.skills(self.class_rank(), weapon_type):
+                sk = SKILLS.get(name)
+                if sk is None or name in skills:
+                    continue
+                if sk.dual_wield and not self.dual_wielding():
+                    continue               # Dual Wield skills: only while dual wielding
+                if sk.weapon_type not in (None, weapon_type):
+                    continue
+                skills.append(name)
         weapon = self.equipment.get("weapon")
         if weapon_type in SPELL_WEAPONS:
             if weapon.element:

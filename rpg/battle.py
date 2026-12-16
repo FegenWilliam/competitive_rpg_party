@@ -219,7 +219,7 @@ class Unit(object):
                 ok = weapon is not None and weapon.innate_spell == name
             else:
                 ok = skill.can_use(self.weapon_type, self.mp + 10 ** 9, element)
-            if ok and self.mp >= skill_mp_cost(skill, weapon):
+            if ok and self.mp >= self.character.skill_mp_cost(skill):
                 skills.append(skill)
         return skills
 
@@ -486,6 +486,20 @@ class Battle(object):
                 self.strike(unit, victim, skill, name, weapon=weapon, amount=amount,
                             crit=crit_pct is not None)
 
+    def counterattack(self, unit, attacker, percent):
+        """Parry's counterattack: percent% of PATK (weapon ATK included) on
+        the attacker, whatever its range. A Special Attack: it can crit and
+        be evaded, and doesn't fill the meter."""
+        if not unit.alive or not attacker.alive:
+            return
+        stats = unit.stats()
+        crit = is_crit(stats.get("crit_rate", 0), self.rng)
+        amount = hit_damage(stats, attacker.stats(), "physical", unit.weapon,
+                            attack_bonus=unit.character.weapon_attack_bonus(),
+                            stat_percent=percent,
+                            crit_damage_percent=stats.get("crit_damage", 0) if crit else None)
+        self.strike(unit, attacker, None, "Parry", amount=amount, crit=crit)
+
     def focused_slash(self, unit, victims, amount):
         """Focused Slash: extra damage on every target hit (main and side)
         for each Cleave that found nobody to hit (50% of the attack's damage
@@ -635,7 +649,19 @@ class Battle(object):
                                         would_kill=p.kills > 0)
         return self._kiting(unit, opponents, allow)
 
+    def stance_plan(self, unit):
+        """Parry, if it can be used and no stance is up."""
+        if getattr(unit, "parry", None):
+            return None
+        for s in unit.usable_skills():
+            if s.parry:
+                return Plan(s, unit.tile, [])
+        return None
+
     def _turtle(self, unit, opponents):
+        stance = self.stance_plan(unit)     # defensive skills first
+        if stance is not None:
+            return stance
         plans = self.plans(unit, tiles={unit.tile})
         if not plans:
             return None
@@ -749,9 +775,15 @@ class Battle(object):
             if amount:
                 self.damage(attacker, target, amount, source)
             return amount
+        parry = getattr(target, "parry", None)
+        if parry and attacker is not None and target.character is not None:
+            target.parry = None               # only the next attack taken
+            amount = amount * (100 - parry[0]) // 100
         if crit_pct is not None or crit:
             target.movement.stagger(CRIT_STAGGER)
         self.damage(attacker, target, amount, source)
+        if parry and attacker is not None and target.character is not None:
+            self.counterattack(target, attacker, parry[1])
         if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):
             target.stat_mods["physical_defense"] = (     # Trial: Armor Breaker
                 target.stat_mods.get("physical_defense", 0) - attacker.enemy.armor_break)
@@ -779,7 +811,10 @@ class Battle(object):
         bonus = 0
         if skill is not None and not plan.is_basic:
             if unit.character is not None:
-                unit.mp -= skill_mp_cost(skill, unit.weapon)
+                unit.mp -= unit.character.skill_mp_cost(skill)
+        if skill is not None and skill.parry:
+            unit.parry = skill.parry          # Parry Stance until its next Turn Start
+            return 0
         if plan.heal_target is not None:
             patient = plan.heal_target
             healed = heal_amount(skill, unit.stats(), unit.weapon)
@@ -903,6 +938,7 @@ class Battle(object):
 
     def take_turn(self, unit):
         # Turn Start
+        unit.parry = None                     # Parry Stance lasts until now
         if unit.poison:
             ticks, unit.poison = unit.poison, []
             for amount, source in ticks:
