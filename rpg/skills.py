@@ -15,7 +15,8 @@ decides whether they can be used right now.
 Skill damage = X% of ATK or MATK - defense, where the weapon's ATK is
 added to the character's ATK/MATK (see damage.py). A skill's range is the
 weapon's range unless it says otherwise. An AOE skill has an area: tiles
-relative to the caster (see area_tiles).
+relative to where the caster stands, pointed toward the target - the
+same way knockback picks its direction (see area_tiles).
 
 Each skill costs MP. A unit either basic attacks or uses a skill on its
 turn - a skill replaces the attack.
@@ -27,7 +28,7 @@ A dagger's Follow Up triggers on any melee-range attack, skill or basic
 attack.
 """
 
-from .battlefield import COLUMNS, PARTY_FACING, ROWS
+from .battlefield import COLUMNS, ROWS
 from .damage import hit_damage
 
 # Spells need one of these (Character.weapon_type(): a tome gives the type
@@ -71,7 +72,8 @@ class Skill(object):
         self.fills_extra_attack_bar = fills_extra_attack_bar     # only Bolt so far
         self.knockback = knockback            # tiles pushed (combat.knockback)
         self.stagger = stagger                # movement taken next turn (earth)
-        # AOE: (rows ahead, columns to the side) offsets from the caster.
+        # AOE: (tiles ahead, tiles to the side) offsets from the caster,
+        # "ahead" being toward the target.
         # None = a single target in the weapon's range.
         self.area = tuple(area) if area else None
 
@@ -173,11 +175,18 @@ def skill_damage(skill, attacker_stats, defender_stats, weapon=None,
                       attack_bonus=attack_bonus, stat_percent=skill.damage_percent)
 
 
-def area_tiles(skill, position, facing=PARTY_FACING):
-    """The tiles an AOE skill hits from the caster's position (off-board
-    tiles dropped)."""
+def area_tiles(skill, position, toward):
+    """The tiles an AOE skill hits from the caster's position, pointed at
+    the tile `toward` (the target) like knockback: up, down, left or right.
+    Off-board tiles are dropped. Diagonal aim: not decided yet."""
+    from .combat import push_direction
     if skill.area is None:
         raise ValueError("{} has no area.".format(skill.name))
+    dr, dc = push_direction(position, toward)
+    if dr and dc:
+        raise ValueError("Aiming an area diagonally isn't decided yet.")
+    side_r, side_c = abs(dc), abs(dr)     # sideways, across the aim
     row, col = position
-    tiles = [(row + facing * ahead, col + side) for ahead, side in skill.area]
+    tiles = [(row + dr * ahead + side_r * side, col + dc * ahead + side_c * side)
+             for ahead, side in skill.area]
     return [t for t in tiles if 0 <= t[0] < ROWS and 0 <= t[1] < COLUMNS]

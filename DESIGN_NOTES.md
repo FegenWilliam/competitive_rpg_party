@@ -143,7 +143,8 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 ```
 - **5 rows of 8** (changed 2026-12-16 from 3: a back row was added behind
   each side). **Both sides still start on their starting rows**; the
-  middle row and the back rows start empty.
+  middle row and the back rows start empty. **The back rows are just
+  room to move** (useful for kiting).
 - Base movement 4 (changed by gear and weapon later).
 - **Reach is relative to the attacker.** You usually move up to attack,
   unless an enemy got initiative and moved to you first.
@@ -242,8 +243,9 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   Magical Defense · Magical Damage boosts this weapon's ATK at half its
   value. **Rare Special:** super rare loot from one of the hardest dungeons.
 - **Elven bonus:** every Elven hit (barrage hits included) adds magical
-  damage = 100% of the **Physical Damage stat** (not weapon ATK), reduced
-  by the enemy's magical defense; the 20 bypass applies to both sides.
+  damage = **100% of ATK - weapon ATK included** (changed 2026-12-16 with
+  the ATK standard; it used to exclude it), reduced by the enemy's MDEF;
+  the 20 bypass applies to both sides.
 - **Elven** is an element unique to this bow (for now).
 - **Bonus damage can be 0.** The only real minimum is 1 per hit.
 - **Tome of Volcano** - the first tome: 100 STR / 200 INT, ATK 60, innate
@@ -363,7 +365,9 @@ specializes in:
   fire, skills too). **Bolt never has an element**, even from a fire
   staff. Burn hits the party too: **enemy skills can have an element.**
 - **Wind = AOE.** Other elements get AOE too; wind's is usually bigger.
-  **Each spell sets its own shape.**
+  **Each spell sets its own shape**, **placed from where the caster
+  stands and pointed toward the target - exactly like knockback's
+  direction.** (`skills.area_tiles`)
 - **Water = knockback:** most water spells move the target. **The spell
   sets the distance (tiles) and direction.** The target **stops at the
   furthest tile it can reach: other units (allies or enemies) and the
@@ -394,6 +398,7 @@ specializes in:
 - **Spells:** anyone with a **staff, or a tome that counts as a staff**,
   can cast them, and only spells of **the staff's element** (Wind spells
   need a Wind staff).
+- **Skills in general: a stronger attack with effects, costing MP.**
 - **Skill damage = X% of ATK or MATK (weapon ATK included) - defense**,
   rounded down, min 1 (see Damage).
 - **A skill's range is the weapon's range** unless it says otherwise.
@@ -412,12 +417,13 @@ specializes in:
   col 4; a unit on middle col 4 blocks it (no push), one on col 3
   doesn't.
 - **Gust** - Wind Spell, **MP 12**: "Deal 60% of MATK as damage to 3
-  tiles in front of the caster." (Code: the 3 tiles of the row directly
-  ahead - in front and its two diagonals.)
+  tiles in front of the caster": **the tile in front and the two beside
+  it**, pointed at the target like knockback (target to the caster's
+  left -> the 3 tiles of the column on its left).
 - **Shake** - Earth Spell, **MP 20**: "Deal 120% of MATK as damage to the
   target and Stagger 1." 
 - **Bolt** - a **Spell**; the staff basic attack. **No MP cost, magical
-  damage: 110% MATK** (staff ATK included), **exactly the staff's range**, and -
+  damage: 110% MATK** (MATK before the staff + the staff's ATK), **exactly the staff's range**, and -
   unique to Bolt - it **fills the extra-attack bar**. Every staff has it
   (no element).
 
@@ -513,20 +519,35 @@ specializes in:
 
 ### Others
 - **Modifiers**: which mods exist, value ranges, how they roll.
-- **Skills/elements follow-ups:**
-  - **Gust's 3 tiles:** the row directly ahead (in front + 2 diagonals,
-    as coded), or 3 tiles in a straight line forward?
-  - **Bolt** under the new standard: 110% of (staff ATK + MATK), as
-    coded? It used to say "Staff ATK + 110% MATK".
-  - **Elven bonus** = 100% of the Physical Damage stat, weapon ATK *not*
-    included (as confirmed before) - still right under the new naming?
-  - **Back rows:** does anything special happen there (e.g. ranged units
-    hiding), or is it just more room?
+- **Skills follow-ups:**
+  - **Aiming an area diagonally** (target diagonal to the caster): which
+    3 tiles does Gust hit? (Code refuses for now.)
+  - **Skills and multi-hit:** with several attacks per turn, is the
+    "basic attack or skill" choice per attack or per turn? Does a full
+    extra-attack bar double a skill? Does a bow skill hit once per
+    barrage stack?
+  - **Evasion on AOE:** can targets in an area evade (like normal hits),
+    or not (like cleave's side targets)?
+  - **Elven bonus on skills:** does an 80% bow skill also scale the
+    Elven bonus, or is that always 100% of ATK?
+  - **Innate skills:** what Gale (Swirling Staff) and Volcano (Tome of
+    Volcano) do, MP costs; Volcano's "gain after using" - duration and
+    stacking.
+  - **Enemy skills:** do enemies have MP? When does an enemy use its
+    skill instead of the basic attack?
+  - **When characters use skills:** Aggressive spams them; what about
+    the other strategies (Kiting, Turtle, Focus...)? Which skill first
+    when there are several?
+  - **Healing** (Support): which element(s), how much (% of MATK?), and
+    revival.
+  - **Buffs/debuffs:** do they exist beyond these effects, and do they
+    last a number of turns or the whole battle? (e.g. Swirling Staff's
+    "reduces MDEF of the target by 10")
 - **Progression** (rabbit hole): character exp curve, and the arts exp
   bars (one per arts type: how exp is gained, max level, which skill
   levels unlock when).
-- **Skills**: Gale, staff innate skills, tome unique skills, Heavy Hitter
-  multiplier per skill, MP costs.
+- **Skills**: more skills per arts type and level (progression), tome
+  unique skills, Heavy Hitter multiplier per Axe Art (default 1).
 - **Classes**: planned, built on top of the base.
 - **Battle loop follow-ups** (rules above, these still need answers):
   - **Decided: design skills first**, then build the loop with them in.

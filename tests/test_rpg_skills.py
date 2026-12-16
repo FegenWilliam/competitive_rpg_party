@@ -207,22 +207,35 @@ class GustTest(unittest.TestCase):
 
     def test_three_tiles_in_front(self):
         from rpg.skills import area_tiles
-        self.assertEqual(area_tiles(get_skill("Gust"), (3, 4)), [(2, 3), (2, 4), (2, 5)])
+        self.assertEqual(area_tiles(get_skill("Gust"), (3, 4), (2, 4)), [(2, 3), (2, 4), (2, 5)])
+        # aim at an enemy further up the same column: same tiles
+        self.assertEqual(area_tiles(get_skill("Gust"), (3, 4), (1, 4)), [(2, 3), (2, 4), (2, 5)])
+
+    def test_pointed_like_knockback(self):
+        from rpg.skills import area_tiles
+        # caster middle row col 6 (index 5), target to its left
+        self.assertEqual(area_tiles(get_skill("Gust"), (2, 5), (2, 4)), [(1, 4), (2, 4), (3, 4)])
+        # target to its right
+        self.assertEqual(area_tiles(get_skill("Gust"), (2, 5), (2, 6)), [(1, 6), (2, 6), (3, 6)])
+
+    def test_diagonal_aim_not_decided(self):
+        from rpg.skills import area_tiles
+        with self.assertRaises(ValueError):
+            area_tiles(get_skill("Gust"), (3, 4), (2, 5))
 
     def test_edge(self):
         from rpg.skills import area_tiles
-        self.assertEqual(area_tiles(get_skill("Gust"), (3, 0)), [(2, 0), (2, 1)])
+        self.assertEqual(area_tiles(get_skill("Gust"), (3, 0), (2, 0)), [(2, 0), (2, 1)])
 
     def test_enemy_faces_down(self):
-        from rpg.battlefield import ENEMY_FACING
         from rpg.skills import area_tiles
-        self.assertEqual(area_tiles(get_skill("Gust"), (1, 4), ENEMY_FACING),
+        self.assertEqual(area_tiles(get_skill("Gust"), (1, 4), (2, 4)),
                          [(2, 3), (2, 4), (2, 5)])
 
     def test_single_target_has_no_area(self):
         from rpg.skills import area_tiles
         with self.assertRaises(ValueError):
-            area_tiles(get_skill("Shake"), (3, 4))
+            area_tiles(get_skill("Shake"), (3, 4), (2, 4))
 
 
 class ShakeTest(unittest.TestCase):
