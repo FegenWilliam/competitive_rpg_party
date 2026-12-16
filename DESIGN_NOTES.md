@@ -883,8 +883,6 @@ specializes in:
     x 0.5 x (STR + 25% DEX)).
   - Rank 3: **Complex Hits has double effect** (50% of DEX).
   - Rank 5: **See Weakpoint:** +10% CRIT.
-  - *Guess:* the designer wrote "Sword Adept" with axe perks; built as
-    **Axe Adept** - to confirm.
   - Heavy Hitter is recounted after class perks, so Axe Graduate's +1
     Extra Attack also feeds it.
 - Confirmed: class % perks apply to the final stats (after gear).
