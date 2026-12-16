@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 439 tests (with the old prototype's), all
+**Status (2026-12-16):** 442 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -794,6 +794,15 @@ specializes in:
     damage / loot 60..300%; V epic).
   - Each pool keeps the previous tier's Trials (staples always), so grades
     can still climb after the pool moves on.
+- **Trial rarity (weights):** every Trial has a weight in each 20-floor
+  bucket - its chance to be one of the 3 offered. Rated **only inside its
+  bucket**: the bigger the total reward (all grades, guarantees counted:
+  rare 50, epic 100, legendary 200 each), the rarer. Draft: weight 10 for
+  the bucket's smallest reward, down to 1 (`WEIGHTS` in `rpg/trials.py`).
+  Collecting 5 copies of a rare Trial is meant to be hard: on floors
+  81-100 Overlord shows up in about 4% of offers (Iron Skin about 39%),
+  and a party grabbing Overlord every time reaches Overlord V in about 3%
+  of runs.
 - **EVA is very strong** (designer): an enemy at 50% EVA is close to
   broken, and most enemies have base EVA by floor 60, so EVA Trials stay
   small.

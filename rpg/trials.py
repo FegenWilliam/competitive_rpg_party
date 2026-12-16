@@ -215,12 +215,6 @@ TRIALS = dict((t.name, t) for t in [
                 {"exp": (35, 60, 90, 120, 160), "gold": (20, 40, 60, 80, 110)})),
 ])
 
-_STAPLES = ["Sharpened Blade", "Thick Hide", "Iron Skin", "Warded"]
-_T1 = ["Swarm", "Big Game", "Scouts", "Tough Crowd"]
-_T2 = ["Quick Feet", "Practiced Arts", "Slippery", "Champion's Guard", "Hardened", "Boss Fury"]
-_T3 = ["Horde", "Berserk", "Ember Coating", "War Drums", "Ambush", "Earthen"]
-_T4 = ["Relentless", "Juggernaut", "Phantom Step", "Elite Guard", "Infernal", "Armor Breaker"]
-_T5 = ["Legion", "Overlord", "Bloodlust", "Titan", "Doom March", "Glass Body"]
 
 # Secret rewards: clear the dungeon's floor-100 boss with these Trials
 # active (grade at least) for a guaranteed extra reward.
@@ -235,21 +229,123 @@ def secret_rewards(difficulty, grades):
     return [(name, reward) for name, needs, reward in SECRETS.get(difficulty, [])
             if all(grades.get(t, 0) >= g for t, g in needs.items())]
 
-# {difficulty: [pool for floors 1-20, 21-40, 41-60, 61-80, 81-100]}
-# Each pool keeps the previous tier's Trials so their grades can climb.
-POOLS = {
+# Rarity: {difficulty: [{Trial: weight} for floors 1-20, 21-40, 41-60,
+# 61-80, 81-100]}. A Trial's weight is its chance to be one of the 3
+# offered, against the rest of its bucket. Weights are rated only inside
+# a bucket: the bigger a Trial's total reward (all grades, guarantees
+# counted), the rarer it is there. Each bucket keeps the previous one's
+# Trials (staples always), so grades can still climb after it moves on.
+# FIRST DRAFT for the designer's balance pass.
+WEIGHTS = {
     1: [
-        _STAPLES + _T1,
-        _STAPLES + _T1 + _T2,
-        _STAPLES + _T2 + _T3,
-        _STAPLES + _T3 + _T4,
-        _STAPLES + _T4 + _T5,
+        {  # floors 1-20
+            "Scouts":            10,
+            "Iron Skin":         5,
+            "Warded":            5,
+            "Big Game":          4,
+            "Sharpened Blade":   4,
+            "Thick Hide":        4,
+            "Tough Crowd":       4,
+            "Swarm":             3,
+        },
+        {  # floors 21-40
+            "Scouts":            10,
+            "Iron Skin":         5,
+            "Warded":            5,
+            "Big Game":          4,
+            "Sharpened Blade":   4,
+            "Slippery":          4,
+            "Thick Hide":        4,
+            "Hardened":          4,
+            "Quick Feet":        4,
+            "Tough Crowd":       4,
+            "Practiced Arts":    4,
+            "Boss Fury":         3,
+            "Swarm":             3,
+            "Champion's Guard":  3,
+        },
+        {  # floors 41-60
+            "Iron Skin":         10,
+            "Warded":            10,
+            "Sharpened Blade":   8,
+            "Slippery":          8,
+            "Thick Hide":        8,
+            "Hardened":          8,
+            "Quick Feet":        8,
+            "Earthen":           7,
+            "Ambush":            7,
+            "Practiced Arts":    7,
+            "Boss Fury":         7,
+            "Berserk":           6,
+            "Ember Coating":     6,
+            "Champion's Guard":  5,
+            "War Drums":         4,
+            "Horde":             4,
+        },
+        {  # floors 61-80
+            "Iron Skin":         10,
+            "Warded":            10,
+            "Sharpened Blade":   8,
+            "Thick Hide":        8,
+            "Armor Breaker":     7,
+            "Earthen":           7,
+            "Ambush":            7,
+            "Berserk":           6,
+            "Ember Coating":     6,
+            "Relentless":        5,
+            "War Drums":         4,
+            "Elite Guard":       4,
+            "Phantom Step":      4,
+            "Horde":             4,
+            "Infernal":          3,
+            "Juggernaut":        2,
+        },
+        {  # floors 81-100
+            "Iron Skin":         10,
+            "Warded":            10,
+            "Sharpened Blade":   8,
+            "Thick Hide":        8,
+            "Armor Breaker":     7,
+            "Relentless":        5,
+            "Bloodlust":         4,
+            "Elite Guard":       4,
+            "Phantom Step":      4,
+            "Infernal":          3,
+            "Doom March":        3,
+            "Juggernaut":        2,
+            "Glass Body":        2,
+            "Legion":            2,
+            "Titan":             2,
+            "Overlord":          1,
+        },
     ],
 }
+
+POOLS = dict((d, [list(bucket) for bucket in buckets]) for d, buckets in WEIGHTS.items())
+
+
+# Secret rewards: clear the dungeon's floor-100 boss with these Trials
+# active (grade at least) for a guaranteed extra reward.
+# {difficulty: [(name, {Trial: grade}, reward)]}
+SECRETS = {
+    1: [("Hell Crowned", {"Overlord": 5, "Titan": 5}, "a unique item (guaranteed)")],
+}
+
+
+def secret_rewards(difficulty, grades):
+    """[(name, reward)] for every secret met by these Trial grades."""
+    return [(name, reward) for name, needs, reward in SECRETS.get(difficulty, [])
+            if all(grades.get(t, 0) >= g for t, g in needs.items())]
 
 
 def tier_of(floor):
     return (floor - 1) // TIER_FLOORS
+
+
+def weights_for(difficulty, floor):
+    """{Trial: weight} for this floor's bucket."""
+    buckets = WEIGHTS[difficulty]
+    return dict(buckets[min(tier_of(floor), len(buckets) - 1)])
 
 
 def pool_for(difficulty, floor):
@@ -272,9 +368,19 @@ class TrialSet(object):
         leaving out any at V. [] if nothing is left."""
         if difficulty not in POOLS:
             return []              # no pool designed for this difficulty yet
+        weights = weights_for(difficulty, floor)
         open_ = [n for n in pool_for(difficulty, floor)
                  if self.grades.get(n, 0) < MAX_GRADE]
-        return rng.sample(open_, min(count, len(open_)))
+        offered = []
+        while open_ and len(offered) < count:       # weighted, no repeats
+            roll = rng.random() * sum(weights[n] for n in open_)
+            for n in open_:
+                roll -= weights[n]
+                if roll < 0:
+                    break
+            offered.append(n)
+            open_.remove(n)
+        return offered
 
     def next_grade(self, name):
         return self.grades.get(name, 0) + 1

@@ -269,6 +269,31 @@ class SecretTest(unittest.TestCase):
         self.assertEqual(run.secret_rewards, [("Hell Crowned", "a unique item (guaranteed)")])
 
 
+class RarityTest(unittest.TestCase):
+    def test_every_trial_in_a_bucket_has_a_weight(self):
+        from rpg.trials import WEIGHTS
+        for buckets in WEIGHTS.values():
+            for bucket in buckets:
+                for name, w in bucket.items():
+                    self.assertIn(name, TRIALS)
+                    self.assertGreaterEqual(w, 1)
+
+    def test_bigger_rewards_are_rarer_in_their_bucket(self):
+        from rpg.trials import weights_for
+        late = weights_for(1, 90)
+        self.assertEqual(min(late, key=late.get), "Overlord")
+        self.assertGreater(late["Iron Skin"], late["Titan"])
+        early = weights_for(1, 5)
+        self.assertGreater(early["Scouts"], early["Swarm"])
+
+    def test_weights_decide_what_is_offered(self):
+        counts = {}
+        for seed in range(3000):
+            for n in TrialSet().offer(1, 85, random.Random(seed)):
+                counts[n] = counts.get(n, 0) + 1
+        self.assertGreater(counts["Iron Skin"], 4 * counts["Overlord"])
+
+
 class OfferTest(unittest.TestCase):
     def test_three_different_trials(self):
         ts = TrialSet()
