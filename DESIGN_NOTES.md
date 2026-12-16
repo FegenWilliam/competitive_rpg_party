@@ -32,6 +32,7 @@ whole game. What exists are tested rules and items.
 | `rpg/damage.py` | hit damage, Elven bonus, true damage |
 | `rpg/combat.py` | initiative, turn sides, movement, evasion, crits, floors, setup, enemies, strategies |
 | `rpg/skills.py` | Spells (by staff element) and Weapon Arts, MP cost, levels, skill damage, Heavy Strike, Bolt |
+| `rpg/elements.py` | elements, fire burn |
 | `rpg/dungeon.py` | dungeon door check, run (exp/gold/loot held until the wipe) |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
@@ -281,7 +282,8 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   ("Innate Skill reduces target's Magical Defense by 10"). Stored now,
   takes effect once skills exist.
 - **Elements: staffs (and staff-tomes) and quivers only** (Swirling Staff = Wind). **No
-  elemental damage or resistance:** each element just has a special effect.
+  elemental damage or resistance:** each element has its own specialty
+  (see Elements).
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)
 Armor is mostly a defense stat stick and a mod container. What each slot
@@ -341,6 +343,24 @@ specializes in:
   move away from enemies"), **Turtle** (never move), **Guardian** (block
   for the back line), **Support** (heal/buff first), **Focus** (stay on one
   target - Barrage, Armor Break).
+
+### Elements (`rpg/elements.py`)
+- **Base elements: fire, wind, water, earth.** **Unique elements** exist
+  too (Elven) - expect more.
+- **Fire = burn (delayed damage).** All fire damage an enemy takes is
+  **pooled** - from every attacker - and on **that enemy's own turn** it
+  takes **20% of the pool as one tick**, then the pool empties. Enemies
+  1, 2, 3 took 100, 200, 300 -> on their turns they take 20, 40, 60. Two
+  characters dealing 150 each to one enemy -> one tick of 60. Unlike
+  Mythril Dagger's delayed damage (one tick per hit). True damage (it's
+  damage over time), rounded down.
+- **Wind = AOE.** Other elements get AOE too; wind's is usually bigger.
+- **Water = knockback:** most water spells move the target. Needs a
+  knockback system.
+- **Earth = stagger:** lowers movement like a crit, but **an earth spell
+  can stagger by more than 1** (a crit is always 1). Staggers add up.
+- **Elven does nothing by itself** - it's only a check that the item's
+  own effects look for (Elf Queen's Bow's bonus damage).
 
 ### Skills (`rpg/skills.py`) - in progress
 - **Two categories: Spells and Weapon Arts.** Every skill has an **MP
@@ -460,8 +480,14 @@ specializes in:
 
 ### Others
 - **Modifiers**: which mods exist, value ranges, how they roll.
-- **Elements**: which exist and each one's special effect (Wind on
-  Swirling Staff, Elven from Elf Queen's Bow; quivers can carry one too).
+- **Elements follow-ups:**
+  - What counts as fire damage: only fire spells, or also Bolt from a
+    fire staff and arrows from a fire quiver?
+  - Does burn hit the party too (enemies with fire attacks)?
+  - **Knockback system:** which way (straight away from the attacker?),
+    how far, and what happens when the target hits a unit or the edge
+    (stops? extra damage? swaps?)
+  - Wind AOE shapes: per spell, or a few standard shapes?
 - **Progression** (rabbit hole): character exp curve, and the arts exp
   bars (one per arts type: how exp is gained, max level, which skill
   levels unlock when).

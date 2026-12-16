@@ -146,11 +146,14 @@ class Movement(object):
 
     def __init__(self):
         self.left = 0
-        self.staggered = 0      # movement lost next turn (from crits)
+        self.staggered = 0      # movement lost next turn (crits, earth)
 
-    def stagger(self):
-        """Hit by a crit: -1 movement on the next turn."""
-        self.staggered += STAGGER_MOVEMENT
+    def stagger(self, amount=STAGGER_MOVEMENT):
+        """Staggered: less movement on the next turn. A crit is 1; earth
+        spells can stagger by more. Staggers add up."""
+        if amount < 0:
+            raise ValueError("Stagger can't be negative.")
+        self.staggered += amount
 
     def start_turn(self, movement_stat):
         self.left = max(0, movement_stat - self.staggered)
