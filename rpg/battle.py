@@ -750,6 +750,10 @@ class Battle(object):
                         bucket[stat] = bucket.get(stat, 0) + value
         # Follow Up: any attack on an enemy right beside, once per turn.
         sub = unit.subweapon
+        if unit.character is not None and unit.character.dual_wielding():
+            c = unit.character.class_info()
+            from .classes import OffHand
+            sub = OffHand(sub) if c is not None and c.has("second_weapon_follow_up") else None
         if (target is not None and target.alive and sub is not None and
                 unit.follow_up.try_follow_up(sub.subweapon_type, unit.own_weapon_type,
                                              unit.tile, target.tile)):

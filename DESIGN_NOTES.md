@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 452 tests (with the old prototype's), all
+**Status (2026-12-16):** 459 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -58,7 +58,8 @@ focus) - see Open rabbit holes. Skills still to add later: more per arts
 level (progression), tome unique skills, revival.
 
 **Other topics:**
-- **Classes** - started (beginner Weapon Trainees), see Classes.
+- **Classes** - beginner classes and ranks built, intermediate next; see
+  Classes.
 - **Modifiers** - the mod list and keywords (e.g. "Armor Break 20"),
   helmet and accessory-only mods.
 - Later: the main game loop (parties, turns, dungeon list, leaderboard),
@@ -74,6 +75,15 @@ Confirmed 2026-12-16. Code names follow these where it matters
 `Skill.is_self`, `ROW_NAMES`). Stats keep their long code names
 (`physical_damage` = PATK...).
 
+- **Weapon Mastery** - the level and exp bar of an **arts type** (Axe
+  Arts, Wind Magic, Healing Magic...). **Weapon Mastery EXP** fills it.
+  (Code still says `arts_levels` / `arts_level`.)
+- **Character Level / Character EXP** - the character's own level and exp.
+- **Class** - picked at the start (a **beginner class**); has **Perks**
+  (named upsides, sometimes downsides). **Rank** - a class's rank, 1 to 5.
+  **Intermediate class** - needs its prerequisite class at rank 5.
+- **Dual-Wield** - a second main weapon in the subweapon slot (Novice
+  Duelist).
 - **Party** - a player's team of 4 characters. Each of the (up to) 4
   competitors has one party.
 - **Cycle** - the whole party takes its turns, then the whole enemy side
@@ -826,7 +836,8 @@ specializes in:
 ### Classes (`rpg/classes.py`, started 2026-12-16)
 - Every character has a **Character Level**. **At the start you pick a
   beginner class.** Classes have **several perks (upsides)**, so choose
-  wisely.
+  wisely. A class **doesn't limit weapons** (but why pick Axe Trainee to
+  use a sword).
 - **Weapon Trainee classes** (beginner) - for hyperfocusing one weapon:
   ```
   Class: Axe Trainee
@@ -834,13 +845,28 @@ specializes in:
     Axe Learner: 2x Axe Weapon Mastery EXP
     Studious: +25% Character EXP
   ```
-  Built: Sword, Axe, Spear and Bow Trainee, and **Mage Trainee** (staff).
-- **Weapon Mastery EXP** = the exp bar of an arts type (Axe Arts, Wind
-  Magic...). How it's earned is still progression.
+  **Sword, Axe, Spear, Bow Trainee; Mage Trainee** (2x Weapon Mastery EXP
+  for **every element's Magic**, each still levels on its own); **Cleric
+  Trainee** (2x Healing Magic - designer's "maybe"). **No Tome Trainee:**
+  tomes are legendary artifacts of the world; nobody trains with one.
+- **All-Rounder** (beginner, "I want to try it all"):
+  Jack of All Trades: +10% PATK and MATK, +10% PDEF and MDEF.
+- **Novice Duelist** (beginner):
+  - **Dual-Wield:** a **melee main weapon** can go in the **subweapon
+    slot**; its **ATK is halved**. **Both weapons must be the same type.**
+    Enables some new skills (not designed yet).
+  - **Second-Weapon:** the second weapon **Follows Up like a dagger**.
+  - **Novice:** -20% PATK, -30% MAX EVA, -1 Movement.
+- **Ranks 1-5:** each rank up costs **gold** and a **test (a stat check)**.
+  **An intermediate class needs its prerequisite class at rank 5.**
+  Intermediate classes come next.
 - Studious applies when the run hands out exp (after the wipe or clear).
-- *Guesses:* Mage Trainee doubles **every magic type** (all elements and
-  Healing Magic); no Tome Trainee; a class doesn't limit which weapons a
-  character can use.
+- *Guesses:* "melee" for Dual-Wield = sword, axe, spear; class % perks
+  apply to the final stats (after gear); "-30% MAX EVA" is 30% of the cap
+  (50% -> 35%), not 30 points; the second weapon's Follow Up uses its
+  halved ATK; a character keeps its ranks in old classes when it changes.
+- **Open:** what a rank does (do perks grow per rank?); rank-up gold cost
+  and test numbers; the new Dual-Wield skills.
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,

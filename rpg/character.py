@@ -24,6 +24,7 @@ class Character(object):
             from .classes import get_class
             get_class(character_class)
         self.character_class = character_class
+        self.class_ranks = {}      # {class name: rank 1-5}; rank 1 if not listed
         self.level = level
         self.exp = exp
         self.attributes = attributes or dict((a, 0) for a in ATTRIBUTES)
@@ -44,6 +45,37 @@ class Character(object):
             return None
         from .classes import get_class
         return get_class(self.character_class)
+
+    def class_rank(self, name=None):
+        name = name or self.character_class
+        return self.class_ranks.get(name, 1) if name else 0
+
+    def rank_up(self):
+        """Raise the current class one rank (max 5). The gold cost and the
+        test (a stat check) are not designed yet - call this once both are
+        paid and passed. Returns the new rank."""
+        from .classes import MAX_RANK
+        if self.character_class is None:
+            raise ValueError("No class to rank up.")
+        rank = self.class_rank()
+        if rank >= MAX_RANK:
+            raise ValueError("{} is already rank {}.".format(self.character_class, MAX_RANK))
+        self.class_ranks[self.character_class] = rank + 1
+        return rank + 1
+
+    def change_class(self, name):
+        """Move to another class. An intermediate class needs its
+        prerequisite at rank 5."""
+        from .classes import MAX_RANK, get_class
+        new = get_class(name)
+        if new.prerequisite and self.class_rank(new.prerequisite) < MAX_RANK:
+            raise ValueError("{} needs {} at rank {}.".format(name, new.prerequisite, MAX_RANK))
+        self.character_class = name
+
+    def dual_wielding(self):
+        """True if a second main weapon is in the subweapon slot."""
+        from .equipment import Weapon
+        return isinstance(self.equipment.get("subweapon"), Weapon)
 
     def character_exp_with_bonus(self, amount):
         """Character EXP after class perks (e.g. Studious +25%)."""
@@ -121,6 +153,14 @@ class Character(object):
         entry. slot is only needed to pick a ring slot (defaults to an
         empty one, else ring_1)."""
         allowed = SLOTS_FOR_KIND[item.kind]
+        if item.kind == "weapon" and slot == "subweapon":
+            self._check_dual_wield(item)
+            allowed = ("subweapon",)
+        elif item.kind == "weapon" and self.dual_wielding():
+            off = self.equipment["subweapon"]
+            if item.weapon_type != off.weapon_type:
+                raise ValueError("Both weapons must be the same type ({}).".format(
+                    off.weapon_type))
         if slot is None:
             empty = [s for s in allowed if self.equipment[s] is None]
             slot = empty[0] if empty else allowed[0]
@@ -133,6 +173,17 @@ class Character(object):
         old = self.equipment[slot]
         self.equipment[slot] = item
         return old
+
+    def _check_dual_wield(self, weapon):
+        from .classes import DUAL_WIELD_TYPES
+        c = self.class_info()
+        if c is None or not c.has("dual_wield"):
+            raise ValueError("Only a class with Dual-Wield can put a weapon in the subweapon slot.")
+        if weapon.weapon_type not in DUAL_WIELD_TYPES:
+            raise ValueError("Only a melee weapon can be dual-wielded.")
+        main = self.equipment.get("weapon")
+        if main is None or main.weapon_type != weapon.weapon_type:
+            raise ValueError("Both weapons must be the same type.")
 
     def unequip(self, slot):
         old = self.equipment[slot]
@@ -225,6 +276,13 @@ class Character(object):
             stacks = min(mark_stacks, sub.mark_cap)
             for stat, per_stack in sub.mark_bonus.items():
                 stats[stat] += mark_stack_bonus(per_stack, stacks)
+        c = self.class_info()
+        if c is not None:                  # class perks
+            for stat, pct in c.stat_percent().items():
+                if stat in stats:
+                    stats[stat] = stats[stat] * (100 + pct) // 100
+            for stat, value in c.stat_flat().items():
+                stats[stat] = max(0, stats.get(stat, 0) + value)
         # Defense never goes below 0 (0 = no damage reduction at all).
         for stat in ("physical_defense", "magical_defense"):
             stats[stat] = max(0, stats[stat])
@@ -263,12 +321,15 @@ class Character(object):
             "strategy": self.strategy,
             "arts_levels": dict(self.arts_levels),
             "character_class": self.character_class,
+            "class_ranks": dict(self.class_ranks),
         }
 
     @classmethod
     def from_dict(cls, d):
         equipment = dict((slot, item_from_dict(item))
                          for slot, item in d["equipment"].items())
-        return cls(d["name"], d["level"], d["exp"], dict(d["attributes"]),
+        c = cls(d["name"], d["level"], d["exp"], dict(d["attributes"]),
                    d["ability_points"], equipment, d.get("strategy"),
                    d.get("arts_levels"), d.get("character_class"))
+        c.class_ranks = dict(d.get("class_ranks", {}))
+        return c
