@@ -433,7 +433,8 @@ specializes in:
 - **Gale** - Swirling Staff's innate skill, Wind, **MP 35**: an AOE of **9
   tiles (3x3)** centered on **a tile the caster chooses within the
   staff's range** - not tied to the caster. **90% of MATK.** Swirling
-  Staff's MDEF -10 mod hits **every enemy** in the area.
+  Staff's MDEF -10 mod hits **every enemy** in the area and **stacks with
+  each cast**.
 - **Volcano** - Tome of Volcano's innate skill, Fire, **MP 500**: hits
   **every enemy** on the field, **never allies**. **300% of MATK.** With
   the Tome of Volcano: costs half (250 MP), double damage (600%), ignores
@@ -486,7 +487,8 @@ specializes in:
 - **Crit damage % multiplies the main hit only** (not bonus damage like
   Elven).
 - **Melee reach (1 tile) also counts the sides and behind**, so a unit
-  can hit an adjacent enemy in its own row or behind it.
+  can hit an adjacent enemy in its own row or behind it. **Only up,
+  down, left, right: only spears reach diagonally.**
 - **Enemies hit with a pure attack value** - no weapon, no equipment.
 - If a target dies partway through several hits, **the remaining hits are
   lost.** A dead unit's tile frees up at once.
@@ -495,14 +497,18 @@ specializes in:
 - **Target can't be reached:** try the next best target; if none can be
   reached, move closer instead.
 - **General fallback:** target the **lowest-HP enemy**. Strategies other
-  than Aggressive, Turtle and Guardian **run away when low on HP**.
+  than Aggressive, Turtle and Guardian **run away when low on HP**:
+  **at about 25% HP or lower, get behind an ally or close to one**, so
+  the ally can engage the enemy when it follows.
 - **Strategy behaviour:**
   - **Aggressive** - "kill as many enemies as possible": aim for the most
     damage. The reckless DPS.
   - **Kiting** - after attacking, move **as far from the nearest enemy as
     possible**; still tries when cornered.
   - **Turtle** - lowest-HP target in reach, always.
-  - **Guardian** - defends the ally with the **lowest current HP**.
+  - **Guardian** - defends the ally with the **lowest current HP**: it
+    **blocks enemies so they have to move further to reach the nearest
+    ally.** If it has **stun or other CC skills, it uses those first.**
   - **Support** - check every ally's HP and cast a healing spell as the
     priority; otherwise act like normal, kiting-style.
   - **Focus** - the **highest-HP target it can reach** (usually the boss).
@@ -557,11 +563,8 @@ specializes in:
 
 ### Others
 - **Modifiers**: which mods exist, value ranges, how they roll.
-- **Skills follow-ups:**
-  - Gale's MDEF debuff (Swirling Staff): does it stack with each cast?
-  - Revival spell (super high level healing) - later.
-  - When each strategy uses which skill: the strategy decision file
-    (battle loop session).
+- **Skills follow-ups:** revival spell (later); when each strategy uses
+  which skill (strategy decision file, battle loop session).
 - **Progression** (rabbit hole): character exp curve, and the arts exp
   bars (one per arts type: how exp is gained, max level, which skill
   levels unlock when).
@@ -570,19 +573,15 @@ specializes in:
 - **Classes**: planned, built on top of the base.
 - **Battle loop follow-ups** (rules above, these still need answers):
   - **Decided: design skills first**, then build the loop with them in.
-  - "Run away when low on HP": below what % HP? Run where (away from
-    the nearest enemy, like Kiting)?
   - Aggressive "most damage": the target/tile that deals the most total
     damage this turn (counting cleave)? Prefer targets it can kill?
-  - Guardian "defends" the lowest-HP ally how: stands between it and the
-    nearest enemy? Attacks whatever comes close?
-  - Melee reach on the sides and behind: diagonals too, or only
-    up/down/left/right? Does a bow's Follow Up (melee range) count those
-    tiles as well?
+  - Does a bow's Follow Up (melee range) count the side and back tiles
+    too?
+  - What counts as CC (stun, knockback, stagger...)? "Stun" isn't
+    defined yet.
   - Highlights: which events (kills, crits, biggest hit, deaths, boss)?
-  - Floor scaling: by how much enemies get harder per floor
-    (stats? count? which enemies?) - may belong to the dungeon/rewards
-    session.
+- **Floor scaling** (rabbit hole of its own): how enemies get harder
+  per floor (stats? count? which enemies?).
 - **Consumables**: a new system (MP and probably HP in battle).
 - **Subweapon tomes** use tome requirements (any of STR/INT/DEX) -
   assumed. An orb-tome's base stats are MP / magical defense like any orb;
