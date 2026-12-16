@@ -33,6 +33,7 @@ whole game. What exists are tested rules and items.
 | `rpg/combat.py` | initiative, turn sides, movement, evasion, crits, stagger, knockback, floors, setup, enemies, strategies |
 | `rpg/skills.py` | Spells (by element, healing, innate) and Weapon Arts, arts levels, MP cost, damage, heals, areas, targeting; every skill so far |
 | `rpg/elements.py` | elements, fire burn |
+| `rpg/strategies.py` | strategy decisions (Aggressive: best cleave target, best AOE center) |
 | `rpg/dungeon.py` | dungeon door check, run (exp/gold/loot held until the wipe) |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
@@ -589,8 +590,11 @@ specializes in:
   **at about 25% HP or lower, get behind an ally or close to one**, so
   the ally can engage the enemy when it follows.
 - **Strategy behaviour:**
-  - **Aggressive** - "kill as many enemies as possible": aim for the most
-    damage. The reckless DPS.
+  - **Aggressive** - "kill as many enemies as possible": **attempts to
+    deal the most damage.** The reckless DPS. A sword user looks for the
+    target that **cleaves the most enemies**; with Gale it centers the
+    area where it **hits the most enemies**. Ties (assumed): lowest-HP
+    main target, then the right. (`rpg/strategies.py`)
   - **Kiting** - after attacking, move **as far from the nearest enemy as
     possible**; still tries when cornered.
   - **Turtle** - lowest-HP target in range, always.
@@ -668,8 +672,9 @@ specializes in:
 - **Classes**: planned, built on top of the base.
 - **Battle loop follow-ups** (rules above, these still need answers):
   - **Decided: design skills first**, then build the loop with them in.
-  - Aggressive "most damage": the target/tile that deals the most total
-    damage this turn (counting cleave)? Prefer targets it can kill?
+  - Aggressive: when "most enemies hit" ties, or one choice hits fewer
+    enemies but more total damage (e.g. a big single-target skill vs a
+    weak AOE), which wins? Does it prefer finishing off an enemy?
   - Does a bow's Follow Up (melee range) count the side and back tiles
     too?
   - What counts as CC (stun, knockback, stagger...)? "Stun" isn't
