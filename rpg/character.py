@@ -1,6 +1,6 @@
 """A character: level, exp, attributes, ability points, equipment slots."""
 
-from .attributes import EVASION_HARD_CAP, derive_stats
+from .attributes import EVASION_HARD_CAP, derive_stats, heavy_hitter_damage
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
 from .skills import (HEALING_MAGIC, SPELL_WEAPONS, healing_spells, magic_type, spells,
@@ -64,10 +64,12 @@ class Character(object):
         return rank + 1
 
     def change_class(self, name):
-        """Move to another class. An intermediate class needs its
-        prerequisite at rank 5."""
-        from .classes import MAX_RANK, get_class
+        """Move to another class. An intermediate class needs Character
+        Level 35+ and its prerequisite class at rank 5."""
+        from .classes import INTERMEDIATE, INTERMEDIATE_LEVEL, MAX_RANK, get_class
         new = get_class(name)
+        if new.tier == INTERMEDIATE and self.level < INTERMEDIATE_LEVEL:
+            raise ValueError("{} needs Character Level {}.".format(name, INTERMEDIATE_LEVEL))
         if new.prerequisite and self.class_rank(new.prerequisite) < MAX_RANK:
             raise ValueError("{} needs {} at rank {}.".format(name, new.prerequisite, MAX_RANK))
         self.character_class = name
@@ -287,6 +289,12 @@ class Character(object):
                     stats[stat] = stats[stat] * (100 + pct) // 100
             for stat, value in c.stat_flat(rank, wtype).items():
                 stats[stat] = max(0, stats.get(stat, 0) + value)
+            if wtype == "axe":
+                # Recount Heavy Hitter after class perks (Extra Attack gains,
+                # Complex Hits: a % of DEX on top of STR).
+                strength = int(attributes.get("STR", 0))
+                strength += int(attributes.get("DEX", 0)) * c.heavy_hitter_dex(rank, wtype) // 100
+                stats["heavy_hitter_damage"] = heavy_hitter_damage(stats["extra_attack"], strength)
         # Defense never goes below 0 (0 = no damage reduction at all).
         for stat in ("physical_defense", "magical_defense"):
             stats[stat] = max(0, stats[stat])

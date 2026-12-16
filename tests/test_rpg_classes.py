@@ -180,6 +180,54 @@ class LaterRankTest(unittest.TestCase):
         self.assertEqual(five["initiative"], three["initiative"] + 2)
 
 
+class AxeAdeptTest(unittest.TestCase):
+    def adept(self, rank=1, level=35, **attrs):
+        from rpg.equipment import Weapon
+        base = {"STR": 40, "INT": 0, "DEX": 40, "VIT": 0, "AGI": 40, "LUK": 0}
+        base.update(attrs)
+        c = Character("A", level=level, attributes=base, character_class="Axe Trainee")
+        for _ in range(4):
+            c.rank_up()
+        c.change_class("Axe Adept")
+        for _ in range(rank - 1):
+            c.rank_up()
+        c.equip(Weapon("Axe", "axe", attack=10))
+        return c
+
+    def test_unlock_needs_level_35_and_rank_5(self):
+        c = Character("A", level=34, character_class="Axe Trainee")
+        for _ in range(4):
+            c.rank_up()
+        with self.assertRaises(ValueError):
+            c.change_class("Axe Adept")             # level 34
+        c.level = 35
+        c.change_class("Axe Adept")
+        d = Character("B", level=50, character_class="Axe Trainee")
+        with self.assertRaises(ValueError):
+            d.change_class("Axe Adept")             # Axe Trainee only rank 1
+
+    def test_axe_user(self):
+        from rpg.classes import get_class
+        c = get_class("Axe Adept")
+        self.assertEqual(c.mastery_exp_multiplier("axe"), 2)
+        a = self.adept()
+        trainee = Character("T", attributes=dict(a.attributes))
+        from rpg.equipment import Weapon
+        trainee.equip(Weapon("Axe", "axe", attack=10))
+        self.assertEqual(a.stats()["crit_damage"], trainee.stats()["crit_damage"] + 40)
+
+    def test_complex_hits(self):
+        from rpg.attributes import heavy_hitter_damage
+        for rank, pct in ((1, 25), (3, 50)):
+            a = self.adept(rank)
+            st = a.stats()
+            self.assertEqual(st["heavy_hitter_damage"],
+                             heavy_hitter_damage(st["extra_attack"], 40 + 40 * pct // 100))
+
+    def test_see_weakpoint(self):
+        self.assertEqual(self.adept(5).stats()["crit_rate"], self.adept(4).stats()["crit_rate"] + 10)
+
+
 class RankTest(unittest.TestCase):
     def test_ranks_1_to_5(self):
         c = Character("A", character_class="Axe Trainee")
@@ -195,7 +243,7 @@ class RankTest(unittest.TestCase):
         CLASSES["Axe Warrior"] = CharacterClass("Axe Warrior", INTERMEDIATE, [],
                                                 prerequisite="Axe Trainee")
         try:
-            c = Character("A", character_class="Axe Trainee")
+            c = Character("A", level=35, character_class="Axe Trainee")
             with self.assertRaises(ValueError):
                 c.change_class("Axe Warrior")
             for _ in range(4):

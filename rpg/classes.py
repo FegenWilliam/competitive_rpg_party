@@ -34,18 +34,22 @@ ELEMENT_MAGIC = "element magic"  # every element's Magic (not Healing Magic)
 DUAL_WIELD_TYPES = ("sword", "axe", "spear")
 OFF_HAND_ATK_PERCENT = 50        # the second weapon adds half its ATK as a bonus
 PERK_RANKS = (1, 3, 5)           # ranks that unlock perks
+INTERMEDIATE_LEVEL = 35          # Character Level needed for an intermediate class
 
 
 class Perk(object):
     def __init__(self, name, description, mastery_exp=None, character_exp=0,
-                 stat_percent=None, stat_flat=None, flags=(), rank=1, weapon=None):
+                 stat_percent=None, stat_flat=None, flags=(), rank=1, weapon=None,
+                 heavy_hitter_dex=0):
         """mastery_exp: {arts type (or ELEMENT_MAGIC): multiplier}.
         character_exp: % bonus to Character EXP.
         stat_percent: {stat: % change} (e.g. physical_damage +10).
         stat_flat: {stat: change} (e.g. movement -1).
         flags: special rules ("dual_wield", "second_weapon_follow_up").
         rank: the class rank that unlocks it (1, 3 or 5).
-        weapon: only works while a weapon of this type is equipped."""
+        weapon: only works while a weapon of this type is equipped.
+        heavy_hitter_dex: % of DEX that Heavy Hitter counts on top of STR."""
+        self.heavy_hitter_dex = heavy_hitter_dex
         if rank not in PERK_RANKS:
             raise ValueError("Perks unlock at rank 1, 3 or 5.")
         self.rank = rank
@@ -99,6 +103,9 @@ class CharacterClass(object):
             for stat, v in p.stat_flat.items():
                 total[stat] = total.get(stat, 0) + v
         return total
+
+    def heavy_hitter_dex(self, rank=MAX_RANK, weapon_type=None):
+        return sum(p.heavy_hitter_dex for p in self.active_perks(rank, weapon_type))
 
     def has(self, flag, rank=MAX_RANK):
         return any(flag in p.flags for p in self.perks if p.rank <= rank)
@@ -162,6 +169,16 @@ CLASSES = dict((c.name, c) for c in [
         Perk("Not a Novice", "+20% PATK", stat_percent={"physical_damage": 20}, rank=5),
     ]),
 ])
+
+
+CLASSES["Axe Adept"] = CharacterClass("Axe Adept", INTERMEDIATE, [
+    Perk("Axe User", "2x Axe Weapon Mastery EXP, +40% CRIT DMG",
+         mastery_exp={"axe": 2}, stat_flat={"crit_damage": 40}),
+    Perk("Complex Hits", "Heavy Hitter also counts 25% of DEX", heavy_hitter_dex=25),
+    Perk("Complex Hits II", "Complex Hits has double effect (50% of DEX)",
+         heavy_hitter_dex=25, rank=3),
+    Perk("See Weakpoint", "+10% CRIT", stat_flat={"crit_rate": 10}, rank=5),
+], prerequisite="Axe Trainee")
 
 
 def get_class(name):

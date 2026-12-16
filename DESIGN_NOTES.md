@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 465 tests (with the old prototype's), all
+**Status (2026-12-16):** 469 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -874,6 +874,19 @@ specializes in:
   - Rank 5 - **X Graduate:** +1 Initiative and +1 Extra Attack.
   (Mage and Cleric Trainee: X = staff.)
 - Studious applies when the run hands out exp (after the wipe or clear).
+- **Intermediate classes** unlock at **Character Level 35+** with the
+  **prerequisite class at rank 5**. The **X Adept** classes are the upgrade
+  from X Trainee, with **unique perks**.
+- **Axe Adept** (from Axe Trainee):
+  - **Axe User:** 2x Axe Weapon Mastery EXP, +40% CRIT DMG.
+  - **Complex Hits:** Heavy Hitter also counts **25% of DEX** (extra attack
+    x 0.5 x (STR + 25% DEX)).
+  - Rank 3: **Complex Hits has double effect** (50% of DEX).
+  - Rank 5: **See Weakpoint:** +10% CRIT.
+  - *Guess:* the designer wrote "Sword Adept" with axe perks; built as
+    **Axe Adept** - to confirm.
+  - Heavy Hitter is recounted after class perks, so Axe Graduate's +1
+    Extra Attack also feeds it.
 - Confirmed: class % perks apply to the final stats (after gear).
 - Confirmed: a character keeps its ranks in old classes when it changes;
   "X is equipped" counts a tome copying X. % perks from one class add up
