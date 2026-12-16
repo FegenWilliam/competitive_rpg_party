@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 446 tests (with the old prototype's), all
+**Status (2026-12-16):** 452 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -40,6 +40,7 @@ loop, and a save file for a whole game.
 | `rpg/battle.py` | the battle loop: units, Cycles and turns, every strategy, attacks, skills, effects, result |
 | `rpg/enemies.py` | enemy templates (speed, evasion, range classes), spawn tables by floor range, lineup size; the Goblin |
 | `rpg/trials.py` | Floor Trials: grades I-V, Trial Preference, enemy effects, reward bonuses, pools per 20 floors (difficulty 1 drafted) |
+| `rpg/classes.py` | classes and perks: the beginner Weapon Trainees |
 | `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp held until the wipe |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
@@ -57,7 +58,7 @@ focus) - see Open rabbit holes. Skills still to add later: more per arts
 level (progression), tome unique skills, revival.
 
 **Other topics:**
-- **Classes** - planned, built on top of the base.
+- **Classes** - started (beginner Weapon Trainees), see Classes.
 - **Modifiers** - the mod list and keywords (e.g. "Armor Break 20"),
   helmet and accessory-only mods.
 - Later: the main game loop (parties, turns, dungeon list, leaderboard),
@@ -822,6 +823,25 @@ specializes in:
 - Test run: four basic sword users that cleared all 100 floors without
   Trials wipe on floor 20 taking every Trial.
 
+### Classes (`rpg/classes.py`, started 2026-12-16)
+- Every character has a **Character Level**. **At the start you pick a
+  beginner class.** Classes have **several perks (upsides)**, so choose
+  wisely.
+- **Weapon Trainee classes** (beginner) - for hyperfocusing one weapon:
+  ```
+  Class: Axe Trainee
+  Perks:
+    Axe Learner: 2x Axe Weapon Mastery EXP
+    Studious: +25% Character EXP
+  ```
+  Built: Sword, Axe, Spear and Bow Trainee, and **Mage Trainee** (staff).
+- **Weapon Mastery EXP** = the exp bar of an arts type (Axe Arts, Wind
+  Magic...). How it's earned is still progression.
+- Studious applies when the run hands out exp (after the wipe or clear).
+- *Guesses:* Mage Trainee doubles **every magic type** (all elements and
+  Healing Magic); no Tome Trainee; a class doesn't limit which weapons a
+  character can use.
+
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,
   PDEF / MDEF reduce them.** (See Glossary.)
@@ -891,7 +911,8 @@ specializes in:
   levels unlock when).
 - **Skills**: more skills per arts type and level (progression), tome
   unique skills, Heavy Hitter multiplier per Axe Art (default 1).
-- **Classes**: planned, built on top of the base.
+- **Save/load for a whole game: LAST**, once every system is in place
+  (designer: don't keep coming back to it).
 - **Gear that changes Trial odds:** equipment will lower the weight of
   rare Trials (make them show up more), so a party can build for better
   Trials.

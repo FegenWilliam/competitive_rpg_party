@@ -17,8 +17,13 @@ def exp_to_next(level):
 class Character(object):
     def __init__(self, name, level=1, exp=0, attributes=None,
                  ability_points=STARTING_ABILITY_POINTS, equipment=None, strategy=None,
-                 arts_levels=None):
+                 arts_levels=None, character_class=None):
         self.name = name
+        # The class picked at the start (a classes.CLASSES name).
+        if character_class is not None:
+            from .classes import get_class
+            get_class(character_class)
+        self.character_class = character_class
         self.level = level
         self.exp = exp
         self.attributes = attributes or dict((a, 0) for a in ATTRIBUTES)
@@ -32,6 +37,24 @@ class Character(object):
 
     def arts_level(self, arts_type):
         return self.arts_levels.get(arts_type, 1)
+
+    # --- class ----------------------------------------------------------
+    def class_info(self):
+        if self.character_class is None:
+            return None
+        from .classes import get_class
+        return get_class(self.character_class)
+
+    def character_exp_with_bonus(self, amount):
+        """Character EXP after class perks (e.g. Studious +25%)."""
+        c = self.class_info()
+        return amount * (100 + c.character_exp_bonus()) // 100 if c else amount
+
+    def mastery_exp_with_bonus(self, arts_type, amount):
+        """Weapon Mastery EXP for an arts type after class perks (e.g.
+        Axe Learner 2x). Mastery exp gain itself is not designed yet."""
+        c = self.class_info()
+        return amount * c.mastery_exp_multiplier(arts_type) if c else amount
 
     @property
     def at_cap(self):
@@ -239,6 +262,7 @@ class Character(object):
                               for slot, item in self.equipment.items()),
             "strategy": self.strategy,
             "arts_levels": dict(self.arts_levels),
+            "character_class": self.character_class,
         }
 
     @classmethod
@@ -247,4 +271,4 @@ class Character(object):
                          for slot, item in d["equipment"].items())
         return cls(d["name"], d["level"], d["exp"], dict(d["attributes"]),
                    d["ability_points"], equipment, d.get("strategy"),
-                   d.get("arts_levels"))
+                   d.get("arts_levels"), d.get("character_class"))

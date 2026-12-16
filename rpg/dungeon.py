@@ -295,4 +295,5 @@ class DungeonRun(object):
         if self.finished:
             raise RuntimeError("This run is already finished.")
         self.finished = True
-        return dict((c.name, c.gain_exp(self.pending_exp)) for c in self.party)
+        return dict((c.name, c.gain_exp(c.character_exp_with_bonus(self.pending_exp)))
+                    for c in self.party)
