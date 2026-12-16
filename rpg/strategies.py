@@ -1,5 +1,18 @@
 """Strategy decisions: what each strategy does in a given situation.
 
+Every turn, for every strategy:
+1. Turn Start: Burn and Poison tick; a Stunned unit skips its turn;
+   movement = Movement - Stagger.
+2. Low HP (40% of max HP or less): Kiting, Support and Focus retreat -
+   behind an ally or next to one - instead of pushing forward.
+3. Pick an action (Basic Attack or an affordable skill) and a target by
+   the strategy's rule. "Can reach" = in range now, or after moving this
+   turn.
+4. Move to a tile where it's in range (shortest path, ties go right).
+5. Act. Each Extra Attack: pick again, with the movement left.
+6. Spend leftover movement the strategy's way.
+7. Turn End: marks update.
+
 Every character follows the strategy picked during prep (combat.STRATEGIES).
 This file grows into the automatic decision-making for each one; for now
 it holds Aggressive's choices.
@@ -81,3 +94,92 @@ def aggressive_choice(options):
     if not options:
         return None
     return max(options, key=lambda o: (o.kills, o.total_damage, -o.main_target_hp, o.column))
+
+
+# --- Shared -------------------------------------------------------------
+LOW_HP_PERCENT = 40          # "Low HP" = this % of max HP or less
+
+
+def is_low_hp(hp, max_hp):
+    return hp <= max_hp * LOW_HP_PERCENT // 100
+
+
+def low_hp_target(units):
+    """Who to heal or protect: among units at Low HP, the lowest CURRENT
+    HP. units: [(id, hp, max_hp)]. None if nobody is at Low HP."""
+    low = [(hp, uid) for uid, hp, max_hp in units if hp > 0 and is_low_hp(hp, max_hp)]
+    return min(low)[1] if low else None
+
+
+def lowest_current_hp(units):
+    """[(id, hp, max_hp)] -> id of the living unit with the lowest HP."""
+    alive = [(hp, uid) for uid, hp, _ in units if hp > 0]
+    return min(alive)[1] if alive else None
+
+
+# --- Aggressive: leftover movement ----------------------------------------
+def aggressive_moves_after(mark_type, can_reach_next_enemy):
+    """After attacking (e.g. after a kill): with a Mark of Aggression it
+    stays put unless it can get next to the nearest enemy; without that
+    mark it moves on."""
+    if mark_type == "aggression":
+        return can_reach_next_enemy
+    return True
+
+
+# --- Kiting ----------------------------------------------------------------
+def kiting_uses_skill(skill_kills, skill_saves_movement):
+    """Kiting picks a skill over the Basic Attack only if the skill kills,
+    or lets it attack with less movement. Otherwise Basic Attack."""
+    return skill_kills or skill_saves_movement
+
+
+# --- Turtle ----------------------------------------------------------------
+def turtle_skill_priority(skill):
+    """Lower = first. Defensive and aggro skills first, then the rest."""
+    return 0 if (skill.defensive or skill.aggro) else 1
+
+
+# --- Guardian --------------------------------------------------------------
+def guardian_skill_priority(skill):
+    """Lower = first: Stun -> Stagger -> Knockback -> Aggro -> anything
+    else (then it attacks the lowest-HP enemy in range)."""
+    if skill.stun:
+        return 0
+    if skill.stagger:
+        return 1
+    if skill.knockback:
+        return 2
+    if skill.aggro:
+        return 3
+    return 4
+
+
+# --- Support ---------------------------------------------------------------
+SUPPORT_MP_FLOOR_PERCENT = 25   # at or below: no MP on anything but healing
+
+
+def support_may_spend_mp(skill, mp, max_mp, would_kill=False):
+    """Support saves MP for healing. Healing spells: yes. Anything else
+    only to finish off an enemy, and never at 25% MP or less."""
+    if skill.heal:
+        return True
+    if mp <= max_mp * SUPPORT_MP_FLOOR_PERCENT // 100:
+        return False
+    return would_kill
+
+
+# --- Enemies (heat-seeking) ------------------------------------------------
+ENEMY_SKILL_EVERY = 3   # enemies have no MP: their skill every 3 turns
+
+
+class EnemySkillTimer(object):
+    """Counts an enemy's turns. Its skill comes on every 3rd turn (3, 6,
+    9...); the other turns are Basic Attacks."""
+
+    def __init__(self, turns=0):
+        self.turns = turns
+
+    def next_turn_uses_skill(self):
+        self.turns += 1
+        return self.turns % ENEMY_SKILL_EVERY == 0

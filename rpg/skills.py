@@ -48,7 +48,8 @@ class Skill(object):
                  element=None, level=1, damage_type=None, damage_percent=0,
                  heavy_hitter_multiplier=1.0, fills_extra_attack_meter=False,
                  knockback=0, stagger=0, area=None, centered_area=None,
-                 all_enemies=False, innate=False, heal=0, heal_percent=0):
+                 all_enemies=False, innate=False, heal=0, heal_percent=0,
+                 stun=0, aggro=False, defensive=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None:
@@ -89,6 +90,9 @@ class Skill(object):
         self.innate = innate                  # only from its staff/tome, not learned
         self.heal = heal                      # flat HP healed (healing spells)
         self.heal_percent = heal_percent      # + this % of MATK (staff ATK included)
+        self.stun = stun                      # turns the target's turn is skipped
+        self.aggro = aggro                    # makes enemies focus on the user
+        self.defensive = defensive            # a defensive skill (none exist yet)
 
     @property
     def arts_type(self):

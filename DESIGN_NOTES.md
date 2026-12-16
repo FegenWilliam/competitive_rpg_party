@@ -74,6 +74,12 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Cycle** - the whole party takes its turns, then the whole enemy side
   (or the other way round, by initiative).
 - **Turn** - one character's (or enemy's) own turn inside a Cycle.
+- **Turn Start / Turn End** - keywords for "at the start / end of this
+  unit's turn" (Burn and Poison tick at Turn Start; marks update at Turn
+  End). **Cycle Start / Cycle End** may become keywords too (noted only).
+- **Low HP** - **40% of max HP or less.** A keyword: strategies and many
+  modifiers check it.
+- **Aggro** - any skill that makes enemies focus on the user.
 - **Attack** - the action of attacking something. Three kinds:
   - **Basic Attack** - costs nothing, deals 100% PATK to the target,
     range from the weapon. **Bolt is a Basic Attack** (the staff's;
@@ -590,8 +596,22 @@ specializes in:
   reached, move closer instead.
 - **General fallback:** target the **lowest-HP enemy**. Strategies other
   than Aggressive, Turtle and Guardian **run away when low on HP**:
-  **at about 25% HP or lower, get behind an ally or close to one**, so
+  **at Low HP (40% or less), get behind an ally or close to one**, so
   the ally can engage the enemy when it follows.
+- **Every turn, for every strategy** (`rpg/strategies.py`):
+  1. **Turn Start:** Burn and Poison tick; a Stunned unit skips its turn;
+     movement = Movement - Stagger.
+  2. **Low HP check:** at Low HP, Kiting, Support and Focus retreat
+     (behind or next to an ally) instead of pushing forward.
+  3. **Pick an action** (Basic Attack or an affordable skill) and a
+     target by the strategy's rule. **"Can reach" = in range now, or
+     after moving this turn.**
+  4. **Move** to a tile where it's in range (shortest path, ties right).
+  5. **Act.** Each Extra Attack: pick again, with the movement left.
+  6. **Leftover movement**, the strategy's way.
+  7. **Turn End:** marks update.
+- **Several Low HP allies** (healing, protecting): the **lowest current
+  HP** of them.
 - **Strategy behaviour:**
   - **Aggressive** - the reckless DPS. **Priority: finish off enemies
     first** (a dead enemy can't attack), **then the most total calculated
@@ -599,17 +619,35 @@ specializes in:
     loses to it. A sword user looks for the target that **cleaves the
     most enemies**; with Gale it centers the area where it **hits the
     most enemies**. Ties (assumed): lowest-HP main target, then the
-    right. (`rpg/strategies.py`)
-  - **Kiting** - after attacking, move **as far from the nearest enemy as
-    possible**; still tries when cornered.
-  - **Turtle** - lowest-HP target in range, always.
-  - **Guardian** - defends the ally with the **lowest current HP**: it
-    **blocks enemies so they have to move further to reach the nearest
-    ally.** If it has **stun or other CC skills, it uses those first.**
-  - **Support** - check every ally's HP and cast a healing spell as the
-    priority; otherwise act like normal, kiting-style.
-  - **Focus** - the **highest-HP target it can reach** (usually the boss).
-  - **Heat-seeking (enemies)** - **lowest HP**: the enemies' Aggressive.
+    right. Uses skills whenever they're best; never saves MP; never
+    retreats. **Leftover movement depends on gear:** with a **Mark of
+    Aggression it stays put** unless it can get next to the nearest
+    enemy; **otherwise it moves on.**
+  - **Kiting** - target: the lowest-HP enemy it can reach. Moves to the
+    tile **furthest from enemies that still has the target in range**,
+    attacks, then uses leftover movement to get **as far from the nearest
+    enemy as possible** (tries even when cornered). **Skills only if they
+    kill or save movement**; otherwise Basic Attack. Retreats at Low HP.
+  - **Turtle** - never moves by choice; attacks the **lowest-HP enemy in
+    range**, waits if none. **Skills: defensive and Aggro skills first**
+    (they'll exist). Never retreats.
+  - **Guardian** - protects the ally with the **lowest current HP**: moves
+    to **block enemies so they have to move further to reach the nearest
+    ally.** **Skills: Stun -> Stagger -> Knockback -> Aggro**, then attacks
+    the lowest-HP enemy in range. Never retreats.
+  - **Support** - **heals anyone at Low HP** (several: the lowest current
+    HP). Unless someone specifically prefers being at Low HP (a class
+    thing, later). Otherwise plays like Kiting. **MP only for healing, or
+    to finish off an enemy; never MP on non-healing at 25% MP or less.**
+    Retreats at Low HP.
+  - **Focus** - the **highest-HP enemy it can reach** (usually the boss),
+    kept until it dies: if it can't reach it, it **moves closer**; it
+    **switches only when the target dies.** Best damage skill on it.
+    Retreats at Low HP.
+  - **Heat-seeking (enemies)** - **lowest HP** target, the enemies'
+    Aggressive, kept until it dies. **Enemies have no MP: they use their
+    skill every 3 turns** (assumed: their 3rd, 6th, 9th turn...),
+    otherwise Basic Attack.
 - **Bolt** (staff basic attack) **costs no MP** and deals **magical
   damage** (MDMG).
 - **MP comes back only through consumables** in battle (plus the 10%
