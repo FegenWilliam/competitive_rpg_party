@@ -250,7 +250,7 @@ def skill_mp_cost(skill, weapon=None):
 
 
 def skill_damage(skill, attacker_stats, defender_stats, weapon=None,
-                 attack_bonus=0):
+                 attack_bonus=0, crit_damage_percent=None):
     """One hit of a damaging skill: damage_percent% of ATK/MATK (weapon ATK
     included) - defense (min 1). Uses damage.hit_damage, so weapon effects
     (defense bypass...) and Heavy Hitter apply. Innate-skill mods on the
@@ -268,7 +268,8 @@ def skill_damage(skill, attacker_stats, defender_stats, weapon=None,
         defender_stats[skill.damage_type + "_defense"] = 0
     return hit_damage(attacker_stats, defender_stats, skill.damage_type, weapon,
                       heavy_hitter_multiplier=skill.heavy_hitter_multiplier,
-                      attack_bonus=attack_bonus, stat_percent=percent)
+                      attack_bonus=attack_bonus, stat_percent=percent,
+                      crit_damage_percent=crit_damage_percent)
 
 
 def heal_amount(skill, caster_stats, weapon=None):

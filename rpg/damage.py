@@ -41,20 +41,32 @@ def total_attack(attacker_stats, damage_type, weapon=None, attack_bonus=0):
     return attack + attacker_stats.get(damage_type + "_damage", 0)
 
 
+def crit_multiply(damage, crit_damage_percent):
+    """A crit is a direct multiplier on the hit's damage: CRIT DMG starts at
+    0%, so a base crit deals normal damage (it still staggers)."""
+    return damage * (100 + crit_damage_percent) // 100
+
+
 def hit_damage(attacker_stats, defender_stats, damage_type, weapon=None,
-               heavy_hitter_multiplier=1.0, attack_bonus=0, stat_percent=100):
-    """Damage of one hit before crits and other effects.
+               heavy_hitter_multiplier=1.0, attack_bonus=0, stat_percent=100,
+               crit_damage_percent=None):
+    """Damage of one hit. Order: X% of PATK/MATK -> crit multiplier ->
+    + Bonus Damage (Heavy Hitter) -> - defense -> at least 1.
+    (Elven Bonus Damage is its own magical part: elven_bonus_damage.)
     attacker_stats/defender_stats: dicts from Character.stats().
     weapon: the attacker's Weapon (None = unarmed, ATK 0).
     heavy_hitter_multiplier: the skill's multiplier (1.0 = basic attack).
     attack_bonus: ATK added to the weapon's (Character.weapon_attack_bonus).
     stat_percent: the skill's % of ATK/MATK, weapon ATK included
     ("110% MATK" = 110; rounded down). Basic attack = 100.
+    crit_damage_percent: None = not a crit; else the attacker's CRIT DMG.
     A dagger can be passed as the weapon for its Follow Up hit."""
     if damage_type not in ("physical", "magical"):
         raise ValueError("Unknown damage type: {}".format(damage_type))
     bypass = sum(weapon.effects("defense_bypass")) if weapon is not None else 0
     damage = total_attack(attacker_stats, damage_type, weapon, attack_bonus) * stat_percent // 100
+    if crit_damage_percent is not None:
+        damage = crit_multiply(damage, crit_damage_percent)
     if damage_type == "physical":
         damage += int(attacker_stats.get("heavy_hitter_damage", 0) * heavy_hitter_multiplier)
     damage -= max(0, defender_stats[damage_type + "_defense"] - bypass)

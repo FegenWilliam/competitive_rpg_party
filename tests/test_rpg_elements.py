@@ -36,7 +36,17 @@ class BurnTest(unittest.TestCase):
         burn.fire_hit(1, 9)
         self.assertEqual(burn.start_turn(1), 1)
         burn.fire_hit(1, 4)
-        self.assertEqual(burn.start_turn(1), 0)
+        self.assertEqual(burn.start_turn(1), 1)     # at least 1, like any hit
+
+    def test_mdef_reduces_it(self):
+        burn = BurnTracker()
+        burn.fire_hit(1, 300)
+        self.assertEqual(burn.start_turn(1, magical_defense=25), 35)
+        burn.fire_hit(1, 300)
+        self.assertEqual(burn.start_turn(1, magical_defense=999), 1)
+
+    def test_no_fire_no_burn(self):
+        self.assertEqual(BurnTracker().start_turn(1, magical_defense=0), 0)
 
 
 class EarthStaggerTest(unittest.TestCase):

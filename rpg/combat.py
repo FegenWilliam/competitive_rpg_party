@@ -38,6 +38,7 @@ How a battle flows (designer's rules):
 
 
 from .attributes import BASE_STATS
+from .damage import crit_multiply
 from .battlefield import COLUMNS, ENEMY_ROW, PARTY_ROW, ROWS, UNARMED_RANGE
 
 # --- Strategies ---------------------------------------------------------
@@ -128,9 +129,10 @@ def is_crit(crit_rate, rng):
 
 
 def crit_damage(damage, crit_damage_percent):
-    """Damage of a crit. Crit damage starts at 0%, so a crit with no bonus
-    deals normal damage - it still staggers."""
-    return damage * (100 + crit_damage_percent) // 100
+    """The crit multiplier (see damage.crit_multiply). It applies to the
+    hit's damage BEFORE Bonus Damage and defense - hit_damage does that
+    when given crit_damage_percent."""
+    return crit_multiply(damage, crit_damage_percent)
 
 
 CRIT_STAGGER = 1           # movement lost on the next turn per crit

@@ -105,9 +105,9 @@ Confirmed 2026-12-16. Code names follow these where it matters
   Heavy Hitter works the same way.
 - **Damage over Time (DoT):** **Poison** - true damage, not pooled, one
   tick per hit (Mythril Dagger; formerly "delayed damage"). **Burn** -
-  pooled, fire only, deals MATK.
+  20% of the pooled fire damage, fire only, magical (MDEF reduces it).
 - **CRIT** (Critical Rate) - crit chance. **CRIT DMG** (Critical Damage)
-  - bonus damage on a crit. A crit has **Stagger 1** (base; mods may
+  - a **direct multiplier** on the hit's damage. A crit has **Stagger 1** (base; mods may
   raise it later).
 - **EVA** (Evasion Chance) - chance to avoid a hit. **MAX EVA** (Evasion
   Cap) - 50% base, **hard cap 95%**. No accuracy stat. An evaded hit
@@ -117,7 +117,8 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **AOE** (Area of Effect). **Self** - anything tied to the caster's
   position (Push, Gust). Without "Self" it's chosen within the caster's
   range, or the range the attack names.
-- **Debuffs** - stun, Poison, Burn and other harmful status effects.
+- **Debuffs** - Stun, Poison, Burn, **Stagger** and other harmful status
+  effects.
   **Buffs** are separate. Both **last the whole battle unless they give a
   duration.**
 - **CC** (crowd control) - **Stun, Knockback, Stagger.** Nothing else
@@ -444,9 +445,9 @@ specializes in:
   takes **20% of the pool as one tick**, then the pool empties. Enemies
   1, 2, 3 took 100, 200, 300 -> on their turns they take 20, 40, 60. Two
   characters dealing 150 each to one enemy -> one tick of 60. Unlike
-  Poison (Mythril Dagger: one tick per hit). Rounded down. **"Burn deals
-  MATK"** (2026-12-16) - see follow-ups; the code still treats it as true
-  damage. **Fire damage = fire spells and every
+  Poison (Mythril Dagger: one tick per hit). Rounded down. **The tick is
+  magical damage (MATK): the burning unit's MDEF reduces it normally**
+  (at least 1, like any hit). It used to be true damage. **Fire damage = fire spells and every
   bow attack with a fire quiver** (a fire quiver makes all bow attacks
   fire, skills too). **Bolt never has an element**, even from a fire
   staff. Burn hits the party too: **enemy skills can have an element.**
@@ -571,8 +572,8 @@ specializes in:
   file.** Support conserves MP for healing; Turtle and Guardian focus on
   their job and use skills that fit. Each strategy needs its "when is
   this optimal" situations defined.
-- **Crit damage % multiplies the main hit only** (not bonus damage like
-  Elven).
+- **CRIT DMG multiplies the hit before Bonus Damage is added** (so not
+  the bonus, e.g. Elven), then defense.
 - **Melee range (1 tile) also counts the sides and behind**, so a unit
   can hit an adjacent enemy in its own row or behind it. **Only up,
   down, left, right: only spears have diagonal melee range.**
@@ -621,10 +622,14 @@ specializes in:
 - A weapon's ATK only counts for its own damage type.
 - **Bonus Damage** (Elven, Heavy Hitter) is **added after everything,
   before defense**: whatever the hit deals, then the bonus is added.
+- **Order of one hit: X% of PATK/MATK -> x crit multiplier (CRIT DMG) ->
+  + Bonus Damage -> - defense -> at least 1.** Bonus Damage isn't
+  multiplied by the crit. (`damage.hit_damage(crit_damage_percent=...)`)
 - **Minimum damage 1.**
 - **True Damage** deals exact damage and can't be reduced.
 - **Damage over Time (DoT):** **Poison** (true damage, not pooled, one
-  tick per hit) and **Burn** (pooled, fire only, deals MATK).
+  tick per hit) and **Burn** (20% of pooled fire damage, magical - MDEF
+  reduces it).
 
 ---
 
@@ -653,13 +658,6 @@ specializes in:
 
 ### Others
 - **Modifiers**: which mods exist, value ranges, how they roll.
-- **Glossary follow-ups:**
-  - **Burn "deals MATK":** is a Burn tick now magical damage (reduced by
-    MDEF), where it used to be true damage? And is it still 20% of the
-    pooled fire damage, or is it based on the caster's MATK?
-  - **Crit and Bonus Damage order:** CRIT DMG multiplies the main hit -
-    before Bonus Damage is added, and before defense?
-  - **Is Stagger a debuff** (like Stun, Poison, Burn)?
 - **Skills follow-ups:** revival spell (later); when each strategy uses
   which skill (strategy decision file, battle loop session).
 - **Progression** (rabbit hole): character exp curve, and the arts exp
