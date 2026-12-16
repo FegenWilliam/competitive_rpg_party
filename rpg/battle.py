@@ -310,6 +310,7 @@ class Battle(object):
         full). enemies: [(Enemy, tile)]. rng: random.Random. floor and
         difficulty scale the stall damage."""
         self.rng = rng
+        self.blocks = {}                      # uid: times it Blocked
         self.floor = floor
         self.difficulty = difficulty
         self.real_hits = 0            # damage events, stall damage excluded
@@ -558,6 +559,20 @@ class Battle(object):
         return max(taunts, key=lambda p: (p.target.stats().get("physical_damage", 0) +
                                           p.target.stats().get("magical_damage", 0),
                                           -p.target.hp))
+
+    def block(self, target, amount):
+        """Block: a hit that lands is Blocked on a Block Chance roll and
+        loses Block Damage Reduction % of its damage."""
+        if target.character is None:
+            return amount
+        stats = target.stats()
+        chance = stats.get("block_chance", 0)
+        if chance <= 0:
+            return amount
+        if chance >= 100 or self.rng.random() * 100 < chance:
+            self.blocks[target.uid] = self.blocks.get(target.uid, 0) + 1
+            return amount * (100 - stats.get("block_reduction", 0)) // 100
+        return amount
 
     def evades(self, target):
         """Evasion roll. No evading while in Parry Stance."""
@@ -880,6 +895,7 @@ class Battle(object):
             else:                             # ranged: -50%, the stance stays
                 amount = amount * (100 - PARRY_RANGED_REDUCTION) // 100
                 parry = None
+        amount = self.block(target, amount)
         if crit_pct is not None or crit:
             target.movement.stagger(CRIT_STAGGER)
         self.damage(attacker, target, amount, source)

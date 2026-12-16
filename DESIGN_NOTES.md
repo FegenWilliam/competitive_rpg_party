@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 501 tests (with the old prototype's), all
+**Status (2026-12-16):** 505 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -50,8 +50,9 @@ Uniques), armor slot roles, damage, combat rules, skills, elements, battle
 loop, dungeon runs (100 floors, clear reward, secret reward), enemies and
 spawns, Floor Trials (grades I-V, 3 offered, Trial Preference, rarity
 weights, Trial Difficulty), Demon Lord's Tokens (temporary playtest),
-classes (all beginner classes with rank perks; intermediate: Axe, Sword,
-Spear Adept, Duelist), Dual Wield skills, Parry.
+classes (all beginner classes with rank perks, Blocker included;
+intermediate: Axe, Sword, Spear Adept, Duelist, Defender), Dual Wield
+skills, Parry, Aggro (Taunt, Provoking Cry), Block.
 
 **Scope for now: the game is one difficulty 1 dungeon of 100 floors.**
 First playtest goal: the first party to collect 10 Demon Lord's Tokens
@@ -59,7 +60,7 @@ wins (temporary).
 
 **Right now (2026-12-16): designing classes.** The designer is sending the
 intermediate classes one at a time. Done: Axe, Sword, Spear Adept;
-**Duelist** (from Novice Duelist). **Still to come:** Bow Adept, Mage
+**Duelist** (from Novice Duelist); **Blocker -> Defender**. **Still to come:** Bow Adept, Mage
 Adept, Cleric Adept (Cleric Trainee was a "maybe"), and whatever
 **All-Rounder** leads into.
 Each Adept: 2x its Weapon Mastery EXP + a unique perk, rank 3 and rank 5
@@ -86,8 +87,8 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); who gets Taunt
-and Provoking Cry, plus the Aggro guesses (see Aggro); Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); Block guesses
+(see Blocker / Defender); Demon Lord's Token thresholds (600/650 placeholders);
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -150,6 +151,9 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Aggro** - a forced taunt: the enemy must **move toward and attack the
   user** on its next turn. Lasts **1 turn** unless something adds to it.
   **Aggro skill** - a skill that applies Aggro (Taunt, Provoking Cry).
+- **Block** - a hit that lands can be **Blocked** on a **Block Chance**
+  roll (no hard cap); a Block takes **Block Damage Reduction** % off the
+  damage (base 90%, hard cap 95%). Blocker / Defender.
 - **Attack** - the action of attacking something. Three kinds:
   - **Basic Attack** - costs nothing, deals 100% PATK to the target,
     range from the weapon. **Bolt is a Basic Attack** (the staff's;
@@ -1052,17 +1056,44 @@ specializes in:
   **Guardian**: Stun -> Stagger -> Knockback -> Aggro skills (from its
   blocking tile, Taunt aimed at the enemy closest to its ward); once it
   holds Aggro it uses Parry first.
+- Confirmed: the ring is the 5x5 square around you, **diagonals
+  included** (unlike Taunt). A stunned turn uses the Aggro up. A new Aggro
+  replaces an old one; it ends early if the taunter dies. Strategies use
+  Provoking Cry when it catches 2+ enemies not already under their Aggro,
+  else Taunt (Turtle: on the hardest hitter).
+- **Taunt and Provoking Cry are class skills, no weapon limits** (Weapon
+  Mastery of the equipped weapon): **Blocker** gets Taunt, **Defender**
+  Provoking Cry.
+- **No enemy Aggro:** no plans either way - it would be a frustrating
+  mechanic.
+
+### Blocker (beginner) -> Defender (intermediate)
+- **Blocker:**
+  - **Defensive:** -70% PATK and MATK, +50% PDEF and MDEF.
+  - **Taunter:** gains the Taunt skill.
+  - Rank 3 - **Block:** gain the ability to Block: **25% base Block
+    Chance**; a Block **reduces the damage by 90%**. **Block Damage
+    Reduction is hard capped at 95%; Block Chance has no hard cap.**
+  - Rank 5 - **Adept Blocker:** +15% Block Chance.
+- **Defender** (Character Level 35, Blocker at rank 5):
+  - **Bulky Defense:** -50% PATK and MATK, +100% PDEF and MDEF.
+  - **Provoker:** gains the Provoking Cry skill.
+  - Rank 3 - **Master Blocker:** +10% Block Chance.
+  - Rank 5 - **Choose** one (`Character.choose`, saved per class):
+    **Double Block Chance, but Block Damage Reduction is set to 60%**, or
+    **+5% Block Damage Reduction**. Nothing until one is picked.
+- Stats `block_chance` and `block_reduction` (only characters Block).
 - *Guesses (to confirm):*
-  1. "2 tile ring radius" = the 5x5 square around you, **diagonals
-     included** (unlike Taunt).
-  2. Who gets them: not decided. Built as class skills (any weapon,
-     Weapon Mastery of the equipped weapon), not given to a class yet.
-  3. The Aggro turn is the enemy's next turn; a stunned turn uses it up.
-  4. A new Aggro replaces an old one (the newest taunter wins); it ends
-     early if the taunter dies.
-  5. Strategies: Provoking Cry when it catches 2+ enemies not already
-     under your Aggro, else Taunt (Turtle: on the hardest hitter).
-  6. Only allies apply Aggro for now (no enemy Aggro skills).
+  1. Blocker is a beginner class; Defender needs Blocker at rank 5.
+  2. Defender **keeps Taunt and Block** (25% / 90%) at rank 1 (not
+     listed in its perks); Blocker's Adept Blocker +15% doesn't carry over.
+     So a Defender: 25%, 35% at rank 3; double = 70% at 60%; or 35% at 95%.
+  3. "Double Block Chance" doubles the whole Block Chance (gear included
+     later), then sets the reduction to 60%.
+  4. Block is rolled on any hit that lands (not evaded): Basic Attacks,
+     skills, Special Attacks. Not on Burn, Poison or stall damage. After
+     Parry's reduction, so both can stack.
+  5. A Block can bring a hit down to 0 (no at-least-1 after a Block).
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,

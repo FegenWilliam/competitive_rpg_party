@@ -34,7 +34,7 @@ class TraineeTest(unittest.TestCase):
         self.assertEqual(c.mastery_exp_multiplier("fire magic"), 1)
 
     def test_beginner_list(self):
-        self.assertEqual(beginner_classes(), ["All-Rounder", "Axe Trainee", "Bow Trainee",
+        self.assertEqual(beginner_classes(), ["All-Rounder", "Axe Trainee", "Blocker", "Bow Trainee",
                                               "Cleric Trainee", "Mage Trainee",
                                               "Novice Duelist", "Spear Trainee",
                                               "Sword Trainee"])
@@ -725,6 +725,91 @@ class AggroTest(unittest.TestCase):
         b, tank, weak, gs = self.battle([(0, 3), (2, 5)], strategy="guardian")
         plan = b.decide(tank)
         self.assertEqual(plan.skill.name, "Taunt")
+
+
+class BlockTest(unittest.TestCase):
+    def blocker(self, cls="Blocker", rank=1, choice=None):
+        c = Character("B", level=35, attributes=dict(ATTRS), character_class="Blocker")
+        if cls == "Defender":
+            for _ in range(4):
+                c.rank_up()
+            c.change_class("Defender")
+        for _ in range(rank - 1):
+            c.rank_up()
+        if choice:
+            c.choose(choice)
+        return c
+
+    def test_blocker_perks(self):
+        plain = Character("P", attributes=dict(ATTRS)).stats()
+        b = self.blocker()
+        st = b.stats()
+        self.assertEqual(st["physical_damage"], plain["physical_damage"] * 30 // 100)
+        self.assertEqual(st["physical_defense"], plain["physical_defense"] * 150 // 100)
+        self.assertIn("Taunt", b.skills())
+        self.assertNotIn("Provoking Cry", b.skills())
+        self.assertEqual(st.get("block_chance", 0), 0)              # Block at rank 3
+        self.assertEqual(self.blocker(rank=3).stats()["block_chance"], 25)
+        self.assertEqual(self.blocker(rank=3).stats()["block_reduction"], 90)
+        self.assertEqual(self.blocker(rank=5).stats()["block_chance"], 40)
+
+    def test_defender_perks_and_choice(self):
+        from rpg.classes import BETTER_BLOCK, DOUBLE_BLOCK
+        plain = Character("P", attributes=dict(ATTRS)).stats()
+        d = self.blocker("Defender")
+        st = d.stats()
+        self.assertEqual(st["physical_damage"], plain["physical_damage"] * 50 // 100)
+        self.assertEqual(st["magical_defense"], plain["magical_defense"] * 200 // 100)
+        self.assertIn("Provoking Cry", d.skills())
+        self.assertIn("Taunt", d.skills())
+        self.assertEqual(st["block_chance"], 25)
+        self.assertEqual(self.blocker("Defender", 3).stats()["block_chance"], 35)
+        five = self.blocker("Defender", 5)
+        self.assertEqual(five.stats()["block_chance"], 35)          # nothing picked yet
+        five.choose(DOUBLE_BLOCK)
+        self.assertEqual((five.stats()["block_chance"], five.stats()["block_reduction"]), (70, 60))
+        five.choose(BETTER_BLOCK)
+        self.assertEqual((five.stats()["block_chance"], five.stats()["block_reduction"]), (35, 95))
+        with self.assertRaises(ValueError):
+            self.blocker("Defender", 3).choose(DOUBLE_BLOCK)       # not before rank 5
+        self.assertEqual(Character.from_dict(five.to_dict()).class_choice(), BETTER_BLOCK)
+
+    def test_block_reduction_hard_cap(self):
+        from rpg.classes import BETTER_BLOCK, CLASSES
+        perk = [p for p in CLASSES["Defender"].perks if p.name == "Master Blocker"][0]
+        saved = dict(perk.stat_flat)
+        perk.stat_flat.update({"block_reduction": 50, "block_chance": 200})
+        try:
+            st = self.blocker("Defender", 5, BETTER_BLOCK).stats()
+        finally:
+            perk.stat_flat.clear()
+            perk.stat_flat.update(saved)
+        self.assertEqual(st["block_reduction"], 95)                 # hard cap
+        self.assertEqual(st["block_chance"], 225)                   # no cap
+
+    def test_block_in_battle(self):
+        from rpg.battle import Battle
+        from rpg.battlefield import ENEMY_ROW, FRONT_ROW
+        from rpg.combat import Enemy
+
+        class Dice(object):
+            def __init__(self, v):
+                self.v = v
+
+            def random(self):
+                return self.v
+        for roll, blocked in ((0.10, True), (0.30, False)):
+            b = Battle([(self.blocker(rank=3), (FRONT_ROW, 3), None, None)],
+                       [(Enemy("Ogre", {"hp": 100, "physical_damage": 200}), (ENEMY_ROW, 3))],
+                       Dice(roll))
+            u, e = b.units
+            e.stat_mods["evasion"] = 0
+            full = b.hit_amount(e, u, None)
+            hp = u.hp
+            u.stat_mods["evasion_cap"] = -1000           # never evades
+            b.strike(e, u, None, "Basic Attack")
+            self.assertEqual(hp - u.hp, full * 10 // 100 if blocked else full)
+            self.assertEqual(b.blocks.get(u.uid, 0), 1 if blocked else 0)
 
 
 if __name__ == "__main__":

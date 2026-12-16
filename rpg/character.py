@@ -28,6 +28,7 @@ class Character(object):
             get_class(character_class)
         self.character_class = character_class
         self.class_ranks = {}      # {class name: rank 1-5}; rank 1 if not listed
+        self.class_choices = {}    # {class name: option picked} (Defender rank 5)
         self.level = level
         self.exp = exp
         self.attributes = attributes or dict((a, 0) for a in ATTRIBUTES)
@@ -52,6 +53,19 @@ class Character(object):
     def class_rank(self, name=None):
         name = name or self.character_class
         return self.class_ranks.get(name, 1) if name else 0
+
+    def choose(self, option):
+        """Pick an option of the current class's choice perk (e.g. Defender
+        rank 5). The perk does nothing until one is picked."""
+        c = self.class_info()
+        options = [o for p in (c.active_perks(self.class_rank()) if c else [])
+                   for o in p.choices]
+        if option not in options:
+            raise ValueError("Not an option here: {}".format(option))
+        self.class_choices[self.character_class] = option
+
+    def class_choice(self):
+        return self.class_choices.get(self.character_class) if self.character_class else None
 
     def rank_up(self):
         """Raise the current class one rank (max 5). The gold cost and the
@@ -344,6 +358,15 @@ class Character(object):
                 strength = int(attributes.get("STR", 0))
                 strength += int(attributes.get("DEX", 0)) * c.heavy_hitter_dex(rank, wtype) // 100
                 stats["heavy_hitter_damage"] = heavy_hitter_damage(stats["extra_attack"], strength)
+        if stats.get("block_chance"):      # Block (Blocker / Defender)
+            from .classes import (BLOCK_REDUCTION_CAP, DOUBLE_BLOCK, BETTER_BLOCK)
+            choice = self.class_choice() if c is not None and self.class_rank() >= 5 else None
+            if choice == DOUBLE_BLOCK:
+                stats["block_chance"] *= 2
+                stats["block_reduction"] = 60
+            elif choice == BETTER_BLOCK:
+                stats["block_reduction"] = stats.get("block_reduction", 0) + 5
+            stats["block_reduction"] = min(stats.get("block_reduction", 0), BLOCK_REDUCTION_CAP)
         if self.dual_wielding():           # Dual Wielding: -1 Movement, -1 Initiative
             for stat in DUAL_WIELD_PENALTY:
                 stats[stat] = stats.get(stat, 0) - DUAL_WIELD_PENALTY[stat]
@@ -387,6 +410,7 @@ class Character(object):
             "arts_levels": dict(self.arts_levels),
             "character_class": self.character_class,
             "class_ranks": dict(self.class_ranks),
+            "class_choices": dict(self.class_choices),
         }
 
     @classmethod
@@ -397,4 +421,5 @@ class Character(object):
                    d["ability_points"], equipment, d.get("strategy"),
                    d.get("arts_levels"), d.get("character_class"))
         c.class_ranks = dict(d.get("class_ranks", {}))
+        c.class_choices = dict(d.get("class_choices", {}))
         return c

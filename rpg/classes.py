@@ -41,7 +41,8 @@ class Perk(object):
     def __init__(self, name, description, mastery_exp=None, character_exp=0,
                  stat_percent=None, stat_flat=None, flags=(), rank=1, weapon=None,
                  heavy_hitter_dex=0, cleave_bonus=0, cleave_below=None,
-                 focused_slash_cap=0, relentless=None, skills=(), skill_mp_percent=None):
+                 focused_slash_cap=0, relentless=None, skills=(), skill_mp_percent=None,
+                 choices=None):
         """mastery_exp: {arts type (or ELEMENT_MAGIC): multiplier}.
         character_exp: % bonus to Character EXP.
         stat_percent: {stat: % change} (e.g. physical_damage +10).
@@ -74,6 +75,9 @@ class Perk(object):
         self.skills = tuple(skills)          # skills this perk unlocks
         # {skill name: % of its MP cost} (Parry Enthusiast: 50)
         self.skill_mp_percent = dict(skill_mp_percent or {})
+        # A perk the player picks one option of: {option: description}
+        # (Defender rank 5). Its effect is applied in Character.stats().
+        self.choices = dict(choices or {})
 
 
 class CharacterClass(object):
@@ -258,6 +262,41 @@ CLASSES["Duelist"] = CharacterClass("Duelist", INTERMEDIATE, [
     Perk("Parry Enthusiast", "Halves the MP cost of Parry",
          skill_mp_percent={"Parry": 50}, rank=5),
 ], prerequisite="Novice Duelist")
+
+
+BLOCK_CHANCE = 25               # base Block Chance (%), no hard cap
+BLOCK_REDUCTION = 90            # damage a Block takes off (%)
+BLOCK_REDUCTION_CAP = 95        # hard cap on Block Damage Reduction
+
+CLASSES["Blocker"] = CharacterClass("Blocker", BEGINNER, [
+    Perk("Defensive", "-70% PATK and MATK, +50% PDEF and MDEF",
+         stat_percent={"physical_damage": -70, "magical_damage": -70,
+                       "physical_defense": 50, "magical_defense": 50}),
+    Perk("Taunter", "Gains the Taunt skill", skills=("Taunt",)),
+    Perk("Block", "Gain the ability to Block: 25% Block Chance; a Block reduces "
+         "the damage by 90%", rank=3,
+         stat_flat={"block_chance": BLOCK_CHANCE, "block_reduction": BLOCK_REDUCTION}),
+    Perk("Adept Blocker", "+15% Block Chance", stat_flat={"block_chance": 15}, rank=5),
+])
+
+DOUBLE_BLOCK = "double block chance"
+BETTER_BLOCK = "block damage reduction"
+
+CLASSES["Defender"] = CharacterClass("Defender", INTERMEDIATE, [
+    Perk("Bulky Defense", "-50% PATK and MATK, +100% PDEF and MDEF",
+         stat_percent={"physical_damage": -50, "magical_damage": -50,
+                       "physical_defense": 100, "magical_defense": 100}),
+    Perk("Provoker", "Gains the Provoking Cry skill", skills=("Provoking Cry",)),
+    # Guess: a Defender keeps Taunt and Block from Blocker.
+    Perk("Taunter", "Gains the Taunt skill", skills=("Taunt",)),
+    Perk("Block", "25% Block Chance; a Block reduces the damage by 90%",
+         stat_flat={"block_chance": BLOCK_CHANCE, "block_reduction": BLOCK_REDUCTION}),
+    Perk("Master Blocker", "+10% Block Chance", stat_flat={"block_chance": 10}, rank=3),
+    Perk("Choose", "Double Block Chance with Block Damage Reduction set to 60%, or "
+         "+5% Block Damage Reduction", rank=5,
+         choices={DOUBLE_BLOCK: "Double Block Chance; Block Damage Reduction is 60%",
+                  BETTER_BLOCK: "+5% Block Damage Reduction"}),
+], prerequisite="Blocker")
 
 
 def get_class(name):
