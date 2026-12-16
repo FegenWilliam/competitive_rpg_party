@@ -4,8 +4,11 @@ from .attributes import EVASION_HARD_CAP, derive_stats, heavy_hitter_damage
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
 from .skills import (HEALING_MAGIC, SPELL_WEAPONS, healing_spells, magic_type, spells,
-                     weapon_arts)
+                     weapon_arts, dual_wield_skills)
 from .equipment import mark_stack_bonus, BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SLOTS_FOR_KIND, item_from_dict
+
+
+DUAL_WIELD_PENALTY = {"movement": 1, "initiative": 1}
 
 
 def exp_to_next(level):
@@ -160,6 +163,8 @@ class Character(object):
         attack (e.g. Bolt) isn't listed - see basic_attack()."""
         weapon_type = self.weapon_type()
         skills = weapon_arts(weapon_type, self.arts_level(weapon_type)) if weapon_type else []
+        if self.dual_wielding():
+            skills.extend(dual_wield_skills(weapon_type))
         weapon = self.equipment.get("weapon")
         if weapon_type in SPELL_WEAPONS:
             if weapon.element:
@@ -319,6 +324,10 @@ class Character(object):
                 strength = int(attributes.get("STR", 0))
                 strength += int(attributes.get("DEX", 0)) * c.heavy_hitter_dex(rank, wtype) // 100
                 stats["heavy_hitter_damage"] = heavy_hitter_damage(stats["extra_attack"], strength)
+        if self.dual_wielding():           # Dual Wielding: -1 Movement, -1 Initiative
+            for stat in DUAL_WIELD_PENALTY:
+                stats[stat] = stats.get(stat, 0) - DUAL_WIELD_PENALTY[stat]
+            stats["movement"] = max(0, stats["movement"])
         # Defense never goes below 0 (0 = no damage reduction at all).
         for stat in ("physical_defense", "magical_defense"):
             stats[stat] = max(0, stats[stat])

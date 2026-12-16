@@ -429,6 +429,63 @@ class Battle(object):
                             crit_damage_percent=stats.get("crit_damage", 0) if crit else None)
         self.strike(unit, target, None, "Relentless Stabbing", amount=amount, crit=crit)
 
+    # --- Dual Wield skills ----------------------------------------------
+    def strike_amount(self, unit, target, skill, percent, crit_pct=None):
+        """One strike of a multi-strike skill: percent% of PATK (weapon ATK
+        included), the skill's Heavy Hitter multiplier, +CRIT DMG bonus on a
+        crit, and its defense ignore."""
+        stats = unit.stats()
+        dstats = dict(target.stats())
+        if skill.defense_ignore_percent:
+            d = dstats.get("physical_defense", 0)
+            dstats["physical_defense"] = d - d * skill.defense_ignore_percent // 100
+        if crit_pct is not None:
+            crit_pct += skill.crit_damage_bonus
+        bonus = unit.character.weapon_attack_bonus()
+        amount = hit_damage(stats, dstats, "physical", unit.weapon,
+                            heavy_hitter_multiplier=skill.heavy_hitter_multiplier,
+                            attack_bonus=bonus, stat_percent=percent,
+                            crit_damage_percent=crit_pct)
+        amount += elven_bonus_damage(stats, dstats, unit.weapon,
+                                     unit.character.attack_element(skill), bonus)
+        return amount
+
+    def multi_strike_estimate(self, unit, target, skill):
+        return sum(self.strike_amount(unit, target, skill, p) for p in skill.strikes)
+
+    def cross_extra_targets(self, unit, target, skill):
+        """Cross Slash: an extra enemy for every 2 Cleave (up to 2), picked
+        like Cleave's side targets (same row, nearest first)."""
+        if not skill.extra_target_per_cleave or unit.character is None:
+            return []
+        n = min(skill.max_extra_targets,
+                unit.character.cleave() // skill.extra_target_per_cleave)
+        if n <= 0:
+            return []
+        row = target.tile[0]
+        hp = [None] * COLUMNS
+        for u in self.opponents(unit):
+            if u.tile[0] == row:
+                hp[u.tile[1]] = u.hp
+        return [self.unit_at((row, c)) for c in cleave_targets(hp, target.tile[1], n)]
+
+    def multi_strike(self, unit, victims, skill, name):
+        """Each strike is its own attack: evasion, crit (Stagger 1) and
+        on-hit effects per strike. Strike 2 triggers the off-hand's on-hit
+        effects."""
+        off = unit.subweapon if unit.character.dual_wielding() else None
+        for i, percent in enumerate(skill.strikes):
+            for victim in victims:
+                if not victim.alive:
+                    continue
+                stats = unit.stats()
+                crit_pct = (stats.get("crit_damage", 0)
+                            if is_crit(stats.get("crit_rate", 0), self.rng) else None)
+                amount = self.strike_amount(unit, victim, skill, percent, crit_pct)
+                weapon = off if (i == 1 and off is not None) else None
+                self.strike(unit, victim, skill, name, weapon=weapon, amount=amount,
+                            crit=crit_pct is not None)
+
     def focused_slash(self, unit, victims, amount):
         """Focused Slash: extra damage on every target hit (main and side)
         for each Cleave that found nobody to hit (50% of the attack's damage
@@ -475,6 +532,12 @@ class Battle(object):
                         hit = [o for o in opponents if o.tile in area]
                         if t not in hit:
                             hit.append(t)
+                    elif s.strikes:
+                        hit = [t] + self.cross_extra_targets(unit, t, s)
+                        plans.append(Plan(s, tile, path, t,
+                                          hits=[(o, self.multi_strike_estimate(unit, o, s))
+                                                for o in hit]))
+                        continue
                     else:
                         hit = [t]
                     plans.append(Plan(s, tile, path, t,
@@ -756,6 +819,14 @@ class Battle(object):
                     for _ in range(filled):       # one stab per time it fills
                         self.relentless_stab(unit, target)
                     bonus += filled
+        elif skill.strikes and unit.character is not None:
+            self.multi_strike(unit, [v for v, _ in plan.hits], skill, name)
+            if skill.fills_meter_once and not extra_attack:
+                from .attributes import EXTRA_ATTACK_METER_SIZE
+                filled = unit.meter.gain(EXTRA_ATTACK_METER_SIZE)
+                for _ in range(filled):
+                    self.relentless_stab(unit, target)
+                bonus += filled
         else:
             if unit.character is not None and unit.weapon_type == "bow":
                 gain, cap, save = unit.character.barrage()

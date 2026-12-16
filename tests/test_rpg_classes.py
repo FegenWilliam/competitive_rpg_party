@@ -118,7 +118,7 @@ class DuelistTest(unittest.TestCase):
                 return 0.99
         d = self.duelist()
         d.strategy = "aggressive"
-        b = Battle([(d, (FRONT_ROW, 3), None, None)], [(Enemy("Dummy", {"hp": 5000,
+        b = Battle([(d, (FRONT_ROW, 3), None, 0)], [(Enemy("Dummy", {"hp": 5000,
                     "physical_defense": 0}), (ENEMY_ROW, 3))], Dice())
         u, e = b.units
         patk = u.stats()["physical_damage"]
@@ -279,6 +279,154 @@ class SwordAdeptTest(unittest.TestCase):
         # Rank 5: Pinpoint Slash caps at 4 (+200%).
         hit, dealt = self.fight(self.adept(5, 3), [3])
         self.assertEqual(dealt, [hit * 3])
+
+
+class DualWieldSkillTest(unittest.TestCase):
+    def duelist(self, wtype, sub_effects=None, strategy="aggressive"):
+        from rpg.equipment import Weapon
+        c = Character("D", attributes=dict(ATTRS), character_class="Novice Duelist",
+                      strategy=strategy)
+        c.equip(Weapon("Main", wtype, attack=40))
+        off = Weapon("Off", wtype, attack=30)
+        c.equip(off, slot="subweapon")
+        return c
+
+    def battle(self, c, enemies, dice=0.99):
+        from rpg.battle import Battle
+        from rpg.battlefield import FRONT_ROW
+        from rpg.combat import Enemy
+
+        class Dice(object):
+            def random(self):
+                return dice
+        return Battle([(c, (FRONT_ROW, 3), None, None)],
+                      [(Enemy("E{}".format(i), dict(stats)), tile)
+                       for i, (stats, tile) in enumerate(enemies)], Dice())
+
+    def test_skills_only_while_dual_wielding(self):
+        from rpg.equipment import Weapon
+        d = self.duelist("sword")
+        self.assertIn("Double Strike", d.skills())
+        self.assertIn("Cross Slash", d.skills())
+        self.assertNotIn("Cross Swipe", d.skills())
+        self.assertIn("Cross Swipe", self.duelist("axe").skills())
+        self.assertIn("Cross Strike", self.duelist("spear").skills())
+        single = Character("S", attributes=dict(ATTRS), character_class="Novice Duelist")
+        single.equip(Weapon("Main", "sword", attack=40))
+        self.assertNotIn("Double Strike", single.skills())
+        self.assertNotIn("Cross Slash", single.skills())
+
+    def test_dual_wield_costs_movement_and_initiative(self):
+        from rpg.equipment import Weapon
+        single = Character("S", attributes=dict(ATTRS), character_class="Novice Duelist")
+        single.equip(Weapon("Main", "sword", attack=40))
+        d = self.duelist("sword")
+        self.assertEqual(d.stats()["movement"], single.stats()["movement"] - 1)
+        self.assertEqual(d.stats()["initiative"], single.stats()["initiative"] - 1)
+
+    def strikes(self, b, u, e, skill):
+        return [b.strike_amount(u, e, skill, p) for p in skill.strikes]
+
+    def test_double_strike_is_two_hits(self):
+        from rpg.battlefield import ENEMY_ROW
+        from rpg.skills import get_skill
+        b = self.battle(self.duelist("sword"), [({"hp": 10 ** 6, "physical_defense": 10},
+                                                 (ENEMY_ROW, 3))])
+        u, e = b.units
+        s = get_skill("Double Strike")
+        total = u.stats()["physical_damage"] + 40 + 15
+        self.assertEqual(self.strikes(b, u, e, s),
+                         [total * 110 // 100 - 10, total * 40 // 100 - 10])  # defense on each
+        from rpg.battle import Plan
+        b.execute(u, Plan(s, u.tile, [], e, hits=[(e, 0)]))
+        follow_up = u.stats()["physical_damage"] + 30 - 10    # off-hand Follow Up after it
+        self.assertEqual(10 ** 6 - e.hp, sum(self.strikes(b, u, e, s)) + follow_up)
+        self.assertEqual(u.mp, u.max_mp - 15)
+
+    def test_each_strike_triggers_on_hit_effects(self):
+        from rpg.battlefield import ENEMY_ROW
+        from rpg.equipment import Weapon
+        from rpg.battle import Plan
+        from rpg.skills import get_skill
+        d = self.duelist("sword")
+        d.equipment["weapon"].effects = lambda name: [5] if name == "armor_break" else []
+        d.equipment["subweapon"].effects = lambda name: [7] if name == "armor_break" else []
+        b = self.battle(d, [({"hp": 10 ** 6, "physical_defense": 100}, (ENEMY_ROW, 3))])
+        u, e = b.units
+        b.execute(u, Plan(get_skill("Double Strike"), u.tile, [], e, hits=[(e, 0)]))
+        # strike 1: main 5, strike 2: off-hand 7, then the off-hand Follow Up: 7
+        self.assertEqual(e.stat_mods["physical_defense"], -19)
+
+    def test_each_strike_can_be_evaded(self):
+        from rpg.battlefield import ENEMY_ROW
+        from rpg.battle import Plan
+        from rpg.skills import get_skill
+        b = self.battle(self.duelist("sword"), [({"hp": 1000, "evasion": 50,
+                                                 "evasion_cap": 50}, (ENEMY_ROW, 3))], dice=0.0)
+        u, e = b.units
+        b.execute(u, Plan(get_skill("Double Strike"), u.tile, [], e, hits=[(e, 0)]))
+        self.assertEqual(e.hp, 1000)
+
+    def test_cross_slash_extra_targets(self):
+        from rpg.battlefield import ENEMY_ROW
+        from rpg.skills import get_skill
+        row = [({"hp": 10 ** 6}, (ENEMY_ROW, c)) for c in (1, 2, 3, 4, 5)]
+        d = self.duelist("sword")
+        d.equipment["weapon"].cleave = 0
+        b = self.battle(d, row)
+        u, main = b.units[0], b.units[3]
+        s = get_skill("Cross Slash")
+        self.assertEqual(b.cross_extra_targets(u, main, s), [])        # Cleave 0-1: none
+        d.equipment["weapon"].cleave = 2
+        self.assertEqual(len(b.cross_extra_targets(u, main, s)), 1)    # every 2 Cleave: 1
+        d.equipment["weapon"].cleave = 4
+        self.assertEqual([x.tile[1] for x in b.cross_extra_targets(u, main, s)], [2, 4])
+        d.equipment["weapon"].cleave = 8
+        self.assertEqual(len(b.cross_extra_targets(u, main, s)), 2)    # up to 2
+
+    def test_cross_strike_ignores_half_defense_and_fills_the_meter(self):
+        from rpg.battlefield import ENEMY_ROW
+        from rpg.battle import Plan
+        from rpg.skills import get_skill
+        b = self.battle(self.duelist("spear"), [({"hp": 10 ** 6, "physical_defense": 51},
+                                                 (ENEMY_ROW, 3))])
+        u, e = b.units
+        s = get_skill("Cross Strike")
+        total = u.stats()["physical_damage"] + 40 + 15
+        self.assertEqual(self.strikes(b, u, e, s)[0], total * 125 // 100 - 26)  # 51 - 25
+        u.meter.fill = 3
+        self.assertEqual(b.execute(u, Plan(s, u.tile, [], e, hits=[(e, 0)])), 1)
+        self.assertEqual(u.meter.fill, 3)                    # one full fill, the rest kept
+        self.assertEqual(b.execute(u, Plan(s, u.tile, [], e, hits=[(e, 0)]),
+                                   extra_attack=True), 0)    # not on an Extra Attack
+
+    def test_cross_swipe_heavy_hitter_and_crit_damage(self):
+        from rpg.battlefield import ENEMY_ROW
+        from rpg.damage import hit_damage
+        from rpg.skills import get_skill
+        b = self.battle(self.duelist("axe"), [({"hp": 10 ** 6}, (ENEMY_ROW, 3))])
+        u, e = b.units
+        s = get_skill("Cross Swipe")
+        st = u.stats()
+        self.assertEqual(b.strike_amount(u, e, s, 125),
+                         hit_damage(st, e.stats(), "physical", u.weapon,
+                                    heavy_hitter_multiplier=2.0, attack_bonus=15,
+                                    stat_percent=125))
+        self.assertEqual(b.strike_amount(u, e, s, 125, crit_pct=50),
+                         hit_damage(st, e.stats(), "physical", u.weapon,
+                                    heavy_hitter_multiplier=2.0, attack_bonus=15,
+                                    stat_percent=125, crit_damage_percent=100))
+
+    def test_aggressive_uses_it_in_a_battle(self):
+        import random
+        from rpg.battle import Battle
+        from rpg.battlefield import ENEMY_ROW, FRONT_ROW
+        from rpg.combat import Enemy
+        d = self.duelist("spear")
+        r = Battle([(d, (FRONT_ROW, 3), None, None)],
+                   [(Enemy("G", {"hp": 400, "physical_damage": 5}), (ENEMY_ROW, c))
+                    for c in (2, 4)], random.Random(3)).run()
+        self.assertEqual(r.winner, "ally")
 
 
 class SpearAdeptTest(unittest.TestCase):

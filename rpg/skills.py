@@ -50,10 +50,13 @@ class Skill(object):
                  heavy_hitter_multiplier=1.0, fills_extra_attack_meter=False,
                  knockback=0, stagger=0, area=None, centered_area=None,
                  all_enemies=False, innate=False, heal=0, heal_percent=0,
-                 stun=0, aggro=False, defensive=False):
+                 stun=0, aggro=False, defensive=False, dual_wield=False,
+                 strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
+                 defense_ignore_percent=0, fills_meter_once=False,
+                 crit_damage_bonus=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
-        if category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None:
+        if category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None and not dual_wield:
             raise ValueError("A Weapon Art or basic attack belongs to a weapon type.")
         if category == SPELL and weapon_type is not None:
             raise ValueError("Spells don't belong to a weapon type.")
@@ -94,6 +97,20 @@ class Skill(object):
         self.stun = stun                      # turns the target's turn is skipped
         self.aggro = aggro                    # makes enemies focus on the user
         self.defensive = defensive            # a defensive skill (none exist yet)
+        # Dual Wield skills: only while dual wielding. weapon_type None = any
+        # Dual-Wield weapon type (Double Strike).
+        self.dual_wield = dual_wield
+        # Each strike is its own attack (own evasion, crit, on-hit effects):
+        # % of PATK per strike. Strike 1 is the main weapon, strike 2 the
+        # off-hand (whose on-hit effects it triggers).
+        self.strikes = tuple(strikes) if strikes else None
+        if self.strikes:
+            self.damage_percent = sum(self.strikes)
+        self.extra_target_per_cleave = extra_target_per_cleave   # Cross Slash
+        self.max_extra_targets = max_extra_targets
+        self.defense_ignore_percent = defense_ignore_percent       # Cross Strike
+        self.fills_meter_once = fills_meter_once                   # Cross Strike
+        self.crit_damage_bonus = crit_damage_bonus                 # Cross Swipe
 
     @property
     def arts_type(self):
@@ -120,7 +137,11 @@ class Skill(object):
         """None if the skill can be used, else why not.
         weapon_type: Character.weapon_type() (a tome gives its mimicked type).
         element: the staff's element (spells)."""
-        if self.category in (WEAPON_ART, BASIC_ATTACK) and weapon_type != self.weapon_type:
+        if self.dual_wield and self.weapon_type is None:
+            from .classes import DUAL_WIELD_TYPES
+            if weapon_type not in DUAL_WIELD_TYPES:
+                return "{} needs a sword, axe or spear.".format(self.name)
+        elif self.category in (WEAPON_ART, BASIC_ATTACK) and weapon_type != self.weapon_type:
             return "{} needs a {}.".format(self.name, self.weapon_type)
         if self.category == SPELL and weapon_type not in SPELL_WEAPONS:
             return "Spells need a staff."
@@ -157,6 +178,30 @@ SKILLS = {
         description="Deal 100% ATK with Double Heavy Hitter Bonus.",
         level=1, damage_type="physical", damage_percent=100,
         heavy_hitter_multiplier=2.0),
+    # --- Dual Wield skills: two strikes, each its own attack ----------
+    "Double Strike": Skill(
+        "Double Strike", WEAPON_ART, mp_cost=15, dual_wield=True,
+        description="Dual Wield only. Deal 110%+40% of PATK as damage.",
+        damage_type="physical", strikes=(110, 40)),
+    "Cross Slash": Skill(
+        "Cross Slash", WEAPON_ART, mp_cost=35, weapon_type="sword", dual_wield=True,
+        description="Dual Wield only. Deal 125%+125% of PATK as damage. Targets "
+                    "an extra enemy for every 2 Cleave, up to 2.",
+        damage_type="physical", strikes=(125, 125),
+        extra_target_per_cleave=2, max_extra_targets=2),
+    "Cross Strike": Skill(
+        "Cross Strike", WEAPON_ART, mp_cost=35, weapon_type="spear", dual_wield=True,
+        description="Dual Wield only. Deal 125%+125% of PATK as damage. Ignores "
+                    "50% of the target's defense; fills the Extra Attack Meter "
+                    "once (not on an Extra Attack).",
+        damage_type="physical", strikes=(125, 125),
+        defense_ignore_percent=50, fills_meter_once=True),
+    "Cross Swipe": Skill(
+        "Cross Swipe", WEAPON_ART, mp_cost=35, weapon_type="axe", dual_wield=True,
+        description="Dual Wield only. Deal 125%+125% of PATK as damage. Each "
+                    "strike has 200% Heavy Hitter and +50% CRIT DMG.",
+        damage_type="physical", strikes=(125, 125),
+        heavy_hitter_multiplier=2.0, crit_damage_bonus=50),
     "Gust": Skill(
         "Gust", SPELL, mp_cost=12, element="wind",
         description="Deal 60% of MATK as damage to 3 tiles in front of the caster.",
@@ -215,7 +260,14 @@ def weapon_arts(weapon_type, weapon_level=1):
     of weapon experience (1 = just equipped)."""
     return sorted(sk.name for sk in SKILLS.values()
                   if sk.category == WEAPON_ART and sk.weapon_type == weapon_type
-                  and sk.level <= weapon_level)
+                  and not sk.dual_wield and sk.level <= weapon_level)
+
+
+def dual_wield_skills(weapon_type):
+    """Names of the Dual Wield skills for this weapon type (only usable
+    while dual wielding)."""
+    return sorted(sk.name for sk in SKILLS.values()
+                  if sk.dual_wield and sk.weapon_type in (None, weapon_type))
 
 
 def spells(element, weapon_level=1):
