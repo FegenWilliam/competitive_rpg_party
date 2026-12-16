@@ -8,13 +8,18 @@ from rpg.dungeon import Dungeon, DungeonRun
 class TraineeTest(unittest.TestCase):
     def test_axe_trainee(self):
         c = get_class("Axe Trainee")
-        self.assertEqual([p.name for p in c.perks], ["Axe Learner", "Studious"])
+        self.assertEqual([p.name for p in c.perks],
+                         ["Axe Learner", "Studious", "Axe Experience", "Axe Graduate"])
+        self.assertEqual([p.rank for p in c.perks], [1, 1, 3, 5])
         self.assertEqual(c.mastery_exp_multiplier("axe"), 2)
         self.assertEqual(c.mastery_exp_multiplier("sword"), 1)
         self.assertEqual(c.character_exp_bonus(), 25)
         self.assertEqual(c.describe(), "Class: Axe Trainee\nPerks:\n"
                          "  Axe Learner: 2x Axe Weapon Mastery EXP\n"
-                         "  Studious: +25% Character EXP")
+                         "  Studious: +25% Character EXP\n"
+                         "  Axe Experience (Rank 3): +15% PATK while an axe is equipped\n"
+                         "  Axe Graduate (Rank 5): +1 Initiative and +1 Extra Attack while an "
+                         "axe is equipped")
 
     def test_mage_trainee_covers_every_element(self):
         c = get_class("Mage Trainee")
@@ -84,7 +89,7 @@ class DuelistTest(unittest.TestCase):
         plain = Character("P", attributes=dict(ATTRS)).stats()
         d = Character("D", attributes=dict(ATTRS), character_class="Novice Duelist").stats()
         self.assertEqual(d["physical_damage"], plain["physical_damage"] * 80 // 100)
-        self.assertEqual(d["evasion_cap"], plain["evasion_cap"] * 70 // 100)
+        self.assertEqual(d["evasion_cap"], 20)            # 50 - 30 points
         self.assertEqual(d["movement"], plain["movement"] - 1)
 
     def test_dual_wield_rules(self):
@@ -102,7 +107,7 @@ class DuelistTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             d.equip(Weapon("Axe", "axe", attack=50))  # main must match the second weapon
 
-    def test_second_weapon_follows_up_at_half_atk(self):
+    def test_second_weapon_adds_half_atk_and_follows_up_in_full(self):
         import random
         from rpg.battle import Battle
         from rpg.battlefield import ENEMY_ROW, FRONT_ROW
@@ -118,9 +123,40 @@ class DuelistTest(unittest.TestCase):
         u, e = b.units
         patk = u.stats()["physical_damage"]
         b.take_turn(u)
-        main_hit = 40 + patk
-        off_hit = 15 + patk
+        main_hit = 40 + 15 + patk     # + half the second weapon's ATK as a bonus
+        off_hit = 30 + patk           # the Follow Up uses its full ATK
         self.assertEqual(5000 - e.hp, main_hit + off_hit)
+
+
+class RankPerkTest(unittest.TestCase):
+    def trainee(self, rank, weapon_type="axe", cls="Axe Trainee"):
+        from rpg.equipment import Weapon
+        c = Character("T", attributes=dict(ATTRS), character_class=cls)
+        for _ in range(rank - 1):
+            c.rank_up()
+        if weapon_type == "staff":
+            c.equip(Weapon("W", "staff", attack=0, innate_spell="Gale", element="wind"))
+        elif weapon_type:
+            c.equip(Weapon("W", weapon_type, attack=0))
+        return c
+
+    def test_axe_experience_at_rank_3(self):
+        base = self.trainee(2).stats()["physical_damage"]
+        self.assertEqual(self.trainee(3).stats()["physical_damage"], base * 115 // 100)
+
+    def test_needs_the_weapon(self):
+        self.assertEqual(self.trainee(5, "sword").stats()["physical_damage"],
+                         self.trainee(1, "sword").stats()["physical_damage"])
+
+    def test_axe_graduate_at_rank_5(self):
+        four, five = self.trainee(4).stats(), self.trainee(5).stats()
+        self.assertEqual(five["initiative"], four["initiative"] + 1)
+        self.assertEqual(five["extra_attack"], four["extra_attack"] + 1)
+
+    def test_mage_experience_is_matk(self):
+        two = self.trainee(2, "staff", "Mage Trainee").stats()["magical_damage"]
+        three = self.trainee(3, "staff", "Mage Trainee").stats()["magical_damage"]
+        self.assertEqual(three, two * 115 // 100)
 
 
 class RankTest(unittest.TestCase):

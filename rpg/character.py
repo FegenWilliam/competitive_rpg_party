@@ -80,13 +80,13 @@ class Character(object):
     def character_exp_with_bonus(self, amount):
         """Character EXP after class perks (e.g. Studious +25%)."""
         c = self.class_info()
-        return amount * (100 + c.character_exp_bonus()) // 100 if c else amount
+        return amount * (100 + c.character_exp_bonus(self.class_rank())) // 100 if c else amount
 
     def mastery_exp_with_bonus(self, arts_type, amount):
         """Weapon Mastery EXP for an arts type after class perks (e.g.
         Axe Learner 2x). Mastery exp gain itself is not designed yet."""
         c = self.class_info()
-        return amount * c.mastery_exp_multiplier(arts_type) if c else amount
+        return amount * c.mastery_exp_multiplier(arts_type, self.class_rank()) if c else amount
 
     @property
     def at_cap(self):
@@ -226,6 +226,9 @@ class Character(object):
         """ATK the subweapon adds to the main weapon ("+12 ATK to Bow")."""
         weapon = self.equipment.get("weapon")
         sub = self.equipment.get("subweapon")
+        if weapon is not None and self.dual_wielding():
+            from .classes import OFF_HAND_ATK_PERCENT
+            return sub.attack * OFF_HAND_ATK_PERCENT // 100   # Dual-Wield: half ATK
         if weapon is None or weapon.acts_as != "bow":
             return 0
         return getattr(sub, "bow_attack", 0) or 0
@@ -277,11 +280,12 @@ class Character(object):
             for stat, per_stack in sub.mark_bonus.items():
                 stats[stat] += mark_stack_bonus(per_stack, stacks)
         c = self.class_info()
-        if c is not None:                  # class perks
-            for stat, pct in c.stat_percent().items():
+        if c is not None:                  # class perks, after gear
+            rank, wtype = self.class_rank(), self.weapon_type()
+            for stat, pct in c.stat_percent(rank, wtype).items():
                 if stat in stats:
                     stats[stat] = stats[stat] * (100 + pct) // 100
-            for stat, value in c.stat_flat().items():
+            for stat, value in c.stat_flat(rank, wtype).items():
                 stats[stat] = max(0, stats.get(stat, 0) + value)
         # Defense never goes below 0 (0 = no damage reduction at all).
         for stat in ("physical_defense", "magical_defense"):

@@ -15,9 +15,9 @@ Magic; Cleric Trainee doubles Healing Magic).
 Also beginner: All-Rounder (+10% PATK, MATK, PDEF, MDEF) and Novice
 Duelist (Dual-Wield: a second melee main weapon in the subweapon slot).
 
-Ranks: every class goes from rank 1 to 5. A rank up costs gold and a test
-(a stat check) - numbers not designed yet. An intermediate class needs its
-prerequisite class at rank 5.
+Ranks: every class goes from rank 1 to 5. A rank up costs gold (economy)
+and a test (a stat check). Ranks 3 and 5 each unlock a new perk. An
+intermediate class needs its prerequisite class at rank 5.
 
 Weapon Mastery EXP is the exp bar of an arts type (see Character
 arts_levels); how it is earned is still to design (progression).
@@ -32,17 +32,24 @@ ELEMENT_MAGIC = "element magic"  # every element's Magic (not Healing Magic)
 
 # Dual-Wield: which main weapons can go in the subweapon slot.
 DUAL_WIELD_TYPES = ("sword", "axe", "spear")
-OFF_HAND_ATK_PERCENT = 50        # the second weapon's ATK is halved
+OFF_HAND_ATK_PERCENT = 50        # the second weapon adds half its ATK as a bonus
+PERK_RANKS = (1, 3, 5)           # ranks that unlock perks
 
 
 class Perk(object):
     def __init__(self, name, description, mastery_exp=None, character_exp=0,
-                 stat_percent=None, stat_flat=None, flags=()):
+                 stat_percent=None, stat_flat=None, flags=(), rank=1, weapon=None):
         """mastery_exp: {arts type (or ELEMENT_MAGIC): multiplier}.
         character_exp: % bonus to Character EXP.
         stat_percent: {stat: % change} (e.g. physical_damage +10).
         stat_flat: {stat: change} (e.g. movement -1).
-        flags: special rules ("dual_wield", "second_weapon_follow_up")."""
+        flags: special rules ("dual_wield", "second_weapon_follow_up").
+        rank: the class rank that unlocks it (1, 3 or 5).
+        weapon: only works while a weapon of this type is equipped."""
+        if rank not in PERK_RANKS:
+            raise ValueError("Perks unlock at rank 1, 3 or 5.")
+        self.rank = rank
+        self.weapon = weapon
         self.name = name
         self.description = description
         self.mastery_exp = dict(mastery_exp or {})
@@ -60,40 +67,47 @@ class CharacterClass(object):
         self.perks = list(perks)
         self.prerequisite = prerequisite
 
-    def mastery_exp_multiplier(self, arts_type):
+    def active_perks(self, rank=MAX_RANK, weapon_type=None):
+        """Perks working at this rank with this weapon equipped."""
+        return [p for p in self.perks if p.rank <= rank
+                and (p.weapon is None or p.weapon == weapon_type)]
+
+    def mastery_exp_multiplier(self, arts_type, rank=MAX_RANK):
         """Multiplier on Weapon Mastery EXP for an arts type."""
         mult = 1
         is_element_magic = arts_type.endswith(" magic") and arts_type != HEALING_MAGIC
-        for perk in self.perks:
+        for perk in [p for p in self.perks if p.rank <= rank]:
             for kind, m in perk.mastery_exp.items():
                 if kind == arts_type or (kind == ELEMENT_MAGIC and is_element_magic):
                     mult *= m
         return mult
 
-    def character_exp_bonus(self):
+    def character_exp_bonus(self, rank=MAX_RANK):
         """% bonus to Character EXP."""
-        return sum(p.character_exp for p in self.perks)
+        return sum(p.character_exp for p in self.perks if p.rank <= rank)
 
-    def stat_percent(self):
+    def stat_percent(self, rank=MAX_RANK, weapon_type=None):
         total = {}
-        for p in self.perks:
+        for p in self.active_perks(rank, weapon_type):
             for stat, v in p.stat_percent.items():
                 total[stat] = total.get(stat, 0) + v
         return total
 
-    def stat_flat(self):
+    def stat_flat(self, rank=MAX_RANK, weapon_type=None):
         total = {}
-        for p in self.perks:
+        for p in self.active_perks(rank, weapon_type):
             for stat, v in p.stat_flat.items():
                 total[stat] = total.get(stat, 0) + v
         return total
 
-    def has(self, flag):
-        return any(flag in p.flags for p in self.perks)
+    def has(self, flag, rank=MAX_RANK):
+        return any(flag in p.flags for p in self.perks if p.rank <= rank)
 
     def describe(self):
         lines = ["Class: {}".format(self.name), "Perks:"]
-        lines.extend("  {}: {}".format(p.name, p.description) for p in self.perks)
+        for p in self.perks:
+            at = "" if p.rank == 1 else " (Rank {})".format(p.rank)
+            lines.append("  {}{}: {}".format(p.name, at, p.description))
         return "\n".join(lines)
 
 
@@ -101,21 +115,31 @@ def _studious():
     return Perk("Studious", "+25% Character EXP", character_exp=25)
 
 
-def _trainee(name, arts, label):
+def _trainee(name, arts, label, weapon, attack_stat="physical_damage"):
+    """A Weapon Trainee. Rank 3: X Experience; rank 5: X Graduate (both
+    only while X is equipped)."""
+    item = weapon.capitalize()
+    a_weapon = ("an " if weapon[0] in "aeiou" else "a ") + weapon
+    short = "MATK" if attack_stat == "magical_damage" else "PATK"
     return CharacterClass(
         "{} Trainee".format(name), BEGINNER,
         [Perk("{} Learner".format(label), "2x {} Weapon Mastery EXP".format(label),
               mastery_exp={arts: 2}),
-         _studious()])
+         _studious(),
+         Perk("{} Experience".format(item), "+15% {} while {} is equipped".format(
+             short, a_weapon), stat_percent={attack_stat: 15}, rank=3, weapon=weapon),
+         Perk("{} Graduate".format(item), "+1 Initiative and +1 Extra Attack while {} "
+              "is equipped".format(a_weapon),
+              stat_flat={"initiative": 1, "extra_attack": 1}, rank=5, weapon=weapon)])
 
 
 CLASSES = dict((c.name, c) for c in [
-    _trainee("Sword", "sword", "Sword"),
-    _trainee("Axe", "axe", "Axe"),
-    _trainee("Spear", "spear", "Spear"),
-    _trainee("Bow", "bow", "Bow"),
-    _trainee("Mage", ELEMENT_MAGIC, "Magic"),
-    _trainee("Cleric", HEALING_MAGIC, "Healing Magic"),
+    _trainee("Sword", "sword", "Sword", "sword"),
+    _trainee("Axe", "axe", "Axe", "axe"),
+    _trainee("Spear", "spear", "Spear", "spear"),
+    _trainee("Bow", "bow", "Bow", "bow"),
+    _trainee("Mage", ELEMENT_MAGIC, "Magic", "staff", "magical_damage"),
+    _trainee("Cleric", HEALING_MAGIC, "Healing Magic", "staff", "magical_damage"),
     CharacterClass("All-Rounder", BEGINNER, [
         Perk("Jack of All Trades", "+10% PATK and MATK, +10% PDEF and MDEF",
              stat_percent={"physical_damage": 10, "magical_damage": 10,
@@ -127,9 +151,9 @@ CLASSES = dict((c.name, c) for c in [
              flags=("dual_wield",)),
         Perk("Second-Weapon", "The second weapon Follows Up like a dagger.",
              flags=("second_weapon_follow_up",)),
-        Perk("Novice", "-20% PATK, -30% MAX EVA, -1 Movement",
-             stat_percent={"physical_damage": -20, "evasion_cap": -30},
-             stat_flat={"movement": -1}),
+        Perk("Novice", "-20% PATK, -30 MAX EVA (50% -> 20%), -1 Movement",
+             stat_percent={"physical_damage": -20},
+             stat_flat={"evasion_cap": -30, "movement": -1}),
     ]),
 ])
 
@@ -145,14 +169,13 @@ def beginner_classes():
 
 
 class OffHand(object):
-    """A Dual-Wield second weapon as used for its Follow Up: the same
-    weapon at half ATK."""
+    """A Dual-Wield second weapon as used for its Follow Up: the full
+    weapon, following up just like a dagger."""
 
-    subweapon_type = "dagger"      # follows up just like a dagger
+    subweapon_type = "dagger"
 
     def __init__(self, weapon):
         self._weapon = weapon
-        self.attack = weapon.attack * OFF_HAND_ATK_PERCENT // 100
 
     def __getattr__(self, name):
         return getattr(self._weapon, name)
