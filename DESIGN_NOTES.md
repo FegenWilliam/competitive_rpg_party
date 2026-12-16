@@ -53,6 +53,10 @@ weights, Trial Difficulty), Demon Lord's Tokens (temporary playtest),
 classes (all beginner classes with rank perks; intermediate: Axe, Sword,
 Spear Adept).
 
+**Scope for now: the game is one difficulty 1 dungeon of 100 floors.**
+First playtest goal: the first party to collect 10 Demon Lord's Tokens
+wins (temporary).
+
 **Right now (2026-12-16): designing classes.** The designer is sending the
 **X Adept** intermediate classes one at a time. Done: Axe, Sword, Spear.
 **Still to come:** Bow Adept, Mage Adept, Cleric Adept (Cleric Trainee was
