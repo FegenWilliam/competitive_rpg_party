@@ -289,17 +289,26 @@ class FollowUpTest(unittest.TestCase):
         hits = [t.try_follow_up("dagger", "sword", self.me, self.ahead) for _ in range(3)]
         self.assertEqual(hits, [True, True, False])
 
-    def test_not_spear_or_staff(self):
-        self.assertFalse(follow_up_triggers("dagger", "spear", self.me, self.ahead))
+    def test_any_weapon_but_staff_or_tome(self):
+        self.assertTrue(follow_up_triggers("dagger", "spear", self.me, self.ahead))
+        self.assertTrue(follow_up_triggers("dagger", "bow", self.me, self.ahead))
         self.assertFalse(follow_up_triggers("dagger", "staff", self.me, self.ahead))
+        self.assertFalse(follow_up_triggers("dagger", "tome", self.me, self.ahead))
+
+    def test_any_side(self):
+        for target in [(FRONT_ROW, 3), (FRONT_ROW, 5), (PARTY_ROW, 4), (ENEMY_ROW, 4)]:
+            self.assertTrue(follow_up_triggers("dagger", "sword", self.me, target))
+
+    def test_must_be_beside(self):
+        self.assertFalse(follow_up_triggers("dagger", "sword", self.me, (ENEMY_ROW, 5)))  # diagonal
+        self.assertFalse(follow_up_triggers("dagger", "bow", (PARTY_ROW, 4), self.ahead))
 
     def test_needs_a_dagger(self):
         self.assertFalse(follow_up_triggers("orb", "sword", self.me, self.ahead))
         self.assertFalse(follow_up_triggers(None, "sword", self.me, self.ahead))
 
-    def test_bow_only_at_melee_range(self):
-        self.assertTrue(follow_up_triggers("dagger", "bow", self.me, self.ahead))
-        self.assertFalse(follow_up_triggers("dagger", "bow", self.me, (ENEMY_ROW, 5)))
+    def test_bow_beside_the_enemy(self):
+        self.assertTrue(follow_up_triggers("dagger", "bow", self.me, (FRONT_ROW, 5)))
         self.assertFalse(follow_up_triggers("dagger", "bow", (PARTY_ROW, 4), self.ahead))
 
     def test_fills_bar_at_half_rate(self):

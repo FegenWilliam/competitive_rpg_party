@@ -283,12 +283,14 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 
 ### Subweapons
 - **Dagger - Follow Up.** The pick for an extra attack on a melee weapon.
-  After an attack with sword/axe/unarmed (not spear) - **a basic attack
-  or a skill** (it's about melee range) - the dagger attacks once more. Bows get it when attacking at melee range (tile
-  directly in front). **Once per turn** unless something says otherwise.
+  After an attack - **a basic attack or a skill** - on an enemy **right
+  beside you (any side: up, down, left, right)**, the dagger attacks once
+  more. **Any main weapon except a staff or a tome** (unarmed counts; bows
+  and - since 2026-12-16 - spears too). **Once per turn** unless
+  something says otherwise.
   Fills the Extra Attack Meter at **half rate** (it says so - Special
   Attacks only count when they say they do), never doubled by it. Axes
-  (no bar) just get the extra damage - though axes usually want marks.
+  (no meter) just get the extra damage - though axes usually want marks.
 - **Quiver - Arrows.** Bow only (can't equip without a bow; if the bow is
   swapped out, the door blocks). Arrows buff all attacks including skills
   with whatever the quiver gives (e.g. fire damage). The best quivers give
@@ -676,8 +678,6 @@ specializes in:
 - **Classes**: planned, built on top of the base.
 - **Battle loop follow-ups** (rules above, these still need answers):
   - **Decided: design skills first** (done), then build the loop.
-  - Does a bow's Follow Up (melee range) count the side and back tiles
-    too?
 - **Floor scaling** (rabbit hole of its own): how enemies get harder
   per floor (stats? count? which enemies?).
 - **Consumables**: a new system (MP and probably HP in battle).
