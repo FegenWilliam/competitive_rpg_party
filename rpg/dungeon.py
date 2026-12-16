@@ -1,20 +1,63 @@
 """Dungeons and dungeon runs.
 
-Each dungeon has its own enemies and difficulty. A run collects exp while
-the party fights, and hands it out only when the run ends.
+Each dungeon has its own enemies and difficulty. A run fights battle after
+battle - floors of 4 battles and a boss room - until the party wipes.
+HP and MP carry over between battles; after each boss room the survivors
+heal 10% of max HP and MP. Dead members stay down.
 
-Nobody can enter while wearing gear they don't meet the requirements for.
-Members left out of `members` stay home.
+Reward Counting: a battle counts for exp, gold and loot when the enemies
+are wiped - the party wins, or both sides are wiped at once (the run still
+ends then). A battle the party loses doesn't count.
+
+Exp is held until the run ends. Nobody can enter while wearing gear they
+don't meet the requirements for. Members left out of `members` stay home.
 """
 
+import random
+
+from .battle import ALLY, Battle
+from .combat import (check_formation, floor_of, heal_between_floors,
+                     is_boss_battle, place_enemies)
 from .constants import MAX_ENEMIES_PER_BATTLE
+
+# Safety net only: with no floor scaling yet a strong party could clear
+# battles forever, so a run stops after this many battles.
+MAX_BATTLES = 1000
+
+
+def no_rewards(enemies, floor, boss):
+    """Placeholder until the rewards session: (exp, gold, loot)."""
+    return 0, 0, []
 
 
 class Dungeon(object):
-    def __init__(self, name, difficulty, enemies):
+    def __init__(self, name, difficulty, enemies, boss=None, lineup=None, rewards=None):
+        """enemies: the enemy kinds that appear here. boss: the boss-room
+        enemy. lineup(dungeon, floor, boss_room, rng) -> [Enemy] and
+        rewards(enemies, floor, boss_room) -> (exp, gold, loot) can be
+        given; the defaults are placeholders (floor scaling and rewards are
+        not designed yet)."""
         self.name = name
         self.difficulty = difficulty
-        self.enemies = list(enemies)   # enemy kinds that appear here (not designed yet)
+        self.enemies = list(enemies)
+        self.boss = boss
+        self.lineup_rule = lineup
+        self.rewards_rule = rewards or no_rewards
+
+    def lineup(self, floor, boss_room, rng):
+        """The enemies of one battle. Placeholder: every normal battle has
+        the dungeon's enemy list as is (up to 8); a boss room holds only
+        the boss."""
+        if self.lineup_rule is not None:
+            return self.lineup_rule(self, floor, boss_room, rng)
+        if boss_room:
+            if self.boss is None:
+                raise ValueError("{} has no boss.".format(self.name))
+            return [self.boss]
+        return self.enemies[:MAX_ENEMIES_PER_BATTLE]
+
+    def rewards(self, enemies, floor, boss_room):
+        return self.rewards_rule(enemies, floor, boss_room)
 
 
 class EntryBlocked(Exception):
@@ -43,12 +86,25 @@ def describe_entry_problems(problems):
     return "; ".join(lines)
 
 
+class BattleRecord(object):
+    """What happened in one battle of the run."""
+
+    def __init__(self, number, floor, boss_room, result):
+        self.number = number
+        self.floor = floor
+        self.boss_room = boss_room
+        self.result = result
+        self.reward_counting = result.reward_counting
+        self.rewards = (0, 0, [])     # (exp, gold, loot) if it counted
+
+
 class DungeonRun(object):
     """A run always ends in a wipe (there's no reason to leave early)."""
 
-    def __init__(self, members, dungeon):
+    def __init__(self, members, dungeon, formation=None, rng=None):
         """members: the characters going in, in turn order (set before going
-        in). Anyone left out stays home.
+        in). Anyone left out stays home. formation: {name: party-row
+        column}; default columns 1, 3, 5, 7.
         Raises EntryBlocked if any of them can't use their gear."""
         if not members:
             raise ValueError("At least one member has to enter.")
@@ -57,16 +113,79 @@ class DungeonRun(object):
             raise EntryBlocked(problems)
         self.party = list(members)
         self.dungeon = dungeon
+        if formation is None:
+            formation = dict((c.name, 1 + 2 * i) for i, c in enumerate(self.party))
+        self.tiles = check_formation(formation)
+        missing = [c.name for c in self.party if c.name not in self.tiles]
+        if missing:
+            raise ValueError("No starting tile for: {}".format(", ".join(missing)))
+        self.rng = rng or random.Random()
         self.pending_exp = 0
         self.gold = 0          # rewards: exp, gold and loot (equipment)
         self.loot = []
+        self.battles = []      # BattleRecord per battle fought
+        self.hp = {}           # name -> current HP / MP (None = full)
+        self.mp = {}
         self.finished = False
+        self.levels_gained = None
 
     def start_battle(self, enemies):
         if len(enemies) > MAX_ENEMIES_PER_BATTLE:
             raise ValueError("A battle can have at most {} enemies.".format(
                 MAX_ENEMIES_PER_BATTLE))
-        # Combat not designed yet.
+
+    def alive(self):
+        return [c for c in self.party if self.hp.get(c.name) is None or self.hp[c.name] > 0]
+
+    def fight_next(self):
+        """Fight the next battle. Returns its BattleRecord."""
+        if self.finished:
+            raise RuntimeError("This run is already finished.")
+        number = len(self.battles) + 1
+        floor, boss_room = floor_of(number), is_boss_battle(number)
+        enemies = self.dungeon.lineup(floor, boss_room, self.rng)
+        self.start_battle(enemies)
+        allies = [(c, self.tiles[c.name], self.hp.get(c.name), self.mp.get(c.name))
+                  for c in self.alive()]
+        placed = list(zip(enemies, place_enemies(enemies, self.rng)))
+        result = Battle(allies, placed, self.rng, floor=floor,
+                        difficulty=self.dungeon.difficulty).run()
+        for name, (hp, mp) in result.allies.items():
+            self.hp[name], self.mp[name] = hp, mp
+        record = BattleRecord(number, floor, boss_room, result)
+        self.battles.append(record)
+        if record.reward_counting:
+            exp, gold, loot = self.dungeon.rewards(enemies, floor, boss_room)
+            record.rewards = (exp, gold, list(loot))
+            self.add_exp(exp)
+            self.add_rewards(gold, loot)
+        if result.winner != ALLY:
+            self.levels_gained = self.finish()
+        elif boss_room:
+            self.heal_floor()
+        return record
+
+    def heal_floor(self):
+        """Between floors: survivors heal 10% of max HP and MP."""
+        for c in self.alive():
+            hp, mp = self.hp.get(c.name), self.mp.get(c.name)
+            stats = c.stats()
+            if hp is not None:
+                self.hp[c.name] = heal_between_floors(hp, stats["hp"])
+            if mp is not None:
+                self.mp[c.name] = heal_between_floors(mp, stats["mp"])
+
+    def run(self):
+        """Fight until the party wipes. Returns {name: levels gained}."""
+        while not self.finished and len(self.battles) < MAX_BATTLES:
+            self.fight_next()
+        if not self.finished:
+            self.levels_gained = self.finish()
+        return self.levels_gained
+
+    @property
+    def floors_cleared(self):
+        return sum(1 for b in self.battles if b.boss_room and b.result.winner == ALLY)
 
     def add_rewards(self, gold=0, loot=()):
         """Gold and loot (equipment) earned in a battle."""

@@ -262,8 +262,12 @@ class Plan(object):
 
 
 class BattleResult(object):
-    def __init__(self, winner, cycles, summary, allies):
+    def __init__(self, winner, cycles, summary, allies, enemies_wiped=None):
         self.winner = winner          # "ally", "enemy" or "stalemate"
+        # Reward Counting: the battle counts for exp, gold and loot when the
+        # enemies are wiped - a win, or both sides wiped at once.
+        self.enemies_wiped = (winner == ALLY) if enemies_wiped is None else enemies_wiped
+        self.reward_counting = self.enemies_wiped
         self.cycles = cycles
         self.summary = summary
         self.allies = allies          # {uid: (hp, mp)} after the battle
@@ -837,4 +841,5 @@ class Battle(object):
                 self.stall_damage()
                 winner = self.winner()
         return BattleResult(winner or "stalemate", self.cycles, self.summary,
-                            dict((u.uid, (u.hp, u.mp)) for u in allies))
+                            dict((u.uid, (u.hp, u.mp)) for u in allies),
+                            enemies_wiped=not self.side(ENEMY))

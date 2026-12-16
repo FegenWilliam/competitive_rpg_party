@@ -16,10 +16,11 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 372 tests (with the old prototype's), all
-passing. **The battle loop runs:** a whole fight plays out from setup to a
-winner (`rpg/battle.py`). Not yet: dungeon runs that chain battles, menus,
-and a save file for a whole game.
+**Status (2026-12-16):** 384 tests (with the old prototype's), all
+passing. **A whole dungeon run plays out:** battle after battle, floor
+after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
+Enemy lineups and rewards are placeholders. Not yet: menus, the main game
+loop, and a save file for a whole game.
 
 | File | What's in it |
 |---|---|
@@ -37,7 +38,7 @@ and a save file for a whole game.
 | `rpg/strategies.py` | strategy decisions (Aggressive: kills, then most damage; cleave target, AOE center) |
 | `rpg/battle_summary.py` | battle highlights |
 | `rpg/battle.py` | the battle loop: units, Cycles and turns, every strategy, attacks, skills, effects, result |
-| `rpg/dungeon.py` | dungeon door check, run (exp/gold/loot held until the wipe) |
+| `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp held until the wipe |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
 weapon types, all four subweapon types plus tomes, items (rarity, mods,
@@ -48,9 +49,9 @@ Uniques), armor slot roles, damage, combat rules, skills, elements.
 2. Rewards & economy (exp/gold/loot numbers, loot tables, exp curve)
 
 **Skills: done for now** (2026-12-16). **Battle loop: built** (2026-12-16),
-guesses confirmed, stall damage added. **Next:** chain
-battles into a dungeon run (floors, boss room, HP/MP carried over), or a
-deep system. Skills still to add later: more per arts
+guesses confirmed, stall damage added. **Dungeon run: built**
+(2026-12-16). **Next:** a deep system (floor scaling and rewards would
+make runs real), modifiers, or the main game loop. Skills still to add later: more per arts
 level (progression), tome unique skills, revival.
 
 **Other topics:**
@@ -152,6 +153,9 @@ Confirmed 2026-12-16. Code names follow these where it matters
   Middle, Bottom.** Enemies start on Top Middle, allies on Bottom Middle.
 - **Dungeon** (the place) -> **Run** (one trip in, until a **Wipe**) ->
   **Floor** (4 battles + a **Boss Room**) -> **Battle**.
+- **Reward Counting** - whether a battle counts for exp, gold and loot.
+  Party wins: yes. Party wipe: no. Both sides wiped at once: yes, but the
+  party is wiped, so the run ends.
 - **Strategy** - the behaviour picked per character. **Heat-seeking** -
   the default enemy strategy (enemies' Aggressive).
 
@@ -680,7 +684,8 @@ specializes in:
   **10 x floor x difficulty** true damage at the end of each Cycle, until
   someone takes damage again. Stall damage itself doesn't count as
   "taking damage". Floor and difficulty values come later (default 1).
-  - *Guess:* if both sides are wiped at the same moment, the party loses.
+  - **Both sides wiped at once:** the party is wiped, so the run ends,
+    but the battle still has **Reward Counting** (see Glossary).
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,
@@ -729,6 +734,11 @@ specializes in:
   the exp curve.
 
 ### Others
+- **Dungeon run placeholders** (built in `rpg/dungeon.py`): every normal
+  battle uses the dungeon's enemy list as is, a boss room holds only the
+  boss, and rewards are 0 until the rewards session. A run stops after
+  1000 battles as a safety net (without floor scaling a strong party
+  could go on forever). Default formation: columns 1, 3, 5, 7.
 - **Modifiers**: which mods exist, value ranges, how they roll.
 - **Skills follow-ups:** revival spell (later); when each strategy uses
   which skill (strategy decision file, battle loop session).
@@ -739,8 +749,6 @@ specializes in:
   unique skills, Heavy Hitter multiplier per Axe Art (default 1).
 - **Classes**: planned, built on top of the base.
 - **Difficulty**: what it is and its values (used by stall damage).
-- **Dungeon run**: chain battles into floors (4 battles + boss room),
-  carry HP/MP over, 10% heal between floors, until a wipe.
 - **Floor scaling** (rabbit hole of its own): how enemies get harder
   per floor (stats? count? which enemies?).
 - **Consumables**: a new system (MP and probably HP in battle).
