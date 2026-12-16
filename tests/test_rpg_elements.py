@@ -116,16 +116,11 @@ class KnockbackTest(unittest.TestCase):
     def test_away_from_caster_at_range(self):
         self.assertEqual(push_direction((BOTTOM, col(5)), (TOP, col(5))), (-1, 0))
 
-    def test_diagonal(self):
-        self.assertEqual(knockback((BOTTOM, col(4)), (MIDDLE, col(5)), 1), (TOP, col(6)))
-
-    def test_two_rows_ahead_one_over_is_diagonal(self):
-        self.assertEqual(knockback((BOTTOM, col(4)), (TOP, col(5)), 1),
-                         (ENEMY_BACK_ROW, col(6)))
-
-    def test_diagonal_blocked(self):
-        self.assertEqual(knockback((BOTTOM, col(4)), (MIDDLE, col(5)), 1, [(TOP, col(6))]),
-                         (MIDDLE, col(5)))
+    def test_no_diagonal_push(self):
+        with self.assertRaises(ValueError):
+            knockback((BOTTOM, col(4)), (MIDDLE, col(5)), 1)
+        with self.assertRaises(ValueError):
+            push_direction((BOTTOM, col(4)), (TOP, col(5)))
 
     def test_enemy_pushes_party_back(self):
         self.assertEqual(knockback((MIDDLE, col(5)), (BOTTOM, col(5)), 3),

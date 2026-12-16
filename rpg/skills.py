@@ -44,7 +44,8 @@ class Skill(object):
     def __init__(self, name, category, mp_cost, description, weapon_type=None,
                  element=None, level=1, damage_type=None, damage_percent=0,
                  heavy_hitter_multiplier=1.0, fills_extra_attack_bar=False,
-                 knockback=0, stagger=0, area=None):
+                 knockback=0, stagger=0, area=None, centered_area=None,
+                 all_enemies=False, innate=False, heal=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if category == WEAPON_ART and weapon_type is None:
@@ -55,6 +56,8 @@ class Skill(object):
             raise ValueError("Weapon Arts go by weapon type, not element.")
         if damage_type not in (None, "physical", "magical"):
             raise ValueError("Unknown damage type: {}".format(damage_type))
+        if area and centered_area:
+            raise ValueError("An area is either from the caster or centered on a tile.")
         if level < 1:
             raise ValueError("Skill levels start at 1.")
         if mp_cost < 0:
@@ -76,14 +79,32 @@ class Skill(object):
         # "ahead" being toward the target.
         # None = a single target in the weapon's range.
         self.area = tuple(area) if area else None
+        # AOE centered on a tile the caster picks inside its weapon's range
+        # (not tied to the caster): (row, column) offsets from that tile.
+        self.centered_area = tuple(centered_area) if centered_area else None
+        self.all_enemies = all_enemies        # hits every enemy, no ally
+        self.innate = innate                  # only from its staff/tome, not learned
+        self.heal = heal                      # HP healed (healing spells)
 
     @property
     def arts_type(self):
         """Which arts level this skill counts toward: "axe" for Axe Arts,
-        "wind magic" for Wind spells. None for Bolt (every staff)."""
+        "wind magic" for Wind spells, "healing magic" for healing. None for
+        Bolt and innate skills (they come with the staff)."""
         if self.category == WEAPON_ART:
             return self.weapon_type
+        if self.innate:
+            return None
+        if self.heal:
+            return HEALING_MAGIC
         return magic_type(self.element) if self.element else None
+
+    @property
+    def tied_to_caster(self):
+        """Its effect is placed from where the caster stands (knockback, an
+        area in front of the caster). Such skills can't be aimed
+        diagonally."""
+        return bool(self.knockback or self.area)
 
     def unusable_reason(self, weapon_type, mp, element=None):
         """None if the skill can be used, else why not.
@@ -101,6 +122,18 @@ class Skill(object):
 
     def can_use(self, weapon_type, mp, element=None):
         return self.unusable_reason(weapon_type, mp, element) is None
+
+
+HEALING_MAGIC = "healing magic"   # no element; any staff; its own arts level
+
+
+def can_target(skill, caster, target):
+    """False if the target tile is diagonal to the caster and the skill is
+    tied to the caster's position (no diagonal Push or Gust). Range is
+    checked separately (weapon range)."""
+    if skill.tied_to_caster:
+        return caster[0] == target[0] or caster[1] == target[1]
+    return True
 
 
 def magic_type(element):
@@ -123,6 +156,21 @@ SKILLS = {
         "Shake", SPELL, mp_cost=20, element="earth",
         description="Deal 120% of MATK as damage to the target and Stagger 1.",
         damage_type="magical", damage_percent=120, stagger=1),
+    # Swirling Staff's innate skill. Damage % not given yet.
+    "Gale": Skill(
+        "Gale", SPELL, mp_cost=35, element="wind", innate=True,
+        description="AOE of 9 tiles centered on a tile the caster picks "
+                    "within the staff's range.",
+        damage_type="magical", damage_percent=None,
+        centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)]),
+    # Tome of Volcano's innate skill. Damage % not given yet.
+    "Volcano": Skill(
+        "Volcano", SPELL, mp_cost=500, element="fire", innate=True,
+        description="Hits every enemy on the battlefield; never allies.",
+        damage_type="magical", damage_percent=None, all_enemies=True),
+    "Mini-Heal": Skill(
+        "Mini-Heal", SPELL, mp_cost=20, level=1, heal=40,
+        description="Heal 1 target for 40."),
     "Push": Skill(
         "Push", SPELL, mp_cost=15, element="water",
         description="Deal 80% of MATK as damage and push the enemy 1 tile "
@@ -156,11 +204,26 @@ def weapon_arts(weapon_type, weapon_level=1):
 
 def spells(element, weapon_level=1):
     """Names of the Spells a staff of this element gives at this level of
-    weapon experience (1 = just equipped). Basic attacks (Bolt) aren't
-    listed."""
+    that magic (1 = start). Bolt and innate skills aren't listed."""
     return sorted(sk.name for sk in SKILLS.values()
-                  if sk.category == SPELL and sk.element is not None
-                  and sk.element == element and sk.level <= weapon_level)
+                  if sk.arts_type is not None and sk.arts_type == magic_type(element)
+                  and sk.level <= weapon_level)
+
+
+def healing_spells(healing_level=1):
+    """Names of the healing spells known at this healing magic level. Any
+    staff can cast them, whatever its element."""
+    return sorted(sk.name for sk in SKILLS.values()
+                  if sk.arts_type == HEALING_MAGIC and sk.level <= healing_level)
+
+
+def centered_area_tiles(skill, center):
+    """Tiles a centered AOE (Gale) hits around the chosen center tile.
+    Off-board tiles are dropped."""
+    if skill.centered_area is None:
+        raise ValueError("{} isn't centered on a chosen tile.".format(skill.name))
+    tiles = [(center[0] + r, center[1] + c) for r, c in skill.centered_area]
+    return [t for t in tiles if 0 <= t[0] < ROWS and 0 <= t[1] < COLUMNS]
 
 
 def skill_damage(skill, attacker_stats, defender_stats, weapon=None,
@@ -170,6 +233,8 @@ def skill_damage(skill, attacker_stats, defender_stats, weapon=None,
     effects (defense bypass...) and Heavy Hitter apply."""
     if skill.damage_type is None:
         raise ValueError("{} deals no damage.".format(skill.name))
+    if skill.damage_percent is None:
+        raise ValueError("{}'s damage isn't decided yet.".format(skill.name))
     return hit_damage(attacker_stats, defender_stats, skill.damage_type, weapon,
                       heavy_hitter_multiplier=skill.heavy_hitter_multiplier,
                       attack_bonus=attack_bonus, stat_percent=skill.damage_percent)
@@ -178,13 +243,11 @@ def skill_damage(skill, attacker_stats, defender_stats, weapon=None,
 def area_tiles(skill, position, toward):
     """The tiles an AOE skill hits from the caster's position, pointed at
     the tile `toward` (the target) like knockback: up, down, left or right.
-    Off-board tiles are dropped. Diagonal aim: not decided yet."""
+    Off-board tiles are dropped. No diagonal aim."""
     from .combat import push_direction
     if skill.area is None:
         raise ValueError("{} has no area.".format(skill.name))
     dr, dc = push_direction(position, toward)
-    if dr and dc:
-        raise ValueError("Aiming an area diagonally isn't decided yet.")
     side_r, side_c = abs(dc), abs(dr)     # sideways, across the aim
     row, col = position
     tiles = [(row + dr * ahead + side_r * side, col + dc * ahead + side_c * side)

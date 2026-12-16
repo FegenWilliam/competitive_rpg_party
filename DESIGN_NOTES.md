@@ -372,8 +372,8 @@ specializes in:
   sets the distance (tiles) and direction.** The target **stops at the
   furthest tile it can reach: other units (allies or enemies) and the
   edge block it.** Push 1 when the next tile is taken = no push.
-  **A target hit diagonally is pushed diagonally** (also one 2 rows
-  ahead and 1 column over).
+  **No diagonal pushes** (simpler): a knockback spell can only target a
+  unit in the caster's row or column.
   Knockback isn't a chosen move (Turtle keeps stacks).
   (`combat.knockback`)
 - **Earth = stagger:** lowers movement like a crit, but **an earth spell
@@ -426,6 +426,25 @@ specializes in:
   damage: 110% MATK** (MATK before the staff + the staff's ATK), **exactly the staff's range**, and -
   unique to Bolt - it **fills the extra-attack bar**. Every staff has it
   (no element).
+- **No diagonal spells when the spell is tied to the caster's position**
+  (Push, Gust). Spells not tied to it (Shake, Gale, Bolt) can go
+  diagonal. (`skills.can_target`)
+- **Innate skills** come with their staff/tome only - not learned through
+  arts levels.
+- **Gale** - Swirling Staff's innate skill, Wind, **MP 35**: an AOE of **9
+  tiles (3x3)** centered on **a tile the caster chooses within the
+  staff's range** - not tied to the caster. (Damage %: not given yet.)
+- **Volcano** - Tome of Volcano's innate skill, Fire, **MP 500**: hits
+  **every enemy** on the field, **never allies**. (Damage %: not given
+  yet.) Its "gain after using" buff (+100 INT, +250 MDEF) is **one stack
+  max and lasts the whole battle.**
+- **Healing spells:** **no element**, need **a staff** (any element), and
+  have **their own arts level** ("healing magic", unlocked separately).
+  - **Mini-Heal** - level 1 healing spell, **MP 20**: heals **1 target
+    for 40**.
+- **Buffs and debuffs last the whole battle.**
+- **Elven bonus is separate from skill damage** - always 100% of ATK,
+  not scaled by a skill's %.
 
 ### Battle loop (answered 2026-12-15, not built yet)
 - **Two kinds of turn:** the *whole turn* (both sides act) and each
@@ -445,6 +464,18 @@ specializes in:
   prep formation; dead members stay dead and aren't placed.
 - **Evasion and crits roll per hit** (each barrage hit, the Follow Up...).
   **Exception: enemies hit by cleave (the side targets) can't evade it.**
+  **That's unique to cleave** (so it isn't underwhelming): AOE spells
+  can be evaded like any hit.
+- **Each attack is its own action:** an extra attack counts as an extra
+  "turn" where the unit again chooses basic attack or skill - but
+  **movement isn't refilled**. 2 attacks = 2 choices.
+- **Barrage only applies to the bow's basic attack.** A skill on another
+  target still resets barrage; skills may *check* barrage stacks.
+- **Strategy decisions** (when each strategy uses which skill, where it
+  moves) are a lot of automatic decision-making - **planned as their own
+  file.** Support conserves MP for healing; Turtle and Guardian focus on
+  their job and use skills that fit. Each strategy needs its "when is
+  this optimal" situations defined.
 - **Crit damage % multiplies the main hit only** (not bonus damage like
   Elven).
 - **Melee reach (1 tile) also counts the sides and behind**, so a unit
@@ -520,29 +551,18 @@ specializes in:
 ### Others
 - **Modifiers**: which mods exist, value ranges, how they roll.
 - **Skills follow-ups:**
-  - **Aiming an area diagonally** (target diagonal to the caster): which
-    3 tiles does Gust hit? (Code refuses for now.)
-  - **Skills and multi-hit:** with several attacks per turn, is the
-    "basic attack or skill" choice per attack or per turn? Does a full
-    extra-attack bar double a skill? Does a bow skill hit once per
-    barrage stack?
-  - **Evasion on AOE:** can targets in an area evade (like normal hits),
-    or not (like cleave's side targets)?
-  - **Elven bonus on skills:** does an 80% bow skill also scale the
-    Elven bonus, or is that always 100% of ATK?
-  - **Innate skills:** what Gale (Swirling Staff) and Volcano (Tome of
-    Volcano) do, MP costs; Volcano's "gain after using" - duration and
-    stacking.
-  - **Enemy skills:** do enemies have MP? When does an enemy use its
-    skill instead of the basic attack?
-  - **When characters use skills:** Aggressive spams them; what about
-    the other strategies (Kiting, Turtle, Focus...)? Which skill first
-    when there are several?
-  - **Healing** (Support): which element(s), how much (% of MATK?), and
-    revival.
-  - **Buffs/debuffs:** do they exist beyond these effects, and do they
-    last a number of turns or the whole battle? (e.g. Swirling Staff's
-    "reduces MDEF of the target by 10")
+  - **Damage % of Gale and Volcano.**
+  - **Mini-Heal:** a flat 40, or does it grow with MATK ("healing is
+    based on magical damage")? Can the caster heal itself? (Capped at
+    max HP; can't revive.)
+  - **Extra attacks from the extra-attack bar:** also a separate choice
+    (skill or attack), like attacks per turn? Per-turn things (Follow Up
+    once per turn, burn tick, marks) stay once per real turn?
+  - **Gale's MDEF debuff** (Swirling Staff mod): every enemy in the 9
+    tiles? Does it stack per cast?
+  - **Revival spells:** level, MP cost, how much HP.
+  - **Strategy decision file:** the situations per strategy (battle loop
+    session).
 - **Progression** (rabbit hole): character exp curve, and the arts exp
   bars (one per arts type: how exp is gained, max level, which skill
   levels unlock when).
@@ -565,8 +585,6 @@ specializes in:
     (stats? count? which enemies?) - may belong to the dungeon/rewards
     session.
 - **Consumables**: a new system (MP and probably HP in battle).
-- **Tome of Volcano**: "gain after using Innate Skill" - how long it
-  lasts, and whether it stacks per use.
 - **Subweapon tomes** use tome requirements (any of STR/INT/DEX) -
   assumed. An orb-tome's base stats are MP / magical defense like any orb;
   its mods can be anything.

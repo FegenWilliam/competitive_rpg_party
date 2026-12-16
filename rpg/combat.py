@@ -147,14 +147,16 @@ def on_battlefield(tile):
 #   caster bottom row col 5, enemy middle row col 5 -> top row col 5
 #   caster middle row col 6, enemy middle row col 5 -> middle row col 4
 #   ...a unit on middle col 4 blocks it (no push); one on col 3 doesn't.
-# A target hit diagonally is pushed diagonally (one row and one column per
-# tile), also when it's 2 rows ahead and 1 column over.
+# No diagonal pushes: a knockback spell can only target a unit in the
+# caster's row or column (skills.can_target).
 
 
 def push_direction(caster, target):
-    """(row step, column step) away from the caster: straight, or diagonal
-    when the target is off to the side."""
+    """(row step, column step) straight away from the caster. The target
+    must be in the caster's row or column."""
     dr, dc = target[0] - caster[0], target[1] - caster[1]
+    if dr and dc:
+        raise ValueError("No diagonal pushes or aims.")
     if not dr and not dc:
         raise ValueError("Caster and target share a tile.")
     return ((dr > 0) - (dr < 0), (dc > 0) - (dc < 0))

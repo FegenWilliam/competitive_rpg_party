@@ -3,7 +3,8 @@
 from .attributes import EVASION_HARD_CAP, derive_stats
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
-from .skills import SPELL_WEAPONS, magic_type, spells, weapon_arts
+from .skills import (HEALING_MAGIC, SPELL_WEAPONS, healing_spells, magic_type, spells,
+                     weapon_arts)
 from .equipment import mark_stack_bonus, BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SLOTS_FOR_KIND, item_from_dict
 
 
@@ -79,8 +80,11 @@ class Character(object):
         weapon_type = self.weapon_type()
         skills = weapon_arts(weapon_type, self.arts_level(weapon_type)) if weapon_type else []
         weapon = self.equipment.get("weapon")
-        if weapon_type in SPELL_WEAPONS and weapon.element:
-            skills.extend(spells(weapon.element, self.arts_level(magic_type(weapon.element))))
+        if weapon_type in SPELL_WEAPONS:
+            if weapon.element:
+                skills.extend(spells(weapon.element,
+                                     self.arts_level(magic_type(weapon.element))))
+            skills.extend(healing_spells(self.arts_level(HEALING_MAGIC)))
         for slot in ("weapon", "subweapon"):
             item = self.equipment.get(slot)
             if item is not None:

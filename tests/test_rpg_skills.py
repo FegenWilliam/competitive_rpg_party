@@ -137,9 +137,9 @@ class ElementSpellsTest(unittest.TestCase):
     def test_staff_gives_its_element_spells(self):
         c = Character("A")
         c.equip(Weapon("Wind Staff", "staff", attack=10, innate_skill="Gale", element="wind"))
-        self.assertEqual(c.skills(), ["Breeze", "Gust", "Gale"])
+        self.assertEqual(c.skills(), ["Breeze", "Gust", "Mini-Heal", "Gale"])
         c.equip(Weapon("Plain Staff", "staff", attack=10, innate_skill="Gale"))
-        self.assertEqual(c.skills(), ["Gale"])
+        self.assertEqual(c.skills(), ["Mini-Heal", "Gale"])
 
     def test_arts_have_no_element(self):
         with self.assertRaises(ValueError):
@@ -180,9 +180,9 @@ class ArtsLevelTest(unittest.TestCase):
     def test_wind_and_fire_magic_are_separate(self):
         c = Character("A", arts_levels={"fire magic": 5})
         c.equip(Weapon("Wind Staff", "staff", attack=10, innate_skill="Gale", element="wind"))
-        self.assertEqual(c.skills(), ["Breeze", "Gust", "Gale"])
+        self.assertEqual(c.skills(), ["Breeze", "Gust", "Mini-Heal", "Gale"])
         c.arts_levels["wind magic"] = 2
-        self.assertEqual(c.skills(), ["Breeze", "Gust", "Tempest", "Gale"])
+        self.assertEqual(c.skills(), ["Breeze", "Gust", "Tempest", "Mini-Heal", "Gale"])
 
     def test_spell_needs_its_element(self):
         breeze = get_skill("Breeze")
@@ -218,10 +218,12 @@ class GustTest(unittest.TestCase):
         # target to its right
         self.assertEqual(area_tiles(get_skill("Gust"), (2, 5), (2, 6)), [(1, 6), (2, 6), (3, 6)])
 
-    def test_diagonal_aim_not_decided(self):
-        from rpg.skills import area_tiles
+    def test_no_diagonal_aim(self):
+        from rpg.skills import area_tiles, can_target
         with self.assertRaises(ValueError):
             area_tiles(get_skill("Gust"), (3, 4), (2, 5))
+        self.assertFalse(can_target(get_skill("Gust"), (3, 4), (2, 5)))
+        self.assertTrue(can_target(get_skill("Gust"), (3, 4), (1, 4)))
 
     def test_edge(self):
         from rpg.skills import area_tiles
@@ -258,6 +260,80 @@ class StandardDamageTest(unittest.TestCase):
         # 80% of (50 + 100) = 120
         self.assertEqual(skill_damage(get_skill("Push"), {"magical_damage": 100},
                                       {"magical_defense": 0}, staff), 120)
+
+
+class TargetingTest(unittest.TestCase):
+    def test_push_not_diagonal(self):
+        from rpg.skills import can_target
+        push = get_skill("Push")
+        self.assertTrue(push.tied_to_caster)
+        self.assertFalse(can_target(push, (3, 4), (2, 5)))
+        self.assertTrue(can_target(push, (3, 4), (2, 4)))
+        self.assertTrue(can_target(push, (2, 5), (2, 4)))
+
+    def test_untied_spells_can_go_diagonal(self):
+        from rpg.skills import can_target
+        for name in ("Shake", "Gale", "Bolt"):
+            self.assertFalse(get_skill(name).tied_to_caster)
+            self.assertTrue(can_target(get_skill(name), (3, 4), (2, 5)))
+
+
+class GaleTest(unittest.TestCase):
+    def test_definition(self):
+        gale = get_skill("Gale")
+        self.assertEqual((gale.element, gale.mp_cost, gale.innate), ("wind", 35, True))
+        self.assertIsNone(gale.arts_type)          # comes with the staff
+        self.assertNotIn("Gale", spells("wind"))
+
+    def test_nine_tiles_around_chosen_center(self):
+        from rpg.skills import centered_area_tiles
+        tiles = centered_area_tiles(get_skill("Gale"), (1, 4))
+        self.assertEqual(len(tiles), 9)
+        self.assertIn((0, 3), tiles)
+        self.assertIn((2, 5), tiles)
+
+    def test_corner(self):
+        from rpg.skills import centered_area_tiles
+        self.assertEqual(sorted(centered_area_tiles(get_skill("Gale"), (0, 0))),
+                         [(0, 0), (0, 1), (1, 0), (1, 1)])
+
+    def test_damage_not_decided(self):
+        with self.assertRaises(ValueError):
+            skill_damage(get_skill("Gale"), {"magical_damage": 10}, {"magical_defense": 0})
+
+
+class VolcanoTest(unittest.TestCase):
+    def test_definition(self):
+        volcano = get_skill("Volcano")
+        self.assertEqual((volcano.element, volcano.mp_cost), ("fire", 500))
+        self.assertTrue(volcano.all_enemies and volcano.innate)
+
+    def test_from_the_tome(self):
+        from rpg.catalog import create_item
+        c = Character("A")
+        c.equip(create_item("Tome of Volcano"))
+        self.assertIn("Volcano", c.skills())
+        self.assertEqual(c.skills().count("Volcano"), 1)
+
+
+class MiniHealTest(unittest.TestCase):
+    def test_definition(self):
+        heal = get_skill("Mini-Heal")
+        self.assertEqual((heal.mp_cost, heal.heal, heal.level, heal.element), (20, 40, 1, None))
+        self.assertEqual(heal.arts_type, "healing magic")
+
+    def test_any_staff(self):
+        heal = get_skill("Mini-Heal")
+        for element in ("fire", "wind", None):
+            self.assertTrue(heal.can_use("staff", 20, element))
+        self.assertFalse(heal.can_use("sword", 20))
+
+    def test_own_arts_level(self):
+        from rpg.skills import healing_spells
+        self.assertEqual(healing_spells(1), ["Mini-Heal"])
+        c = Character("A", arts_levels={"fire magic": 3})
+        c.equip(Weapon("Fire Staff", "staff", attack=10, innate_skill="Gale", element="fire"))
+        self.assertIn("Mini-Heal", c.skills())
 
 
 if __name__ == "__main__":

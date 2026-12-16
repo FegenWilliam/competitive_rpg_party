@@ -252,7 +252,7 @@ class SwirlingStaffTest(unittest.TestCase):
         stats = c.stats()
         self.assertEqual(stats["magical_defense"], plain["magical_defense"])
         self.assertEqual(stats["mp"], plain["mp"] + 50)
-        self.assertEqual(c.skills(), ["Gust", "Gale"])   # Wind staff: Wind spells
+        self.assertEqual(c.skills(), ["Gust", "Mini-Heal", "Gale"])   # Wind spells + healing
         self.assertEqual(c.basic_attack(), "Bolt")
 
     def test_skill_mods(self):
