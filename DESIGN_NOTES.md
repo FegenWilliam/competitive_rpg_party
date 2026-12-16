@@ -62,7 +62,10 @@ level (progression), tome unique skills, revival.
 ## Glossary (agreed terms - use these words)
 
 Confirmed 2026-12-16. Code names follow these where it matters
-(`ExtraAttackMeter`, `attack_range`, `BASIC_ATTACK`).
+(`ExtraAttackMeter`, `attack_range`, `BASIC_ATTACK`, `innate_spell`,
+`poison`, `initiative`, `CRIT_STAGGER`, `DAMAGE_ON_EVASION`,
+`Skill.is_self`, `ROW_NAMES`). Stats keep their long code names
+(`physical_damage` = PATK...).
 
 - **Party** - a player's team of 4 characters. Each of the (up to) 4
   competitors has one party.
@@ -70,7 +73,7 @@ Confirmed 2026-12-16. Code names follow these where it matters
   (or the other way round, by initiative).
 - **Turn** - one character's (or enemy's) own turn inside a Cycle.
 - **Attack** - the action of attacking something. Three kinds:
-  - **Basic Attack** - costs nothing, deals 100% ATK to the target,
+  - **Basic Attack** - costs nothing, deals 100% PATK to the target,
     range from the weapon. **Bolt is a Basic Attack** (the staff's;
     110% MATK, works like a spell).
   - **Skills** - **Weapon Arts** and **Spells**. Cost MP.
@@ -91,6 +94,56 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Stun** (not built yet) - a status effect that **skips the target's
   turn entirely for X turns** (usually 1; set by the skill or effect).
 - **Range** - how far an attack hits. Always "range", never "reach".
+- **Attributes** - STR, INT, DEX, VIT, AGI, LUK. **Attribute Points**:
+  100 to start, 5 per level up (maybe other sources later). Attributes
+  produce **stats**.
+- **PATK** = Physical Damage, **MATK** = Magical Damage. **PDEF / MDEF**
+  reduce them. Every Basic Attack deals PATK - **except Bolt** (MATK).
+- **True Damage** - exact damage, can't be reduced.
+- **Bonus Damage** - added damage, **after everything, before defense**.
+  Elf Queen's Bow: 100% PATK added as MATK (150 PATK -> N + 150 MATK).
+  Heavy Hitter works the same way.
+- **Damage over Time (DoT):** **Poison** - true damage, not pooled, one
+  tick per hit (Mythril Dagger; formerly "delayed damage"). **Burn** -
+  pooled, fire only, deals MATK.
+- **CRIT** (Critical Rate) - crit chance. **CRIT DMG** (Critical Damage)
+  - bonus damage on a crit. A crit has **Stagger 1** (base; mods may
+  raise it later).
+- **EVA** (Evasion Chance) - chance to avoid a hit. **MAX EVA** (Evasion
+  Cap) - 50% base, **hard cap 95%**. No accuracy stat. An evaded hit
+  deals **0 damage** (a variable - mods may change it later).
+- **Knockback** - moves the target in a direction from an attack (the
+  origin isn't always the caster). Units and the edge block it.
+- **AOE** (Area of Effect). **Self** - anything tied to the caster's
+  position (Push, Gust). Without "Self" it's chosen within the caster's
+  range, or the range the attack names.
+- **Debuffs** - stun, Poison, Burn and other harmful status effects.
+  **Buffs** are separate. Both **last the whole battle unless they give a
+  duration.**
+- **CC** (crowd control) - **Stun, Knockback, Stagger.** Nothing else
+  planned.
+- **Weapon Speciality** - a weapon type's own mechanic (Cleave, Long
+  Range, Heavy Hitter, Barrage, Innate Spell).
+- **Mod = Modifier** (same thing). **Keyword** - a named mod: "Attack
+  reduces the target's PDEF by x" = **Armor Break x**. (Details:
+  modifiers session.)
+- **Rarity** - Normal, Rare, Epic, Legendary, Unique. **Unique** - no
+  duplicates, **only rare loot, never starting gear** ("Rare Special" is
+  merged into Unique).
+- **Innate Spell** - the spell a staff or tome comes with (Gale,
+  Volcano). Always a spell; can be outside the normal spell pool.
+- **Arts** - all weapon skills (Axe Arts...). **Spells = Magic**
+  (interchangeable): Wind Spells / Wind Magic, Healing Spells.
+- **Unit** - anything on the battlefield. **Character** - a specific
+  unit. **Enemy** - the other side. **Ally** - the party's side.
+- **Movement** - the stat (not "movement speed").
+- **Initiative** - pooled per side (not "party initiative").
+- **Rows** (1-5, top to bottom): **Top, Top Middle, Middle, Bottom
+  Middle, Bottom.** Enemies start on Top Middle, allies on Bottom Middle.
+- **Dungeon** (the place) -> **Run** (one trip in, until a **Wipe**) ->
+  **Floor** (4 battles + a **Boss Room**) -> **Battle**.
+- **Strategy** - the behaviour picked per character. **Heat-seeking** -
+  the default enemy strategy (enemies' Aggressive).
 
 ## Decisions log (confirmed rules)
 
@@ -128,7 +181,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 | INT | 1 mag damage per 1 · 1 mag defense per 2 · 4 MP per 1 |
 | DEX | bows: 2 phys & 2 mag damage per 1 · other weapons: 1 & 1 per 5 · 1 extra attack per 10 · 2% crit damage per 5 |
 | VIT | 2 HP per 1 · 1 phys defense per 1 · 1 mag defense per 4 |
-| AGI | 1% evasion per 10 · 1 extra attack per 5 · 1 party initiative per 20 · 1% evasion cap per 50 |
+| AGI | 1% evasion per 10 · 1 extra attack per 5 · 1 Initiative per 20 · 1% evasion cap per 50 |
 | LUK | 1% crit rate per 20 · 1% exp & gold gain per 10 (one combined stat) · 1% lucky roll (equipment) per 100 |
 
 - **Main attribute for requirements:** STR = equipment weight,
@@ -146,7 +199,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   the next attack hits twice. 10 AGI = 2 per attack -> the 6th attack is
   doubled. Gear never gives a full attack per turn, only extra attack
   points (if it ever did, 1 attack = 10 points).
-- **Party initiative:** a simple number check deciding whether the party
+- **Initiative:** a simple number check deciding whether the party
   or the enemy acts first. (How a party's number is formed is not decided.)
 - **Defense never goes below 0.** 0 defense = full damage taken.
 
@@ -215,13 +268,12 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   - Only switching targets breaks it. A skill on the same target keeps
     stacks but doesn't add (unless the skill says so).
   - The Extra Attack Meter **multiplies**: double attack at 3 stacks = 6 hits.
-- **Staff - Innate Skill.** Every staff has a skill you get by equipping it.
+- **Staff - Innate Spell.** Every staff has a skill you get by equipping it.
   Every staff's basic attack is the skill **Bolt**.
 - **Tome - Unique.** **Tomes mimic another weapon type, and are always
   Unique.** Its own special category: usually a unique skill or two and
   stats unique to it; it can override its mimicked range or damage type.
-  **Rare Special** equipment: can't start with one, only found as rare
-  loot. **Subweapon tomes mimic a subweapon type** - dagger, quiver or orb
+  Like every Unique: can't start with one, only found as rare loot. **Subweapon tomes mimic a subweapon type** - dagger, quiver or orb
   (**no mark tomes**) - and get its things: a dagger-tome has Follow Up, a
   quiver-tome needs a bow and gives arrows/barrage bonuses/an element, an
   orb-tome gives MP.
@@ -265,8 +317,8 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   **Butcher's Axe+3** (120 STR, ATK 75+15, Rare, +1 Extra Attack and
   +20 STR mods) - "a really good midgame axe". Its +20 STR mod counts
   toward its own 120 STR requirement.
-  **Swirling Staff+2** (150 INT, ATK 60, Wind, innate skill Gale, Normal,
-  mods: "Innate Skill reduces Magical Defense of the target by 10" and
+  **Swirling Staff+2** (150 INT, ATK 60, Wind, innate spell Gale, Normal,
+  mods: "Innate Spell reduces Magical Defense of the target by 10" and
   +50 MP).
   **Elf Queen's Bow** - the first Unique, "hyper late game, very
   powerful": 300 DEX, ATK 45, Barrage 1/20/20 (gain/cap/save), mods:
@@ -274,22 +326,22 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   deals bonus damage = 100% of Physical Damage as Magical Damage ·
   +25 Physical Damage · attacks from this weapon bypass 20 Physical and
   Magical Defense · Magical Damage boosts this weapon's ATK at half its
-  value. **Rare Special:** super rare loot from one of the hardest dungeons.
+  value. Super rare loot from one of the hardest dungeons.
 - **Elven bonus:** every Elven hit (barrage hits included) adds magical
-  damage = **100% of ATK - weapon ATK included** (changed 2026-12-16 with
-  the ATK standard; it used to exclude it), reduced by the enemy's MDEF;
-  the 20 bypass applies to both sides.
+  **Bonus Damage = 100% of PATK as MATK** (weapon ATK included; changed
+  2026-12-16, it used to exclude it), reduced by the enemy's MDEF; the 20
+  bypass applies to both sides. 150 PATK -> the hit deals N + 150 MATK.
 - **Elven** is an element unique to this bow (for now).
 - **Bonus damage can be 0.** The only real minimum is 1 per hit.
 - **Tome of Volcano** - the first tome: 100 STR / 200 INT, ATK 60, innate
-  skill Volcano, Fire, main weapon slot, Unique. Mods: Innate Skill costs
+  skill Volcano, Fire, main weapon slot, Unique. Mods: Innate Spell costs
   half the MP · deals double damage · ignores enemy defense · gain +100
   INT after using it · gain +250 Magical Defense after using it · Non-Fire
   spells are disabled. (Skill mods are stored; they take effect with
   skills.)
 - **"Tomes mimic another weapon type, and are always Unique."** A tome
   gets everything of the type it mimics: range, damage type, basic attack
-  and mechanics. Tome of Volcano mimics a staff, so it has an innate skill,
+  and mechanics. Tome of Volcano mimics a staff, so it has an innate spell,
   an element, staff range, magical ATK and Bolt. A sword-tome can cleave, a
   bow-tome has barrage and takes quivers, an axe-tome gets Heavy Hitter.
   A tome may still override its range or damage type.
@@ -303,9 +355,9 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   go below 0), Magical Damage -> weapon ATK (rounded down). Elven bonus damage
   works too (`damage.elven_bonus_damage`).
 - **Mythril Dagger+3** (45 STR or DEX, ATK 35, Normal; mods: attacks
-  from this weapon reduce enemy defense by 20 · deal 20 delayed damage at
+  from this weapon reduce enemy defense by 20 · deal 20 Poison at
   the start of the enemy's turn). +3 = the defense mod twice (improved),
-  then the delayed damage. Daggers have their own ATK, used by the
+  then the Poison. Daggers have their own ATK, used by the
   Follow Up hit. Mod keywords (e.g. "Armor Break 20") come with modifiers.
 - **Armor Break** (Mythril Dagger's "reduce enemy defense by 20"):
   applies on **every hit** and stacks on that enemy. "Going for the same
@@ -319,7 +371,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - **Leather Quiver+1** (25 DEX, +12 ATK to Bow, no element, Legendary;
   mod: +1 Max Barrage Stack). Quivers can add ATK to the bow.
 - **Skill mods:** a mod can change a skill instead of the character
-  ("Innate Skill reduces target's Magical Defense by 10"). Stored now,
+  ("Innate Spell reduces target's Magical Defense by 10"). Stored now,
   takes effect once skills exist.
 - **Elements: staffs (and staff-tomes) and quivers only** (Swirling Staff = Wind). **No
   elemental damage or resistance:** each element has its own specialty
@@ -339,7 +391,7 @@ specializes in:
 | Belt, rings, amulet | **accessories:** less defense, more utility; special mods only accessories can get |
 
 ### Combat (`rpg/combat.py`) - auto-battle
-- **Initiative:** add up the party initiative of every party member and of
+- **Initiative:** add up the Initiative of every party member and of
   every enemy; **the higher total goes first. A tie goes to the party.**
   **The whole side acts, then the whole other side.** Expect "initiative
   stick" members - a strategy that sacrifices one party slot.
@@ -369,7 +421,7 @@ specializes in:
 - **A run only ends in a wipe** - no early exit ("no downside and it's all
   calculated in seconds - what's the point").
 - **Rewards:** exp, gold and loot (equipment).
-- **When per-turn effects tick** (marks, delayed damage, Follow Up) is
+- **When per-turn effects tick** (marks, Poison, Follow Up) is
   defined per mechanic, later.
 - **Enemies are simpler stat blocks** (a goblin vs a lesser demon), not
   attribute-and-gear characters. **Most are "heat-seeking missiles":** pick
@@ -387,13 +439,14 @@ specializes in:
 ### Elements (`rpg/elements.py`)
 - **Base elements: fire, wind, water, earth.** **Unique elements** exist
   too (Elven) - expect more.
-- **Fire = burn (delayed damage).** All fire damage an enemy takes is
+- **Fire = Burn (damage over time).** All fire damage an enemy takes is
   **pooled** - from every attacker - and on **that enemy's own turn** it
   takes **20% of the pool as one tick**, then the pool empties. Enemies
   1, 2, 3 took 100, 200, 300 -> on their turns they take 20, 40, 60. Two
   characters dealing 150 each to one enemy -> one tick of 60. Unlike
-  Mythril Dagger's delayed damage (one tick per hit). True damage (it's
-  damage over time), rounded down. **Fire damage = fire spells and every
+  Poison (Mythril Dagger: one tick per hit). Rounded down. **"Burn deals
+  MATK"** (2026-12-16) - see follow-ups; the code still treats it as true
+  damage. **Fire damage = fire spells and every
   bow attack with a fire quiver** (a fire quiver makes all bow attacks
   fire, skills too). **Bolt never has an element**, even from a fire
   staff. Burn hits the party too: **enemy skills can have an element.**
@@ -432,15 +485,15 @@ specializes in:
   can cast them, and only spells of **the staff's element** (Wind spells
   need a Wind staff).
 - **Skills in general: a stronger attack with effects, costing MP.**
-- **Skill damage = X% of ATK or MATK (weapon ATK included) - defense**,
+- **Skill damage = X% of PATK or MATK (weapon ATK included) - defense**,
   rounded down, min 1 (see Damage).
 - **A skill's range is the weapon's range** unless it says otherwise.
-- **"100% ATK"** = basic attack damage (weapon ATK + ATK).
+- **"100% PATK"** = basic attack damage (weapon ATK + PATK).
   A skill dealing it is **not a basic attack**: it doesn't fill the
   Extra Attack Meter (**only basic attacks do**) and doesn't cleave. A
   dagger's **Follow Up triggers on any melee-range attack**, skill or
   basic attack.
-- **Heavy Strike** - Axe Weapon Art, level 1, **MP 10**: "Deal 100% ATK
+- **Heavy Strike** - Axe Weapon Art, level 1, **MP 10**: "Deal 100% PATK
   with Double Heavy Hitter Bonus." The simplest skill.
 - **Push** - Water Spell, **MP 15**: "Deal 80% of MATK as damage and
   push the enemy 1 tile backwards" - away from the caster.
@@ -460,17 +513,17 @@ specializes in:
   110% MATK** (MATK before the staff + the staff's ATK), **exactly the
   staff's range**, fills the Extra Attack Meter like any Basic Attack.
   Every staff has it (no element).
-- **No diagonal spells when the spell is tied to the caster's position**
+- **No diagonal Self spells** (spells tied to the caster's position)
   (Push, Gust). Spells not tied to it (Shake, Gale, Bolt) can go
   diagonal. (`skills.can_target`)
 - **Innate skills** come with their staff/tome only - not learned through
   arts levels.
-- **Gale** - Swirling Staff's innate skill, Wind, **MP 35**: an AOE of **9
+- **Gale** - Swirling Staff's innate spell, Wind, **MP 35**: an AOE of **9
   tiles (3x3)** centered on **a tile the caster chooses within the
   staff's range** - not tied to the caster. **90% of MATK.** Swirling
   Staff's MDEF -10 mod hits **every enemy** in the area and **stacks with
   each cast**.
-- **Volcano** - Tome of Volcano's innate skill, Fire, **MP 500**: hits
+- **Volcano** - Tome of Volcano's innate spell, Fire, **MP 500**: hits
   **every enemy** on the field, **never allies**. **300% of MATK.** With
   the Tome of Volcano: costs half (250 MP), double damage (600%), ignores
   defense - its mods now work (`skills.skill_mp_cost`, `skill_damage`).
@@ -483,7 +536,7 @@ specializes in:
     HP; can't revive.
   - **Revival:** a super high level healing spell - later.
 - **Buffs and debuffs last the whole battle.**
-- **Elven bonus is separate from skill damage** - always 100% of ATK,
+- **Elven bonus is separate from skill damage** - always 100% of PATK,
   not scaled by a skill's %.
 
 ### Battle loop (answered 2026-12-15, not built yet)
@@ -492,7 +545,7 @@ specializes in:
   act left to right** by column.
 - A unit with several attacks per turn can **pick a different target for
   each attack and move between attacks.**
-- **Delayed damage** (e.g. Mythril Dagger) lands **once**, at the start of
+- **Poison** (e.g. Mythril Dagger; formerly "delayed damage") lands **once**, at the start of
   the **affected enemy's own next turn** (party acts first, hits it; the
   enemy takes it when its own turn comes - no waiting a full round).
   **Each hit adds a separate tick.** Lasts longer only if the mod says
@@ -557,18 +610,21 @@ specializes in:
   the full log.
 
 ### Damage (`rpg/damage.py`)
-- **Names (standard): ATK = Physical Damage, MATK = Magical Damage,
-  PDEF / MDEF = physical / magical defense.**
-- **The weapon's ATK is added to the character's ATK** (MATK for a
-  magical weapon like a staff). **Skills deal X% of that total**; a basic
-  attack is 100%.
-  - **Physical = X% of (weapon ATK + ATK) - enemy PDEF.**
+- **Names (standard): PATK = Physical Damage, MATK = Magical Damage,
+  PDEF / MDEF reduce them.** (See Glossary.)
+- **The weapon's ATK is added to the character's PATK** (MATK for a
+  magical weapon like a staff). **Skills deal X% of that total**; a
+  Basic Attack is 100% PATK (Bolt: 110% MATK - the only MATK Basic
+  Attack).
+  - **Physical = X% of (weapon ATK + PATK) - enemy PDEF.**
   - **Magical = X% of (weapon ATK + MATK) - enemy MDEF.**
-- A weapon's ATK only counts for its own damage type. Heavy Hitter is
-  added on top (not scaled by the %).
+- A weapon's ATK only counts for its own damage type.
+- **Bonus Damage** (Elven, Heavy Hitter) is **added after everything,
+  before defense**: whatever the hit deals, then the bonus is added.
 - **Minimum damage 1.**
-- **True damage** ignores defense. **Damage over time can't be defended**
-  (it's always true damage), e.g. Mythril Dagger's delayed damage.
+- **True Damage** deals exact damage and can't be reduced.
+- **Damage over Time (DoT):** **Poison** (true damage, not pooled, one
+  tick per hit) and **Burn** (pooled, fire only, deals MATK).
 
 ---
 
@@ -597,6 +653,13 @@ specializes in:
 
 ### Others
 - **Modifiers**: which mods exist, value ranges, how they roll.
+- **Glossary follow-ups:**
+  - **Burn "deals MATK":** is a Burn tick now magical damage (reduced by
+    MDEF), where it used to be true damage? And is it still 20% of the
+    pooled fire damage, or is it based on the caster's MATK?
+  - **Crit and Bonus Damage order:** CRIT DMG multiplies the main hit -
+    before Bonus Damage is added, and before defense?
+  - **Is Stagger a debuff** (like Stun, Poison, Burn)?
 - **Skills follow-ups:** revival spell (later); when each strategy uses
   which skill (strategy decision file, battle loop session).
 - **Progression** (rabbit hole): character exp curve, and the arts exp
@@ -622,7 +685,6 @@ specializes in:
   its mods can be anything.
 - **Quiver requirements**: example uses DEX; not limited yet.
 - **Exp curve**: placeholder `100 x level` (progression).
-- **Loot**: Rare Special gear only drops as rare loot; Unique items have
-  no duplicates (`UniqueRegistry`).
+- **Loot**: Unique items only drop as rare loot and have no duplicates (`UniqueRegistry`).
 - **Example items**: armor examples optional (slot roles are set).
 - **Helmet and accessory special mods**: what they are (modifiers session).

@@ -1,7 +1,7 @@
 """Combat rules (auto-battle). Pure rules only; the battle loop comes later.
 
 How a battle flows (designer's rules):
-- Add up the party initiative of every party member, and of every enemy.
+- Add up the Initiative of every ally, and of every enemy.
   The higher total goes first (a tie goes to the party). The WHOLE side
   acts, then the whole other side. (Expect "initiative stick" members -
   a strategy that sacrifices one slot.)
@@ -32,7 +32,7 @@ How a battle flows (designer's rules):
 - Enemies: usually 1 skill per enemy type, otherwise the basic attack.
   They can crit and evade, but get no extra attacks.
 - Rewards: exp, gold and loot (equipment).
-- When per-turn effects tick (marks, delayed damage, Follow Up limit) is
+- When per-turn effects tick (marks, poison, Follow Up limit) is
   defined per mechanic.
 """
 
@@ -87,8 +87,8 @@ def heal_between_floors(current, maximum):
 
 # --- Initiative ---------------------------------------------------------
 def total_initiative(stats_list):
-    """Combined party initiative of a side (list of stat dicts)."""
-    return sum(s.get("party_initiative", 0) for s in stats_list)
+    """Combined Initiative of a side (list of stat dicts)."""
+    return sum(s.get("initiative", 0) for s in stats_list)
 
 
 def first_side(party_stats, enemy_stats):
@@ -107,10 +107,20 @@ def side_order(party_stats, enemy_stats):
 
 
 # --- Hits ---------------------------------------------------------------
+# An evaded hit deals this % of its damage. 0 = no damage; mods may raise
+# it later.
+DAMAGE_ON_EVASION = 0
+
+
 def evades(evasion, rng):
-    """True if the hit is evaded: a straight roll against evasion %
-    (already capped by Character.stats)."""
+    """True if the hit is evaded: a straight roll against EVA %
+    (already capped by MAX EVA in Character.stats). No accuracy stat."""
     return rng.random() * 100 < evasion
+
+
+def evaded_damage(damage, percent=DAMAGE_ON_EVASION):
+    """Damage an evaded hit still deals (0 by default)."""
+    return damage * percent // 100
 
 
 def is_crit(crit_rate, rng):
@@ -123,7 +133,7 @@ def crit_damage(damage, crit_damage_percent):
     return damage * (100 + crit_damage_percent) // 100
 
 
-STAGGER_MOVEMENT = 1           # movement lost on the next turn per crit
+CRIT_STAGGER = 1           # movement lost on the next turn per crit
 
 
 # --- Movement -----------------------------------------------------------
@@ -139,32 +149,35 @@ def on_battlefield(tile):
 
 
 # --- Knockback ----------------------------------------------------------
-# Most water spells move the target. The spell sets the distance (tiles).
-# The target is pushed away from the caster, one tile at a time,
+# "Moves the target in a direction from an attack." Most water spells do
+# it. The attack sets the distance (tiles) and where the push comes from
+# (the origin - often the caster, not always). The target is pushed
+# straight away from the origin, one tile at a time,
 # and stops at the furthest tile it can get to: any unit (ally or enemy) or
 # the edge of the battlefield blocks it. Knockback is not a chosen move
 # (Mark of the Turtle keeps its stacks).
 #   caster bottom row col 5, enemy middle row col 5 -> top row col 5
 #   caster middle row col 6, enemy middle row col 5 -> middle row col 4
 #   ...a unit on middle col 4 blocks it (no push); one on col 3 doesn't.
-# No diagonal pushes: a knockback spell can only target a unit in the
-# caster's row or column (skills.can_target).
+# No diagonal pushes: the target must be in the origin's row or column
+# (for a Self skill like Push: skills.can_target).
 
 
-def push_direction(caster, target):
-    """(row step, column step) straight away from the caster. The target
-    must be in the caster's row or column."""
-    dr, dc = target[0] - caster[0], target[1] - caster[1]
+def push_direction(origin, target):
+    """(row step, column step) straight away from the origin. The target
+    must be in the origin's row or column."""
+    dr, dc = target[0] - origin[0], target[1] - origin[1]
     if dr and dc:
         raise ValueError("No diagonal pushes or aims.")
     if not dr and not dc:
-        raise ValueError("Caster and target share a tile.")
+        raise ValueError("Origin and target share a tile.")
     return ((dr > 0) - (dr < 0), (dc > 0) - (dc < 0))
 
 
-def knockback(caster, target, distance, occupied=()):
-    """Where the target ends up. occupied: tiles of every other unit."""
-    step = push_direction(caster, target)
+def knockback(origin, target, distance, occupied=()):
+    """Where the target ends up. origin: the tile the push comes from.
+    occupied: tiles of every other unit."""
+    step = push_direction(origin, target)
     tile = target
     for _ in range(distance):
         nxt = (tile[0] + step[0], tile[1] + step[1])
@@ -183,7 +196,7 @@ class Movement(object):
         self.left = 0
         self.staggered = 0      # movement lost next turn (crits, earth)
 
-    def stagger(self, amount=STAGGER_MOVEMENT):
+    def stagger(self, amount=CRIT_STAGGER):
         """Staggered: less movement on the next turn. A crit is 1; earth
         spells can stagger by more. Staggers add up."""
         if amount < 0:

@@ -61,16 +61,13 @@ SLOT_ROLES = {
 }
 ACCESSORY_KINDS = ("belt", "ring", "amulet")
 
-# Equipment categories. Rare Special gear only drops as rare loot and can
-# never be starting gear.
-NORMAL = "normal"
-RARE_SPECIAL = "rare_special"
-CATEGORIES = (NORMAL, RARE_SPECIAL)
+# Unique items (rarity "unique") are also what used to be called Rare
+# Special: they only drop as rare loot and can never be starting gear.
 
 
 # What a skill modifier can change. Stored and saved; the battle loop
 # applies them (e.g. Swirling Staff's MDEF debuff on Gale).
-SKILL_MOD_TARGETS = ("innate_skill",)
+SKILL_MOD_TARGETS = ("innate_spell",)
 
 # Effect mods: rules written on an item rather than a plain bonus.
 # {effect name: what its value means}
@@ -87,13 +84,13 @@ EFFECTS = {
     "armor_break": "every hit from this weapon reduces the enemy's physical "
                    "defense by this, stacking, for the whole battle "
                    "(weapon_mechanics.ArmorBreakTracker)",
-    "delayed_damage": "deal this much true damage at the start of the enemy's "
+    "poison": "deal this much true damage at the start of the enemy's "
                       "turn (damage over time can't be defended)",
-    # Innate skill rules (skills.skill_mp_cost / skill_damage).
-    "innate_skill_mp_cost": "the innate skill costs this % of its MP (50 = half)",
-    "innate_skill_damage": "the innate skill deals this % damage (200 = double)",
-    "innate_skill_ignores_defense": "the innate skill ignores enemy defense (true)",
-    "after_innate_skill_gain": "gain these after using the innate skill, "
+    # Innate spell rules (skills.skill_mp_cost / skill_damage).
+    "innate_spell_mp_cost": "the innate spell costs this % of its MP (50 = half)",
+    "innate_spell_damage": "the innate spell deals this % damage (200 = double)",
+    "innate_spell_ignores_defense": "the innate spell ignores enemy defense (true)",
+    "after_innate_spell_gain": "gain these after using the innate spell, "
                                "e.g. {\"INT\": 100} or {\"magical_defense\": 250}",
     "only_element_spells": "spells of any other element are disabled (e.g. \"fire\")",
 }
@@ -105,9 +102,9 @@ class Modifier(object):
     Character mods: a bonus to an attribute (STR...) or a stat
     (extra_attack, hp...). Modifier("extra_attack", 2) = +2 Extra Attack.
 
-    Skill mods (applies_to="innate_skill"): change what a skill does to its
-    target. Modifier("magical_defense", -10, applies_to="innate_skill") =
-    "Innate Skill reduces Magical Defense of the target by 10". They don't
+    Skill mods (applies_to="innate_spell"): change what a skill does to its
+    target. Modifier("magical_defense", -10, applies_to="innate_spell") =
+    "Innate Spell reduces Magical Defense of the target by 10". They don't
     change the character's own stats."""
 
     def __init__(self, stat, value, applies_to=None, effect=None):
@@ -183,13 +180,13 @@ def mod_slots_for(rarity):
 
 
 def can_be_starting_gear(item):
-    return item.category != RARE_SPECIAL
+    """Unique items only come from rare loot."""
+    return not item.is_unique
 
 
 class Equipment(object):
     def __init__(self, name, kind, requirements=None, attribute_bonuses=None,
-                 category=NORMAL, stat_bonuses=None, rarity="normal", mods=None,
-                 enhancement=0):
+                 stat_bonuses=None, rarity="normal", mods=None, enhancement=0):
         if rarity not in RARITIES:
             raise ValueError("Unknown rarity: {}".format(rarity))
         slots = mod_slots_for(rarity)
@@ -197,8 +194,6 @@ class Equipment(object):
         if len(mods) > slots:
             raise ValueError("A {} item has {} modifier slots.".format(rarity, slots))
         mods += [None] * (slots - len(mods))
-        if category not in CATEGORIES:
-            raise ValueError("Unknown category: {}".format(category))
         if kind not in SLOTS_FOR_KIND:
             raise ValueError("Unknown equipment kind: {}".format(kind))
         requirements = dict(requirements or {})
@@ -218,7 +213,6 @@ class Equipment(object):
                 raise ValueError("Unknown stat: {}".format(stat))
         self.attribute_bonuses = attribute_bonuses   # e.g. {"STR": 10}
         self.stat_bonuses = stat_bonuses             # flat stats, e.g. {"mp": 200}
-        self.category = category
         self.rarity = rarity
         self.mods = mods          # one Modifier per slot, None = empty
         # Times enhanced: "Butcher's Axe+3" has enhancement 3. Each step adds a
@@ -276,7 +270,7 @@ class Equipment(object):
         return [m.value for m in self.mods if m is not None and m.effect == name]
 
     def skill_mods(self, applies_to):
-        """Mods that change a skill, e.g. skill_mods("innate_skill")."""
+        """Mods that change a skill, e.g. skill_mods("innate_spell")."""
         return [m for m in self.mods if m is not None and m.applies_to == applies_to]
 
     def unmet_requirements(self, attributes):
@@ -296,7 +290,6 @@ class Equipment(object):
                 "requirements": dict(self.requirements),
                 "attribute_bonuses": dict(self.attribute_bonuses),
                 "stat_bonuses": dict(self.stat_bonuses),
-                "category": self.category,
                 "rarity": self.rarity,
                 "mods": [m.to_dict() if m else None for m in self.mods],
                 "enhancement": self.enhancement}
@@ -317,18 +310,17 @@ DEFAULT_BASIC_ATTACK = "Attack"
 WEAPON_PROPERTIES = {
     "cleave": ("sword",),        # see weapon_mechanics.cleave_targets
     "barrage": ("bow",),         # gain/cap/save, see weapon_mechanics.BarrageTracker
-    "innate_skill": ("staff",),  # required: every staff grants its own skill
+    "innate_spell": ("staff",),  # required: every staff grants its own skill
     "attack_range": ("tome",),          # a tome may override its mimicked range
     "unique_skills": ("tome",),  # usually a skill or two
 }
 
 # Tomes: their own special category. **A tome mimics another weapon type**
 # (mimics="staff") and gets that type's things: range, damage type, basic
-# attack, mechanics (a staff-tome has an innate skill and an element, a
+# attack, mechanics (a staff-tome has an innate spell and an element, a
 # sword-tome can cleave...). On top: unique skills, stats unique to the tome,
 # and it may override its range or damage type. Tomes are always Unique (no
-# duplicates) and Rare Special (only rare loot, never starting gear).
-RARE_SPECIAL_WEAPON_TYPES = ("tome",)
+# duplicates, only rare loot, never starting gear).
 UNIQUE_WEAPON_TYPES = ("tome",)
 # Subweapon tomes are Subweapons with tome=True: they mimic a subweapon type.
 TOME_SUBWEAPON_TYPES = ("dagger", "quiver", "orb")   # no mark tomes
@@ -342,7 +334,7 @@ ELEMENT_SUBWEAPONS = ("quiver",)
 class Weapon(Equipment):
     def __init__(self, name, weapon_type, requirements=None, attribute_bonuses=None,
                  cleave=0, barrage_gain=None, barrage_cap=None, barrage_save=None,
-                 innate_skill=None, attack_range=None, category=None, unique_skills=None,
+                 innate_spell=None, attack_range=None, unique_skills=None,
                  stat_bonuses=None, attack=0, rarity="normal",
                  mods=None, damage_type=None, enhancement=0, enhancement_attack=0,
                  element=None, mimics=None):
@@ -372,11 +364,11 @@ class Weapon(Equipment):
             barrage_save = BASE_BARRAGE_SAVE if barrage_save is None else barrage_save
         elif any(v is not None for v in barrage):
             raise ValueError("Only bows have barrage.")
-        has_innate = acts_as in WEAPON_PROPERTIES["innate_skill"]
-        if has_innate and not innate_skill:
-            raise ValueError("Every staff (and staff-tome) needs an innate skill.")
-        if innate_skill and not has_innate:
-            raise ValueError("Only staffs (and staff-tomes) have an innate skill.")
+        has_innate = acts_as in WEAPON_PROPERTIES["innate_spell"]
+        if has_innate and not innate_spell:
+            raise ValueError("Every staff (and staff-tome) needs an innate spell.")
+        if innate_spell and not has_innate:
+            raise ValueError("Only staffs (and staff-tomes) have an innate spell.")
         has_attack_range = weapon_type in WEAPON_PROPERTIES["attack_range"]
         if has_attack_range and attack_range is None and acts_as == "tome":
             raise ValueError("A tome that mimics nothing needs its own range.")
@@ -384,8 +376,6 @@ class Weapon(Equipment):
             raise ValueError("Only tomes set their own range.")
         if unique_skills and weapon_type not in WEAPON_PROPERTIES["unique_skills"]:
             raise ValueError("Only tomes have unique skills.")
-        if weapon_type in RARE_SPECIAL_WEAPON_TYPES:
-            category = RARE_SPECIAL
         if weapon_type in UNIQUE_WEAPON_TYPES:
             rarity = "unique"     # all tomes are Unique (other items can be too)
         if damage_type is not None:
@@ -396,7 +386,7 @@ class Weapon(Equipment):
         if element and acts_as not in ELEMENT_WEAPONS:
             raise ValueError("Only staffs, tomes and quivers can have an element.")
         super(Weapon, self).__init__(name, "weapon", requirements, attribute_bonuses,
-                                     category or NORMAL, stat_bonuses, rarity, mods,
+                                     stat_bonuses, rarity, mods,
                                      enhancement)
         self.base_attack = attack                     # ATK before enhancement
         self.enhancement_attack = enhancement_attack  # ATK added by enhancement
@@ -406,7 +396,7 @@ class Weapon(Equipment):
         self.barrage_gain = barrage_gain   # all three None for non-bows
         self.barrage_cap = barrage_cap
         self.barrage_save = barrage_save
-        self.innate_skill = innate_skill   # skill name; skills not designed yet
+        self.innate_spell = innate_spell   # skill name; skills not designed yet
         self._attack_range = tuple(attack_range) if attack_range is not None else None
         self.unique_skills = list(unique_skills or [])   # skill names for now
         self._damage_type = damage_type
@@ -436,7 +426,7 @@ class Weapon(Equipment):
 
     def granted_skills(self):
         """Skills you get by equipping this weapon."""
-        skills = [self.innate_skill] if self.innate_skill else []
+        skills = [self.innate_spell] if self.innate_spell else []
         return skills + self.unique_skills
 
     @property
@@ -453,7 +443,7 @@ class Weapon(Equipment):
         d["barrage_gain"] = self.barrage_gain
         d["barrage_cap"] = self.barrage_cap
         d["barrage_save"] = self.barrage_save
-        d["innate_skill"] = self.innate_skill
+        d["innate_spell"] = self.innate_spell
         d["attack_range"] = list(self._attack_range) if self._attack_range is not None else None
         d["unique_skills"] = list(self.unique_skills)
         d["attack"] = self.base_attack
@@ -471,8 +461,8 @@ def item_from_dict(d):
         return Weapon(d["name"], d["weapon_type"], d["requirements"], bonuses,
                       cleave=d.get("cleave", 0), barrage_gain=d.get("barrage_gain"),
                       barrage_cap=d.get("barrage_cap"), barrage_save=d.get("barrage_save"),
-                      innate_skill=d.get("innate_skill"), attack_range=d.get("attack_range"),
-                      category=d.get("category"), unique_skills=d.get("unique_skills"),
+                      innate_spell=d.get("innate_spell"), attack_range=d.get("attack_range"),
+                      unique_skills=d.get("unique_skills"),
                       stat_bonuses=d.get("stat_bonuses"), attack=d.get("attack", 0),
                       rarity=d.get("rarity", "normal"), mods=d.get("mods"),
                       damage_type=d.get("damage_type"),
@@ -481,7 +471,7 @@ def item_from_dict(d):
                       element=d.get("element"), mimics=d.get("mimics"))
     if d["type"] == "subweapon":
         return Subweapon(d["name"], d["subweapon_type"], d["requirements"], bonuses,
-                         d.get("category", NORMAL), d.get("arrow_effects"),
+                         d.get("arrow_effects"),
                          d.get("barrage_bonus"), d.get("mark_type"),
                          d.get("mark_bonus"), d.get("mark_cap"), d.get("stat_bonuses"),
                          d.get("rarity", "normal"), d.get("mods"),
@@ -489,7 +479,7 @@ def item_from_dict(d):
                          d.get("tome", False), d.get("unique_skills"),
                          d.get("attack", 0), d.get("bow_attack", 0))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
-                     d.get("category", NORMAL), d.get("stat_bonuses"),
+                     d.get("stat_bonuses"),
                      d.get("rarity", "normal"), d.get("mods"),
                      d.get("enhancement", 0))
 
@@ -542,11 +532,11 @@ class Subweapon(Equipment):
 
     Subweapon tomes: tome=True. The tome mimics subweapon_type and gets its
     things (Follow Up, arrows and barrage bonus, mark stacks, ...). As a tome
-    it is always Unique and Rare Special, can have unique skills, and uses
+    it is always Unique (rare loot only), can have unique skills, and uses
     tome requirements (any of STR, INT, DEX). There are no mark tomes."""
 
     def __init__(self, name, subweapon_type, requirements=None, attribute_bonuses=None,
-                 category=NORMAL, arrow_effects=None, barrage_bonus=None,
+                 arrow_effects=None, barrage_bonus=None,
                  mark_type=None, mark_bonus=None, mark_cap=None, stat_bonuses=None,
                  rarity="normal", mods=None, enhancement=0, element=None,
                  tome=False, unique_skills=None, attack=0, bow_attack=0):
@@ -562,7 +552,6 @@ class Subweapon(Equipment):
             raise ValueError("Tomes can mimic {} (no {} tomes).".format(
                 ", ".join(TOME_SUBWEAPON_TYPES), subweapon_type))
         if tome:
-            category = RARE_SPECIAL
             rarity = "unique"
             allowed = WEAPON_REQUIREMENTS["tome"] + tuple(EITHER_REQUIREMENTS)
         else:
@@ -594,7 +583,7 @@ class Subweapon(Equipment):
                     raise ValueError("A {} can only give {}.".format(
                         subweapon_type, " and ".join(allowed_stats)))
         super(Subweapon, self).__init__(name, "subweapon", requirements,
-                                        attribute_bonuses, category, stat_bonuses,
+                                        attribute_bonuses, stat_bonuses,
                                         rarity, mods, enhancement)
         self.subweapon_type = subweapon_type   # a tome: the type it mimics
         self.attack = attack           # daggers: the dagger's own ATK (Follow Up)

@@ -24,7 +24,7 @@ MIN_DAMAGE = 1
 
 
 def true_damage(amount):
-    """True damage ignores defense. Damage over time (e.g. delayed damage)
+    """True damage ignores defense. Damage over time (e.g. Poison)
     is always true damage - it can't be defended."""
     return max(0, int(amount))
 

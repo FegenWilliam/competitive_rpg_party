@@ -20,8 +20,8 @@ class FixedRng(object):
 
 class InitiativeTest(unittest.TestCase):
     def test_combined_totals(self):
-        party = [{"party_initiative": 3}, {"party_initiative": 1}, {"party_initiative": 0}]
-        enemies = [{"party_initiative": 2}, {"party_initiative": 1}]
+        party = [{"initiative": 3}, {"initiative": 1}, {"initiative": 0}]
+        enemies = [{"initiative": 2}, {"initiative": 1}]
         self.assertEqual(total_initiative(party), 4)
         self.assertEqual(first_side(party, enemies), "party")
         self.assertEqual(first_side(enemies[:1], party), "enemy")
@@ -29,7 +29,7 @@ class InitiativeTest(unittest.TestCase):
     def test_from_agi(self):
         fast = Character("Fast")
         fast.allocate("AGI", 40)        # 2 initiative
-        goblins = [Enemy("Goblin", {"party_initiative": 1})] * 3
+        goblins = [Enemy("Goblin", {"initiative": 1})] * 3
         self.assertEqual(first_side([fast.stats()], [g.stats for g in goblins]), "enemy")
 
 
@@ -110,13 +110,13 @@ class EnemyAndStrategyTest(unittest.TestCase):
 
 class RoundRulesTest(unittest.TestCase):
     def test_whole_side_then_the_other(self):
-        party = [{"party_initiative": 2}]
-        enemies = [{"party_initiative": 3}]
+        party = [{"initiative": 2}]
+        enemies = [{"initiative": 3}]
         self.assertEqual(side_order(party, enemies), ("enemy", "party"))
         self.assertEqual(side_order(enemies, party), ("party", "enemy"))
 
     def test_tie_goes_to_the_party(self):
-        self.assertEqual(side_order([{"party_initiative": 2}], [{"party_initiative": 2}]),
+        self.assertEqual(side_order([{"initiative": 2}], [{"initiative": 2}]),
                          ("party", "enemy"))
 
     def test_enemies_block(self):
@@ -208,3 +208,18 @@ class RewardsTest(unittest.TestCase):
         run.add_rewards(gold=30, loot=[create_item("Iron Sword")])
         run.add_rewards(gold=12)
         self.assertEqual((run.gold, [i.name for i in run.loot]), (42, ["Iron Sword"]))
+
+
+class EvasionDamageTest(unittest.TestCase):
+    def test_evaded_hit_deals_nothing_by_default(self):
+        from rpg.combat import DAMAGE_ON_EVASION, evaded_damage
+        self.assertEqual(DAMAGE_ON_EVASION, 0)
+        self.assertEqual(evaded_damage(100), 0)
+        self.assertEqual(evaded_damage(100, 25), 25)   # a mod could raise it
+
+
+class RowNamesTest(unittest.TestCase):
+    def test_names(self):
+        from rpg.battlefield import ENEMY_ROW, PARTY_ROW, ROW_NAMES
+        self.assertEqual(ROW_NAMES[ENEMY_ROW], "Top Middle")
+        self.assertEqual(ROW_NAMES[PARTY_ROW], "Bottom Middle")

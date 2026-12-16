@@ -109,14 +109,14 @@ class BoltTest(unittest.TestCase):
 
 class BoltDamageTest(unittest.TestCase):
     def test_110_percent_matk_with_staff_atk(self):
-        staff = Weapon("Staff", "staff", attack=60, innate_skill="Gale", element="wind")
+        staff = Weapon("Staff", "staff", attack=60, innate_spell="Gale", element="wind")
         attacker = {"magical_damage": 50, "physical_damage": 0}
         enemy = {"physical_defense": 0, "magical_defense": 10}
         # 110% of (60 staff ATK + 50 MATK) = 121, - 10 MDEF
         self.assertEqual(skill_damage(get_skill("Bolt"), attacker, enemy, staff), 111)
 
     def test_rounds_down(self):
-        staff = Weapon("Staff", "staff", attack=0, innate_skill="Gale")
+        staff = Weapon("Staff", "staff", attack=0, innate_spell="Gale")
         attacker = {"magical_damage": 15}
         enemy = {"magical_defense": 0}
         self.assertEqual(skill_damage(get_skill("Bolt"), attacker, enemy, staff), 16)
@@ -142,9 +142,9 @@ class ElementSpellsTest(unittest.TestCase):
 
     def test_staff_gives_its_element_spells(self):
         c = Character("A")
-        c.equip(Weapon("Wind Staff", "staff", attack=10, innate_skill="Gale", element="wind"))
+        c.equip(Weapon("Wind Staff", "staff", attack=10, innate_spell="Gale", element="wind"))
         self.assertEqual(c.skills(), ["Breeze", "Gust", "Mini-Heal", "Gale"])
-        c.equip(Weapon("Plain Staff", "staff", attack=10, innate_skill="Gale"))
+        c.equip(Weapon("Plain Staff", "staff", attack=10, innate_spell="Gale"))
         self.assertEqual(c.skills(), ["Mini-Heal", "Gale"])
 
     def test_arts_have_no_element(self):
@@ -185,7 +185,7 @@ class ArtsLevelTest(unittest.TestCase):
 
     def test_wind_and_fire_magic_are_separate(self):
         c = Character("A", arts_levels={"fire magic": 5})
-        c.equip(Weapon("Wind Staff", "staff", attack=10, innate_skill="Gale", element="wind"))
+        c.equip(Weapon("Wind Staff", "staff", attack=10, innate_spell="Gale", element="wind"))
         self.assertEqual(c.skills(), ["Breeze", "Gust", "Mini-Heal", "Gale"])
         c.arts_levels["wind magic"] = 2
         self.assertEqual(c.skills(), ["Breeze", "Gust", "Tempest", "Mini-Heal", "Gale"])
@@ -262,7 +262,7 @@ class StandardDamageTest(unittest.TestCase):
         self.assertEqual(hit_damage(attacker, enemy, "physical", sword), 30)
 
     def test_percent_includes_weapon_atk(self):
-        staff = Weapon("Staff", "staff", attack=50, innate_skill="Gale", element="water")
+        staff = Weapon("Staff", "staff", attack=50, innate_spell="Gale", element="water")
         # 80% of (50 + 100) = 120
         self.assertEqual(skill_damage(get_skill("Push"), {"magical_damage": 100},
                                       {"magical_defense": 0}, staff), 120)
@@ -272,7 +272,7 @@ class TargetingTest(unittest.TestCase):
     def test_push_not_diagonal(self):
         from rpg.skills import can_target
         push = get_skill("Push")
-        self.assertTrue(push.tied_to_caster)
+        self.assertTrue(push.is_self)
         self.assertFalse(can_target(push, (3, 4), (2, 5)))
         self.assertTrue(can_target(push, (3, 4), (2, 4)))
         self.assertTrue(can_target(push, (2, 5), (2, 4)))
@@ -280,7 +280,7 @@ class TargetingTest(unittest.TestCase):
     def test_untied_spells_can_go_diagonal(self):
         from rpg.skills import can_target
         for name in ("Shake", "Gale", "Bolt"):
-            self.assertFalse(get_skill(name).tied_to_caster)
+            self.assertFalse(get_skill(name).is_self)
             self.assertTrue(can_target(get_skill(name), (3, 4), (2, 5)))
 
 
@@ -304,7 +304,7 @@ class GaleTest(unittest.TestCase):
                          [(0, 0), (0, 1), (1, 0), (1, 1)])
 
     def test_damage_90_percent(self):
-        staff = Weapon("Staff", "staff", attack=50, innate_skill="Gale", element="wind")
+        staff = Weapon("Staff", "staff", attack=50, innate_spell="Gale", element="wind")
         # 90% of (50 + 50) = 90
         self.assertEqual(skill_damage(get_skill("Gale"), {"magical_damage": 50},
                                       {"magical_defense": 0}, staff), 90)
@@ -331,7 +331,7 @@ class TomeOfVolcanoTest(unittest.TestCase):
         self.volcano = get_skill("Volcano")
 
     def test_300_percent(self):
-        plain = Weapon("Fire Staff", "staff", attack=60, innate_skill="Volcano", element="fire")
+        plain = Weapon("Fire Staff", "staff", attack=60, innate_spell="Volcano", element="fire")
         # 300% of (60 + 40) - 50 MDEF
         self.assertEqual(skill_damage(self.volcano, {"magical_damage": 40},
                                       {"magical_defense": 50}, plain), 250)
@@ -346,7 +346,7 @@ class TomeOfVolcanoTest(unittest.TestCase):
         self.assertEqual(skill_damage(self.volcano, {"magical_damage": 40},
                                       {"magical_defense": 500}, self.tome), 600)
 
-    def test_mods_only_for_its_innate_skill(self):
+    def test_mods_only_for_its_innate_spell(self):
         from rpg.skills import skill_mp_cost
         self.assertEqual(skill_mp_cost(get_skill("Gale"), self.tome), 35)
         self.assertEqual(skill_damage(get_skill("Bolt"), {"magical_damage": 40},
@@ -356,7 +356,7 @@ class TomeOfVolcanoTest(unittest.TestCase):
 class MiniHealTest(unittest.TestCase):
     def test_40_plus_5_percent_matk(self):
         from rpg.skills import heal_amount
-        staff = Weapon("Staff", "staff", attack=100, innate_skill="Gale")
+        staff = Weapon("Staff", "staff", attack=100, innate_spell="Gale")
         # 40 + 5% of (100 + 100)
         self.assertEqual(heal_amount(get_skill("Mini-Heal"), {"magical_damage": 100}, staff), 50)
         self.assertEqual(heal_amount(get_skill("Mini-Heal"), {"magical_damage": 19}), 40)
@@ -378,7 +378,7 @@ class MiniHealTest(unittest.TestCase):
         from rpg.skills import healing_spells
         self.assertEqual(healing_spells(1), ["Mini-Heal"])
         c = Character("A", arts_levels={"fire magic": 3})
-        c.equip(Weapon("Fire Staff", "staff", attack=10, innate_skill="Gale", element="fire"))
+        c.equip(Weapon("Fire Staff", "staff", attack=10, innate_spell="Gale", element="fire"))
         self.assertIn("Mini-Heal", c.skills())
 
 

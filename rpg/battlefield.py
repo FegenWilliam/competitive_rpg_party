@@ -1,19 +1,22 @@
 """The battlefield: 5 rows of 8 tiles.
 
-    row 0   1 2 3 4 5 6 7 8   enemy back row
-    row 1   1 2 3 4 5 6 7 8   enemy starting tiles
-    row 2   1 2 3 4 5 6 7 8   empty middle row
-    row 3   1 2 3 4 5 6 7 8   party starting tiles
-    row 4   1 2 3 4 5 6 7 8   party back row
+    1 Top            1 2 3 4 5 6 7 8   enemy back row
+    2 Top Middle     1 2 3 4 5 6 7 8   enemy starting tiles
+    3 Middle         1 2 3 4 5 6 7 8   empty middle row
+    4 Bottom Middle  1 2 3 4 5 6 7 8   ally (party) starting tiles
+    5 Bottom         1 2 3 4 5 6 7 8   ally back row
 
 Both sides start on their starting rows; the back rows start empty. Any
 row can be entered.
 
-Positions are (row, column) with columns 0-7 here (shown as 1-8).
+Positions are (row, column) counted from 0 in code: row 0 = Top (1),
+column 0 = column 1.
 """
 
 COLUMNS = 8
 ROWS = 5
+# Row names, top to bottom (also numbered 1-5).
+ROW_NAMES = ("Top", "Top Middle", "Middle", "Bottom Middle", "Bottom")
 ENEMY_BACK_ROW = 0
 ENEMY_ROW = 1      # where enemies start
 FRONT_ROW = 2      # the empty middle row, between both sides

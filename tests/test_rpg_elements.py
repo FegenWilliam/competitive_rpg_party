@@ -135,20 +135,20 @@ class PushTest(unittest.TestCase):
         self.assertEqual(push.arts_type, "water magic")
 
     def test_damage(self):
-        staff = Weapon("Staff", "staff", attack=0, innate_skill="Gale", element="water")
+        staff = Weapon("Staff", "staff", attack=0, innate_spell="Gale", element="water")
         self.assertEqual(skill_damage(get_skill("Push"), {"magical_damage": 100},
                                       {"magical_defense": 10}, staff), 70)
 
     def test_water_staff_gives_push(self):
         c = Character("A")
-        c.equip(Weapon("Tide Staff", "staff", attack=10, innate_skill="Gale", element="water"))
+        c.equip(Weapon("Tide Staff", "staff", attack=10, innate_spell="Gale", element="water"))
         self.assertIn("Push", c.skills())
 
 
 class AttackElementTest(unittest.TestCase):
     def test_bolt_never_has_one(self):
         c = Character("A")
-        c.equip(Weapon("Fire Staff", "staff", attack=10, innate_skill="Gale", element="fire"))
+        c.equip(Weapon("Fire Staff", "staff", attack=10, innate_spell="Gale", element="fire"))
         self.assertIsNone(c.attack_element(get_skill("Bolt")))
         self.assertIsNone(c.attack_element())
 

@@ -94,7 +94,7 @@ class Skill(object):
     def arts_type(self):
         """Which arts level this skill counts toward: "axe" for Axe Arts,
         "wind magic" for Wind spells, "healing magic" for healing. None for
-        Bolt and innate skills (they come with the staff)."""
+        Bolt and innate spells (they come with the staff)."""
         if self.category == WEAPON_ART:
             return self.weapon_type
         if self.innate:
@@ -104,10 +104,11 @@ class Skill(object):
         return magic_type(self.element) if self.element else None
 
     @property
-    def tied_to_caster(self):
-        """Its effect is placed from where the caster stands (knockback, an
-        area in front of the caster). Such skills can't be aimed
-        diagonally."""
+    def is_self(self):
+        """"Self": the effect is placed from where the caster stands
+        (Push's knockback, Gust's area in front of the caster). Self skills
+        can't be aimed diagonally. Without Self, the area or target is
+        chosen within the caster's range (or the range the skill names)."""
         return bool(self.knockback or self.area)
 
     def unusable_reason(self, weapon_type, mp, element=None):
@@ -135,7 +136,7 @@ def can_target(skill, caster, target):
     """False if the target tile is diagonal to the caster and the skill is
     tied to the caster's position (no diagonal Push or Gust). Range is
     checked separately (weapon range)."""
-    if skill.tied_to_caster:
+    if skill.is_self:
         return caster[0] == target[0] or caster[1] == target[1]
     return True
 
@@ -160,14 +161,14 @@ SKILLS = {
         "Shake", SPELL, mp_cost=20, element="earth",
         description="Deal 120% of MATK as damage to the target and Stagger 1.",
         damage_type="magical", damage_percent=120, stagger=1),
-    # Swirling Staff's innate skill.
+    # Swirling Staff's innate spell.
     "Gale": Skill(
         "Gale", SPELL, mp_cost=35, element="wind", innate=True,
         description="Deal 90% of MATK to a 9-tile AOE centered on a tile the "
                     "caster picks within the staff's range.",
         damage_type="magical", damage_percent=90,
         centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)]),
-    # Tome of Volcano's innate skill.
+    # Tome of Volcano's innate spell.
     "Volcano": Skill(
         "Volcano", SPELL, mp_cost=500, element="fire", innate=True,
         description="Deal 300% of MATK to every enemy on the battlefield; "
@@ -209,7 +210,7 @@ def weapon_arts(weapon_type, weapon_level=1):
 
 def spells(element, weapon_level=1):
     """Names of the Spells a staff of this element gives at this level of
-    that magic (1 = start). Bolt and innate skills aren't listed."""
+    that magic (1 = start). Bolt and innate spells aren't listed."""
     return sorted(sk.name for sk in SKILLS.values()
                   if sk.arts_type is not None and sk.arts_type == magic_type(element)
                   and sk.level <= weapon_level)
@@ -234,16 +235,16 @@ def centered_area_tiles(skill, center):
 def _innate_effects(skill, weapon, name):
     """Values of an innate-skill effect mod on the weapon that grants this
     skill (e.g. Tome of Volcano's mods on Volcano)."""
-    if weapon is None or not skill.innate or getattr(weapon, "innate_skill", None) != skill.name:
+    if weapon is None or not skill.innate or getattr(weapon, "innate_spell", None) != skill.name:
         return []
     return weapon.effects(name)
 
 
 def skill_mp_cost(skill, weapon=None):
-    """MP the skill costs with this weapon ("Innate Skill costs half the
+    """MP the skill costs with this weapon ("Innate Spell costs half the
     MP"). Rounded down."""
     cost = skill.mp_cost
-    for percent in _innate_effects(skill, weapon, "innate_skill_mp_cost"):
+    for percent in _innate_effects(skill, weapon, "innate_spell_mp_cost"):
         cost = cost * percent // 100
     return cost
 
@@ -260,9 +261,9 @@ def skill_damage(skill, attacker_stats, defender_stats, weapon=None,
     if skill.damage_percent is None:
         raise ValueError("{}'s damage isn't decided yet.".format(skill.name))
     percent = skill.damage_percent
-    for extra in _innate_effects(skill, weapon, "innate_skill_damage"):
+    for extra in _innate_effects(skill, weapon, "innate_spell_damage"):
         percent = percent * extra // 100
-    if any(_innate_effects(skill, weapon, "innate_skill_ignores_defense")):
+    if any(_innate_effects(skill, weapon, "innate_spell_ignores_defense")):
         defender_stats = dict(defender_stats)
         defender_stats[skill.damage_type + "_defense"] = 0
     return hit_damage(attacker_stats, defender_stats, skill.damage_type, weapon,

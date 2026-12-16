@@ -91,7 +91,7 @@ class AttributeTest(unittest.TestCase):
     def test_agi(self):
         g = self.gain("AGI", 100)
         self.assertEqual(g["extra_attack"], 20)
-        self.assertEqual(g["party_initiative"], 5)
+        self.assertEqual(g["initiative"], 5)
         self.assertEqual(g["evasion_cap"], 2)
         self.assertEqual(g["evasion"], 10)
 

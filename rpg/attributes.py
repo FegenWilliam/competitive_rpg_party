@@ -20,7 +20,7 @@ STATS = (
                            # matter through weapon synergies, not damage)
     "evasion",             # % chance, limited by evasion_cap
     "evasion_cap",         # %
-    "party_initiative",    # compared with the enemy's to decide who goes first
+    "initiative",    # compared with the enemy's to decide who goes first
     "exp_gold_gain",       # % bonus to both exp and gold
     "lucky_roll",          # % chance to lucky roll an equipment drop
     "movement",            # tiles per move on the battlefield
@@ -67,7 +67,7 @@ ATTRIBUTE_EFFECTS = {
     "AGI": {
         "evasion": (1, 10),
         "extra_attack": (1, 5),
-        "party_initiative": (1, 20),
+        "initiative": (1, 20),
         "evasion_cap": (1, 50),
     },
     "LUK": {

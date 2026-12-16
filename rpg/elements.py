@@ -2,7 +2,7 @@
 
 Four base elements, each with its own specialty (no elemental damage
 bonus or resistance):
-- fire:  burn - delayed damage (BurnTracker below).
+- fire:  Burn - pooled damage over time (BurnTracker below).
 - wind:  AOE. Other elements get AOE too; wind's is usually bigger.
 - water: knockback - most water spells move the target (system later).
 - earth: stagger - lowers the target's movement like a crit, but an earth
@@ -22,7 +22,7 @@ ELEMENTS = BASE_ELEMENTS + UNIQUE_ELEMENTS
 # --- Fire: burn ----------------------------------------------------------
 # All fire damage an enemy takes is pooled (from every attacker). At the
 # start of that enemy's own turn it takes BURN_PERCENT% of the pool as ONE
-# tick, then the pool empties. Unlike Mythril Dagger's delayed damage
+# tick, then the pool empties. Unlike Poison (Mythril Dagger)
 # (one tick per hit), burn is pooled: two 150 fire hits -> 1 tick of 60.
 # Burn is damage over time, so it's true damage. Rounded down.
 BURN_PERCENT = 20

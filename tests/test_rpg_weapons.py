@@ -6,7 +6,7 @@ from rpg.battlefield import (ENEMY_FACING, ENEMY_ROW, FRONT_ROW, PARTY_ROW,
                              attack_tiles)
 from rpg.character import Character
 from rpg.battlefield import weapon_attack_tiles
-from rpg.equipment import (RARE_SPECIAL, Equipment, UniqueRegistry, Weapon,
+from rpg.equipment import (Equipment, UniqueRegistry, Weapon,
                            can_be_starting_gear)
 from rpg.weapon_mechanics import BarrageTracker, cleave_targets
 
@@ -170,20 +170,20 @@ class HeavyHitterTest(unittest.TestCase):
         self.assertEqual(heavy_hitter_damage(2, 40, skill_multiplier=0.25), 10)
 
 
-class InnateSkillTest(unittest.TestCase):
+class InnateSpellTest(unittest.TestCase):
     def test_every_staff_needs_one(self):
         with self.assertRaises(ValueError):
             Weapon("Plain Staff", "staff")
-        Weapon("Ember Staff", "staff", {"INT": 20}, innate_skill="Fireball")
+        Weapon("Ember Staff", "staff", {"INT": 20}, innate_spell="Fireball")
 
     def test_only_staffs(self):
         with self.assertRaises(ValueError):
-            Weapon("Sword", "sword", innate_skill="Fireball")
+            Weapon("Sword", "sword", innate_spell="Fireball")
 
     def test_gained_by_equipping(self):
         c = Character("A")
         self.assertEqual(c.skills(), [])
-        c.equip(Weapon("Ember Staff", "staff", innate_skill="Fireball"))
+        c.equip(Weapon("Ember Staff", "staff", innate_spell="Fireball"))
         self.assertEqual(c.skills(), ["Mini-Heal", "Fireball"])
         c.unequip("weapon")
         self.assertEqual(c.skills(), [])
@@ -191,12 +191,12 @@ class InnateSkillTest(unittest.TestCase):
     def test_staff_basic_attack_is_bolt(self):
         c = Character("A")
         self.assertEqual(c.basic_attack(), "Attack")
-        c.equip(Weapon("Ember Staff", "staff", innate_skill="Fireball"))
+        c.equip(Weapon("Ember Staff", "staff", innate_spell="Fireball"))
         self.assertEqual(c.basic_attack(), "Bolt")
 
     def test_saved(self):
         c = Character("A")
-        c.equip(Weapon("Ember Staff", "staff", innate_skill="Fireball"))
+        c.equip(Weapon("Ember Staff", "staff", innate_spell="Fireball"))
         self.assertEqual(Character.from_dict(c.to_dict()).skills(), ["Mini-Heal", "Fireball"])
 
 
@@ -219,9 +219,9 @@ class TomeTest(unittest.TestCase):
         narrow = weapon_attack_tiles(self.make(attack_range=(0, 2)), (PARTY_ROW, 4))
         self.assertEqual([t for t in narrow if t[0] == ENEMY_ROW], [(ENEMY_ROW, 4)])
 
-    def test_rare_special_and_never_starting_gear(self):
+    def test_unique_and_never_starting_gear(self):
         tome = self.make()
-        self.assertEqual(tome.category, RARE_SPECIAL)
+        self.assertTrue(tome.is_unique)
         self.assertFalse(can_be_starting_gear(tome))
         self.assertTrue(can_be_starting_gear(Weapon("Sword", "sword")))
         self.assertTrue(can_be_starting_gear(Equipment("Helm", "helmet")))
@@ -261,7 +261,7 @@ class TomeTest(unittest.TestCase):
         c.equip(self.make())
         tome = Character.from_dict(c.to_dict()).equipment["weapon"]
         self.assertEqual(tome.attack_range, (3, 2))
-        self.assertEqual(tome.category, RARE_SPECIAL)
+        self.assertTrue(tome.is_unique)
 
     def test_unique_skills_saved(self):
         c = Character("A")
