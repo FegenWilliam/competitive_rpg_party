@@ -42,7 +42,7 @@ class Perk(object):
                  stat_percent=None, stat_flat=None, flags=(), rank=1, weapon=None,
                  heavy_hitter_dex=0, cleave_bonus=0, cleave_below=None,
                  focused_slash_cap=0, relentless=None, skills=(), skill_mp_percent=None,
-                 choices=None):
+                 choices=None, replaces=()):
         """mastery_exp: {arts type (or ELEMENT_MAGIC): multiplier}.
         character_exp: % bonus to Character EXP.
         stat_percent: {stat: % change} (e.g. physical_damage +10).
@@ -78,6 +78,9 @@ class Perk(object):
         # A perk the player picks one option of: {option: description}
         # (Defender rank 5). Its effect is applied in Character.stats().
         self.choices = dict(choices or {})
+        # Prerequisite-class perks this one replaces (an upgrade, or perks
+        # the later class gets rid of): they aren't inherited.
+        self.replaces = tuple(replaces)
 
 
 class CharacterClass(object):
@@ -233,7 +236,7 @@ CLASSES = dict((c.name, c) for c in [
 
 CLASSES["Axe Adept"] = CharacterClass("Axe Adept", INTERMEDIATE, [
     Perk("Axe User", "2x Axe Weapon Mastery EXP, +40% CRIT DMG",
-         mastery_exp={"axe": 2}, stat_flat={"crit_damage": 40}),
+         mastery_exp={"axe": 2}, stat_flat={"crit_damage": 40}, replaces=("Axe Learner",)),
     Perk("Complex Hits", "Heavy Hitter also counts 25% of DEX", heavy_hitter_dex=25),
     Perk("Complex Hits II", "Complex Hits has double effect (50% of DEX)",
          heavy_hitter_dex=25, rank=3),
@@ -245,7 +248,8 @@ FOCUSED_SLASH_PERCENT = 50     # per excess Cleave
 
 CLASSES["Sword Adept"] = CharacterClass("Sword Adept", INTERMEDIATE, [
     Perk("Sword User", "2x Sword Weapon Mastery EXP. +1 Cleave if it is below 2",
-         mastery_exp={"sword": 2}, cleave_bonus=1, cleave_below=2, weapon="sword"),
+         mastery_exp={"sword": 2}, cleave_bonus=1, cleave_below=2, weapon="sword",
+         replaces=("Sword Learner",)),
     Perk("Focused Slash", "Excess Cleave deals 50% of the attack's damage as extra "
          "damage to the main target. Max 100% (2 Cleave)", focused_slash_cap=2,
          weapon="sword"),
@@ -257,7 +261,8 @@ CLASSES["Sword Adept"] = CharacterClass("Sword Adept", INTERMEDIATE, [
 
 CLASSES["Spear Adept"] = CharacterClass("Spear Adept", INTERMEDIATE, [
     Perk("Spear User", "2x Spear Weapon Mastery EXP. +2 Extra Attack",
-         mastery_exp={"spear": 2}, stat_flat={"extra_attack": 2}, weapon="spear"),
+         mastery_exp={"spear": 2}, stat_flat={"extra_attack": 2}, weapon="spear",
+         replaces=("Spear Learner",)),
     Perk("Relentless Stabbing", "When an attack fills the Extra Attack Meter, first do a "
          "Basic Attack follow up on the target (not the Extra Attack): a Special Attack "
          "for 50% PATK, up to 2 times per turn", relentless=(50, 2), weapon="spear"),
@@ -269,12 +274,14 @@ CLASSES["Spear Adept"] = CharacterClass("Spear Adept", INTERMEDIATE, [
 
 
 CLASSES["Duelist"] = CharacterClass("Duelist", INTERMEDIATE, [
+    # Novice is gone, and with it Adept and Not a Novice (they only undid it).
     Perk("Dual-Wield", "Same as Novice Duelist. Also unlocks Cross Slash / Swipe / "
          "Strike.", flags=("dual_wield",),
-         skills=("Double Strike", "Cross Slash", "Cross Swipe", "Cross Strike")),
+         skills=("Double Strike", "Cross Slash", "Cross Swipe", "Cross Strike"),
+         replaces=("Dual-Wield", "Novice", "Adept", "Not a Novice")),
     Perk("Second-Weapon", "The second weapon Follows Up like a dagger.",
          flags=("second_weapon_follow_up",)),
-    Perk("Adept", "+15% PATK", stat_percent={"physical_damage": 15}),
+    Perk("Duelling", "+15% PATK", stat_percent={"physical_damage": 15}),
     Perk("Parry", "Unlocks the skill Parry", skills=("Parry",), rank=3),
     Perk("Parry Enthusiast", "Halves the MP cost of Parry",
          skill_mp_percent={"Parry": 50}, rank=5),
@@ -303,7 +310,8 @@ DOUBLE_BLOCK_REDUCTION = 60     # set, and hard capped, with Double Block Chance
 CLASSES["Defender"] = CharacterClass("Defender", INTERMEDIATE, [
     Perk("Bulky Defense", "-50% PATK and MATK, +100% PDEF and MDEF",
          stat_percent={"physical_damage": -50, "magical_damage": -50,
-                       "physical_defense": 100, "magical_defense": 100}),
+                       "physical_defense": 100, "magical_defense": 100},
+         replaces=("Defensive",)),
     Perk("Provoker", "Gains the Provoking Cry skill", skills=("Provoking Cry",)),
     Perk("Master Blocker", "+10% Block Chance", stat_flat={"block_chance": 10}, rank=3),
     Perk("Choose", "Double Block Chance with Block Damage Reduction set to 60%, or "
@@ -333,7 +341,10 @@ def effective_class(name, class_ranks=None):
         seen.add(pre)
         older = get_class(pre)
         reached = ranks.get(pre, 1)
+        replaced = set(n for q in perks for n in q.replaces)
         for p in older.perks:
+            if p.name in replaced:
+                continue
             if p.rank <= reached and not any(same_perk(p, q) for q in perks):
                 inherited = copy.copy(p)
                 inherited.rank = 1          # already earned

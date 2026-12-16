@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 507 tests (with the old prototype's), all
+**Status (2026-12-16):** 508 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -87,8 +87,7 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); redoing class
-perks now that prerequisite perks carry over (see Classes); Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); Demon Lord's Token thresholds (600/650 placeholders);
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -987,15 +986,22 @@ specializes in:
   - **Weapon Mastery multipliers don't stack:** the best one counts (Axe
     Learner 2x + Axe User 2x = 2x, not 4x). The designer may drop the
     repeated "2x" lines from the Adepts.
-  - So now: Adepts also get their Trainee's Studious, X Experience and X
-    Graduate; Duelist gets Novice Duelist's perks (Novice's penalties and
-    their undoing net 0); Defender gets Blocker's Defensive, Taunter, Block
-    and Adept Blocker.
-  - *Guess (to confirm):* % perks add up **within** a class, and **each
-    class's total applies on its own**, one after another. Without that,
-    Defender's -50% PATK + Blocker's -70% = -120% (below 0). With it:
-    PATK x0.3 x0.5 = -85%, PDEF x1.5 x2 = x3. The designer may rather
-    redo Defensive / Bulky Defense.
+  - **A perk can replace prerequisite perks** (`Perk(replaces=...)`): an
+    upgrade, or perks the later class gets rid of. Replaced perks aren't
+    inherited. Confirmed per class:
+    - **Axe / Sword / Spear Adept:** X User is a direct upgrade of X
+      Learner (replaces it). Studious, X Experience and X Graduate are
+      inherited.
+    - **Duelist:** Dual-Wield and Second-Weapon are the same (Duelist's
+      Dual-Wield replaces Novice Duelist's; it adds the Cross trio).
+      **Novice is gone, and so are Adept (R3) and Not a Novice (R5)** -
+      they were only there to undo Novice. Duelist's own +15% PATK perk is
+      **Duelling**.
+    - **Defender:** Bulky Defense is a direct upgrade of Defensive
+      (replaces it). Taunter, Block and Adept Blocker are inherited.
+  - % perks add up within a class; each class's total applies on its own
+    (only matters if two classes in a chain change the same stat by %;
+    none do now).
 - Confirmed: a character keeps its ranks in old classes when it changes;
   "X is equipped" counts a tome copying X. % perks from one class add up
   before they're applied (Novice -20% PATK + Not a Novice +20% = 0).
@@ -1004,11 +1010,12 @@ specializes in:
   (economy).
 
 ### Duelist (intermediate, from Novice Duelist)
-- Needs Character Level 35 and **Novice Duelist at rank 5**. No Novice
-  penalties.
+- Needs Character Level 35 and **Novice Duelist at rank 5**. **Novice is
+  gone** (Novice Duelist's Novice, Adept and Not a Novice aren't
+  inherited).
 - **Dual-Wield:** same as Novice Duelist (also unlocks the Cross trio).
 - **Second-Weapon:** same as Novice Duelist.
-- **Adept:** +15% PATK.
+- **Duelling:** +15% PATK.
 - Rank 3 - **Parry:** unlocks the skill Parry.
 - Rank 5 - **Parry Enthusiast:** halves Parry's MP cost (30 -> 15).
 
@@ -1095,6 +1102,8 @@ specializes in:
 - **Defender** (Character Level 35, Blocker at rank 5):
   - **Bulky Defense:** -50% PATK and MATK, +100% PDEF and MDEF.
   - **Provoker:** gains the Provoking Cry skill.
+  - Inherits Blocker's Taunter, Block and Adept Blocker (Bulky Defense
+    replaces Defensive): 40% Block Chance, 50% at rank 3.
   - Rank 3 - **Master Blocker:** +10% Block Chance.
   - Rank 5 - **Choose** one (`Character.choose`, saved per class):
     **Double Block Chance, but Block Damage Reduction is set to 60%**, or

@@ -759,9 +759,9 @@ class BlockTest(unittest.TestCase):
         plain = Character("P", attributes=dict(ATTRS)).stats()
         d = self.blocker("Defender")
         st = d.stats()
-        # Blocker's -70% / +50% then Defender's -50% / +100%, one after another
-        self.assertEqual(st["physical_damage"], plain["physical_damage"] * 50 // 100 * 30 // 100)
-        self.assertEqual(st["magical_defense"], plain["magical_defense"] * 200 // 100 * 150 // 100)
+        # Bulky Defense replaces Blocker's Defensive
+        self.assertEqual(st["physical_damage"], plain["physical_damage"] * 50 // 100)
+        self.assertEqual(st["magical_defense"], plain["magical_defense"] * 200 // 100)
         self.assertIn("Provoking Cry", d.skills())
         self.assertIn("Taunt", d.skills())                          # from Blocker
         self.assertEqual(st["block_chance"], 40)                    # Blocker's 25 + 15
@@ -775,6 +775,27 @@ class BlockTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.blocker("Defender", 3).choose(DOUBLE_BLOCK)       # not before rank 5
         self.assertEqual(Character.from_dict(five.to_dict()).class_choice(), BETTER_BLOCK)
+
+    def test_replaced_and_inherited_perks(self):
+        def perks(cls, pre, rank=5):
+            c = Character("C", level=35, attributes=dict(ATTRS), character_class=pre)
+            for _ in range(4):
+                c.rank_up()
+            c.change_class(cls)
+            for _ in range(rank - 1):
+                c.rank_up()
+            return sorted(p.name for p in c.class_info().perks)
+        self.assertEqual(perks("Axe Adept", "Axe Trainee"),
+                         ["Axe Experience", "Axe Graduate", "Axe User", "Complex Hits",
+                          "Complex Hits II", "See Weakpoint", "Studious"])
+        self.assertNotIn("Sword Learner", perks("Sword Adept", "Sword Trainee"))
+        self.assertNotIn("Spear Learner", perks("Spear Adept", "Spear Trainee"))
+        self.assertEqual(perks("Duelist", "Novice Duelist"),
+                         ["Dual-Wield", "Duelling", "Parry", "Parry Enthusiast",
+                          "Second-Weapon"])
+        self.assertEqual(perks("Defender", "Blocker"),
+                         ["Adept Blocker", "Block", "Bulky Defense", "Choose",
+                          "Master Blocker", "Provoker", "Taunter"])
 
     def test_mastery_multipliers_do_not_stack(self):
         c = Character("A", level=35, attributes=dict(ATTRS), character_class="Axe Trainee")
