@@ -336,6 +336,13 @@ class SpearAdeptTest(unittest.TestCase):
             b.take_turn(u)
             self.assertEqual(u.relentless_used, cap)
 
+    def test_one_stab_per_fill(self):
+        for agi, rank, stabs in ((100, 1, 2), (100, 5, 2), (300, 5, 5)):
+            b = self.battle(self.adept(rank, agi=agi))   # 22 / 62 Extra Attack per attack
+            u = b.units[0]
+            b.take_turn(u)
+            self.assertEqual(u.relentless_used, stabs, (agi, rank))
+
     def test_extra_attacks_do_not_fill_the_meter(self):
         b = self.battle(self.adept(1, agi=50))           # 12 Extra Attack per attack
         u, e = b.units

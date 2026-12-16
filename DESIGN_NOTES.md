@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 477 tests (with the old prototype's), all
+**Status (2026-12-16):** 479 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -223,7 +223,9 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - Percent stats are whole numbers (crit_rate 3 = 3%).
 - **Extra Attack Meter:** attacks per turn and extra attack are separate.
   **An Extra Attack doesn't fill the Extra Attack Meter** (2026-12-16), so
-  a full meter can't chain into endless Extra Attacks.
+  a full meter can't chain into endless Extra Attacks. **One attack can
+  fill it several times:** 20 Extra Attack = 2 Extra Attacks per attack,
+  200 = 20.
   Every attack adds your extra attack stat to a bar of size 10; when full,
   the next attack hits twice. 10 AGI = 2 per attack -> the 6th attack is
   doubled. Gear never gives a full attack per turn, only extra attack
@@ -913,8 +915,8 @@ specializes in:
   - Confirmed: 50% PATK includes the weapon's ATK; the stab **can crit
     and can be evaded**; it doesn't fill the meter (Special Attack); lost
     if the target already died.
-  - Since Extra Attacks don't fill the meter, more than one stab per turn
-    needs more than 1 attack per turn (e.g. from gear).
+  - **One stab per time the meter fills:** an attack with 20 Extra Attack
+    fills it twice -> 2 stabs (up to the per-turn limit).
 - Confirmed: class % perks apply to the final stats (after gear).
 - Confirmed: a character keeps its ranks in old classes when it changes;
   "X is equipped" counts a tome copying X. % perks from one class add up

@@ -753,7 +753,7 @@ class Battle(object):
                     and not extra_attack):
                 if skill is None or skill.fills_extra_attack_meter:
                     filled = unit.meter.gain(unit.stats().get("extra_attack", 0))
-                    if filled:
+                    for _ in range(filled):       # one stab per time it fills
                         self.relentless_stab(unit, target)
                     bonus += filled
         else:

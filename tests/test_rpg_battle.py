@@ -134,6 +134,11 @@ class AttackTest(unittest.TestCase):
         b.take_turn(q)
         self.assertEqual(g.hp, 1000 - 20)        # 2 attacks: the meter filled
 
+    def test_extra_attack_per_ten_points(self):
+        from rpg.attributes import ExtraAttackMeter
+        for points, extra in ((9, 0), (10, 1), (20, 2), (200, 20)):
+            self.assertEqual(ExtraAttackMeter().gain(points), extra)
+
     def test_evaded_hit_deals_nothing(self):
         sword = Weapon("Sword", "sword", attack=10)
         ann = hero("Ann", "aggressive", sword)
