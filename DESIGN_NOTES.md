@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 476 tests (with the old prototype's), all
+**Status (2026-12-16):** 477 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -222,6 +222,8 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   synergies that don't deal extra damage.
 - Percent stats are whole numbers (crit_rate 3 = 3%).
 - **Extra Attack Meter:** attacks per turn and extra attack are separate.
+  **An Extra Attack doesn't fill the Extra Attack Meter** (2026-12-16), so
+  a full meter can't chain into endless Extra Attacks.
   Every attack adds your extra attack stat to a bar of size 10; when full,
   the next attack hits twice. 10 AGI = 2 per attack -> the 6th attack is
   doubled. Gear never gives a full attack per turn, only extra attack
@@ -908,9 +910,11 @@ specializes in:
   - Rank 3: **Quick Stabs:** +3 Extra Attack.
   - Rank 5: **Endless Stabbings:** Relentless Stabbing deals **75%**, **5
     times per turn**.
-  - *Guesses:* 50% PATK includes the weapon's ATK (as every "X% ATK");
-    the stab can be evaded but doesn't crit; it doesn't fill the meter
-    (Special Attack); lost if the target already died.
+  - Confirmed: 50% PATK includes the weapon's ATK; the stab **can crit
+    and can be evaded**; it doesn't fill the meter (Special Attack); lost
+    if the target already died.
+  - Since Extra Attacks don't fill the meter, more than one stab per turn
+    needs more than 1 attack per turn (e.g. from gear).
 - Confirmed: class % perks apply to the final stats (after gear).
 - Confirmed: a character keeps its ranks in old classes when it changes;
   "X is equipped" counts a tome copying X. % perks from one class add up
@@ -990,10 +994,6 @@ specializes in:
   unique skills, Heavy Hitter multiplier per Axe Art (default 1).
 - **Save/load for a whole game: LAST**, once every system is in place
   (designer: don't keep coming back to it).
-- **Extra Attack chains (found 2026-12-16):** with **Extra Attack 10 or
-  more**, every attack fills the meter by itself, so each Extra Attack
-  gives another one - a unit keeps attacking until its target dies (no
-  per-turn limit exists). Needs a rule (e.g. max Extra Attacks per turn).
 - **Gear that changes Trial odds:** equipment will lower the weight of
   rare Trials (make them show up more), so a party can build for better
   Trials.

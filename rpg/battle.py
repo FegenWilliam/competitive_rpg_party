@@ -421,10 +421,13 @@ class Battle(object):
         if getattr(unit, "relentless_used", 0) >= per_turn:
             return
         unit.relentless_used = getattr(unit, "relentless_used", 0) + 1
-        amount = hit_damage(unit.stats(), target.stats(), "physical", unit.weapon,
+        stats = unit.stats()
+        crit = is_crit(stats.get("crit_rate", 0), self.rng)
+        amount = hit_damage(stats, target.stats(), "physical", unit.weapon,
                             attack_bonus=unit.character.weapon_attack_bonus(),
-                            stat_percent=percent)
-        self.strike(unit, target, None, "Relentless Stabbing", amount=amount)
+                            stat_percent=percent,
+                            crit_damage_percent=stats.get("crit_damage", 0) if crit else None)
+        self.strike(unit, target, None, "Relentless Stabbing", amount=amount, crit=crit)
 
     def focused_slash(self, unit, victims, amount):
         """Focused Slash: extra damage on every target hit (main and side)
@@ -667,7 +670,7 @@ class Battle(object):
                 attacker.killed_next_to = True
 
     def strike(self, attacker, target, skill, source, weapon=None, dodgeable=True,
-               amount=None):
+               amount=None, crit=False):
         """One real hit: evasion, crit (Stagger 1), damage, on-hit effects.
         Returns the damage dealt."""
         if not target.alive:
@@ -683,7 +686,7 @@ class Battle(object):
             if amount:
                 self.damage(attacker, target, amount, source)
             return amount
-        if crit_pct is not None:
+        if crit_pct is not None or crit:
             target.movement.stagger(CRIT_STAGGER)
         self.damage(attacker, target, amount, source)
         if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):
@@ -707,7 +710,7 @@ class Battle(object):
             self.burner[target.uid] = attacker.uid
         return amount
 
-    def execute(self, unit, plan):
+    def execute(self, unit, plan, extra_attack=False):
         """Do the plan's action. Returns how many Extra Attacks it earned."""
         skill, target = plan.skill, plan.target
         bonus = 0
@@ -746,7 +749,8 @@ class Battle(object):
                                 amount=amount + slash)
                 for v in victims:                 # cleave can't be evaded
                     self.strike(unit, v, None, "Cleave", dodgeable=False, amount=amount + slash)
-            if unit.character is not None and uses_extra_attack_meter(unit.weapon_type):
+            if (unit.character is not None and uses_extra_attack_meter(unit.weapon_type)
+                    and not extra_attack):
                 if skill is None or skill.fills_extra_attack_meter:
                     filled = unit.meter.gain(unit.stats().get("extra_attack", 0))
                     if filled:
@@ -849,15 +853,21 @@ class Battle(object):
         if unit.enemy is not None:
             unit.skill_turn = unit.skill_timer.next_turn_uses_skill()
         actions = unit.stats().get("attacks_per_turn", 1)
-        while actions > 0 and self.winner() is None:
-            actions -= 1
+        extra = 0                             # Extra Attacks earned this turn
+        while actions + extra > 0 and self.winner() is None:
+            is_extra = actions == 0
+            if is_extra:
+                extra -= 1
+            else:
+                actions -= 1
             plan = self.decide(unit)
             if plan is None:
                 break
             self.move(unit, plan.path)
             if plan.skill is None and plan.target is None and plan.heal_target is None:
                 break                         # only moved closer
-            actions += self.execute(unit, plan)
+            # An Extra Attack doesn't fill the Extra Attack Meter.
+            extra += self.execute(unit, plan, extra_attack=is_extra)
             if not unit.alive:
                 return
         if self.winner() is None:

@@ -330,10 +330,22 @@ class SpearAdeptTest(unittest.TestCase):
 
     def test_twice_per_turn_then_five_at_rank_5(self):
         for rank, cap in ((1, 2), (5, 5)):
-            b = self.battle(self.adept(rank, agi=50), hp=3000)   # fills the meter every attack
+            b = self.battle(self.adept(rank, agi=50))    # fills the meter every attack
             u = b.units[0]
+            u.stat_mods["attacks_per_turn"] = 6          # e.g. from gear
             b.take_turn(u)
             self.assertEqual(u.relentless_used, cap)
+
+    def test_extra_attacks_do_not_fill_the_meter(self):
+        b = self.battle(self.adept(1, agi=50))           # 12 Extra Attack per attack
+        u, e = b.units
+        b.take_turn(u)
+        hit = b.hit_amount(u, e, None)
+        # one attack fills the meter (12 -> 2 left) -> one stab, one Extra
+        # Attack, which adds nothing: no endless chain.
+        self.assertEqual(u.meter.fill, 2)
+        self.assertEqual(u.relentless_used, 1)
+        self.assertLess(10 ** 6 - e.hp, hit * 3)
 
     def test_rank_5_deals_75(self):
         self.assertEqual(self.adept(5).relentless(), (75, 5))
