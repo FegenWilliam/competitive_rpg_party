@@ -144,6 +144,8 @@ CLASSES = dict((c.name, c) for c in [
         Perk("Jack of All Trades", "+10% PATK and MATK, +10% PDEF and MDEF",
              stat_percent={"physical_damage": 10, "magical_damage": 10,
                            "physical_defense": 10, "magical_defense": 10}),
+        Perk("Nimble", "+10% EVA", stat_flat={"evasion": 10}, rank=3),
+        Perk("Great Initiator", "+2 Initiative", stat_flat={"initiative": 2}, rank=5),
     ]),
     CharacterClass("Novice Duelist", BEGINNER, [
         Perk("Dual-Wield", "A melee main weapon can go in the subweapon slot, at half "
@@ -154,6 +156,10 @@ CLASSES = dict((c.name, c) for c in [
         Perk("Novice", "-20% PATK, -30 MAX EVA (50% -> 20%), -1 Movement",
              stat_percent={"physical_damage": -20},
              stat_flat={"evasion_cap": -30, "movement": -1}),
+        # It slowly loses Novice: rank 3 and 5 undo its penalties.
+        Perk("Adept", "+1 Movement, +30 MAX EVA", stat_flat={"movement": 1, "evasion_cap": 30},
+             rank=3),
+        Perk("Not a Novice", "+20% PATK", stat_percent={"physical_damage": 20}, rank=5),
     ]),
 ])
 

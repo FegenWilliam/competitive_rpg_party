@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 463 tests (with the old prototype's), all
+**Status (2026-12-16):** 465 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -851,6 +851,7 @@ specializes in:
   tomes are legendary artifacts of the world; nobody trains with one.
 - **All-Rounder** (beginner, "I want to try it all"):
   Jack of All Trades: +10% PATK and MATK, +10% PDEF and MDEF.
+  Rank 3 - **Nimble:** +10% EVA. Rank 5 - **Great Initiator:** +2 Initiative.
 - **Novice Duelist** (beginner):
   - **Dual-Wield:** a **melee main weapon** (sword, axe or spear) can go
     in the **subweapon slot**. It adds **half its ATK as an ATK bonus** to
@@ -860,6 +861,8 @@ specializes in:
     its **full** ATK.
   - **Novice:** -20% PATK, **-30 MAX EVA (flat: 50% -> 20%** unless
     raised; the 95% hard cap stays), -1 Movement.
+  - **It slowly loses Novice:** rank 3 - **Adept:** +1 Movement, +30 MAX
+    EVA; rank 5 - **Not a Novice:** +20% PATK (Novice fully undone).
 - **Ranks 1-5:** each rank up costs **gold** (economy) and a **test (a
   stat check)**. **Ranks 3 and 5 each unlock a new perk** - that's all a
   rank does. **An intermediate class needs its prerequisite class at rank
@@ -870,9 +873,10 @@ specializes in:
   (Mage and Cleric Trainee: X = staff.)
 - Studious applies when the run hands out exp (after the wipe or clear).
 - Confirmed: class % perks apply to the final stats (after gear).
-- *Guesses:* a character keeps its ranks in old classes when it changes;
-  "X is equipped" counts a tome copying X (a tome mimicking an axe counts
-  as an axe).
+- Confirmed: a character keeps its ranks in old classes when it changes;
+  "X is equipped" counts a tome copying X. % perks from one class add up
+  before they're applied (Novice -20% PATK + Not a Novice +20% = 0).
+- *Guess:* Nimble's "+10% EVA" is +10 EVA points.
 - **Open:** the rank-up test (which stat check); its gold cost
   (economy); the new Dual-Wield skills (skills).
 

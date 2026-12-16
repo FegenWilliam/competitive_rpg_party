@@ -159,6 +159,27 @@ class RankPerkTest(unittest.TestCase):
         self.assertEqual(three, two * 115 // 100)
 
 
+class LaterRankTest(unittest.TestCase):
+    def at(self, cls, rank):
+        c = Character("C", attributes=dict(ATTRS), character_class=cls)
+        for _ in range(rank - 1):
+            c.rank_up()
+        return c.stats()
+
+    def test_duelist_loses_novice(self):
+        plain = Character("P", attributes=dict(ATTRS)).stats()
+        three, five = self.at("Novice Duelist", 3), self.at("Novice Duelist", 5)
+        self.assertEqual((three["movement"], three["evasion_cap"]),
+                         (plain["movement"], plain["evasion_cap"]))
+        self.assertEqual(three["physical_damage"], plain["physical_damage"] * 80 // 100)
+        self.assertEqual(five["physical_damage"], plain["physical_damage"])
+
+    def test_all_rounder_ranks(self):
+        two, three, five = (self.at("All-Rounder", r) for r in (2, 3, 5))
+        self.assertEqual(three["evasion"], two["evasion"] + 10)
+        self.assertEqual(five["initiative"], three["initiative"] + 2)
+
+
 class RankTest(unittest.TestCase):
     def test_ranks_1_to_5(self):
         c = Character("A", character_class="Axe Trainee")
