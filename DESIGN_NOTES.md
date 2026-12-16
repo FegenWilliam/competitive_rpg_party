@@ -189,8 +189,8 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 
 ### Subweapons
 - **Dagger - Follow Up.** The pick for an extra attack on a melee weapon.
-  After a basic attack with sword/axe/unarmed (not spear), the dagger
-  attacks once more. Bows get it when attacking at melee range (tile
+  After an attack with sword/axe/unarmed (not spear) - **a basic attack
+  or a skill** (it's about melee range) - the dagger attacks once more. Bows get it when attacking at melee range (tile
   directly in front). **Once per turn** unless something says otherwise.
   Fills the extra-attack bar at **half rate**, never doubled by it. Axes
   (no bar) just get the extra damage - though axes usually want marks.
