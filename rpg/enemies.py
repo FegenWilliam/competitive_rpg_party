@@ -25,8 +25,10 @@ RANGES = {"melee": WEAPON_RANGE["sword"], "mage": WEAPON_RANGE["staff"],
           "ranged": WEAPON_RANGE["bow"]}
 DAMAGE_STATS = {"physical": "physical_damage", "magical": "magical_damage"}
 
-# Non-boss battles hold 2-8 enemies; a boss room holds only the boss.
-MIN_ENEMIES, MAX_ENEMIES = 2, 8
+# Non-boss battles hold 2-4 enemies without Floor Trials; Trials can raise
+# the minimum or maximum, never past 8. A boss room holds only the boss.
+MIN_ENEMIES, MAX_ENEMIES = 2, 4
+ENEMY_HARD_CAP = 8
 
 
 class EnemyTemplate(object):
@@ -97,10 +99,12 @@ def pick(spawns, floor, rng):
     return pool[-1].template
 
 
-def enemy_count(floor, rng):
-    """How many enemies a normal battle has. PLACEHOLDER: 2-8 at random;
-    Floor Trials will change it."""
-    return rng.randint(MIN_ENEMIES, MAX_ENEMIES)
+def enemy_count(floor, rng, extra_min=0, extra_max=0):
+    """How many enemies a normal battle has: 2-4 at random, plus what
+    Floor Trials add to the minimum and maximum (hard cap 8)."""
+    high = min(ENEMY_HARD_CAP, MAX_ENEMIES + extra_max)
+    low = min(high, MIN_ENEMIES + extra_min)
+    return rng.randint(low, high)
 
 
 TEMPLATES = {

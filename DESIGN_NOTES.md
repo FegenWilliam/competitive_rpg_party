@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 397 tests (with the old prototype's), all
+**Status (2026-12-16):** 398 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -710,8 +710,8 @@ specializes in:
   floor range** (e.g. the easiest dungeon: Goblins on floors 1-20; from
   21 something else). The chance is a weight against the other spawns open
   on that floor.
-- **Normal battles: 2-8 enemies; boss rooms: always 1.** Floor Trials will
-  affect the count (random 2-8 for now).
+- **Normal battles: 2-4 enemies without Floor Trials; boss rooms: always
+  1.** Trials can raise the minimum or the maximum, **hard cap 8**.
 - **Bosses** come from a boss pool the same way (by floor range). **Only
   the floor-100 boss is truly unique**, and **stall damage can't kill it**
   (it stops at 1 HP), so nobody can stall it to death.
@@ -768,8 +768,32 @@ specializes in:
   the exp curve.
 
 ### Others
-- **Floor Trials** (next): how enemies get stronger per floor, how they
-  change the enemy count, how bosses scale, how difficulty feeds in.
+- **Floor Trials** - designed, not built (designer: "don't make them
+  yet"):
+  - A Trial is a **modifier for the enemies plus a reward bonus for the
+    party**. Example: **Sharpened Blade** - enemies deal +10% damage;
+    rewards: +25% exp.
+  - **One Trial per floor, taken after beating the boss**, so it applies
+    from the next floor on (floor 1 has none). Trials **stack** and apply
+    to every enemy from then on, **for the current run only**.
+  - **How it's picked:** at random from the pool. *Idea, undecided:* auto-
+    pick 1 of 3 each floor using a **Trial Preference** set before
+    entering (what's fine, what to avoid, which reward to always grab).
+  - **Grades:** the same Trial can come up again, **up to 3 times**:
+    Sharpened Blade I, II, III. Grades **don't multiply** off each other.
+  - **Who it hits:** some Trials are boss-only, some non-boss only;
+    unstated = every enemy.
+  - **The pool depends on floor number and difficulty** (both decide
+    what's in it).
+  - **Party bonuses are rewards:** exp, gold or loot; some guarantee
+    things (e.g. a rare item).
+  - **Enemy count:** without Trials max 4 enemies (2-4); Trials can raise
+    the minimum or maximum, hard cap 8.
+  - **To do:** design a big Trial list together (Claude drafts lots,
+    designer does a balance pass).
+  - **Open:** what each grade gives (I/II/III numbers per Trial, or a fixed
+    step?); what happens when a Trial at III is drawn (left out of the
+    pool?); whether clearing floor 100 still gives a Trial (no next floor).
 - **Enemy numbers:** HP, ATK/MATK, PDEF, MDEF per template (the Goblin's
   are placeholders: 60 HP, 10 ATK, 2 PDEF, 2 MDEF). Probably Floor Trials.
 - **Dungeon run placeholders** (built in `rpg/dungeon.py`): rewards are 0

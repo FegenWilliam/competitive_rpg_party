@@ -8,6 +8,7 @@ from rpg.battlefield import ENEMY_ROW, PARTY_BACK_ROW
 from rpg.character import Character
 from rpg.combat import Enemy
 from rpg.dungeon import Dungeon, DungeonRun
+from rpg.enemies import enemy_count
 from rpg.enemies import EVASIONS, RANGES, SPEEDS, TEMPLATES, EnemyTemplate, Spawn, pick
 from rpg.skills import get_skill
 from rpg.battlefield import PARTY_ROW as PARTY_ROW_
@@ -103,8 +104,15 @@ class EnemyTemplateTest(unittest.TestCase):
         d = Dungeon("Cave", 1, [TEMPLATES["Goblin"]], boss=ogre())
         rng = random.Random(3)
         sizes = set(len(d.lineup(1, False, rng)) for _ in range(200))
-        self.assertEqual(sizes, set(range(2, 9)))
+        self.assertEqual(sizes, {2, 3, 4})
         self.assertEqual(len(d.lineup(1, True, rng)), 1)
+
+    def test_trials_raise_the_count_up_to_8(self):
+        rng = random.Random(9)
+        self.assertEqual(set(enemy_count(1, rng, extra_min=1, extra_max=2) for _ in range(200)),
+                         {3, 4, 5, 6})
+        self.assertEqual(set(enemy_count(1, rng, extra_min=20, extra_max=20) for _ in range(20)),
+                         {8})
 
     def test_lineup_makes_fresh_enemies(self):
         d = Dungeon("Cave", 1, [TEMPLATES["Goblin"]])
