@@ -162,6 +162,16 @@ class Character(object):
         overrides = weapon.effects("set_quiver_element") if weapon else []
         return overrides[-1].lower() if overrides else sub.element
 
+    def attack_element(self, skill=None):
+        """The element of an attack: a spell's own element; any bow attack
+        (skills too) takes the quiver's element; Bolt and everything else
+        have none."""
+        if skill is not None and skill.category == "spell":
+            return skill.element
+        if self.weapon_type() == "bow":
+            return self.quiver_element()
+        return None
+
     def arrow_effects(self):
         """Effects every attack and skill gets from the quiver."""
         return list(getattr(self.equipment.get("subweapon"), "arrow_effects", []) or [])

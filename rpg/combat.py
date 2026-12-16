@@ -139,6 +139,40 @@ def on_battlefield(tile):
     return 0 <= tile[0] < ROWS and 0 <= tile[1] < COLUMNS
 
 
+# --- Knockback ----------------------------------------------------------
+# Most water spells move the target. The spell sets the distance (tiles).
+# The target is pushed straight away from the caster, one tile at a time,
+# and stops at the furthest tile it can reach: any unit (ally or enemy) or
+# the edge of the battlefield blocks it. Knockback is not a chosen move
+# (Mark of the Turtle keeps its stacks).
+#   caster bottom row col 5, enemy middle row col 5 -> top row col 5
+#   caster middle row col 6, enemy middle row col 5 -> middle row col 4
+#   ...a unit on middle col 4 blocks it (no push); one on col 3 doesn't.
+
+
+def push_direction(caster, target):
+    """(row step, column step) straight away from the caster. Only for a
+    target in the same row or column (diagonal pushes: not decided)."""
+    dr, dc = target[0] - caster[0], target[1] - caster[1]
+    if dr and dc:
+        raise ValueError("Diagonal knockback isn't decided yet.")
+    if not dr and not dc:
+        raise ValueError("Caster and target share a tile.")
+    return ((dr > 0) - (dr < 0), (dc > 0) - (dc < 0))
+
+
+def knockback(caster, target, distance, occupied=()):
+    """Where the target ends up. occupied: tiles of every other unit."""
+    step = push_direction(caster, target)
+    tile = target
+    for _ in range(distance):
+        nxt = (tile[0] + step[0], tile[1] + step[1])
+        if not on_battlefield(nxt) or nxt in occupied:
+            break
+        tile = nxt
+    return tile
+
+
 
 class Movement(object):
     """One combatant's movement for the current turn. It can be split

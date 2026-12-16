@@ -353,10 +353,18 @@ specializes in:
   1, 2, 3 took 100, 200, 300 -> on their turns they take 20, 40, 60. Two
   characters dealing 150 each to one enemy -> one tick of 60. Unlike
   Mythril Dagger's delayed damage (one tick per hit). True damage (it's
-  damage over time), rounded down.
+  damage over time), rounded down. **Fire damage = fire spells and every
+  bow attack with a fire quiver** (a fire quiver makes all bow attacks
+  fire, skills too). **Bolt never has an element**, even from a fire
+  staff. Burn hits the party too: **enemy skills can have an element.**
 - **Wind = AOE.** Other elements get AOE too; wind's is usually bigger.
-- **Water = knockback:** most water spells move the target. Needs a
-  knockback system.
+  **Each spell sets its own shape.**
+- **Water = knockback:** most water spells move the target. **The spell
+  sets the distance (tiles) and direction.** The target **stops at the
+  furthest tile it can reach: other units (allies or enemies) and the
+  edge block it.** Push 1 when the next tile is taken = no push.
+  Knockback isn't a chosen move (Turtle keeps stacks).
+  (`combat.knockback`)
 - **Earth = stagger:** lowers movement like a crit, but **an earth spell
   can stagger by more than 1** (a crit is always 1). Staggers add up.
 - **Elven does nothing by itself** - it's only a check that the item's
@@ -389,6 +397,11 @@ specializes in:
   basic attack.
 - **Heavy Strike** - Axe Weapon Art, level 1, **MP 10**: "Deal 100% PATK
   with Double Heavy Hitter Bonus." The simplest skill.
+- **Push** - Water Spell, **MP 15**: "Deal 80% of MATK as damage and
+  push the enemy 1 tile backwards" - straight away from the caster.
+  Caster bottom row col 5, enemy middle col 5 -> enemy to top col 5.
+  Caster middle col 6 -> enemy to middle col 4; a unit on middle col 4
+  blocks it (no push), one on col 3 doesn't.
 - **Bolt** - a **Spell**; the staff basic attack. **No MP cost, magical
   damage: Staff ATK + 110% MATK**, **exactly the staff's range**, and -
   unique to Bolt - it **fills the extra-attack bar**. Every staff has it
@@ -481,18 +494,12 @@ specializes in:
 ### Others
 - **Modifiers**: which mods exist, value ranges, how they roll.
 - **Elements follow-ups:**
-  - What counts as fire damage: only fire spells, or also Bolt from a
-    fire staff and arrows from a fire quiver?
-  - Does burn hit the party too (enemies with fire attacks)?
-  - **Knockback system:** which way (straight away from the attacker?),
-    how far, and what happens when the target hits a unit or the edge
-    (stops? extra damage? swaps?)
-  - Wind AOE shapes: per spell, or a few standard shapes?
-- **Progression** (rabbit hole): character exp curve, and the arts exp
-  bars (one per arts type: how exp is gained, max level, which skill
-  levels unlock when).
-- **Skills**: Gale, staff innate skills, tome unique skills, Heavy Hitter
-  multiplier per skill, MP costs.
+  - **Push damage:** "80% of MATK" - plus the staff's ATK like Bolt
+    (code assumes yes: skill damage = weapon ATK + X%), or MATK only?
+  - **Diagonal knockback:** a staff can hit diagonally (1 column to the
+    side, 2 rows ahead). Caster bottom col 4, enemy middle col 5: push
+    it diagonally, straight up, or something else? And a target 2 rows
+    ahead and 1 column over? (Code refuses diagonal pushes for now.)
 - **Classes**: planned, built on top of the base.
 - **Battle loop follow-ups** (rules above, these still need answers):
   - **Decided: design skills first**, then build the loop with them in.

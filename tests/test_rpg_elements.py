@@ -68,3 +68,86 @@ class ElvenTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+from rpg.character import Character
+from rpg.combat import knockback, push_direction
+from rpg.equipment import Subweapon, Weapon
+from rpg.skills import get_skill, skill_damage
+
+TOP, MIDDLE, BOTTOM = 0, 1, 2
+
+
+def col(n):
+    return n - 1
+
+
+class KnockbackTest(unittest.TestCase):
+    def test_example_1_pushed_up(self):
+        self.assertEqual(knockback((BOTTOM, col(5)), (MIDDLE, col(5)), 1), (TOP, col(5)))
+
+    def test_example_2_pushed_sideways(self):
+        self.assertEqual(knockback((MIDDLE, col(6)), (MIDDLE, col(5)), 1), (MIDDLE, col(4)))
+
+    def test_example_3_blocked(self):
+        self.assertEqual(knockback((MIDDLE, col(6)), (MIDDLE, col(5)), 1, [(MIDDLE, col(4))]),
+                         (MIDDLE, col(5)))
+
+    def test_example_4_goes_through(self):
+        self.assertEqual(knockback((MIDDLE, col(6)), (MIDDLE, col(5)), 1, [(MIDDLE, col(3))]),
+                         (MIDDLE, col(4)))
+
+    def test_stops_at_max_distance(self):
+        self.assertEqual(knockback((MIDDLE, col(6)), (MIDDLE, col(5)), 3, [(MIDDLE, col(2))]),
+                         (MIDDLE, col(3)))
+
+    def test_wall(self):
+        self.assertEqual(knockback((MIDDLE, col(2)), (MIDDLE, col(1)), 2), (MIDDLE, col(1)))
+        self.assertEqual(knockback((BOTTOM, col(5)), (TOP, col(5)), 1), (TOP, col(5)))
+
+    def test_away_from_caster_at_range(self):
+        self.assertEqual(push_direction((BOTTOM, col(5)), (TOP, col(5))), (-1, 0))
+
+    def test_diagonal_not_decided(self):
+        with self.assertRaises(ValueError):
+            push_direction((BOTTOM, col(4)), (MIDDLE, col(5)))
+
+
+class PushTest(unittest.TestCase):
+    def test_definition(self):
+        push = get_skill("Push")
+        self.assertEqual((push.category, push.element, push.mp_cost), ("spell", "water", 15))
+        self.assertEqual(push.knockback, 1)
+        self.assertEqual(push.arts_type, "water magic")
+
+    def test_damage(self):
+        staff = Weapon("Staff", "staff", attack=0, innate_skill="Gale", element="water")
+        self.assertEqual(skill_damage(get_skill("Push"), {"magical_damage": 100},
+                                      {"magical_defense": 10}, staff), 70)
+
+    def test_water_staff_gives_push(self):
+        c = Character("A")
+        c.equip(Weapon("Tide Staff", "staff", attack=10, innate_skill="Gale", element="water"))
+        self.assertIn("Push", c.skills())
+
+
+class AttackElementTest(unittest.TestCase):
+    def test_bolt_never_has_one(self):
+        c = Character("A")
+        c.equip(Weapon("Fire Staff", "staff", attack=10, innate_skill="Gale", element="fire"))
+        self.assertIsNone(c.attack_element(get_skill("Bolt")))
+        self.assertIsNone(c.attack_element())
+
+    def test_spell_has_its_own(self):
+        self.assertEqual(Character("A").attack_element(get_skill("Push")), "water")
+
+    def test_fire_quiver_makes_bow_attacks_fire(self):
+        c = Character("A")
+        c.equip(Weapon("Bow", "bow", attack=10))
+        c.equip(Subweapon("Fire Quiver", "quiver", element="fire"))
+        self.assertEqual(c.attack_element(), "fire")
+
+    def test_party_can_burn(self):
+        burn = BurnTracker()
+        burn.fire_hit("hero", 50)
+        self.assertEqual(burn.start_turn("hero"), 10)

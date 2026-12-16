@@ -40,7 +40,8 @@ SKILL_CATEGORIES = (SPELL, WEAPON_ART)
 class Skill(object):
     def __init__(self, name, category, mp_cost, description, weapon_type=None,
                  element=None, level=1, damage_type=None, damage_percent=0,
-                 heavy_hitter_multiplier=1.0, fills_extra_attack_bar=False):
+                 heavy_hitter_multiplier=1.0, fills_extra_attack_bar=False,
+                 knockback=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if category == WEAPON_ART and weapon_type is None:
@@ -66,6 +67,7 @@ class Skill(object):
         self.damage_percent = damage_percent  # % of PATK / MATK added to weapon ATK
         self.heavy_hitter_multiplier = heavy_hitter_multiplier
         self.fills_extra_attack_bar = fills_extra_attack_bar     # only Bolt so far
+        self.knockback = knockback            # tiles pushed (combat.knockback)
 
     @property
     def arts_type(self):
@@ -104,7 +106,13 @@ SKILLS = {
         description="Deal 100% PATK with Double Heavy Hitter Bonus.",
         level=1, damage_type="physical", damage_percent=100,
         heavy_hitter_multiplier=2.0),
-    # The staff basic attack, for every staff (no element). Staff range.
+    "Push": Skill(
+        "Push", SPELL, mp_cost=15, element="water",
+        description="Deal 80% of MATK as damage and push the enemy 1 tile "
+                    "backwards.",
+        damage_type="magical", damage_percent=80, knockback=1),
+    # The staff basic attack, for every staff. Never has an element, even
+    # from a fire staff. Staff range.
     "Bolt": Skill(
         "Bolt", SPELL, mp_cost=0,
         description="Deal Staff ATK + 110% MATK. The staff basic attack: "
