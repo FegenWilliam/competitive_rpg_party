@@ -236,10 +236,30 @@ class PreferenceTest(unittest.TestCase):
         p = self.P(take=["Sharpened Blade"], limits={"damage": 0})
         self.assertEqual(p.choose(["Sharpened Blade"], self.ts), "Sharpened Blade")
 
-    def test_focus_on_a_reward(self):
-        p = self.P(focus="gold")
+    def test_gold_farm(self):
+        p = self.P(rewards=["gold"])
         self.assertEqual(p.choose(["Sharpened Blade", "Thick Hide", "Scouts"], self.ts),
                          "Thick Hide")
+
+    def test_ranked_rewards(self):
+        # Swarm I: exp 10, gold 10. Thick Hide I: gold 10. Big Game I: loot 10.
+        p = self.P(rewards=["gold", "exp"])
+        self.assertEqual(p.choose(["Thick Hide", "Swarm", "Big Game"], self.ts), "Swarm")
+        p = self.P(rewards=["loot", "gold"])
+        self.assertEqual(p.choose(["Thick Hide", "Swarm", "Big Game"], self.ts), "Big Game")
+
+    def test_two_whitelisted_use_the_ranking(self):
+        p = self.P(take=["Sharpened Blade", "Thick Hide"], rewards=["gold"])
+        self.assertEqual(p.choose(["Sharpened Blade", "Scouts", "Thick Hide"], self.ts),
+                         "Thick Hide")
+
+    def test_harder_or_easier_tiebreak(self):
+        # No reward ranking: straight to the tiebreak.
+        offered = ["Iron Skin", "Big Game", "Warded"]
+        from rpg.trials import threat
+        self.assertGreater(threat("Big Game", 1), threat("Iron Skin", 1))
+        self.assertEqual(self.P(tiebreak="easier").choose(offered, self.ts), "Iron Skin")
+        self.assertEqual(self.P(tiebreak="harder").choose(offered, self.ts), "Big Game")
 
     def test_bad_settings(self):
         with self.assertRaises(ValueError):
@@ -249,7 +269,11 @@ class PreferenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.P(limits={"element": 1})
         with self.assertRaises(ValueError):
-            self.P(focus="fame")
+            self.P(rewards=["fame"])
+        with self.assertRaises(ValueError):
+            self.P(rewards=["gold", "gold"])
+        with self.assertRaises(ValueError):
+            self.P(tiebreak="whatever")
 
     def test_run_uses_it(self):
         boss = Enemy("Imp", {"hp": 1}, boss=True)

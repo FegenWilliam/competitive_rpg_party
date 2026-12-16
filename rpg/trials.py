@@ -313,36 +313,61 @@ def apply_to_enemy(enemy, effects):
 LIMIT_KEYS = tuple(k for k in ENEMY_EFFECTS if k != "element")
 
 
+# How hard a Trial grade is, for the harder/easier tiebreak. PLACEHOLDER
+# weights: % effects count as they are; flat ones are scaled to compare.
+THREAT_WEIGHTS = {"damage": 1, "skill_damage": 0.5, "hp": 1, "pdef": 0.5, "mdef": 0.5,
+                  "evasion": 2, "movement": 10, "initiative": 5, "skill_every": 20,
+                  "min_enemies": 20, "max_enemies": 10}
+ELEMENT_THREAT = 10
+
+
+def threat(name, grade):
+    """A rough number for how much harder a Trial grade makes enemies."""
+    effects = TRIALS[name].grade(grade).get("enemy", {})
+    score = sum(THREAT_WEIGHTS[k] * v for k, v in effects.items() if k in THREAT_WEIGHTS)
+    if effects.get("element"):
+        score += ELEMENT_THREAT
+    return score
+
+
 class TrialPreference(object):
     """Set before entering; picks one of the 3 Trials offered, or passes.
 
+    - take (whitelist): always taken, ignoring every limit. If several
+      whitelisted Trials are offered, the rules below pick between them.
     - skip (blacklist): never taken - another offered Trial is picked.
-    - take (whitelist): always taken first.
     - limits: {enemy effect: highest total allowed}, e.g. {"damage": 50}:
       any other Trial is taken only if taking it keeps every limited effect
       at or under its limit (for bosses and normal enemies alike).
-    - focus: "exp", "gold" or "loot" - among the Trials still allowed,
-      take the one that gives most of it. Without a focus, the first one.
+    - rewards: ranked preferred rewards, e.g. ["gold", "exp"]: take the
+      Trial giving the most of the first, then the second... (["gold"]
+      alone = a full gold farm).
+    - tiebreak: "harder" or "easier" - if rewards don't decide it, take
+      the Trial that makes enemies harder or easier. Then the first offered.
     Passes when nothing offered is allowed (e.g. all 3 blacklisted)."""
 
-    def __init__(self, take=(), skip=(), limits=None, focus=None):
-        take, skip = list(take), set(skip)
-        for name in set(take) | skip:
+    def __init__(self, take=(), skip=(), limits=None, rewards=(), tiebreak="easier"):
+        take, skip = set(take), set(skip)
+        for name in take | skip:
             if name not in TRIALS:
                 raise ValueError("Unknown Trial: {}".format(name))
-        both = set(take) & skip
+        both = take & skip
         if both:
             raise ValueError("A Trial can't be on both lists: {}".format(", ".join(sorted(both))))
         limits = dict(limits or {})
         for key in limits:
             if key not in LIMIT_KEYS:
                 raise ValueError("Can't limit: {}".format(key))
-        if focus not in (None, "exp", "gold", "loot"):
-            raise ValueError("focus is exp, gold or loot.")
+        rewards = list(rewards)
+        if any(r not in ("exp", "gold", "loot") for r in rewards) or len(set(rewards)) < len(rewards):
+            raise ValueError("rewards is a ranking of exp, gold and loot.")
+        if tiebreak not in ("harder", "easier"):
+            raise ValueError("tiebreak is 'harder' or 'easier'.")
         self.take = take
         self.skip = skip
         self.limits = limits
-        self.focus = focus
+        self.rewards = rewards
+        self.tiebreak = tiebreak
 
     def within_limits(self, name, trials):
         for boss in (False, True):
@@ -352,19 +377,27 @@ class TrialPreference(object):
                     return False
         return True
 
+    def rank(self, candidates, trials):
+        """The best of several candidates: ranked rewards, then the
+        harder/easier tiebreak, then the first offered."""
+        def key(item):
+            index, name = item
+            grade = trials.next_grade(name)
+            reward = TRIALS[name].grade(grade).get("reward", {})
+            gains = tuple(-reward.get(r, 0) for r in self.rewards)
+            t = threat(name, grade)
+            return gains + ((-t if self.tiebreak == "harder" else t), index)
+        return min(enumerate(candidates), key=key)[1]
+
     def choose(self, offered, trials):
         """The name to take from `offered`, or None to pass."""
-        for name in self.take:
-            if name in offered:
-                return name
+        white = [n for n in offered if n in self.take]
+        if white:
+            return self.rank(white, trials)
         allowed = [n for n in offered if n not in self.skip and self.within_limits(n, trials)]
         if not allowed:
             return None
-        if self.focus:
-            def gain(n):
-                return TRIALS[n].grade(trials.next_grade(n)).get("reward", {}).get(self.focus, 0)
-            return max(allowed, key=lambda n: (gain(n), -allowed.index(n)))
-        return allowed[0]
+        return self.rank(allowed, trials)
 
     def __call__(self, offered, run):
         return self.choose(offered, run.trials)
