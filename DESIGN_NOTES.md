@@ -675,11 +675,9 @@ specializes in:
   unique skills, Heavy Hitter multiplier per Axe Art (default 1).
 - **Classes**: planned, built on top of the base.
 - **Battle loop follow-ups** (rules above, these still need answers):
-  - **Decided: design skills first**, then build the loop with them in.
+  - **Decided: design skills first** (done), then build the loop.
   - Does a bow's Follow Up (melee range) count the side and back tiles
     too?
-  - What counts as CC (stun, knockback, stagger...)? "Stun" isn't
-    defined yet.
 - **Floor scaling** (rabbit hole of its own): how enemies get harder
   per floor (stats? count? which enemies?).
 - **Consumables**: a new system (MP and probably HP in battle).
