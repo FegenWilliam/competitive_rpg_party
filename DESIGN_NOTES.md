@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 369 tests (with the old prototype's), all
+**Status (2026-12-16):** 372 tests (with the old prototype's), all
 passing. **The battle loop runs:** a whole fight plays out from setup to a
 winner (`rpg/battle.py`). Not yet: dungeon runs that chain battles, menus,
 and a save file for a whole game.
@@ -48,7 +48,7 @@ Uniques), armor slot roles, damage, combat rules, skills, elements.
 2. Rewards & economy (exp/gold/loot numbers, loot tables, exp curve)
 
 **Skills: done for now** (2026-12-16). **Battle loop: built** (2026-12-16),
-see "Battle loop -> built" for the guesses to confirm. **Next:** chain
+guesses confirmed, stall damage added. **Next:** chain
 battles into a dungeon run (floors, boss room, HP/MP carried over), or a
 deep system. Skills still to add later: more per arts
 level (progression), tome unique skills, revival.
@@ -661,20 +661,26 @@ specializes in:
 
 - **Built** (`rpg/battle.py`): `Battle(allies, enemies, rng).run()`.
   `allies` = (character, tile, hp, mp) with hp/mp `None` for full, so a
-  dungeon run can carry them over. Returns the winner ("ally", "enemy" or
-  "stalemate"), the number of Cycles, the summary, and each ally's HP/MP.
-- **Guesses made while building (confirm or change):**
-  - Heal range = the staff's range, in any direction (allies can be behind).
-  - Only Support heals; other strategies never cast healing spells.
+  dungeon run can carry them over. Returns the winner ("ally" or
+  "enemy"), the number of Cycles, the summary, and each ally's HP/MP.
+- **Confirmed while building (2026-12-16):**
+  - Heal range = the staff's range, in any direction, allies only.
+  - **Support and Guardian heal** (Guardian only if it has a healing
+    spell). Both heal the Low HP ally with the lowest current HP, **themselves
+    included**, before anything else. Guardian's goal is keeping the whole
+    party alive. No other strategy heals.
   - Turtle with no defensive/Aggro skill basic-attacks in range.
-  - Guardian protects the lowest-HP ally other than itself.
+  - Guardian blocks for the lowest-HP ally other than itself.
   - Cleave side targets are hit even when the main target evades.
   - A character with no strategy plays Aggressive.
-  - Enemy skills ignore weapon and MP requirements (enemies have no MP).
-  - Initiative is worked out once, at the start of the battle.
-  - **Stalemate:** if no unit's HP goes down for 50 Cycles, the battle
-    ends as a stalemate (stops endless fights where nobody can reach
-    anyone).
+  - Enemy skills ignore weapon and MP requirements (they're unique to the enemy).
+  - Initiative is rolled once, when the party enters the battle.
+- **Stall damage (tiebreaker):** from Cycle 3 on, once 3 Cycles in a row
+  pass with nobody taking damage, **every unit** (both sides) takes
+  **10 x floor x difficulty** true damage at the end of each Cycle, until
+  someone takes damage again. Stall damage itself doesn't count as
+  "taking damage". Floor and difficulty values come later (default 1).
+  - *Guess:* if both sides are wiped at the same moment, the party loses.
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,
@@ -732,6 +738,7 @@ specializes in:
 - **Skills**: more skills per arts type and level (progression), tome
   unique skills, Heavy Hitter multiplier per Axe Art (default 1).
 - **Classes**: planned, built on top of the base.
+- **Difficulty**: what it is and its values (used by stall damage).
 - **Dungeon run**: chain battles into floors (4 battles + boss room),
   carry HP/MP over, 10% heal between floors, until a wipe.
 - **Floor scaling** (rabbit hole of its own): how enemies get harder

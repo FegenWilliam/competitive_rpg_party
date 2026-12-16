@@ -264,12 +264,44 @@ class EndTest(unittest.TestCase):
         self.assertEqual(result.summary.kills["Ann"], 3)
         self.assertIn("Ann", result.allies)
 
-    def test_stalemate_when_nobody_can_hurt_anyone(self):
-        tank = hero("Tank", "turtle")
+    def test_stall_damage_breaks_a_deadlock(self):
+        tank = hero("Tank", "turtle", VIT=50)
         idle = Enemy("Statue", {"hp": 100, "movement": 0})
-        result = fight([(tank, (PARTY_BACK_ROW, 0), None, None)], [(idle, (ENEMY_ROW, 7))]).run()
-        self.assertEqual(result.winner, "stalemate")
-        self.assertEqual(result.cycles, battle_module.STALL_CYCLES)
+        b = fight([(tank, (PARTY_BACK_ROW, 0), None, None)], [(idle, (ENEMY_ROW, 7))])
+        t, statue = b.units
+        hp = t.hp
+        result = b.run()
+        # No damage in Cycles 1-3; 10 to everyone at the end of Cycles 3..12.
+        self.assertEqual(result.winner, ALLY)
+        self.assertEqual(result.cycles, 12)
+        self.assertEqual(statue.hp, 0)
+        self.assertEqual(hp - t.hp, 100)
+
+    def test_stall_damage_scales_with_floor_and_difficulty(self):
+        tank = hero("Tank", "turtle")
+        idle = Enemy("Statue", {"hp": 1000, "movement": 0})
+        b = Battle([(tank, (PARTY_BACK_ROW, 0), None, None)], [(idle, (ENEMY_ROW, 7))], Dice(),
+                   floor=2, difficulty=3)
+        b.stall_damage()
+        self.assertEqual(b.units[1].hp, 1000 - 60)
+        self.assertEqual(b.real_hits, 0)              # does not reset the count
+
+    def test_party_wipe_loses_a_double_ko(self):
+        tank = hero("Tank", "turtle")
+        idle = Enemy("Statue", {"hp": 1, "movement": 0})
+        b = fight([(tank, (PARTY_BACK_ROW, 0), 1, None)], [(idle, (ENEMY_ROW, 7))])
+        b.stall_damage()
+        self.assertEqual(b.winner(), ENEMY)
+
+    def test_guardian_heals_low_hp_including_itself(self):
+        staff = Weapon("Staff", "staff", attack=10, innate_spell="Gale", element="water")
+        guard = hero("Guard", "guardian", staff, create_item("Glowing Orb+1"), INT=150, VIT=40)
+        ann = hero("Ann", "aggressive")
+        b = fight([(guard, (PARTY_ROW, 3), 20, None), (ann, (PARTY_ROW, 4), None, None)],
+                  [(goblin(hp=500), (ENEMY_ROW, 0))])
+        g = b.units[0]
+        b.take_turn(g)
+        self.assertGreater(g.hp, 20)
 
     def test_random_fights_keep_the_rules(self):
         rng = random.Random(7)

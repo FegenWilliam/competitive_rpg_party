@@ -40,11 +40,15 @@ from .weapon_mechanics import (BarrageTracker, FollowUpTracker, MarkTracker,
 
 ALLY, ENEMY = "ally", "enemy"
 DEFAULT_STRATEGY = "aggressive"   # a character with no strategy picked
-# Safety net only: the design has no turn limit. But two sides that can
-# never hurt each other would loop forever, so a battle where nobody takes
-# any damage for this many Cycles in a row ends as a "stalemate".
-STALL_CYCLES = 50
-MAX_CYCLES = 100000      # absolute backstop
+# Tiebreaker: from Cycle 3 on, once STALL_CYCLES Cycles in a row pass
+# with nobody taking damage, every unit takes STALL_DAMAGE x floor x
+# difficulty true damage at the end of each Cycle, until someone takes
+# damage again. Floor and difficulty values are set later.
+STALL_CYCLES = 3
+STALL_DAMAGE = 10
+STALL_SOURCE = "Stall damage"
+MAX_CYCLES = 100000      # absolute backstop only
+HEALERS = ("support", "guardian")   # strategies that cast healing spells
 RETREATING = ("kiting", "support", "focus")   # retreat at Low HP
 
 
@@ -266,10 +270,14 @@ class BattleResult(object):
 
 
 class Battle(object):
-    def __init__(self, allies, enemies, rng):
+    def __init__(self, allies, enemies, rng, floor=1, difficulty=1):
         """allies: [(Character, tile, hp, mp)] in turn order (hp/mp None =
-        full). enemies: [(Enemy, tile)]. rng: random.Random."""
+        full). enemies: [(Enemy, tile)]. rng: random.Random. floor and
+        difficulty scale the stall damage."""
         self.rng = rng
+        self.floor = floor
+        self.difficulty = difficulty
+        self.real_hits = 0            # damage events, stall damage excluded
         self.units = []
         for character, tile, hp, mp in allies:
             self.units.append(Unit(character.name, ALLY, tile, character=character, hp=hp, mp=mp))
@@ -293,11 +301,19 @@ class Battle(object):
     def friends(self, unit):
         return self.side(unit.side)
 
+    def stall_damage(self):
+        """The tiebreaker: every living unit takes the same true damage at
+        once."""
+        amount = STALL_DAMAGE * self.floor * self.difficulty
+        for u in [u for u in self.units if u.alive]:
+            self.damage(None, u, amount, STALL_SOURCE)
+
     def winner(self):
-        if not self.side(ENEMY):
-            return ALLY
+        # A party wipe is a loss even if the enemies fell at the same time.
         if not self.side(ALLY):
             return ENEMY
+        if not self.side(ENEMY):
+            return ALLY
         return None
 
     def unit_at(self, tile):
@@ -460,7 +476,7 @@ class Battle(object):
         opponents = self.opponents(unit)
         if not opponents:
             return None
-        if strategy == "support":
+        if strategy in HEALERS:
             patient_id = low_hp_target([(u.uid, u.hp, u.max_hp) for u in self.friends(unit)])
             if patient_id is not None:
                 patient = [u for u in self.friends(unit) if u.uid == patient_id][0]
@@ -594,6 +610,8 @@ class Battle(object):
         if not target.alive:
             return
         target.hp = max(0, target.hp - amount)
+        if source != STALL_SOURCE:
+            self.real_hits += 1
         self.summary.hit(attacker.uid if attacker else source, target.uid, amount, source)
         if not target.alive:
             killer = attacker.uid if attacker else source
@@ -796,9 +814,9 @@ class Battle(object):
         order = (ALLY, ENEMY) if first == "party" else (ENEMY, ALLY)
         winner = self.winner()
         quiet = 0
-        while winner is None and self.cycles < MAX_CYCLES and quiet < STALL_CYCLES:
+        while winner is None and self.cycles < MAX_CYCLES:
             self.cycles += 1
-            hp_before = sum(u.hp for u in self.units)
+            hits_before = self.real_hits
             for side in order:
                 if side == ALLY:
                     queue = [u for u in allies if u.alive]
@@ -812,6 +830,11 @@ class Battle(object):
                         break
                 if winner:
                     break
-            quiet = quiet + 1 if sum(u.hp for u in self.units) >= hp_before else 0
+            if winner:
+                break
+            quiet = quiet + 1 if self.real_hits == hits_before else 0
+            if quiet >= STALL_CYCLES:
+                self.stall_damage()
+                winner = self.winner()
         return BattleResult(winner or "stalemate", self.cycles, self.summary,
                             dict((u.uid, (u.hp, u.mp)) for u in allies))
