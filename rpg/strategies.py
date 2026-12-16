@@ -4,10 +4,13 @@ Every character follows the strategy picked during prep (combat.STRATEGIES).
 This file grows into the automatic decision-making for each one; for now
 it holds Aggressive's choices.
 
-Aggressive - "deal the most damage": the reckless DPS. It looks for the
-choice that hits the most enemies:
-- a sword user picks the target whose cleave hits the most enemies;
-- an AOE spell like Gale is centered where it hits the most enemies.
+Aggressive - the reckless DPS. Priority:
+1. kill: the choice that finishes off the most enemies (a dead enemy
+   can't attack anymore);
+2. then the most TOTAL calculated damage: Gust hitting 3 enemies (3 x 60%
+   = 180%) beats Shake on one (120%); Gust hitting only 1 (60%) doesn't.
+Positioning feeds into this: a sword user looks for the target whose
+cleave hits the most enemies, Gale is centered where it hits the most.
 Ties: the lowest-HP main target (the general fallback), then the right.
 """
 
@@ -46,3 +49,35 @@ def best_area_center(skill, centers, enemy_tiles):
         if best is None or key > best[0]:
             best = (key, center, hits)
     return (best[1], best[2]) if best else None
+
+
+class Option(object):
+    """One thing a unit could do now: a basic attack or a skill, aimed
+    somewhere. hits: [(enemy id, enemy current HP, calculated damage)] for
+    every enemy it would hit (main target first)."""
+
+    def __init__(self, name, hits, column=0):
+        self.name = name
+        self.hits = list(hits)
+        self.column = column            # main target's column (ties go right)
+
+    @property
+    def kills(self):
+        return sum(1 for _, hp, dmg in self.hits if dmg >= hp)
+
+    @property
+    def total_damage(self):
+        return sum(dmg for _, _, dmg in self.hits)
+
+    @property
+    def main_target_hp(self):
+        return self.hits[0][1] if self.hits else 0
+
+
+def aggressive_choice(options):
+    """Aggressive: most kills, then most total damage, then the lowest-HP
+    main target, then the rightmost. Returns the Option, or None."""
+    options = [o for o in options if o.hits]
+    if not options:
+        return None
+    return max(options, key=lambda o: (o.kills, o.total_damage, -o.main_target_hp, o.column))

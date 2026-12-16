@@ -1,7 +1,7 @@
 import unittest
 
 from rpg.skills import get_skill
-from rpg.strategies import best_area_center, best_cleave_target
+from rpg.strategies import Option, aggressive_choice, best_area_center, best_cleave_target
 
 
 class AggressiveCleaveTest(unittest.TestCase):
@@ -41,6 +41,38 @@ class AggressiveAreaTest(unittest.TestCase):
 
     def test_nothing_in_reach(self):
         self.assertIsNone(best_area_center(self.gale, [(4, 0)], [(0, 7)]))
+
+
+class AggressiveChoiceTest(unittest.TestCase):
+    def test_gust_on_three_beats_shake(self):
+        gust = Option("Gust", [("a", 500, 60), ("b", 500, 60), ("c", 500, 60)])
+        shake = Option("Shake", [("a", 500, 120)])
+        self.assertIs(aggressive_choice([shake, gust]), gust)
+
+    def test_shake_beats_gust_on_one(self):
+        gust = Option("Gust", [("a", 500, 60)])
+        shake = Option("Shake", [("a", 500, 120)])
+        self.assertIs(aggressive_choice([gust, shake]), shake)
+
+    def test_kill_first(self):
+        finish = Option("Attack", [("weak", 30, 40)])
+        big = Option("Shake", [("a", 500, 200), ("b", 500, 200)])
+        self.assertIs(aggressive_choice([big, finish]), finish)
+
+    def test_more_kills_win(self):
+        one = Option("Attack", [("a", 30, 40)])
+        two = Option("Gust", [("a", 30, 35), ("b", 20, 35)])
+        self.assertIs(aggressive_choice([one, two]), two)
+
+    def test_ties(self):
+        left = Option("Attack", [("a", 100, 50)], column=1)
+        right = Option("Attack", [("b", 100, 50)], column=6)
+        low = Option("Attack", [("c", 90, 50)], column=0)
+        self.assertIs(aggressive_choice([left, right]), right)
+        self.assertIs(aggressive_choice([left, right, low]), low)
+
+    def test_nothing_to_hit(self):
+        self.assertIsNone(aggressive_choice([Option("Gust", [])]))
 
 
 if __name__ == "__main__":

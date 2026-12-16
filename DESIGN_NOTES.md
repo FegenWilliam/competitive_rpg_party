@@ -33,7 +33,8 @@ whole game. What exists are tested rules and items.
 | `rpg/combat.py` | initiative, turn sides, movement, evasion, crits, stagger, knockback, floors, setup, enemies, strategies |
 | `rpg/skills.py` | Spells (by element, healing, innate) and Weapon Arts, arts levels, MP cost, damage, heals, areas, targeting; every skill so far |
 | `rpg/elements.py` | elements, fire burn |
-| `rpg/strategies.py` | strategy decisions (Aggressive: best cleave target, best AOE center) |
+| `rpg/strategies.py` | strategy decisions (Aggressive: kills, then most damage; cleave target, AOE center) |
+| `rpg/battle_summary.py` | battle highlights |
 | `rpg/dungeon.py` | dungeon door check, run (exp/gold/loot held until the wipe) |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
@@ -590,11 +591,13 @@ specializes in:
   **at about 25% HP or lower, get behind an ally or close to one**, so
   the ally can engage the enemy when it follows.
 - **Strategy behaviour:**
-  - **Aggressive** - "kill as many enemies as possible": **attempts to
-    deal the most damage.** The reckless DPS. A sword user looks for the
-    target that **cleaves the most enemies**; with Gale it centers the
-    area where it **hits the most enemies**. Ties (assumed): lowest-HP
-    main target, then the right. (`rpg/strategies.py`)
+  - **Aggressive** - the reckless DPS. **Priority: finish off enemies
+    first** (a dead enemy can't attack), **then the most total calculated
+    damage.** Gust on 3 enemies = 180% beats Shake's 120%; Gust on 1 = 60%
+    loses to it. A sword user looks for the target that **cleaves the
+    most enemies**; with Gale it centers the area where it **hits the
+    most enemies**. Ties (assumed): lowest-HP main target, then the
+    right. (`rpg/strategies.py`)
   - **Kiting** - after attacking, move **as far from the nearest enemy as
     possible**; still tries when cornered.
   - **Turtle** - lowest-HP target in range, always.
@@ -611,8 +614,9 @@ specializes in:
   between floors). Consumables aren't designed yet.
 - **Enemy lineups** come from the dungeon and **get harder each floor.**
   **A boss room holds only the boss.**
-- **Output:** a **summary** per battle, plus **some highlights** - not
-  the full log.
+- **Output:** a **summary** per battle, not the full log. **Highlights:
+  the biggest hit, kills per party member, who died to what, and who
+  took the most damage in total.** (`rpg/battle_summary.py`)
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,
@@ -672,14 +676,10 @@ specializes in:
 - **Classes**: planned, built on top of the base.
 - **Battle loop follow-ups** (rules above, these still need answers):
   - **Decided: design skills first**, then build the loop with them in.
-  - Aggressive: when "most enemies hit" ties, or one choice hits fewer
-    enemies but more total damage (e.g. a big single-target skill vs a
-    weak AOE), which wins? Does it prefer finishing off an enemy?
   - Does a bow's Follow Up (melee range) count the side and back tiles
     too?
   - What counts as CC (stun, knockback, stagger...)? "Stun" isn't
     defined yet.
-  - Highlights: which events (kills, crits, biggest hit, deaths, boss)?
 - **Floor scaling** (rabbit hole of its own): how enemies get harder
   per floor (stats? count? which enemies?).
 - **Consumables**: a new system (MP and probably HP in battle).
