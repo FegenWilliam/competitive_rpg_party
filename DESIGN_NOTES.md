@@ -500,6 +500,11 @@ specializes in:
     side, 2 rows ahead). Caster bottom col 4, enemy middle col 5: push
     it diagonally, straight up, or something else? And a target 2 rows
     ahead and 1 column over? (Code refuses diagonal pushes for now.)
+- **Progression** (rabbit hole): character exp curve, and the arts exp
+  bars (one per arts type: how exp is gained, max level, which skill
+  levels unlock when).
+- **Skills**: Gale, staff innate skills, tome unique skills, Heavy Hitter
+  multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.
 - **Battle loop follow-ups** (rules above, these still need answers):
   - **Decided: design skills first**, then build the loop with them in.
