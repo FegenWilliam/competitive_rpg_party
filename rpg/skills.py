@@ -212,10 +212,12 @@ SKILLS = {
         damage_type="physical", strikes=(125, 125),
         heavy_hitter_multiplier=2.0, crit_damage_bonus=50),
     "Parry": Skill(
-        "Parry", WEAPON_ART, mp_cost=30, class_skill=True, defensive=True,
-        description="Enter Parry Stance for the turn: the next attack you take has "
-                    "its damage reduced by 80%, and you counterattack with 200% of "
-                    "your PATK as damage.",
+        "Parry", WEAPON_ART, mp_cost=30, dual_wield=True, defensive=True,
+        description="Dual Wield only. Enter Parry Stance for the turn: the next melee "
+                    "attack you take has its damage reduced by 80%, and you "
+                    "counterattack with 200% of your PATK as damage. While it's up "
+                    "you can't evade, and ranged attacks are reduced by 50% (they "
+                    "don't trigger it).",
         parry=(80, 200)),
     "Gust": Skill(
         "Gust", SPELL, mp_cost=12, element="wind",

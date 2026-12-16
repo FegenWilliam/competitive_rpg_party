@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 492 tests (with the old prototype's), all
+**Status (2026-12-16):** 496 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -86,8 +86,8 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); Parry guesses
-(see Duelist); Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); how Aggro works
+(no Aggro skills yet); Demon Lord's Token thresholds (600/650 placeholders);
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -1015,22 +1015,27 @@ specializes in:
     Stabbing.
   - **Axe - Cross Strike:** each strike has **200% Heavy Hitter** and
     **+50% CRIT DMG**.
-- **Parry** - MP 30 (Duelist rank 3): enter **Parry Stance for the turn**.
-  The **next attack you take** has its damage **reduced by 80%**, and you
-  **counterattack with 200% of your PATK**.
-  - *Guesses (to confirm):*
-    1. The stance lasts until your **next Turn Start** (through the enemy
-       side's turns); it's used up by the first attack that lands.
-    2. An evaded attack doesn't use it up. Damage over time and stall
-       damage aren't attacks.
-    3. Each strike of a multi-hit counts as an attack, so only the first
-       is reduced and countered.
-    4. The counter hits the attacker **whatever its range**; it's a
-       Special Attack (can crit and be evaded, doesn't fill the meter).
-    5. It needs any weapon equipped (not only dual wielding).
-    6. Using Parry is the turn's action (like any skill). **Turtle**
-       uses it first (a defensive skill) when no stance is up; other
-       strategies don't use it yet.
+- **Parry** - MP 30 (Duelist rank 3), **Dual Wield only** (sword, axe,
+  spear): enter **Parry Stance for the turn**. The **next melee attack you
+  take** has its damage **reduced by 80%**, and you **counterattack with
+  200% of your PATK**.
+  - The stance lasts until your **next Turn Start**; the first melee
+    attack that lands uses it up.
+  - **No evading while the stance is up:** you want to get hit (more so
+    once the advanced class comes in).
+  - **Melee only:** while it's up, **ranged attacks are reduced by 50%**
+    but **don't trigger it** (the stance stays). "Ranged" = anything not
+    melee: enemies with mage or ranged range, bow/staff characters.
+    Melee = an enemy with melee range, a sword/axe/spear character.
+  - The counter hits the attacker; it's a **Special Attack** (can crit and
+    be evaded, doesn't fill the meter).
+  - There are **no dual wielding enemies**, so no multi-strike attack
+    ever hits a Parry.
+  - Burn, Poison and stall damage aren't attacks: they don't touch it.
+  - Using Parry is the turn's action. **Turtle is the main user** (a
+    defensive skill, used first when no stance is up). **Guardian** uses
+    it **once it holds Aggro** (after using an Aggro skill - none exist
+    yet, so for now Guardian never parries). How long Aggro lasts is open.
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,

@@ -21,7 +21,7 @@ from collections import deque
 
 from .attributes import uses_extra_attack_meter, ExtraAttackMeter
 from .battle_summary import BattleSummary
-from .battlefield import (COLUMNS, ENEMY_FACING, PARTY_FACING, ROWS, attack_tiles,
+from .battlefield import (COLUMNS, ENEMY_FACING, PARTY_FACING, ROWS, WEAPON_RANGE, attack_tiles,
                           weapon_attack_tiles)
 from .combat import (CRIT_STAGGER, Movement, evaded_damage, evades, first_side,
                      is_crit, knockback)
@@ -50,6 +50,19 @@ STALL_SOURCE = "Stall damage"
 MAX_CYCLES = 100000      # absolute backstop only
 HEALERS = ("support", "guardian")   # strategies that cast healing spells
 RETREATING = ("kiting", "support", "focus")   # retreat at Low HP
+
+
+PARRY_RANGED_REDUCTION = 50      # % off ranged attacks while in Parry Stance
+MELEE_RANGES = (WEAPON_RANGE["sword"], WEAPON_RANGE["axe"], WEAPON_RANGE["spear"])
+MELEE_WEAPONS = ("sword", "axe", "spear")
+
+
+def is_melee(unit):
+    """A melee attacker: an enemy with melee range, or a character with a
+    sword, axe or spear (or nothing)."""
+    if unit.enemy is not None:
+        return tuple(unit.enemy.attack_range) in MELEE_RANGES
+    return unit.weapon_type in MELEE_WEAPONS or unit.weapon_type is None
 
 
 def _on_board(tile):
@@ -486,6 +499,12 @@ class Battle(object):
                 self.strike(unit, victim, skill, name, weapon=weapon, amount=amount,
                             crit=crit_pct is not None)
 
+    def evades(self, target):
+        """Evasion roll. No evading while in Parry Stance."""
+        if getattr(target, "parry", None):
+            return False
+        return evades(target.stats().get("evasion", 0), self.rng)
+
     def counterattack(self, unit, attacker, percent):
         """Parry's counterattack: percent% of PATK (weapon ATK included) on
         the attacker, whatever its range. A Special Attack: it can crit and
@@ -710,6 +729,10 @@ class Battle(object):
             if best is None or key > best[0]:
                 best = (key, tile)
         block = best[1] if best else unit.tile
+        if getattr(unit, "has_aggro", False):
+            stance = self.stance_plan(unit)     # Parry once it holds aggro
+            if stance is not None:
+                return stance
         plans = self.plans(unit, tiles={block})
         threat = min(opponents, key=lambda o: abs(o.tile[0] - ward.tile[0]) +
                      abs(o.tile[1] - ward.tile[1]))
@@ -770,15 +793,19 @@ class Battle(object):
             if is_crit(stats.get("crit_rate", 0), self.rng):
                 crit_pct = stats.get("crit_damage", 0)
             amount = self.hit_amount(attacker, target, skill, crit_pct, weapon)
-        if dodgeable and evades(target.stats().get("evasion", 0), self.rng):
+        if dodgeable and self.evades(target):
             amount = evaded_damage(amount)
             if amount:
                 self.damage(attacker, target, amount, source)
             return amount
         parry = getattr(target, "parry", None)
         if parry and attacker is not None and target.character is not None:
-            target.parry = None               # only the next attack taken
-            amount = amount * (100 - parry[0]) // 100
+            if is_melee(attacker):
+                target.parry = None           # only the next melee attack taken
+                amount = amount * (100 - parry[0]) // 100
+            else:                             # ranged: -50%, the stance stays
+                amount = amount * (100 - PARRY_RANGED_REDUCTION) // 100
+                parry = None
         if crit_pct is not None or crit:
             target.movement.stagger(CRIT_STAGGER)
         self.damage(attacker, target, amount, source)
@@ -812,6 +839,8 @@ class Battle(object):
         if skill is not None and not plan.is_basic:
             if unit.character is not None:
                 unit.mp -= unit.character.skill_mp_cost(skill)
+        if skill is not None and skill.aggro:
+            unit.has_aggro = True             # enemies now focus on it
         if skill is not None and skill.parry:
             unit.parry = skill.parry          # Parry Stance until its next Turn Start
             return 0
@@ -836,7 +865,7 @@ class Battle(object):
                 amount = self.hit_amount(unit, target, skill, crit_pct)
                 victims = self.cleave_victims(unit, target) if skill is None else []
                 slash = self.focused_slash(unit, victims, amount) if skill is None else 0
-                evaded = evades(target.stats().get("evasion", 0), self.rng)
+                evaded = self.evades(target)
                 if evaded:
                     if evaded_damage(amount):
                         self.damage(unit, target, evaded_damage(amount), name)

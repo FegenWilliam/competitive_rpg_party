@@ -499,6 +499,58 @@ class DuelistClassTest(unittest.TestCase):
         b.strike(e, u, None, "Basic Attack")
         self.assertEqual(hp - u.hp, full)
 
+    def test_parry_needs_dual_wielding(self):
+        d = self.duelist(3)
+        d.unequip("subweapon")
+        self.assertNotIn("Parry", d.skills())
+
+    def test_no_evading_in_parry_stance(self):
+        b, u, e = self.setup()
+        u.stat_mods["evasion"] = 95
+        u.stat_mods["evasion_cap"] = 95
+        u.parry = (80, 200)
+        b.rng = type("D", (), {"random": lambda self: 0.0})()   # would always evade
+        hp = u.hp
+        b.strike(e, u, None, "Basic Attack")
+        self.assertLess(u.hp, hp)                # hit anyway
+        self.assertIsNone(u.parry)
+
+    def test_ranged_attacks_are_halved_and_keep_the_stance(self):
+        from rpg.battle import Battle
+        from rpg.battlefield import ENEMY_ROW, FRONT_ROW
+        from rpg.combat import Enemy
+        from rpg.enemies import RANGES
+
+        class Dice(object):
+            def random(self):
+                return 0.99
+        archer = Enemy("Archer", {"hp": 1000, "physical_damage": 100}, RANGES["ranged"])
+        b = Battle([(self.duelist(3), (FRONT_ROW, 3), None, None)],
+                   [(archer, (ENEMY_ROW, 3))], Dice())
+        u, e = b.units
+        u.parry = (80, 200)
+        full = b.hit_amount(e, u, None)
+        hp = u.hp
+        b.strike(e, u, None, "Basic Attack")
+        self.assertEqual(hp - u.hp, full * 50 // 100)
+        self.assertEqual(e.hp, 1000)             # no counter
+        self.assertEqual(u.parry, (80, 200))     # still up
+
+    def test_guardian_parries_once_it_holds_aggro(self):
+        from rpg.battle import Battle
+        from rpg.battlefield import ENEMY_ROW, FRONT_ROW, PARTY_ROW
+        from rpg.combat import Enemy
+        g = self.duelist(3, strategy="guardian")
+        friend = Character("F", attributes=dict(ATTRS))
+        b = Battle([(g, (FRONT_ROW, 3), None, None), (friend, (PARTY_ROW, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "physical_damage": 1}), (ENEMY_ROW, 3))],
+                   type("D", (), {"random": lambda self: 0.99})())
+        u = b.units[0]
+        plan = b.decide(u)
+        self.assertFalse(plan.skill is not None and plan.skill.parry)
+        u.has_aggro = True
+        self.assertTrue(b.decide(u).skill.parry)
+
     def test_parry_stance_ends_at_turn_start(self):
         b, u, e = self.setup()
         u.parry = (80, 200)
