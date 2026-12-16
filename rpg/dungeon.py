@@ -22,7 +22,21 @@ from .combat import (check_formation, floor_of, heal_between_floors,
                      is_boss_battle, place_enemies)
 from .constants import MAX_ENEMIES_PER_BATTLE
 from .enemies import EnemyTemplate, Spawn, enemy_count, pick
-from .trials import TRIALS, TrialSet, apply_to_enemy, secret_rewards
+from .trials import TRIALS, TrialSet, apply_to_enemy, secret_rewards, weights_for
+
+# TEMPORARY, first playtest only: clearing floor 100 gives Demon Lord's
+# Tokens - 1, or 2 / 3 with enough Trial Difficulty (PLACEHOLDER numbers).
+# The first party to collect TOKENS_TO_WIN wins the playtest.
+TOKEN = "Demon Lord's Token"
+TOKEN_THRESHOLDS = ((650, 3), (600, 2), (0, 1))   # (Trial Difficulty at least, tokens)
+TOKENS_TO_WIN = 10
+
+
+def tokens_for(trial_difficulty):
+    for least, tokens in TOKEN_THRESHOLDS:
+        if trial_difficulty >= least:
+            return tokens
+    return 0
 
 FLOORS_PER_DUNGEON = 100
 
@@ -171,6 +185,7 @@ class DungeonRun(object):
         self.cleared = False   # cleared all floors
         self.clear_reward = None
         self.secret_rewards = []   # [(secret name, reward)] earned on a clear
+        self.tokens = 0            # Demon Lord's Tokens (temporary playtest item)
 
     def start_battle(self, enemies):
         if len(enemies) > MAX_ENEMIES_PER_BATTLE:
@@ -219,6 +234,7 @@ class DungeonRun(object):
             self.cleared = True
             self.clear_reward = self.dungeon.clear_reward
             self.secret_rewards = secret_rewards(self.dungeon.difficulty, self.trials.grades)
+            self.tokens = tokens_for(self.trials.difficulty)
             self.levels_gained = self.finish()
         elif boss_room:
             self.heal_floor()
@@ -238,7 +254,8 @@ class DungeonRun(object):
         taken = None
         if name is not None:
             taken = TRIALS[name].title(self.trials.next_grade(name))
-            self.trials.take(name)
+            weight = weights_for(self.dungeon.difficulty, next_floor)[name]
+            self.trials.take(name, weight)
         self.trials.history.append((next_floor - 1, titles, taken))
         return name
 

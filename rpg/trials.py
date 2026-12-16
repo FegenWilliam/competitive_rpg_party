@@ -338,6 +338,15 @@ def secret_rewards(difficulty, grades):
             if all(grades.get(t, 0) >= g for t, g in needs.items())]
 
 
+MAX_WEIGHT = 10
+
+
+def trial_difficulty(weight):
+    """Trial Difficulty of taking one Trial: its weight inverted (weight
+    10 -> 1, weight 1 -> 10). PLACEHOLDER rule."""
+    return MAX_WEIGHT + 1 - weight
+
+
 def tier_of(floor):
     return (floor - 1) // TIER_FLOORS
 
@@ -362,6 +371,7 @@ class TrialSet(object):
     def __init__(self):
         self.grades = {}
         self.history = []          # (floor, offered titles, title taken or None)
+        self.difficulty = 0        # Trial Difficulty: rarer Trials taken count more
 
     def offer(self, difficulty, floor, rng, count=OFFERED):
         """Up to `count` different Trial names at random from the pool,
@@ -385,7 +395,11 @@ class TrialSet(object):
     def next_grade(self, name):
         return self.grades.get(name, 0) + 1
 
-    def take(self, name):
+    def take(self, name, weight=None):
+        """Take one more grade of `name`. weight: its weight where it was
+        offered; adds 11 - weight to the Trial Difficulty."""
+        if weight is not None:
+            self.difficulty += trial_difficulty(weight)
         self.grades[name] = self.grades.get(name, 0) + 1
         if self.grades[name] > MAX_GRADE:
             raise ValueError("{} is already at V.".format(name))

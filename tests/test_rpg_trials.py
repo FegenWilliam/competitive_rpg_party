@@ -294,6 +294,38 @@ class RarityTest(unittest.TestCase):
         self.assertGreater(counts["Iron Skin"], 4 * counts["Overlord"])
 
 
+class TokenTest(unittest.TestCase):
+    def test_trial_difficulty_is_the_weight_inverted(self):
+        from rpg.trials import trial_difficulty
+        self.assertEqual((trial_difficulty(10), trial_difficulty(1)), (1, 10))
+        ts = TrialSet()
+        ts.take("Overlord", 1)
+        ts.take("Iron Skin", 10)
+        self.assertEqual(ts.difficulty, 11)
+
+    def test_tokens_by_trial_difficulty(self):
+        from rpg.dungeon import tokens_for
+        self.assertEqual([tokens_for(d) for d in (0, 599, 600, 649, 650)], [1, 1, 2, 2, 3])
+
+    def test_clear_gives_tokens(self):
+        from rpg.dungeon import TOKENS_TO_WIN
+        boss = Enemy("Imp", {"hp": 1}, boss=True)
+        d = Dungeon("Cave", 1, [Enemy("Rat", {"hp": 1})], boss=boss, floors=3)
+        run = DungeonRun([hero()], d, rng=random.Random(1))
+        run.run()
+        self.assertTrue(run.cleared)
+        self.assertEqual(run.tokens, 1)
+        self.assertGreater(run.trials.difficulty, 0)
+        self.assertEqual(TOKENS_TO_WIN, 10)
+
+    def test_no_tokens_without_a_clear(self):
+        d = Dungeon("Cave", 1, [Enemy("Rat", {"hp": 1})], boss=Enemy("Ogre", {"hp": 10 ** 6,
+                    "physical_damage": 10 ** 6}, boss=True))
+        run = DungeonRun([hero()], d, rng=random.Random(1))
+        run.run()
+        self.assertEqual(run.tokens, 0)
+
+
 class OfferTest(unittest.TestCase):
     def test_three_different_trials(self):
         ts = TrialSet()

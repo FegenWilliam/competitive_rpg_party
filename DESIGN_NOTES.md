@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 442 tests (with the old prototype's), all
+**Status (2026-12-16):** 446 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -50,10 +50,10 @@ Uniques), armor slot roles, damage, combat rules, skills, elements.
 1. Enhancement
 2. Rewards & economy (exp/gold/loot numbers, loot tables, exp curve)
 
-**Skills: done for now** (2026-12-16). **Battle loop: built** (2026-12-16),
-guesses confirmed, stall damage added. **Dungeon run: built**
-(2026-12-16). **Next:** a deep system (floor scaling and rewards would
-make runs real), modifiers, or the main game loop. Skills still to add later: more per arts
+**Scope for now (2026-12-16): the game is one difficulty 1 dungeon of 100
+floors.** Skills, battle loop, dungeon runs, enemies and Floor Trials are
+built. **Next: gearing and the other unfinished systems** (designer's
+focus) - see Open rabbit holes. Skills still to add later: more per arts
 level (progression), tome unique skills, revival.
 
 **Other topics:**
@@ -806,6 +806,12 @@ specializes in:
 - **EVA is very strong** (designer): an enemy at 50% EVA is close to
   broken, and most enemies have base EVA by floor 60, so EVA Trials stay
   small.
+- **Demon Lord's Token (TEMPORARY, first playtest only):** clearing floor
+  100 gives 1 token, or 2 / 3 with enough **Trial Difficulty**. **The first
+  party to collect 10 tokens wins the playtest.** Trial Difficulty adds up
+  over the run: each Trial taken adds its weight inverted (11 - weight, so
+  a weight-1 Trial adds 10). (`rpg/dungeon.py`: `TOKEN_THRESHOLDS`,
+  `TOKENS_TO_WIN`; `rpg/trials.py`: `trial_difficulty`.)
 - **Secret reward:** clear a **difficulty 1** dungeon's floor-100 boss with
   **Overlord V and Titan V** active -> a **guaranteed unique item**
   (`SECRETS` in `rpg/trials.py`; named "Hell Crowned" as a placeholder).
@@ -886,9 +892,12 @@ specializes in:
 - **Skills**: more skills per arts type and level (progression), tome
   unique skills, Heavy Hitter multiplier per Axe Art (default 1).
 - **Classes**: planned, built on top of the base.
-- **Difficulty**: what it is and its values (used by stall damage).
-- **Floor scaling** (rabbit hole of its own): how enemies get harder
-  per floor (stats? count? which enemies?).
+- **Gear that changes Trial odds:** equipment will lower the weight of
+  rare Trials (make them show up more), so a party can build for better
+  Trials.
+- **Demon Lord's Token thresholds:** 2 tokens at 600 Trial Difficulty, 3
+  at 650 are placeholders (simulated: taking the easiest Trial every time
+  gives about 540, a random pick about 570, the hardest about 670).
 - **Consumables**: a new system (MP and probably HP in battle).
 - **Subweapon tomes** use tome requirements (any of STR/INT/DEX) -
   assumed. An orb-tome's base stats are MP / magical defense like any orb;
