@@ -31,7 +31,7 @@ whole game. What exists are tested rules and items.
 | `rpg/weapon_mechanics.py` | Cleave, Barrage, Follow Up, marks, Armor Break |
 | `rpg/damage.py` | hit damage, Elven bonus, true damage |
 | `rpg/combat.py` | initiative, turn sides, movement, evasion, crits, floors, setup, enemies, strategies |
-| `rpg/skills.py` | skill categories (Spells, Weapon Arts), MP cost, Heavy Strike |
+| `rpg/skills.py` | Spells and Weapon Arts, MP cost, Art levels, Heavy Strike, Bolt |
 | `rpg/dungeon.py` | dungeon door check, run (exp/gold/loot held until the wipe) |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
@@ -343,13 +343,24 @@ specializes in:
   target - Barrage, Armor Break).
 
 ### Skills (`rpg/skills.py`) - in progress
-- **Two categories: Spells and Weapon Arts.** Spells are the simple
-  kind; **Weapon Arts depend on the weapon equipped.**
-- Every skill has an **MP cost**.
-- **Heavy Strike** - Axe Weapon Art, **MP 10**: "Deal a Basic Attack with
-  Double Heavy Hitter Bonus." The simplest skill (Heavy Hitter multiplier
-  2.0; everything else is a normal basic attack).
-- **Bolt** (staff basic attack) costs no MP and deals magical damage.
+- **Two categories: Spells and Weapon Arts.** Every skill has an **MP
+  cost**.
+- **A unit either basic attacks or uses a skill** - a skill replaces the
+  attack.
+- **Weapon Arts** belong to a weapon type and have **levels**.
+  **Equipping the weapon gives its level 1 Arts**; higher levels need
+  **more experience with that weapon** (weapon experience: not designed
+  yet). A tome that mimics an axe gets Axe Arts.
+- **Spells:** anyone with a **staff, or a tome that counts as a staff**,
+  can cast them.
+- **"100% PATK"** = basic attack damage (weapon ATK + physical damage).
+  A skill dealing it is **not a basic attack**: it doesn't fill the
+  extra-attack bar (**only basic attacks do**) and doesn't cleave. A
+  dagger's **Follow Up still triggers** (it's about melee range).
+- **Heavy Strike** - Axe Weapon Art, level 1, **MP 10**: "Deal 100% PATK
+  with Double Heavy Hitter Bonus." The simplest skill.
+- **Bolt** - a **Spell**; the staff basic attack. **No MP cost, magical
+  damage**, and - unique to Bolt - it **fills the extra-attack bar**.
 
 ### Battle loop (answered 2026-12-15, not built yet)
 - **Two kinds of turn:** the *whole turn* (both sides act) and each
@@ -440,17 +451,13 @@ specializes in:
 - **Elements**: which exist and each one's special effect (Wind on
   Swirling Staff, Elven from Elf Queen's Bow; quivers can carry one too).
 - **Skills follow-ups:**
-  - How does a character get skills: every axe user knows all Axe
-    Weapon Arts, or are they learned (level, class, gear)? Same for Spells.
-  - Can anyone cast Spells, or do they need a staff, tome or INT?
-  - Is a skill that "deals a Basic Attack" a basic attack for cleave,
-    Follow Up, barrage gain and the extra-attack bar? (Notes so far:
-    cleave is basic attack only, not skills; a skill keeps barrage stacks
-    but doesn't add.)
-  - Does a tome mimicking an axe get Axe Weapon Arts? (Assumed yes in
-    code: it uses the mimicked type.)
-  - Is Bolt a Spell, a Weapon Art (staff), or its own thing?
-  - Can an axe use Heavy Strike more than once a turn?
+  - Weapon experience: how it's gained (per character, per weapon
+    type?), its levels, and which Art levels unlock when.
+  - How Spells beyond Bolt and innate skills are gained.
+  - Bolt's damage: plain magical hit (staff ATK + magical damage), or a
+    % like "100% MATK"? Its range = staff range?
+  - Does Follow Up trigger on *every* melee-range skill, or only ones
+    that deal attack damage (not e.g. a self-buff)?
 - **Skills**: Gale, staff innate skills, tome unique skills, Heavy Hitter
   multiplier per skill, MP costs.
 - **Classes**: planned, built on top of the base.

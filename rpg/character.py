@@ -3,6 +3,7 @@
 from .attributes import EVASION_HARD_CAP, derive_stats
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
+from .skills import weapon_arts
 from .equipment import mark_stack_bonus, BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SLOTS_FOR_KIND, item_from_dict
 
 
@@ -61,11 +62,12 @@ class Character(object):
         return BASIC_ATTACKS.get(self.weapon_type(), DEFAULT_BASIC_ATTACK)
 
     def skills(self):
-        """Skills this character can use right now. So far only skills
-        granted by the weapon and subweapon (staff innate skill, tome
-        unique skills).
-        Class skills come later."""
-        skills = []
+        """Skills this character can use right now: the level 1 Weapon Arts
+        of the weapon type (higher levels need weapon experience - later),
+        plus skills granted by the weapon and subweapon (staff innate
+        skill, tome unique skills). Class skills come later. The basic
+        attack (e.g. Bolt) isn't listed - see basic_attack()."""
+        skills = weapon_arts(self.weapon_type()) if self.weapon_type() else []
         for slot in ("weapon", "subweapon"):
             item = self.equipment.get(slot)
             if item is not None:

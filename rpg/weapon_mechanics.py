@@ -93,8 +93,8 @@ class BarrageTracker(object):
 
 
 # --- Dagger (subweapon): Follow Up ---------------------------------------
-# After a basic attack with a melee weapon (sword, axe, or unarmed - not
-# spear), the dagger attacks one extra time. Bows get it too when the
+# After an attack with a melee weapon (sword, axe, or unarmed - not
+# spear), basic attack or skill, the dagger attacks one extra time. Bows get it too when the
 # target is at melee range (the tile directly in front).
 #   - At most once per turn, unless something says otherwise.
 #   - It fills the extra-attack bar at half the normal rate

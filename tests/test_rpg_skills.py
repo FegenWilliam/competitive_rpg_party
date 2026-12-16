@@ -3,7 +3,7 @@ import unittest
 from rpg.character import Character
 from rpg.damage import hit_damage
 from rpg.equipment import Weapon
-from rpg.skills import SPELL, WEAPON_ART, Skill, get_skill
+from rpg.skills import SPELL, WEAPON_ART, Skill, get_skill, weapon_arts
 
 
 class SkillTest(unittest.TestCase):
@@ -30,7 +30,9 @@ class HeavyStrikeTest(unittest.TestCase):
         self.assertEqual(self.skill.category, WEAPON_ART)
         self.assertEqual(self.skill.weapon_type, "axe")
         self.assertEqual(self.skill.mp_cost, 10)
-        self.assertTrue(self.skill.basic_attack)
+        self.assertEqual(self.skill.level, 1)
+        self.assertEqual(self.skill.physical_attack_percent, 100)
+        self.assertFalse(self.skill.fills_extra_attack_bar)
         self.assertEqual(self.skill.heavy_hitter_multiplier, 2.0)
 
     def test_needs_an_axe(self):
@@ -54,6 +56,45 @@ class HeavyStrikeTest(unittest.TestCase):
         strike = hit_damage(stats, enemy, "physical", axe,
                             heavy_hitter_multiplier=self.skill.heavy_hitter_multiplier)
         self.assertEqual(strike - basic, hh)
+
+
+class WeaponArtsTest(unittest.TestCase):
+    def test_level_one_arts_by_equipping(self):
+        c = Character("A")
+        self.assertEqual(c.skills(), [])
+        c.equip(Weapon("Axe", "axe", attack=20))
+        self.assertEqual(c.skills(), ["Heavy Strike"])
+        c.unequip("weapon")
+        self.assertEqual(c.skills(), [])
+
+    def test_by_level(self):
+        self.assertEqual(weapon_arts("axe", 1), ["Heavy Strike"])
+        self.assertEqual(weapon_arts("sword", 1), [])
+
+    def test_axe_tome_gets_axe_arts(self):
+        tome = Weapon("Tome of Axes", "tome", mimics="axe", attack=10,
+                      damage_type="physical")
+        c = Character("A")
+        c.equip(tome)
+        self.assertIn("Heavy Strike", c.skills())
+
+    def test_level_starts_at_one(self):
+        with self.assertRaises(ValueError):
+            Skill("X", WEAPON_ART, 0, "", weapon_type="axe", level=0)
+
+
+class SpellTest(unittest.TestCase):
+    def test_bolt(self):
+        bolt = get_skill("Bolt")
+        self.assertEqual(bolt.category, SPELL)
+        self.assertEqual(bolt.mp_cost, 0)
+        self.assertTrue(bolt.fills_extra_attack_bar)
+
+    def test_spells_need_a_staff(self):
+        bolt = get_skill("Bolt")
+        self.assertTrue(bolt.can_use("staff", 0))      # a staff-tome gives "staff" too
+        self.assertFalse(bolt.can_use("sword", 100))
+        self.assertFalse(bolt.can_use(None, 100))
 
 
 if __name__ == "__main__":
