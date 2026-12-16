@@ -102,12 +102,12 @@ class SpellTest(unittest.TestCase):
 
 
 class BoltDamageTest(unittest.TestCase):
-    def test_staff_atk_plus_110_percent_matk(self):
+    def test_110_percent_matk_with_staff_atk(self):
         staff = Weapon("Staff", "staff", attack=60, innate_skill="Gale", element="wind")
         attacker = {"magical_damage": 50, "physical_damage": 0}
         enemy = {"physical_defense": 0, "magical_defense": 10}
-        # 60 + 55 - 10
-        self.assertEqual(skill_damage(get_skill("Bolt"), attacker, enemy, staff), 105)
+        # 110% of (60 staff ATK + 50 MATK) = 121, - 10 MDEF
+        self.assertEqual(skill_damage(get_skill("Bolt"), attacker, enemy, staff), 111)
 
     def test_rounds_down(self):
         staff = Weapon("Staff", "staff", attack=0, innate_skill="Gale")
@@ -130,14 +130,14 @@ class ElementSpellsTest(unittest.TestCase):
         del skills_module.SKILLS["Breeze"]
 
     def test_by_staff_element(self):
-        self.assertEqual(spells("wind"), ["Breeze"])
+        self.assertEqual(spells("wind"), ["Breeze", "Gust"])
         self.assertEqual(spells("fire"), [])
         self.assertNotIn("Bolt", spells(None))
 
     def test_staff_gives_its_element_spells(self):
         c = Character("A")
         c.equip(Weapon("Wind Staff", "staff", attack=10, innate_skill="Gale", element="wind"))
-        self.assertEqual(c.skills(), ["Breeze", "Gale"])
+        self.assertEqual(c.skills(), ["Breeze", "Gust", "Gale"])
         c.equip(Weapon("Plain Staff", "staff", attack=10, innate_skill="Gale"))
         self.assertEqual(c.skills(), ["Gale"])
 
@@ -152,7 +152,7 @@ class ArtsLevelTest(unittest.TestCase):
             "Cleaver": Skill("Cleaver", WEAPON_ART, 20, "", weapon_type="axe", level=2,
                              damage_type="physical", damage_percent=150),
             "Breeze": Skill("Breeze", SPELL, 5, "", element="wind"),
-            "Gust": Skill("Gust", SPELL, 15, "", element="wind", level=2),
+            "Tempest": Skill("Tempest", SPELL, 15, "", element="wind", level=2),
         }
         skills_module.SKILLS.update(self.extra)
 
@@ -180,9 +180,9 @@ class ArtsLevelTest(unittest.TestCase):
     def test_wind_and_fire_magic_are_separate(self):
         c = Character("A", arts_levels={"fire magic": 5})
         c.equip(Weapon("Wind Staff", "staff", attack=10, innate_skill="Gale", element="wind"))
-        self.assertEqual(c.skills(), ["Breeze", "Gale"])
-        c.arts_levels["wind magic"] = 2
         self.assertEqual(c.skills(), ["Breeze", "Gust", "Gale"])
+        c.arts_levels["wind magic"] = 2
+        self.assertEqual(c.skills(), ["Breeze", "Gust", "Tempest", "Gale"])
 
     def test_spell_needs_its_element(self):
         breeze = get_skill("Breeze")
@@ -197,6 +197,54 @@ class ArtsLevelTest(unittest.TestCase):
         self.assertEqual(loaded.arts_level("axe"), 3)
         self.assertEqual(loaded.arts_level("wind magic"), 2)
         self.assertEqual(loaded.arts_level("sword"), 1)
+
+
+class GustTest(unittest.TestCase):
+    def test_definition(self):
+        gust = get_skill("Gust")
+        self.assertEqual((gust.category, gust.element, gust.mp_cost), (SPELL, "wind", 12))
+        self.assertEqual(gust.damage_percent, 60)
+
+    def test_three_tiles_in_front(self):
+        from rpg.skills import area_tiles
+        self.assertEqual(area_tiles(get_skill("Gust"), (3, 4)), [(2, 3), (2, 4), (2, 5)])
+
+    def test_edge(self):
+        from rpg.skills import area_tiles
+        self.assertEqual(area_tiles(get_skill("Gust"), (3, 0)), [(2, 0), (2, 1)])
+
+    def test_enemy_faces_down(self):
+        from rpg.battlefield import ENEMY_FACING
+        from rpg.skills import area_tiles
+        self.assertEqual(area_tiles(get_skill("Gust"), (1, 4), ENEMY_FACING),
+                         [(2, 3), (2, 4), (2, 5)])
+
+    def test_single_target_has_no_area(self):
+        from rpg.skills import area_tiles
+        with self.assertRaises(ValueError):
+            area_tiles(get_skill("Shake"), (3, 4))
+
+
+class ShakeTest(unittest.TestCase):
+    def test_definition(self):
+        shake = get_skill("Shake")
+        self.assertEqual((shake.category, shake.element, shake.mp_cost), (SPELL, "earth", 20))
+        self.assertEqual((shake.damage_percent, shake.stagger), (120, 1))
+        self.assertIsNone(shake.area)
+
+
+class StandardDamageTest(unittest.TestCase):
+    def test_basic_attack_is_100_percent(self):
+        sword = Weapon("Sword", "sword", attack=16)
+        attacker = {"physical_damage": 20}
+        enemy = {"physical_defense": 6}
+        self.assertEqual(hit_damage(attacker, enemy, "physical", sword), 30)
+
+    def test_percent_includes_weapon_atk(self):
+        staff = Weapon("Staff", "staff", attack=50, innate_skill="Gale", element="water")
+        # 80% of (50 + 100) = 120
+        self.assertEqual(skill_damage(get_skill("Push"), {"magical_damage": 100},
+                                      {"magical_defense": 0}, staff), 120)
 
 
 if __name__ == "__main__":

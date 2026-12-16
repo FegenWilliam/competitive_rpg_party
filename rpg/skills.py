@@ -12,20 +12,22 @@ fire magic, wind magic... - starting at 1, each with its own exp bar
 level decides which skills of that type are known; the weapon or element
 decides whether they can be used right now.
 
-Skill damage = weapon ATK + X% of the damage stat (PATK = physical
-damage, MATK = magical damage) - defense. Bolt: staff ATK + 110% MATK.
-A skill's range is the weapon's range unless it says otherwise.
+Skill damage = X% of ATK or MATK - defense, where the weapon's ATK is
+added to the character's ATK/MATK (see damage.py). A skill's range is the
+weapon's range unless it says otherwise. An AOE skill has an area: tiles
+relative to the caster (see area_tiles).
 
 Each skill costs MP. A unit either basic attacks or uses a skill on its
 turn - a skill replaces the attack.
 
-"100% PATK" = basic attack damage (weapon ATK + physical damage). A skill
+"100% ATK" = basic attack damage (weapon ATK + Physical Damage). A skill
 dealing it is still NOT a basic attack: it doesn't fill the extra-attack
 bar (only basic attacks do - and Bolt, uniquely) and doesn't cleave.
 A dagger's Follow Up triggers on any melee-range attack, skill or basic
 attack.
 """
 
+from .battlefield import COLUMNS, PARTY_FACING, ROWS
 from .damage import hit_damage
 
 # Spells need one of these (Character.weapon_type(): a tome gives the type
@@ -41,7 +43,7 @@ class Skill(object):
     def __init__(self, name, category, mp_cost, description, weapon_type=None,
                  element=None, level=1, damage_type=None, damage_percent=0,
                  heavy_hitter_multiplier=1.0, fills_extra_attack_bar=False,
-                 knockback=0):
+                 knockback=0, stagger=0, area=None):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if category == WEAPON_ART and weapon_type is None:
@@ -68,6 +70,10 @@ class Skill(object):
         self.heavy_hitter_multiplier = heavy_hitter_multiplier
         self.fills_extra_attack_bar = fills_extra_attack_bar     # only Bolt so far
         self.knockback = knockback            # tiles pushed (combat.knockback)
+        self.stagger = stagger                # movement taken next turn (earth)
+        # AOE: (rows ahead, columns to the side) offsets from the caster.
+        # None = a single target in the weapon's range.
+        self.area = tuple(area) if area else None
 
     @property
     def arts_type(self):
@@ -103,9 +109,18 @@ def magic_type(element):
 SKILLS = {
     "Heavy Strike": Skill(
         "Heavy Strike", WEAPON_ART, mp_cost=10, weapon_type="axe",
-        description="Deal 100% PATK with Double Heavy Hitter Bonus.",
+        description="Deal 100% ATK with Double Heavy Hitter Bonus.",
         level=1, damage_type="physical", damage_percent=100,
         heavy_hitter_multiplier=2.0),
+    "Gust": Skill(
+        "Gust", SPELL, mp_cost=12, element="wind",
+        description="Deal 60% of MATK as damage to 3 tiles in front of the caster.",
+        damage_type="magical", damage_percent=60,
+        area=[(1, -1), (1, 0), (1, 1)]),
+    "Shake": Skill(
+        "Shake", SPELL, mp_cost=20, element="earth",
+        description="Deal 120% of MATK as damage to the target and Stagger 1.",
+        damage_type="magical", damage_percent=120, stagger=1),
     "Push": Skill(
         "Push", SPELL, mp_cost=15, element="water",
         description="Deal 80% of MATK as damage and push the enemy 1 tile "
@@ -115,7 +130,7 @@ SKILLS = {
     # from a fire staff. Staff range.
     "Bolt": Skill(
         "Bolt", SPELL, mp_cost=0,
-        description="Deal Staff ATK + 110% MATK. The staff basic attack: "
+        description="Deal 110% MATK. The staff basic attack: "
                     "free, and unlike other skills it fills the extra-attack bar.",
         damage_type="magical", damage_percent=110, fills_extra_attack_bar=True),
 }
@@ -156,3 +171,13 @@ def skill_damage(skill, attacker_stats, defender_stats, weapon=None,
     return hit_damage(attacker_stats, defender_stats, skill.damage_type, weapon,
                       heavy_hitter_multiplier=skill.heavy_hitter_multiplier,
                       attack_bonus=attack_bonus, stat_percent=skill.damage_percent)
+
+
+def area_tiles(skill, position, facing=PARTY_FACING):
+    """The tiles an AOE skill hits from the caster's position (off-board
+    tiles dropped)."""
+    if skill.area is None:
+        raise ValueError("{} has no area.".format(skill.name))
+    row, col = position
+    tiles = [(row + facing * ahead, col + side) for ahead, side in skill.area]
+    return [t for t in tiles if 0 <= t[0] < ROWS and 0 <= t[1] < COLUMNS]

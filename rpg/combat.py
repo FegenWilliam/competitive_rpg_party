@@ -38,7 +38,7 @@ How a battle flows (designer's rules):
 
 
 from .attributes import BASE_STATS
-from .battlefield import COLUMNS, ENEMY_ROW, PARTY_ROW, UNARMED_RANGE
+from .battlefield import COLUMNS, ENEMY_ROW, PARTY_ROW, ROWS, UNARMED_RANGE
 
 # --- Strategies ---------------------------------------------------------
 # Picked per character during prep. Behaviour comes later; only the names
@@ -127,7 +127,6 @@ STAGGER_MOVEMENT = 1           # movement lost on the next turn per crit
 
 
 # --- Movement -----------------------------------------------------------
-ROWS = 3
 
 
 def is_orthogonal_step(a, b):
@@ -141,21 +140,21 @@ def on_battlefield(tile):
 
 # --- Knockback ----------------------------------------------------------
 # Most water spells move the target. The spell sets the distance (tiles).
-# The target is pushed straight away from the caster, one tile at a time,
+# The target is pushed away from the caster, one tile at a time,
 # and stops at the furthest tile it can reach: any unit (ally or enemy) or
 # the edge of the battlefield blocks it. Knockback is not a chosen move
 # (Mark of the Turtle keeps its stacks).
 #   caster bottom row col 5, enemy middle row col 5 -> top row col 5
 #   caster middle row col 6, enemy middle row col 5 -> middle row col 4
 #   ...a unit on middle col 4 blocks it (no push); one on col 3 doesn't.
+# A target hit diagonally is pushed diagonally (one row and one column per
+# tile), also when it's 2 rows ahead and 1 column over.
 
 
 def push_direction(caster, target):
-    """(row step, column step) straight away from the caster. Only for a
-    target in the same row or column (diagonal pushes: not decided)."""
+    """(row step, column step) away from the caster: straight, or diagonal
+    when the target is off to the side."""
     dr, dc = target[0] - caster[0], target[1] - caster[1]
-    if dr and dc:
-        raise ValueError("Diagonal knockback isn't decided yet.")
     if not dr and not dc:
         raise ValueError("Caster and target share a tile.")
     return ((dr > 0) - (dr < 0), (dc > 0) - (dc < 0))

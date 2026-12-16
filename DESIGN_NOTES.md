@@ -27,7 +27,7 @@ whole game. What exists are tested rules and items.
 | `rpg/character.py` | character: points, gear, stats, barrage, skills, save/load |
 | `rpg/equipment.py` | items, requirements, rarity, mods (stat, skill, effect), enhancement, Unique registry, slot roles |
 | `rpg/catalog.py` | the reference items (see Items) |
-| `rpg/battlefield.py` | 3x8 grid, weapon reach |
+| `rpg/battlefield.py` | 5x8 grid, weapon reach |
 | `rpg/weapon_mechanics.py` | Cleave, Barrage, Follow Up, marks, Armor Break |
 | `rpg/damage.py` | hit damage, Elven bonus, true damage |
 | `rpg/combat.py` | initiative, turn sides, movement, evasion, crits, floors, setup, enemies, strategies |
@@ -135,10 +135,15 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 
 ### Battlefield (`rpg/battlefield.py`)
 ```
-1 2 3 4 5 6 7 8   enemy tiles
-1 2 3 4 5 6 7 8   empty tiles the party can move into
+1 2 3 4 5 6 7 8   enemy back row
+1 2 3 4 5 6 7 8   enemy starting tiles
+1 2 3 4 5 6 7 8   empty middle row
 1 2 3 4 5 6 7 8   party starting tiles
+1 2 3 4 5 6 7 8   party back row
 ```
+- **5 rows of 8** (changed 2026-12-16 from 3: a back row was added behind
+  each side). **Both sides still start on their starting rows**; the
+  middle row and the back rows start empty.
 - Base movement 4 (changed by gear and weapon later).
 - **Reach is relative to the attacker.** You usually move up to attack,
   unless an enemy got initiative and moved to you first.
@@ -363,6 +368,8 @@ specializes in:
   sets the distance (tiles) and direction.** The target **stops at the
   furthest tile it can reach: other units (allies or enemies) and the
   edge block it.** Push 1 when the next tile is taken = no push.
+  **A target hit diagonally is pushed diagonally** (also one 2 rows
+  ahead and 1 column over).
   Knockback isn't a chosen move (Turtle keeps stacks).
   (`combat.knockback`)
 - **Earth = stagger:** lowers movement like a crit, but **an earth spell
@@ -387,23 +394,30 @@ specializes in:
 - **Spells:** anyone with a **staff, or a tome that counts as a staff**,
   can cast them, and only spells of **the staff's element** (Wind spells
   need a Wind staff).
-- **Skill damage = weapon ATK + X% of the damage stat - defense**
-  (PATK = Physical Damage, MATK = Magical Damage; rounded down, min 1).
+- **Skill damage = X% of ATK or MATK (weapon ATK included) - defense**,
+  rounded down, min 1 (see Damage).
 - **A skill's range is the weapon's range** unless it says otherwise.
-- **"100% PATK"** = basic attack damage (weapon ATK + physical damage).
+- **"100% ATK"** = basic attack damage (weapon ATK + ATK).
   A skill dealing it is **not a basic attack**: it doesn't fill the
   extra-attack bar (**only basic attacks do**) and doesn't cleave. A
   dagger's **Follow Up triggers on any melee-range attack**, skill or
   basic attack.
-- **Heavy Strike** - Axe Weapon Art, level 1, **MP 10**: "Deal 100% PATK
+- **Heavy Strike** - Axe Weapon Art, level 1, **MP 10**: "Deal 100% ATK
   with Double Heavy Hitter Bonus." The simplest skill.
 - **Push** - Water Spell, **MP 15**: "Deal 80% of MATK as damage and
-  push the enemy 1 tile backwards" - straight away from the caster.
-  Caster bottom row col 5, enemy middle col 5 -> enemy to top col 5.
-  Caster middle col 6 -> enemy to middle col 4; a unit on middle col 4
-  blocks it (no push), one on col 3 doesn't.
+  push the enemy 1 tile backwards" - away from the caster.
+  (Examples from the 3-row field: top = enemy start row, middle = middle
+  row, bottom = party start row.) Caster bottom col 5, enemy middle
+  col 5 -> enemy to top col 5. Caster middle col 6 -> enemy to middle
+  col 4; a unit on middle col 4 blocks it (no push), one on col 3
+  doesn't.
+- **Gust** - Wind Spell, **MP 12**: "Deal 60% of MATK as damage to 3
+  tiles in front of the caster." (Code: the 3 tiles of the row directly
+  ahead - in front and its two diagonals.)
+- **Shake** - Earth Spell, **MP 20**: "Deal 120% of MATK as damage to the
+  target and Stagger 1." 
 - **Bolt** - a **Spell**; the staff basic attack. **No MP cost, magical
-  damage: Staff ATK + 110% MATK**, **exactly the staff's range**, and -
+  damage: 110% MATK** (staff ATK included), **exactly the staff's range**, and -
   unique to Bolt - it **fills the extra-attack bar**. Every staff has it
   (no element).
 
@@ -459,9 +473,15 @@ specializes in:
   the full log.
 
 ### Damage (`rpg/damage.py`)
-- **Physical = weapon ATK + physical damage - enemy physical defense.**
-- **Magical = weapon (staff) ATK + magical damage - enemy magical defense.**
-- A weapon's ATK only counts for its own damage type.
+- **Names (standard): ATK = Physical Damage, MATK = Magical Damage,
+  PDEF / MDEF = physical / magical defense.**
+- **The weapon's ATK is added to the character's ATK** (MATK for a
+  magical weapon like a staff). **Skills deal X% of that total**; a basic
+  attack is 100%.
+  - **Physical = X% of (weapon ATK + ATK) - enemy PDEF.**
+  - **Magical = X% of (weapon ATK + MATK) - enemy MDEF.**
+- A weapon's ATK only counts for its own damage type. Heavy Hitter is
+  added on top (not scaled by the %).
 - **Minimum damage 1.**
 - **True damage** ignores defense. **Damage over time can't be defended**
   (it's always true damage), e.g. Mythril Dagger's delayed damage.
@@ -493,13 +513,15 @@ specializes in:
 
 ### Others
 - **Modifiers**: which mods exist, value ranges, how they roll.
-- **Elements follow-ups:**
-  - **Push damage:** "80% of MATK" - plus the staff's ATK like Bolt
-    (code assumes yes: skill damage = weapon ATK + X%), or MATK only?
-  - **Diagonal knockback:** a staff can hit diagonally (1 column to the
-    side, 2 rows ahead). Caster bottom col 4, enemy middle col 5: push
-    it diagonally, straight up, or something else? And a target 2 rows
-    ahead and 1 column over? (Code refuses diagonal pushes for now.)
+- **Skills/elements follow-ups:**
+  - **Gust's 3 tiles:** the row directly ahead (in front + 2 diagonals,
+    as coded), or 3 tiles in a straight line forward?
+  - **Bolt** under the new standard: 110% of (staff ATK + MATK), as
+    coded? It used to say "Staff ATK + 110% MATK".
+  - **Elven bonus** = 100% of the Physical Damage stat, weapon ATK *not*
+    included (as confirmed before) - still right under the new naming?
+  - **Back rows:** does anything special happen there (e.g. ranged units
+    hiding), or is it just more room?
 - **Progression** (rabbit hole): character exp curve, and the arts exp
   bars (one per arts type: how exp is gained, max level, which skill
   levels unlock when).
