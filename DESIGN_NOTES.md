@@ -889,15 +889,16 @@ specializes in:
   - **Sword User:** 2x Sword Weapon Mastery EXP; **+1 Cleave if the sword's
     Cleave is below 2.**
   - **Focused Slash:** **excess Cleave** (Cleave that finds nobody to hit)
-    deals **50% of the attack's damage as extra damage** to the main
-    target, **max 100% (2 Cleave)**.
+    deals **50% of the attack's damage as extra damage to every target
+    hit** (main and side), **max 100% (2 Cleave)**.
   - Rank 3: **Bigger Swings:** +1 Cleave.
   - Rank 5: **Pinpoint Slash:** Focused Slash capped at **200% (4 Cleave)**.
-  - Example: Cleave 2 against a lone enemy = the main hit x2; with one
-    enemy beside it = main hit x1.5, the side enemy x1.
-  - *Guesses:* excess = Cleave - side enemies actually hit; the extra
-    damage is part of the main hit (lost if it's evaded); Sword User checks
-    the sword's own Cleave (before Bigger Swings).
+  - Example: Cleave 2 against a lone enemy = the hit x2; with only 2
+    targets (1 side enemy) = **both take +50%**.
+  - Confirmed: excess = Cleave - side enemies actually hit; an evaded main
+    target loses its hit (side targets still take theirs, bonus included);
+    Sword User only checks the sword's own Cleave, and only whether it's
+    below 2.
 - Confirmed: class % perks apply to the final stats (after gear).
 - Confirmed: a character keeps its ranks in old classes when it changes;
   "X is equipped" counts a tome copying X. % perks from one class add up

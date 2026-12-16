@@ -268,9 +268,9 @@ class SwordAdeptTest(unittest.TestCase):
         # Cleave 2, nobody beside the target: 2 excess -> +100%.
         hit, dealt = self.fight(self.adept(1, 1), [3])
         self.assertEqual(dealt, [hit * 2])
-        # One side enemy: 1 excess -> +50% on the main target.
+        # Two targets: 1 excess -> both take +50%.
         hit, dealt = self.fight(self.adept(1, 1), [3, 4])
-        self.assertEqual(sorted(dealt), [hit, hit + hit // 2])
+        self.assertEqual(dealt, [hit + hit // 2] * 2)
 
     def test_focused_slash_cap(self):
         # Rank 3, Cleave 4 alone: capped at 2 excess (+100%).

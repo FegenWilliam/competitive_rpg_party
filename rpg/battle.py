@@ -409,8 +409,9 @@ class Battle(object):
         return [self.unit_at((row, c)) for c in cols]
 
     def focused_slash(self, unit, victims, amount):
-        """Focused Slash: extra damage on the main target for each Cleave
-        that found nobody to hit (50% of the attack's damage each, capped)."""
+        """Focused Slash: extra damage on every target hit (main and side)
+        for each Cleave that found nobody to hit (50% of the attack's damage
+        each, capped)."""
         if unit.character is None:
             return 0
         cap = unit.character.focused_slash_cap()
@@ -439,8 +440,9 @@ class Battle(object):
                     dmg = self.hit_amount(unit, t, None)
                     n = self.barrage_hits(unit, t) if unit.weapon_type == "bow" and unit.character else 1
                     victims = self.cleave_victims(unit, t)
-                    hits = [(t, dmg * n + self.focused_slash(unit, victims, dmg))]
-                    hits += [(v, dmg) for v in victims]
+                    slash = self.focused_slash(unit, victims, dmg)
+                    hits = [(t, dmg * n + slash)]
+                    hits += [(v, dmg + slash) for v in victims]
                 plans.append(Plan(basic, tile, path, t, hits=hits))
                 for s in skills:
                     if s.all_enemies or s.centered_area:
@@ -714,18 +716,18 @@ class Battle(object):
                             if is_crit(stats.get("crit_rate", 0), self.rng) else None)
                 amount = self.hit_amount(unit, target, skill, crit_pct)
                 victims = self.cleave_victims(unit, target) if skill is None else []
-                if evades(target.stats().get("evasion", 0), self.rng):
+                slash = self.focused_slash(unit, victims, amount) if skill is None else 0
+                evaded = evades(target.stats().get("evasion", 0), self.rng)
+                if evaded:
                     if evaded_damage(amount):
                         self.damage(unit, target, evaded_damage(amount), name)
-                else:
-                    if crit_pct is not None:
-                        target.movement.stagger(CRIT_STAGGER)
-                    main = amount
-                    if skill is None:
-                        main += self.focused_slash(unit, victims, amount)
-                    self.strike(unit, target, skill, name, dodgeable=False, amount=main)
+                elif crit_pct is not None:
+                    target.movement.stagger(CRIT_STAGGER)
+                if not evaded:
+                    self.strike(unit, target, skill, name, dodgeable=False,
+                                amount=amount + slash)
                 for v in victims:                 # cleave can't be evaded
-                    self.strike(unit, v, None, "Cleave", dodgeable=False, amount=amount)
+                    self.strike(unit, v, None, "Cleave", dodgeable=False, amount=amount + slash)
             if unit.character is not None and uses_extra_attack_meter(unit.weapon_type):
                 if skill is None or skill.fills_extra_attack_meter:
                     bonus += unit.meter.gain(unit.stats().get("extra_attack", 0))
