@@ -297,9 +297,11 @@ class GaleTest(unittest.TestCase):
         self.assertEqual(sorted(centered_area_tiles(get_skill("Gale"), (0, 0))),
                          [(0, 0), (0, 1), (1, 0), (1, 1)])
 
-    def test_damage_not_decided(self):
-        with self.assertRaises(ValueError):
-            skill_damage(get_skill("Gale"), {"magical_damage": 10}, {"magical_defense": 0})
+    def test_damage_90_percent(self):
+        staff = Weapon("Staff", "staff", attack=50, innate_skill="Gale", element="wind")
+        # 90% of (50 + 50) = 90
+        self.assertEqual(skill_damage(get_skill("Gale"), {"magical_damage": 50},
+                                      {"magical_defense": 0}, staff), 90)
 
 
 class VolcanoTest(unittest.TestCase):
@@ -316,7 +318,45 @@ class VolcanoTest(unittest.TestCase):
         self.assertEqual(c.skills().count("Volcano"), 1)
 
 
+class TomeOfVolcanoTest(unittest.TestCase):
+    def setUp(self):
+        from rpg.catalog import create_item
+        self.tome = create_item("Tome of Volcano")
+        self.volcano = get_skill("Volcano")
+
+    def test_300_percent(self):
+        plain = Weapon("Fire Staff", "staff", attack=60, innate_skill="Volcano", element="fire")
+        # 300% of (60 + 40) - 50 MDEF
+        self.assertEqual(skill_damage(self.volcano, {"magical_damage": 40},
+                                      {"magical_defense": 50}, plain), 250)
+
+    def test_half_mp(self):
+        from rpg.skills import skill_mp_cost
+        self.assertEqual(skill_mp_cost(self.volcano), 500)
+        self.assertEqual(skill_mp_cost(self.volcano, self.tome), 250)
+
+    def test_double_damage_ignoring_defense(self):
+        # 600% of (60 tome ATK + 40), defense ignored
+        self.assertEqual(skill_damage(self.volcano, {"magical_damage": 40},
+                                      {"magical_defense": 500}, self.tome), 600)
+
+    def test_mods_only_for_its_innate_skill(self):
+        from rpg.skills import skill_mp_cost
+        self.assertEqual(skill_mp_cost(get_skill("Gale"), self.tome), 35)
+        self.assertEqual(skill_damage(get_skill("Bolt"), {"magical_damage": 40},
+                                      {"magical_defense": 10}, self.tome), 100)
+
+
 class MiniHealTest(unittest.TestCase):
+    def test_40_plus_5_percent_matk(self):
+        from rpg.skills import heal_amount
+        staff = Weapon("Staff", "staff", attack=100, innate_skill="Gale")
+        # 40 + 5% of (100 + 100)
+        self.assertEqual(heal_amount(get_skill("Mini-Heal"), {"magical_damage": 100}, staff), 50)
+        self.assertEqual(heal_amount(get_skill("Mini-Heal"), {"magical_damage": 19}), 40)
+        with self.assertRaises(ValueError):
+            heal_amount(get_skill("Bolt"), {"magical_damage": 10})
+
     def test_definition(self):
         heal = get_skill("Mini-Heal")
         self.assertEqual((heal.mp_cost, heal.heal, heal.level, heal.element), (20, 40, 1, None))

@@ -68,8 +68,8 @@ RARE_SPECIAL = "rare_special"
 CATEGORIES = (NORMAL, RARE_SPECIAL)
 
 
-# What a skill modifier can change. Skills aren't designed yet: these mods
-# are stored and saved, and take effect once skills exist.
+# What a skill modifier can change. Stored and saved; the battle loop
+# applies them (e.g. Swirling Staff's MDEF debuff on Gale).
 SKILL_MOD_TARGETS = ("innate_skill",)
 
 # Effect mods: rules written on an item rather than a plain bonus.
@@ -89,7 +89,7 @@ EFFECTS = {
                    "(weapon_mechanics.ArmorBreakTracker)",
     "delayed_damage": "deal this much true damage at the start of the enemy's "
                       "turn (damage over time can't be defended)",
-    # Innate skill rules. Skills aren't designed yet: stored, no effect.
+    # Innate skill rules (skills.skill_mp_cost / skill_damage).
     "innate_skill_mp_cost": "the innate skill costs this % of its MP (50 = half)",
     "innate_skill_damage": "the innate skill deals this % damage (200 = double)",
     "innate_skill_ignores_defense": "the innate skill ignores enemy defense (true)",

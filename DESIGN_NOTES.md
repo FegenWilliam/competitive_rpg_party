@@ -16,8 +16,8 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-15):** 218 `rpg` tests, all passing. Nothing is
-playable yet: there's no battle loop, no menus and no save file for a
+**Status (2026-12-16):** 294 `rpg` tests (307 with the old prototype's),
+all passing. Nothing is playable yet: there's no battle loop, no menus and no save file for a
 whole game. What exists are tested rules and items.
 
 | File | What's in it |
@@ -30,25 +30,24 @@ whole game. What exists are tested rules and items.
 | `rpg/battlefield.py` | 5x8 grid, weapon reach |
 | `rpg/weapon_mechanics.py` | Cleave, Barrage, Follow Up, marks, Armor Break |
 | `rpg/damage.py` | hit damage, Elven bonus, true damage |
-| `rpg/combat.py` | initiative, turn sides, movement, evasion, crits, floors, setup, enemies, strategies |
-| `rpg/skills.py` | Spells (by staff element) and Weapon Arts, MP cost, levels, skill damage, Heavy Strike, Bolt |
+| `rpg/combat.py` | initiative, turn sides, movement, evasion, crits, stagger, knockback, floors, setup, enemies, strategies |
+| `rpg/skills.py` | Spells (by element, healing, innate) and Weapon Arts, arts levels, MP cost, damage, heals, areas, targeting; every skill so far |
 | `rpg/elements.py` | elements, fire burn |
 | `rpg/dungeon.py` | dungeon door check, run (exp/gold/loot held until the wipe) |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
 weapon types, all four subweapon types plus tomes, items (rarity, mods,
-Uniques), armor slot roles, damage, combat rules.
+Uniques), armor slot roles, damage, combat rules, skills, elements.
 
 **Deep systems - each needs its own full session:**
 1. Enhancement
 2. Rewards & economy (exp/gold/loot numbers, loot tables, exp curve)
 
-**Current topic: Skills** (started 2026-12-16), then the battle loop.
+**Skills: done for now** (2026-12-16). **Next: the battle loop**, with
+the strategy decision file. Skills still to add later: more per arts
+level (progression), tome unique skills, revival.
 
 **Other topics:**
-- **Skills** - probably the biggest gap: Bolt, Gale, Volcano, MP costs,
-  enemy skills, revival. Staffs, tomes, Aggressive ("spam skills"), Support
-  (heals) and the skill mods all wait on it.
 - **Classes** - planned, built on top of the base.
 - **Modifiers** - the mod list and keywords (e.g. "Armor Break 20"),
   helmet and accessory-only mods.
@@ -101,7 +100,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 
 - **Main attribute for requirements:** STR = equipment weight,
   INT = equipment complexity, DEX = weapon handling.
-- Healing is based on magical damage.
+- Healing is based on magical damage (MATK; e.g. Mini-Heal 40 + 5%).
 - **Base stats:** 100 HP, 0 MP, 5 phys defense, 5 mag defense,
   1 attack per turn, movement 4, evasion cap 50%. Everything else 0.
 - **Evasion cap:** base 50%, going higher is a premium. **Hard cap 95%,
@@ -433,15 +432,20 @@ specializes in:
   arts levels.
 - **Gale** - Swirling Staff's innate skill, Wind, **MP 35**: an AOE of **9
   tiles (3x3)** centered on **a tile the caster chooses within the
-  staff's range** - not tied to the caster. (Damage %: not given yet.)
+  staff's range** - not tied to the caster. **90% of MATK.** Swirling
+  Staff's MDEF -10 mod hits **every enemy** in the area.
 - **Volcano** - Tome of Volcano's innate skill, Fire, **MP 500**: hits
-  **every enemy** on the field, **never allies**. (Damage %: not given
-  yet.) Its "gain after using" buff (+100 INT, +250 MDEF) is **one stack
+  **every enemy** on the field, **never allies**. **300% of MATK.** With
+  the Tome of Volcano: costs half (250 MP), double damage (600%), ignores
+  defense - its mods now work (`skills.skill_mp_cost`, `skill_damage`).
+  Its "gain after using" buff (+100 INT, +250 MDEF) is **one stack
   max and lasts the whole battle.**
 - **Healing spells:** **no element**, need **a staff** (any element), and
   have **their own arts level** ("healing magic", unlocked separately).
   - **Mini-Heal** - level 1 healing spell, **MP 20**: heals **1 target
-    for 40**.
+    (the caster can heal itself) for 40 + 5% of MATK.** Capped at max
+    HP; can't revive.
+  - **Revival:** a super high level healing spell - later.
 - **Buffs and debuffs last the whole battle.**
 - **Elven bonus is separate from skill damage** - always 100% of ATK,
   not scaled by a skill's %.
@@ -468,7 +472,10 @@ specializes in:
   can be evaded like any hit.
 - **Each attack is its own action:** an extra attack counts as an extra
   "turn" where the unit again chooses basic attack or skill - but
-  **movement isn't refilled**. 2 attacks = 2 choices.
+  **movement isn't refilled**. 2 attacks = 2 choices. Bonus attacks from
+  the extra-attack bar too. **Anything that ticks at turn start or has a
+  per-turn limit is unchanged** (Follow Up once per turn, burn, marks):
+  an extra attack is only another skill-or-attack chance.
 - **Barrage only applies to the bow's basic attack.** A skill on another
   target still resets barrage; skills may *check* barrage stacks.
 - **Strategy decisions** (when each strategy uses which skill, where it
@@ -551,18 +558,10 @@ specializes in:
 ### Others
 - **Modifiers**: which mods exist, value ranges, how they roll.
 - **Skills follow-ups:**
-  - **Damage % of Gale and Volcano.**
-  - **Mini-Heal:** a flat 40, or does it grow with MATK ("healing is
-    based on magical damage")? Can the caster heal itself? (Capped at
-    max HP; can't revive.)
-  - **Extra attacks from the extra-attack bar:** also a separate choice
-    (skill or attack), like attacks per turn? Per-turn things (Follow Up
-    once per turn, burn tick, marks) stay once per real turn?
-  - **Gale's MDEF debuff** (Swirling Staff mod): every enemy in the 9
-    tiles? Does it stack per cast?
-  - **Revival spells:** level, MP cost, how much HP.
-  - **Strategy decision file:** the situations per strategy (battle loop
-    session).
+  - Gale's MDEF debuff (Swirling Staff): does it stack with each cast?
+  - Revival spell (super high level healing) - later.
+  - When each strategy uses which skill: the strategy decision file
+    (battle loop session).
 - **Progression** (rabbit hole): character exp curve, and the arts exp
   bars (one per arts type: how exp is gained, max level, which skill
   levels unlock when).

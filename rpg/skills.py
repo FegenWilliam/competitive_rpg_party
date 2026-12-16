@@ -29,7 +29,7 @@ attack.
 """
 
 from .battlefield import COLUMNS, ROWS
-from .damage import hit_damage
+from .damage import hit_damage, total_attack
 
 # Spells need one of these (Character.weapon_type(): a tome gives the type
 # it mimics).
@@ -45,7 +45,7 @@ class Skill(object):
                  element=None, level=1, damage_type=None, damage_percent=0,
                  heavy_hitter_multiplier=1.0, fills_extra_attack_bar=False,
                  knockback=0, stagger=0, area=None, centered_area=None,
-                 all_enemies=False, innate=False, heal=0):
+                 all_enemies=False, innate=False, heal=0, heal_percent=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if category == WEAPON_ART and weapon_type is None:
@@ -84,7 +84,8 @@ class Skill(object):
         self.centered_area = tuple(centered_area) if centered_area else None
         self.all_enemies = all_enemies        # hits every enemy, no ally
         self.innate = innate                  # only from its staff/tome, not learned
-        self.heal = heal                      # HP healed (healing spells)
+        self.heal = heal                      # flat HP healed (healing spells)
+        self.heal_percent = heal_percent      # + this % of MATK (staff ATK included)
 
     @property
     def arts_type(self):
@@ -156,21 +157,22 @@ SKILLS = {
         "Shake", SPELL, mp_cost=20, element="earth",
         description="Deal 120% of MATK as damage to the target and Stagger 1.",
         damage_type="magical", damage_percent=120, stagger=1),
-    # Swirling Staff's innate skill. Damage % not given yet.
+    # Swirling Staff's innate skill.
     "Gale": Skill(
         "Gale", SPELL, mp_cost=35, element="wind", innate=True,
-        description="AOE of 9 tiles centered on a tile the caster picks "
-                    "within the staff's range.",
-        damage_type="magical", damage_percent=None,
+        description="Deal 90% of MATK to a 9-tile AOE centered on a tile the "
+                    "caster picks within the staff's range.",
+        damage_type="magical", damage_percent=90,
         centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)]),
-    # Tome of Volcano's innate skill. Damage % not given yet.
+    # Tome of Volcano's innate skill.
     "Volcano": Skill(
         "Volcano", SPELL, mp_cost=500, element="fire", innate=True,
-        description="Hits every enemy on the battlefield; never allies.",
-        damage_type="magical", damage_percent=None, all_enemies=True),
+        description="Deal 300% of MATK to every enemy on the battlefield; "
+                    "never allies.",
+        damage_type="magical", damage_percent=300, all_enemies=True),
     "Mini-Heal": Skill(
-        "Mini-Heal", SPELL, mp_cost=20, level=1, heal=40,
-        description="Heal 1 target for 40."),
+        "Mini-Heal", SPELL, mp_cost=20, level=1, heal=40, heal_percent=5,
+        description="Heal 1 target (the caster too) for 40 + 5% of MATK."),
     "Push": Skill(
         "Push", SPELL, mp_cost=15, element="water",
         description="Deal 80% of MATK as damage and push the enemy 1 tile "
@@ -226,18 +228,52 @@ def centered_area_tiles(skill, center):
     return [t for t in tiles if 0 <= t[0] < ROWS and 0 <= t[1] < COLUMNS]
 
 
+def _innate_effects(skill, weapon, name):
+    """Values of an innate-skill effect mod on the weapon that grants this
+    skill (e.g. Tome of Volcano's mods on Volcano)."""
+    if weapon is None or not skill.innate or getattr(weapon, "innate_skill", None) != skill.name:
+        return []
+    return weapon.effects(name)
+
+
+def skill_mp_cost(skill, weapon=None):
+    """MP the skill costs with this weapon ("Innate Skill costs half the
+    MP"). Rounded down."""
+    cost = skill.mp_cost
+    for percent in _innate_effects(skill, weapon, "innate_skill_mp_cost"):
+        cost = cost * percent // 100
+    return cost
+
+
 def skill_damage(skill, attacker_stats, defender_stats, weapon=None,
                  attack_bonus=0):
-    """One hit of a damaging skill: weapon ATK + damage_percent% of the
-    damage stat - defense (min 1). Uses damage.hit_damage, so weapon
-    effects (defense bypass...) and Heavy Hitter apply."""
+    """One hit of a damaging skill: damage_percent% of ATK/MATK (weapon ATK
+    included) - defense (min 1). Uses damage.hit_damage, so weapon effects
+    (defense bypass...) and Heavy Hitter apply. Innate-skill mods on the
+    granting weapon apply too: "deals double damage" multiplies the %,
+    "ignores enemy defense" drops defense to 0."""
     if skill.damage_type is None:
         raise ValueError("{} deals no damage.".format(skill.name))
     if skill.damage_percent is None:
         raise ValueError("{}'s damage isn't decided yet.".format(skill.name))
+    percent = skill.damage_percent
+    for extra in _innate_effects(skill, weapon, "innate_skill_damage"):
+        percent = percent * extra // 100
+    if any(_innate_effects(skill, weapon, "innate_skill_ignores_defense")):
+        defender_stats = dict(defender_stats)
+        defender_stats[skill.damage_type + "_defense"] = 0
     return hit_damage(attacker_stats, defender_stats, skill.damage_type, weapon,
                       heavy_hitter_multiplier=skill.heavy_hitter_multiplier,
-                      attack_bonus=attack_bonus, stat_percent=skill.damage_percent)
+                      attack_bonus=attack_bonus, stat_percent=percent)
+
+
+def heal_amount(skill, caster_stats, weapon=None):
+    """HP a healing spell restores: flat heal + heal_percent% of MATK
+    (staff ATK included), rounded down. Capping at max HP is the caller's
+    job; it can't revive."""
+    if not skill.heal:
+        raise ValueError("{} doesn't heal.".format(skill.name))
+    return skill.heal + total_attack(caster_stats, "magical", weapon) * skill.heal_percent // 100
 
 
 def area_tiles(skill, position, toward):
