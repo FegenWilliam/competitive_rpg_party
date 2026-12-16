@@ -14,7 +14,7 @@ STATS = (
     "physical_damage", "magical_damage",   # healing uses magical_damage
     "physical_defense", "magical_defense",
     "attacks_per_turn",    # whole attacks each turn (base 1)
-    "extra_attack",        # added to the extra-attack bar on every attack
+    "extra_attack",        # added to the Extra Attack Meter on every attack
     "crit_rate",           # %
     "crit_damage",         # % bonus damage on a crit (base 0: a crit can
                            # matter through weapon synergies, not damage)
@@ -99,21 +99,21 @@ def effects_for(weapon_type=None):
 
 
 # --- Axe: Heavy Hitter ---------------------------------------------------
-# Axe users attack at most once per turn and have no extra-attack bar.
+# Axe users attack at most once per turn and have no Extra Attack Meter.
 # Instead, every point of extra_attack becomes bonus damage:
 #   heavy_hitter_damage = extra_attack x HEAVY_HITTER_STR_RATIO x STR
 # (rounded down). Expect balance passes on the ratio.
 # Attacks per turn above the cap count as extra attack (a full attack =
-# EXTRA_ATTACK_BAR_SIZE points). Heavy Hitter also applies to skills, each
+# EXTRA_ATTACK_METER_SIZE points). Heavy Hitter also applies to skills, each
 # skill with its own multiplier (the basic attack is 1.0).
-EXTRA_ATTACK_BAR_SIZE = 10
+EXTRA_ATTACK_METER_SIZE = 10
 HEAVY_HITTER_STR_RATIO = 0.5
 AXE_ATTACKS_PER_TURN_CAP = 1
-WEAPONS_WITHOUT_EXTRA_ATTACK_BAR = ("axe",)
+WEAPONS_WITHOUT_EXTRA_ATTACK_METER = ("axe",)
 
 
-def uses_extra_attack_bar(weapon_type):
-    return weapon_type not in WEAPONS_WITHOUT_EXTRA_ATTACK_BAR
+def uses_extra_attack_meter(weapon_type):
+    return weapon_type not in WEAPONS_WITHOUT_EXTRA_ATTACK_METER
 
 
 def heavy_hitter_damage(extra_attack, strength, skill_multiplier=1.0):
@@ -137,7 +137,7 @@ def derive_stats(attributes, weapon_type=None, flat_bonuses=None):
         overcap = stats["attacks_per_turn"] - AXE_ATTACKS_PER_TURN_CAP
         if overcap > 0:
             stats["attacks_per_turn"] = AXE_ATTACKS_PER_TURN_CAP
-            stats["extra_attack"] += overcap * EXTRA_ATTACK_BAR_SIZE
+            stats["extra_attack"] += overcap * EXTRA_ATTACK_METER_SIZE
         stats["heavy_hitter_damage"] = heavy_hitter_damage(
             stats["extra_attack"], int(attributes.get("STR", 0)))
     stats["evasion_cap"] = min(stats["evasion_cap"], EVASION_HARD_CAP)
@@ -146,10 +146,10 @@ def derive_stats(attributes, weapon_type=None, flat_bonuses=None):
 
 
 
-class ExtraAttackBar(object):
-    """Every attack adds the character's extra_attack stat to the bar. When
-    the bar is full, the next attack is done twice and the bar drops by
-    EXTRA_ATTACK_BAR_SIZE.
+class ExtraAttackMeter(object):
+    """Every attack adds the character's extra_attack stat to the Extra Attack Meter. When
+    the meter is full, the next attack is done twice and the meter drops by
+    EXTRA_ATTACK_METER_SIZE.
     Example: 10 AGI = 2 per attack -> the 6th attack is doubled."""
 
     def __init__(self, fill=0):
@@ -158,12 +158,12 @@ class ExtraAttackBar(object):
     def attack(self, extra_attack):
         """Call once per attack. Returns how many times it hits (1 or 2)."""
         hits = 1
-        if self.fill >= EXTRA_ATTACK_BAR_SIZE:
-            self.fill -= EXTRA_ATTACK_BAR_SIZE
+        if self.fill >= EXTRA_ATTACK_METER_SIZE:
+            self.fill -= EXTRA_ATTACK_METER_SIZE
             hits = 2
         self.fill += extra_attack
         return hits
 
     def follow_up(self, extra_attack):
-        """A dagger Follow Up fills the bar at half the normal rate."""
+        """A dagger Follow Up fills the meter at half the normal rate."""
         self.fill += extra_attack / 2.0

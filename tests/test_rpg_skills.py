@@ -35,7 +35,7 @@ class HeavyStrikeTest(unittest.TestCase):
         self.assertEqual(self.skill.level, 1)
         self.assertEqual(self.skill.damage_type, "physical")
         self.assertEqual(self.skill.damage_percent, 100)
-        self.assertFalse(self.skill.fills_extra_attack_bar)
+        self.assertFalse(self.skill.fills_extra_attack_meter)
         self.assertEqual(self.skill.heavy_hitter_multiplier, 2.0)
 
     def test_needs_an_axe(self):
@@ -87,18 +87,24 @@ class WeaponArtsTest(unittest.TestCase):
             Skill("X", WEAPON_ART, 0, "", weapon_type="axe", level=0)
 
 
-class SpellTest(unittest.TestCase):
-    def test_bolt(self):
+class BoltTest(unittest.TestCase):
+    def test_basic_attack_not_a_spell(self):
+        from rpg.skills import BASIC_ATTACK
         bolt = get_skill("Bolt")
-        self.assertEqual(bolt.category, SPELL)
+        self.assertEqual(bolt.category, BASIC_ATTACK)
         self.assertEqual(bolt.mp_cost, 0)
-        self.assertTrue(bolt.fills_extra_attack_bar)
+        self.assertTrue(bolt.fills_extra_attack_meter)
+        self.assertIsNone(bolt.arts_type)
 
-    def test_spells_need_a_staff(self):
+    def test_needs_a_staff(self):
         bolt = get_skill("Bolt")
         self.assertTrue(bolt.can_use("staff", 0))      # a staff-tome gives "staff" too
         self.assertFalse(bolt.can_use("sword", 100))
         self.assertFalse(bolt.can_use(None, 100))
+
+    def test_spells_need_a_staff(self):
+        self.assertFalse(get_skill("Shake").can_use("sword", 100))
+        self.assertTrue(get_skill("Shake").can_use("staff", 100, "earth"))
 
 
 class BoltDamageTest(unittest.TestCase):

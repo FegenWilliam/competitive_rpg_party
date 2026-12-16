@@ -56,7 +56,7 @@ def cleave_targets(enemy_hp, target, cleave):
 #     switching. Higher caps need more save to keep up.
 #   - A skill on the same target keeps the stacks but doesn't add any
 #     (unless the skill says so). A skill on another target is a switch.
-#   - The extra-attack bar multiplies: a double attack at 3 stacks = 6 hits.
+#   - The Extra Attack Meter multiplies: a double attack at 3 stacks = 6 hits.
 BASE_BARRAGE_GAIN = 1
 BASE_BARRAGE_CAP = 2
 BASE_BARRAGE_SAVE = 0
@@ -76,7 +76,7 @@ class BarrageTracker(object):
     def attack(self, target, gain=BASE_BARRAGE_GAIN, cap=BASE_BARRAGE_CAP,
                save=BASE_BARRAGE_SAVE, bar_hits=1):
         """Call once per basic attack. bar_hits is 2 when the extra-attack
-        bar triggers. Returns the total number of hits."""
+        meter triggers. Returns the total number of hits."""
         if target == self.last_target:
             self.stacks = min(self.stacks + gain, cap)
         else:
@@ -97,9 +97,9 @@ class BarrageTracker(object):
 # spear), basic attack or skill, the dagger attacks one extra time. Bows get it too when the
 # target is at melee range (the tile directly in front).
 #   - At most once per turn, unless something says otherwise.
-#   - It fills the extra-attack bar at half the normal rate
-#     (ExtraAttackBar.follow_up) and is never doubled by the bar.
-#   - Axe users have no bar: the Follow Up is just extra damage.
+#   - It fills the Extra Attack Meter at half the normal rate
+#     (ExtraAttackMeter.follow_up) and is never doubled by the meter.
+#   - Axe users have no meter: the Follow Up is just extra damage.
 FOLLOW_UP_WEAPONS = ("sword", "axe", None)   # None = unarmed
 
 

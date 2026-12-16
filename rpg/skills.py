@@ -1,10 +1,12 @@
-"""Skills.
+"""Skills (and the basic attacks that are defined like them).
 
-Two categories:
-- Spells: the simple kind. Need a staff (or a tome that mimics a staff)
-  of the spell's element: Wind spells need a Wind staff. Bolt is a spell
-  for every staff (no element).
+Attacks come in 3 kinds: Basic Attack, Skills and Special Attacks (Follow
+Up, Barrage - see weapon_mechanics). Skills are:
+- Spells: need a staff (or a tome that mimics a staff) of the spell's
+  element: Wind spells need a Wind staff. Healing spells need any staff.
 - Weapon Arts: belong to a weapon type and need that weapon.
+Bolt is defined here too, but it's a BASIC ATTACK (the staff's), not a
+skill: free, and it works like a spell.
 
 Every character has a level in EVERY arts type - axe arts, sword arts,
 fire magic, wind magic... - starting at 1, each with its own exp bar
@@ -19,11 +21,11 @@ relative to where the caster stands, pointed toward the target - the
 same way knockback picks its direction (see area_tiles).
 
 Each skill costs MP. A unit either basic attacks or uses a skill on its
-turn - a skill replaces the attack.
+turn, and again on each Extra Attack (a bonus action).
 
 "100% ATK" = basic attack damage (weapon ATK + Physical Damage). A skill
-dealing it is still NOT a basic attack: it doesn't fill the extra-attack
-bar (only basic attacks do - and Bolt, uniquely) and doesn't cleave.
+dealing it is still NOT a basic attack: it doesn't fill the Extra Attack
+Meter (only Basic Attacks do, Bolt included) and doesn't cleave.
 A dagger's Follow Up triggers on any melee-range attack, skill or basic
 attack.
 """
@@ -37,23 +39,24 @@ SPELL_WEAPONS = ("staff",)
 
 SPELL = "spell"
 WEAPON_ART = "weapon_art"
-SKILL_CATEGORIES = (SPELL, WEAPON_ART)
+BASIC_ATTACK = "basic_attack"    # Bolt: defined like a skill, but it isn't one
+SKILL_CATEGORIES = (SPELL, WEAPON_ART, BASIC_ATTACK)
 
 
 class Skill(object):
     def __init__(self, name, category, mp_cost, description, weapon_type=None,
                  element=None, level=1, damage_type=None, damage_percent=0,
-                 heavy_hitter_multiplier=1.0, fills_extra_attack_bar=False,
+                 heavy_hitter_multiplier=1.0, fills_extra_attack_meter=False,
                  knockback=0, stagger=0, area=None, centered_area=None,
                  all_enemies=False, innate=False, heal=0, heal_percent=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
-        if category == WEAPON_ART and weapon_type is None:
-            raise ValueError("A Weapon Art belongs to a weapon type.")
+        if category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None:
+            raise ValueError("A Weapon Art or basic attack belongs to a weapon type.")
         if category == SPELL and weapon_type is not None:
             raise ValueError("Spells don't belong to a weapon type.")
-        if category == WEAPON_ART and element is not None:
-            raise ValueError("Weapon Arts go by weapon type, not element.")
+        if category in (WEAPON_ART, BASIC_ATTACK) and element is not None:
+            raise ValueError("Weapon Arts and basic attacks have no element.")
         if damage_type not in (None, "physical", "magical"):
             raise ValueError("Unknown damage type: {}".format(damage_type))
         if area and centered_area:
@@ -72,7 +75,7 @@ class Skill(object):
         self.damage_type = damage_type        # None = deals no damage
         self.damage_percent = damage_percent  # % of PATK / MATK added to weapon ATK
         self.heavy_hitter_multiplier = heavy_hitter_multiplier
-        self.fills_extra_attack_bar = fills_extra_attack_bar     # only Bolt so far
+        self.fills_extra_attack_meter = fills_extra_attack_meter     # only Bolt so far
         self.knockback = knockback            # tiles pushed (combat.knockback)
         self.stagger = stagger                # movement taken next turn (earth)
         # AOE: (tiles ahead, tiles to the side) offsets from the caster,
@@ -111,7 +114,7 @@ class Skill(object):
         """None if the skill can be used, else why not.
         weapon_type: Character.weapon_type() (a tome gives its mimicked type).
         element: the staff's element (spells)."""
-        if self.category == WEAPON_ART and weapon_type != self.weapon_type:
+        if self.category in (WEAPON_ART, BASIC_ATTACK) and weapon_type != self.weapon_type:
             return "{} needs a {}.".format(self.name, self.weapon_type)
         if self.category == SPELL and weapon_type not in SPELL_WEAPONS:
             return "Spells need a staff."
@@ -181,10 +184,10 @@ SKILLS = {
     # The staff basic attack, for every staff. Never has an element, even
     # from a fire staff. Staff range.
     "Bolt": Skill(
-        "Bolt", SPELL, mp_cost=0,
-        description="Deal 110% MATK. The staff basic attack: "
-                    "free, and unlike other skills it fills the extra-attack bar.",
-        damage_type="magical", damage_percent=110, fills_extra_attack_bar=True),
+        "Bolt", BASIC_ATTACK, mp_cost=0, weapon_type="staff",
+        description="Deal 110% MATK. The staff's Basic Attack: free, works "
+                    "like a spell, fills the Extra Attack Meter.",
+        damage_type="magical", damage_percent=110, fills_extra_attack_meter=True),
 }
 
 BASIC_ATTACK_SKILLS = ("Bolt",)   # basic attacks, not listed as skills

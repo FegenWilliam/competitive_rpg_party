@@ -25,7 +25,7 @@ PARTY_BACK_ROW = 4
 PARTY_FACING = -1
 ENEMY_FACING = 1
 
-# How far each weapon type reaches, relative to the attacker:
+# Range: how far each weapon type hits, relative to the attacker:
 # (columns to each side, rows ahead).
 #   sword/axe (melee):  (0, 1) only the tile directly in front
 #   spear (long range): (1, 1) in front and the two diagonals
@@ -40,20 +40,20 @@ WEAPON_RANGE = {
     "spear": (1, 1),
     "staff": (1, 2),
     "bow": (2, 2),
-    "tome": None,      # every tome sets its own reach (see equipment.Weapon)
+    "tome": None,      # every tome sets its own range (see equipment.Weapon)
 }
 UNARMED_RANGE = (0, 1)
 
 
-def attack_tiles(weapon_type, position, facing=PARTY_FACING, reach=None):
+def attack_tiles(weapon_type, position, facing=PARTY_FACING, attack_range=None):
     """Tiles (row, col) an attacker at `position` can hit.
-    reach overrides the weapon type's range (tomes always pass their own)."""
+    attack_range overrides the weapon type's range (tomes always pass their own)."""
     row, col = position
-    if reach is None:
-        reach = WEAPON_RANGE[weapon_type] if weapon_type else UNARMED_RANGE
-    if reach is None:
-        raise ValueError("A {} needs its own reach.".format(weapon_type))
-    sides, depth = reach
+    if attack_range is None:
+        attack_range = WEAPON_RANGE[weapon_type] if weapon_type else UNARMED_RANGE
+    if attack_range is None:
+        raise ValueError("A {} needs its own range.".format(weapon_type))
+    sides, depth = attack_range
     tiles = []
     for step in range(1, depth + 1):
         target_row = row + facing * step
@@ -68,4 +68,4 @@ def weapon_attack_tiles(weapon, position, facing=PARTY_FACING):
     """attack_tiles for an equipped weapon (None = unarmed)."""
     if weapon is None:
         return attack_tiles(None, position, facing)
-    return attack_tiles(weapon.weapon_type, position, facing, weapon.reach)
+    return attack_tiles(weapon.weapon_type, position, facing, weapon.attack_range)

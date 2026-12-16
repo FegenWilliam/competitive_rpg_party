@@ -23,11 +23,11 @@ whole game. What exists are tested rules and items.
 | File | What's in it |
 |---|---|
 | `rpg/constants.py` | level cap, party size, slots, weapon and subweapon types |
-| `rpg/attributes.py` | attributes -> stats, extra-attack bar, Heavy Hitter |
+| `rpg/attributes.py` | attributes -> stats, Extra Attack Meter, Heavy Hitter |
 | `rpg/character.py` | character: points, gear, stats, barrage, skills, save/load |
 | `rpg/equipment.py` | items, requirements, rarity, mods (stat, skill, effect), enhancement, Unique registry, slot roles |
 | `rpg/catalog.py` | the reference items (see Items) |
-| `rpg/battlefield.py` | 5x8 grid, weapon reach |
+| `rpg/battlefield.py` | 5x8 grid, weapon range |
 | `rpg/weapon_mechanics.py` | Cleave, Barrage, Follow Up, marks, Armor Break |
 | `rpg/damage.py` | hit damage, Elven bonus, true damage |
 | `rpg/combat.py` | initiative, turn sides, movement, evasion, crits, stagger, knockback, floors, setup, enemies, strategies |
@@ -58,6 +58,39 @@ level (progression), tome unique skills, revival.
   JSON save/load for a whole game, the Claude handover system.
 
 ---
+
+## Glossary (agreed terms - use these words)
+
+Confirmed 2026-12-16. Code names follow these where it matters
+(`ExtraAttackMeter`, `attack_range`, `BASIC_ATTACK`).
+
+- **Party** - a player's team of 4 characters. Each of the (up to) 4
+  competitors has one party.
+- **Cycle** - the whole party takes its turns, then the whole enemy side
+  (or the other way round, by initiative).
+- **Turn** - one character's (or enemy's) own turn inside a Cycle.
+- **Attack** - the action of attacking something. Three kinds:
+  - **Basic Attack** - costs nothing, deals 100% ATK to the target,
+    range from the weapon. **Bolt is a Basic Attack** (the staff's;
+    110% MATK, works like a spell).
+  - **Skills** - **Weapon Arts** and **Spells**. Cost MP.
+  - **Special Attacks** - **Follow Up** and **Barrage**, and anything
+    that sounds similar later.
+- **Extra Attack** - the stat (points into the meter). **Extra Attack
+  Meter** - the meter it fills; **only Basic Attacks fill it.** Special
+  Attacks only count if they say so (case by case: Follow Up fills it at
+  half rate). An Extra Attack (the action) is **a bonus action to attack
+  once more** - not a turn.
+- **Levels:** **Character Level**; **Skill Level** (Arts and Spells);
+  marks have a **Grade** (I, II, III); items have an **Enhancement
+  Level** (+N).
+- **Stacks** - every status has its own stacking rules; to be settled
+  in the modifiers discussion.
+- **Stagger** - reduces a target's movement on its next turn (crits,
+  earth spells). **Stagger N** = N less movement.
+- **Stun** (not built yet) - a status effect that **skips the target's
+  turn entirely for X turns** (usually 1; set by the skill or effect).
+- **Range** - how far an attack hits. Always "range", never "reach".
 
 ## Decisions log (confirmed rules)
 
@@ -108,7 +141,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - **Crit damage base is 0.** That's fine: weapon-related stats have crit
   synergies that don't deal extra damage.
 - Percent stats are whole numbers (crit_rate 3 = 3%).
-- **Extra-attack bar:** attacks per turn and extra attack are separate.
+- **Extra Attack Meter:** attacks per turn and extra attack are separate.
   Every attack adds your extra attack stat to a bar of size 10; when full,
   the next attack hits twice. 10 AGI = 2 per attack -> the 6th attack is
   doubled. Gear never gives a full attack per turn, only extra attack
@@ -145,7 +178,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   middle row and the back rows start empty. **The back rows are just
   room to move** (useful for kiting).
 - Base movement 4 (changed by gear and weapon later).
-- **Reach is relative to the attacker.** You usually move up to attack,
+- **Range is relative to the attacker.** You usually move up to attack,
   unless an enemy got initiative and moved to you first.
 - Enemies can move; enemy movement is designed later.
 
@@ -168,7 +201,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   but very funny once built" - the weapon with the most planned extra
   attack. Diagonal-block spear spam is expected to be fun.
 - **Axe - Heavy Hitter.** The "unga bunga" big-hit weapon. Attacks per turn
-  hard-capped at 1; **no extra-attack bar**. Every extra attack point
+  hard-capped at 1; **no Extra Attack Meter**. Every extra attack point
   becomes bonus damage: **extra attack x 0.5 x STR** (rounded down). Expect
   balance passes - it could be broken. Applies to skills too, each skill
   with its own multiplier. Always physical, added before defense.
@@ -181,7 +214,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
     Higher caps need more save.
   - Only switching targets breaks it. A skill on the same target keeps
     stacks but doesn't add (unless the skill says so).
-  - The extra-attack bar **multiplies**: double attack at 3 stacks = 6 hits.
+  - The Extra Attack Meter **multiplies**: double attack at 3 stacks = 6 hits.
 - **Staff - Innate Skill.** Every staff has a skill you get by equipping it.
   Every staff's basic attack is the skill **Bolt**.
 - **Tome - Unique.** **Tomes mimic another weapon type, and are always
@@ -198,7 +231,8 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   After an attack with sword/axe/unarmed (not spear) - **a basic attack
   or a skill** (it's about melee range) - the dagger attacks once more. Bows get it when attacking at melee range (tile
   directly in front). **Once per turn** unless something says otherwise.
-  Fills the extra-attack bar at **half rate**, never doubled by it. Axes
+  Fills the Extra Attack Meter at **half rate** (it says so - Special
+  Attacks only count when they say they do), never doubled by it. Axes
   (no bar) just get the extra damage - though axes usually want marks.
 - **Quiver - Arrows.** Bow only (can't equip without a bow; if the bow is
   swapped out, the door blocks). Arrows buff all attacks including skills
@@ -278,7 +312,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   enemy over and over is a commitment with a dagger." It lowers
   **physical defense** only and lasts the **whole battle**.
 - **Mark of The Nimble III** (+3 Movement, -50 PDEF, -50 MDEF, Normal, no
-  requirements). **Marks come in tiers:** "III" is a tier; I and II are weaker
+  requirements). **Marks come in Grades:** "III" is a Grade; I and II are weaker
   versions.
 - **Glowing Orb+1** (150 INT, 250 MP, 25 Magical Defense, Normal; mod:
   +5 MATK = Magical Damage).
@@ -403,7 +437,7 @@ specializes in:
 - **A skill's range is the weapon's range** unless it says otherwise.
 - **"100% ATK"** = basic attack damage (weapon ATK + ATK).
   A skill dealing it is **not a basic attack**: it doesn't fill the
-  extra-attack bar (**only basic attacks do**) and doesn't cleave. A
+  Extra Attack Meter (**only basic attacks do**) and doesn't cleave. A
   dagger's **Follow Up triggers on any melee-range attack**, skill or
   basic attack.
 - **Heavy Strike** - Axe Weapon Art, level 1, **MP 10**: "Deal 100% ATK
@@ -421,10 +455,11 @@ specializes in:
   left -> the 3 tiles of the column on its left).
 - **Shake** - Earth Spell, **MP 20**: "Deal 120% of MATK as damage to the
   target and Stagger 1." 
-- **Bolt** - a **Spell**; the staff basic attack. **No MP cost, magical
-  damage: 110% MATK** (MATK before the staff + the staff's ATK), **exactly the staff's range**, and -
-  unique to Bolt - it **fills the extra-attack bar**. Every staff has it
-  (no element).
+- **Bolt** - **the staff's Basic Attack, not a Spell** (changed
+  2026-12-16), though it works like one. **No MP cost, magical damage:
+  110% MATK** (MATK before the staff + the staff's ATK), **exactly the
+  staff's range**, fills the Extra Attack Meter like any Basic Attack.
+  Every staff has it (no element).
 - **No diagonal spells when the spell is tied to the caster's position**
   (Push, Gust). Spells not tied to it (Shake, Gale, Bolt) can go
   diagonal. (`skills.can_target`)
@@ -452,8 +487,8 @@ specializes in:
   not scaled by a skill's %.
 
 ### Battle loop (answered 2026-12-15, not built yet)
-- **Two kinds of turn:** the *whole turn* (both sides act) and each
-  *unit's own turn*. Inside the party the order is set in prep; **enemies
+- **Cycle** = the whole party acts, then the whole enemy side (or the
+  other way round). **Turn** = one character's (or enemy's) own turn. Inside the party the order is set in prep; **enemies
   act left to right** by column.
 - A unit with several attacks per turn can **pick a different target for
   each attack and move between attacks.**
@@ -464,17 +499,16 @@ specializes in:
   "for X turns".
 - **Marks** are checked at the end of that character's own turn.
   **Follow Up**: once per that character's own turn.
-- **Between battles everything resets** (barrage, marks, extra-attack bar,
+- **Between battles everything resets** (barrage, marks, Extra Attack Meter,
   stagger, Armor Break) **except HP and MP.** The party goes back to its
   prep formation; dead members stay dead and aren't placed.
 - **Evasion and crits roll per hit** (each barrage hit, the Follow Up...).
   **Exception: enemies hit by cleave (the side targets) can't evade it.**
   **That's unique to cleave** (so it isn't underwhelming): AOE spells
   can be evaded like any hit.
-- **Each attack is its own action:** an extra attack counts as an extra
-  "turn" where the unit again chooses basic attack or skill - but
-  **movement isn't refilled**. 2 attacks = 2 choices. Bonus attacks from
-  the extra-attack bar too. **Anything that ticks at turn start or has a
+- **Each attack is its own action:** an **Extra Attack is a bonus action**
+  to attack once more - again Basic Attack or skill - but **movement
+  isn't refilled**. 2 attacks = 2 choices. Not a turn. **Anything that ticks at turn start or has a
   per-turn limit is unchanged** (Follow Up once per turn, burn, marks):
   an extra attack is only another skill-or-attack chance.
 - **Barrage only applies to the bow's basic attack.** A skill on another
@@ -486,9 +520,9 @@ specializes in:
   this optimal" situations defined.
 - **Crit damage % multiplies the main hit only** (not bonus damage like
   Elven).
-- **Melee reach (1 tile) also counts the sides and behind**, so a unit
+- **Melee range (1 tile) also counts the sides and behind**, so a unit
   can hit an adjacent enemy in its own row or behind it. **Only up,
-  down, left, right: only spears reach diagonally.**
+  down, left, right: only spears have diagonal melee range.**
 - **Enemies hit with a pure attack value** - no weapon, no equipment.
 - If a target dies partway through several hits, **the remaining hits are
   lost.** A dead unit's tile frees up at once.
@@ -505,7 +539,7 @@ specializes in:
     damage. The reckless DPS.
   - **Kiting** - after attacking, move **as far from the nearest enemy as
     possible**; still tries when cornered.
-  - **Turtle** - lowest-HP target in reach, always.
+  - **Turtle** - lowest-HP target in range, always.
   - **Guardian** - defends the ally with the **lowest current HP**: it
     **blocks enemies so they have to move further to reach the nearest
     ally.** If it has **stun or other CC skills, it uses those first.**

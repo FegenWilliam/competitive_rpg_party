@@ -98,7 +98,7 @@ class FloorTest(unittest.TestCase):
 class EnemyAndStrategyTest(unittest.TestCase):
     def test_enemy_stat_block(self):
         imp = Enemy("Lesser Demon", {"hp": 900, "magical_damage": 60},
-                    reach=(1, 2), damage_type="magical", boss=True)
+                    attack_range=(1, 2), damage_type="magical", boss=True)
         self.assertEqual(imp.stats["physical_defense"], 5)   # base stats fill the rest
         self.assertEqual(Enemy.from_dict(imp.to_dict()).to_dict(), imp.to_dict())
 

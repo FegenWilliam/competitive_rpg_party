@@ -20,7 +20,7 @@ Entry fields:
                    (the rest of the rarity's slots stay empty)
     element:       e.g. "wind" (elements not designed yet)
     mimics:        tomes: the weapon type it acts as ("staff")
-    ...plus any special field of that type (cleave, innate_skill, reach...)
+    ...plus any special field of that type (cleave, innate_skill, attack_range...)
 """
 
 from .equipment import Equipment, Subweapon, Weapon

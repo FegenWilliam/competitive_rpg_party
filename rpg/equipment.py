@@ -318,7 +318,7 @@ WEAPON_PROPERTIES = {
     "cleave": ("sword",),        # see weapon_mechanics.cleave_targets
     "barrage": ("bow",),         # gain/cap/save, see weapon_mechanics.BarrageTracker
     "innate_skill": ("staff",),  # required: every staff grants its own skill
-    "reach": ("tome",),          # a tome may override its mimicked range
+    "attack_range": ("tome",),          # a tome may override its mimicked range
     "unique_skills": ("tome",),  # usually a skill or two
 }
 
@@ -342,7 +342,7 @@ ELEMENT_SUBWEAPONS = ("quiver",)
 class Weapon(Equipment):
     def __init__(self, name, weapon_type, requirements=None, attribute_bonuses=None,
                  cleave=0, barrage_gain=None, barrage_cap=None, barrage_save=None,
-                 innate_skill=None, reach=None, category=None, unique_skills=None,
+                 innate_skill=None, attack_range=None, category=None, unique_skills=None,
                  stat_bonuses=None, attack=0, rarity="normal",
                  mods=None, damage_type=None, enhancement=0, enhancement_attack=0,
                  element=None, mimics=None):
@@ -377,11 +377,11 @@ class Weapon(Equipment):
             raise ValueError("Every staff (and staff-tome) needs an innate skill.")
         if innate_skill and not has_innate:
             raise ValueError("Only staffs (and staff-tomes) have an innate skill.")
-        has_reach = weapon_type in WEAPON_PROPERTIES["reach"]
-        if has_reach and reach is None and acts_as == "tome":
-            raise ValueError("A tome that mimics nothing needs its own reach.")
-        if reach is not None and not has_reach:
-            raise ValueError("Only tomes set their own reach.")
+        has_attack_range = weapon_type in WEAPON_PROPERTIES["attack_range"]
+        if has_attack_range and attack_range is None and acts_as == "tome":
+            raise ValueError("A tome that mimics nothing needs its own range.")
+        if attack_range is not None and not has_attack_range:
+            raise ValueError("Only tomes set their own range.")
         if unique_skills and weapon_type not in WEAPON_PROPERTIES["unique_skills"]:
             raise ValueError("Only tomes have unique skills.")
         if weapon_type in RARE_SPECIAL_WEAPON_TYPES:
@@ -407,7 +407,7 @@ class Weapon(Equipment):
         self.barrage_cap = barrage_cap
         self.barrage_save = barrage_save
         self.innate_skill = innate_skill   # skill name; skills not designed yet
-        self._reach = tuple(reach) if reach is not None else None
+        self._attack_range = tuple(attack_range) if attack_range is not None else None
         self.unique_skills = list(unique_skills or [])   # skill names for now
         self._damage_type = damage_type
         # e.g. "wind". Each element has a special effect (not designed yet);
@@ -440,9 +440,9 @@ class Weapon(Equipment):
         return skills + self.unique_skills
 
     @property
-    def reach(self):
+    def attack_range(self):
         """(columns to each side, rows ahead) - see battlefield.WEAPON_RANGE."""
-        return self._reach if self._reach is not None else WEAPON_RANGE[self.acts_as]
+        return self._attack_range if self._attack_range is not None else WEAPON_RANGE[self.acts_as]
 
     def to_dict(self):
         d = super(Weapon, self).to_dict()
@@ -454,7 +454,7 @@ class Weapon(Equipment):
         d["barrage_cap"] = self.barrage_cap
         d["barrage_save"] = self.barrage_save
         d["innate_skill"] = self.innate_skill
-        d["reach"] = list(self._reach) if self._reach is not None else None
+        d["attack_range"] = list(self._attack_range) if self._attack_range is not None else None
         d["unique_skills"] = list(self.unique_skills)
         d["attack"] = self.base_attack
         d["enhancement_attack"] = self.enhancement_attack
@@ -471,7 +471,7 @@ def item_from_dict(d):
         return Weapon(d["name"], d["weapon_type"], d["requirements"], bonuses,
                       cleave=d.get("cleave", 0), barrage_gain=d.get("barrage_gain"),
                       barrage_cap=d.get("barrage_cap"), barrage_save=d.get("barrage_save"),
-                      innate_skill=d.get("innate_skill"), reach=d.get("reach"),
+                      innate_skill=d.get("innate_skill"), attack_range=d.get("attack_range"),
                       category=d.get("category"), unique_skills=d.get("unique_skills"),
                       stat_bonuses=d.get("stat_bonuses"), attack=d.get("attack", 0),
                       rarity=d.get("rarity", "normal"), mods=d.get("mods"),

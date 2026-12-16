@@ -1,6 +1,6 @@
 import unittest
 
-from rpg.attributes import ExtraAttackBar
+from rpg.attributes import ExtraAttackMeter
 from rpg.battlefield import ENEMY_ROW, FRONT_ROW, PARTY_ROW
 from rpg.character import Character
 from rpg.dungeon import Dungeon, DungeonRun, EntryBlocked
@@ -301,7 +301,7 @@ class FollowUpTest(unittest.TestCase):
         self.assertFalse(follow_up_triggers("dagger", "bow", (PARTY_ROW, 4), self.ahead))
 
     def test_fills_bar_at_half_rate(self):
-        bar = ExtraAttackBar()
+        bar = ExtraAttackMeter()
         bar.attack(4)
         bar.follow_up(4)
         self.assertEqual(bar.fill, 6)

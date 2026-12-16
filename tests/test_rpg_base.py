@@ -1,6 +1,6 @@
 import unittest
 
-from rpg.attributes import BASE_STATS, EVASION_HARD_CAP, ExtraAttackBar, derive_stats
+from rpg.attributes import BASE_STATS, EVASION_HARD_CAP, ExtraAttackMeter, derive_stats
 from rpg.character import Character, exp_to_next
 from rpg.constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                            LEVEL_CAP, MAX_ENEMIES_PER_BATTLE,
@@ -106,10 +106,10 @@ class AttributeTest(unittest.TestCase):
     def test_luk(self):
         self.assertEqual(self.gain("LUK", 100), {"crit_rate": 5, "exp_gold_gain": 10, "lucky_roll": 1})
 
-    def test_extra_attack_bar(self):
+    def test_extra_attack_meter(self):
         extra = derive_stats({"AGI": 10})["extra_attack"]
         self.assertEqual(extra, 2)
-        bar = ExtraAttackBar()
+        bar = ExtraAttackMeter()
         hits = [bar.attack(extra) for _ in range(12)]
         self.assertEqual(hits, [1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1])
 

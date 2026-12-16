@@ -408,7 +408,7 @@ class TomeMimicTest(unittest.TestCase):
     def test_volcano_acts_as_staff(self):
         tome = create_item("Tome of Volcano")
         self.assertEqual((tome.mimics, tome.acts_as), ("staff", "staff"))
-        self.assertEqual(tome.reach, (1, 2))
+        self.assertEqual(tome.attack_range, (1, 2))
         self.assertEqual(tome.damage_type, "magical")
         c = Character("Pyro")
         c.equip(tome)
@@ -417,7 +417,7 @@ class TomeMimicTest(unittest.TestCase):
 
     def test_every_main_tome_mimics(self):
         with self.assertRaises(ValueError):
-            Weapon("Blank", "tome", reach=(1, 1))
+            Weapon("Blank", "tome", attack_range=(1, 1))
         with self.assertRaises(ValueError):
             Weapon("Loop", "tome", mimics="tome")
         with self.assertRaises(ValueError):
@@ -425,7 +425,7 @@ class TomeMimicTest(unittest.TestCase):
 
     def test_gets_the_mimicked_type_s_things(self):
         sword_tome = Weapon("Blade Codex", "tome", mimics="sword", cleave=2)
-        self.assertEqual((sword_tome.cleave, sword_tome.reach), (2, (0, 1)))
+        self.assertEqual((sword_tome.cleave, sword_tome.attack_range), (2, (0, 1)))
         with self.assertRaises(ValueError):
             Weapon("Blade Codex", "tome", mimics="sword", element="fire")
         with self.assertRaises(ValueError):
@@ -445,8 +445,8 @@ class TomeMimicTest(unittest.TestCase):
         self.assertEqual(c.stats()["heavy_hitter_damage"], 40)   # 2 x 0.5 x 40
 
     def test_still_a_tome(self):
-        tome = Weapon("Codex", "tome", mimics="spear", reach=(3, 2), damage_type="magical")
-        self.assertEqual((tome.reach, tome.damage_type, tome.rarity), ((3, 2), "magical", "unique"))
+        tome = Weapon("Codex", "tome", mimics="spear", attack_range=(3, 2), damage_type="magical")
+        self.assertEqual((tome.attack_range, tome.damage_type, tome.rarity), ((3, 2), "magical", "unique"))
         self.assertFalse(can_be_starting_gear(tome))
 
 

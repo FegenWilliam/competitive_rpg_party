@@ -50,7 +50,7 @@ STRATEGIES = {
                   "(great with Mark of Aggression)",
     "kiting": "keep away from enemies: attack from the edge of your range, "
               "then use leftover movement to back off (bows, staffs)",
-    "turtle": "never move by choice; attack whatever is in reach "
+    "turtle": "never move by choice; attack whatever is in range "
               "(Mark of the Turtle)",
     "guardian": "stand between enemies and your back line to block them; "
                 "hit what comes close",
@@ -141,7 +141,7 @@ def on_battlefield(tile):
 # --- Knockback ----------------------------------------------------------
 # Most water spells move the target. The spell sets the distance (tiles).
 # The target is pushed away from the caster, one tile at a time,
-# and stops at the furthest tile it can reach: any unit (ally or enemy) or
+# and stops at the furthest tile it can get to: any unit (ally or enemy) or
 # the edge of the battlefield blocks it. Knockback is not a chosen move
 # (Mark of the Turtle keeps its stacks).
 #   caster bottom row col 5, enemy middle row col 5 -> top row col 5
@@ -224,7 +224,7 @@ class Enemy(object):
     otherwise the basic attack. They can crit and evade but never get extra
     attacks (extra_attack is always 0)."""
 
-    def __init__(self, name, stats=None, reach=UNARMED_RANGE, damage_type="physical",
+    def __init__(self, name, stats=None, attack_range=UNARMED_RANGE, damage_type="physical",
                  boss=False, strategy="heat_seeking", skill=None):
         if strategy not in STRATEGIES:
             raise ValueError("Unknown strategy: {}".format(strategy))
@@ -236,19 +236,19 @@ class Enemy(object):
         self.skill = skill         # skill name; skills aren't designed yet
         self.name = name
         self.stats = merged
-        self.reach = tuple(reach)
+        self.attack_range = tuple(attack_range)
         self.damage_type = damage_type
         self.boss = boss
         self.strategy = strategy   # most enemies are heat-seeking missiles
 
     def to_dict(self):
-        return {"name": self.name, "stats": dict(self.stats), "reach": list(self.reach),
+        return {"name": self.name, "stats": dict(self.stats), "attack_range": list(self.attack_range),
                 "damage_type": self.damage_type, "boss": self.boss,
                 "strategy": self.strategy, "skill": self.skill}
 
     @classmethod
     def from_dict(cls, d):
-        return cls(d["name"], d["stats"], d["reach"], d["damage_type"], d["boss"],
+        return cls(d["name"], d["stats"], d["attack_range"], d["damage_type"], d["boss"],
                    d.get("strategy", "heat_seeking"), d.get("skill"))
 
 
