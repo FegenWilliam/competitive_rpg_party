@@ -107,6 +107,19 @@ class DungeonRunTest(unittest.TestCase):
         run.run()
         self.assertEqual(calls[5], (2, False))
 
+    def test_clearing_the_last_floor_ends_the_run(self):
+        weak_boss = Enemy("Imp", {"hp": 1}, boss=True)
+        d = Dungeon("Short", 1, [goblin(hp=1)], boss=weak_boss, floors=2, clear_reward="Crown")
+        run = DungeonRun([hero("Ann")], d, rng=random.Random(8))
+        run.run()
+        self.assertTrue(run.cleared)
+        self.assertEqual(len(run.battles), 10)
+        self.assertEqual(run.floors_cleared, 2)
+        self.assertEqual(run.clear_reward, "Crown")
+
+    def test_a_dungeon_has_100_floors(self):
+        self.assertEqual(Dungeon("Cave", 1, []).floors, 100)
+
     def test_heal_floor_adds_ten_percent(self):
         ann = hero("Ann", VIT=20)
         run = DungeonRun([ann], self.dungeon())

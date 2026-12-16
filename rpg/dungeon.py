@@ -1,7 +1,9 @@
 """Dungeons and dungeon runs.
 
 Each dungeon has its own enemies and difficulty. A run fights battle after
-battle - floors of 4 battles and a boss room - until the party wipes.
+battle - floors of 4 battles and a boss room - until the party wipes or
+clears all 100 floors. Clearing floor 100 grants the dungeon's own
+special clear reward.
 HP and MP carry over between battles; after each boss room the survivors
 heal 10% of max HP and MP. Dead members stay down.
 
@@ -20,9 +22,7 @@ from .combat import (check_formation, floor_of, heal_between_floors,
                      is_boss_battle, place_enemies)
 from .constants import MAX_ENEMIES_PER_BATTLE
 
-# Safety net only: with no floor scaling yet a strong party could clear
-# battles forever, so a run stops after this many battles.
-MAX_BATTLES = 1000
+FLOORS_PER_DUNGEON = 100
 
 
 def no_rewards(enemies, floor, boss):
@@ -31,18 +31,22 @@ def no_rewards(enemies, floor, boss):
 
 
 class Dungeon(object):
-    def __init__(self, name, difficulty, enemies, boss=None, lineup=None, rewards=None):
+    def __init__(self, name, difficulty, enemies, boss=None, lineup=None, rewards=None,
+                 clear_reward=None, floors=FLOORS_PER_DUNGEON):
         """enemies: the enemy kinds that appear here. boss: the boss-room
         enemy. lineup(dungeon, floor, boss_room, rng) -> [Enemy] and
         rewards(enemies, floor, boss_room) -> (exp, gold, loot) can be
         given; the defaults are placeholders (floor scaling and rewards are
-        not designed yet)."""
+        not designed yet). clear_reward: the special reward for clearing
+        the last floor (what it is isn't designed yet)."""
         self.name = name
         self.difficulty = difficulty
         self.enemies = list(enemies)
         self.boss = boss
         self.lineup_rule = lineup
         self.rewards_rule = rewards or no_rewards
+        self.clear_reward = clear_reward
+        self.floors = floors
 
     def lineup(self, floor, boss_room, rng):
         """The enemies of one battle. Placeholder: every normal battle has
@@ -99,7 +103,8 @@ class BattleRecord(object):
 
 
 class DungeonRun(object):
-    """A run always ends in a wipe (there's no reason to leave early)."""
+    """A run ends in a wipe or by clearing the last floor (there's no
+    reason to leave early)."""
 
     def __init__(self, members, dungeon, formation=None, rng=None):
         """members: the characters going in, in turn order (set before going
@@ -128,6 +133,8 @@ class DungeonRun(object):
         self.mp = {}
         self.finished = False
         self.levels_gained = None
+        self.cleared = False   # cleared all floors
+        self.clear_reward = None
 
     def start_battle(self, enemies):
         if len(enemies) > MAX_ENEMIES_PER_BATTLE:
@@ -161,6 +168,10 @@ class DungeonRun(object):
             self.add_rewards(gold, loot)
         if result.winner != ALLY:
             self.levels_gained = self.finish()
+        elif boss_room and floor >= self.dungeon.floors:
+            self.cleared = True
+            self.clear_reward = self.dungeon.clear_reward
+            self.levels_gained = self.finish()
         elif boss_room:
             self.heal_floor()
         return record
@@ -176,11 +187,10 @@ class DungeonRun(object):
                 self.mp[c.name] = heal_between_floors(mp, stats["mp"])
 
     def run(self):
-        """Fight until the party wipes. Returns {name: levels gained}."""
-        while not self.finished and len(self.battles) < MAX_BATTLES:
+        """Fight until the party wipes or clears the last floor.
+        Returns {name: levels gained}."""
+        while not self.finished:
             self.fight_next()
-        if not self.finished:
-            self.levels_gained = self.finish()
         return self.levels_gained
 
     @property
@@ -197,7 +207,7 @@ class DungeonRun(object):
         self.pending_exp += amount
 
     def finish(self):
-        """The party has wiped: hand out the run's exp now.
+        """The run is over (wipe or clear): hand out the run's exp now.
         Returns {character name: levels gained}."""
         if self.finished:
             raise RuntimeError("This run is already finished.")

@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 384 tests (with the old prototype's), all
+**Status (2026-12-16):** 386 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes (`rpg/battle.py`, `rpg/dungeon.py`).
 Enemy lineups and rewards are placeholders. Not yet: menus, the main game
@@ -434,7 +434,10 @@ specializes in:
   it). **The party's tiles are picked before entering.**
 - **No turn limit:** a battle ends when one side is wiped; then the next
   battle. A party wipe ends the run and the party gets its results.
-- **A run only ends in a wipe** - no early exit ("no downside and it's all
+- **Each dungeon has 100 floors** (2026-12-16). A run ends when the
+  party wipes **or clears floor 100**; clearing it grants that dungeon's
+  **special clear reward**.
+- **A run only ends in a wipe** (or a full clear) - no early exit ("no downside and it's all
   calculated in seconds - what's the point").
 - **Rewards:** exp, gold and loot (equipment).
 - **When per-turn effects tick** (marks, Poison, Follow Up) is
@@ -736,9 +739,9 @@ specializes in:
 ### Others
 - **Dungeon run placeholders** (built in `rpg/dungeon.py`): every normal
   battle uses the dungeon's enemy list as is, a boss room holds only the
-  boss, and rewards are 0 until the rewards session. A run stops after
-  1000 battles as a safety net (without floor scaling a strong party
-  could go on forever). Default formation: columns 1, 3, 5, 7.
+  boss, and rewards are 0 until the rewards session. Default formation:
+  columns 1, 3, 5, 7.
+- **Dungeon clear reward:** what each dungeon's special reward is.
 - **Modifiers**: which mods exist, value ranges, how they roll.
 - **Skills follow-ups:** revival spell (later); when each strategy uses
   which skill (strategy decision file, battle loop session).
