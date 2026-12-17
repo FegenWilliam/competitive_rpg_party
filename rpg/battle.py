@@ -411,10 +411,15 @@ class Battle(object):
             return damage * (100 + bonus_pct) // 100 if bonus_pct else damage
         weapon = weapon or attacker.weapon
         bonus = attacker.character.weapon_attack_bonus() if weapon is attacker.weapon else 0
-        backstab = self.backstab_bonus(attacker, defender, stats, weapon, bonus)
+        # Backstab: Basic Attacks only (Assassinate checks it itself).
+        backstab = self.backstab_bonus(attacker, defender, stats, weapon, bonus) \
+            if skill is None else 0
+        if skill is not None and skill.backstab_percent:
+            backstab_hit = self.is_backstab(attacker, defender)
+        else:
+            backstab_hit = False
         if skill is not None:
-            percent = (skill.backstab_percent if skill.backstab_percent and backstab
-                       else None)
+            percent = skill.backstab_percent if backstab_hit else None
             damage = skill_damage(skill, stats, dstats, weapon, bonus, crit_pct,
                                   percent=percent, bonus_damage=backstab)
         else:
@@ -429,14 +434,16 @@ class Battle(object):
 
     # --- Backstab and Stealth ---------------------------------------------
     def is_backstab(self, attacker, target):
-        """A Backstab: the attacker (with the Backstab perk) is behind the
-        target - on the side its back faces - or is in Stealth."""
+        """Is the attacker (with the Backstab perk) in Backstab position:
+        the row right behind the target (the side its back faces), or in
+        Stealth. Backstab itself only adds to Basic Attacks; Assassinate
+        checks this too."""
         c = attacker.character.class_info() if attacker.character is not None else None
         if c is None or not c.has("backstab", attacker.character.class_rank()):
             return False
         if attacker.stealth_turns > 0:
             return True
-        return (attacker.tile[0] - target.tile[0]) * target.facing < 0
+        return attacker.tile[0] == target.tile[0] - target.facing
 
     def backstab_bonus(self, attacker, target, stats, weapon, attack_bonus):
         """Backstab's Bonus Damage: 300% PATK (weapon ATK included)."""
@@ -446,12 +453,14 @@ class Battle(object):
         from .damage import total_attack
         return total_attack(stats, "physical", weapon, attack_bonus) * BACKSTAB_PERCENT // 100
 
-    def roll_crit(self, attacker, target):
+    def roll_crit(self, attacker, target, skill=None):
         """CRIT DMG if the hit crits, else None. Hidden Blade: +50% CRIT on
-        a Backstab."""
+        an attack that triggers Backstab (a Basic Attack, or Assassinate)."""
         stats = attacker.stats()
         rate = stats.get("crit_rate", 0)
-        if attacker.character is not None and self.is_backstab(attacker, target):
+        backstab_attack = skill is None or bool(skill.backstab_percent)
+        if (attacker.character is not None and backstab_attack
+                and self.is_backstab(attacker, target)):
             c = attacker.character.class_info()
             rate += c.backstab_crit(attacker.character.class_rank())
         return stats.get("crit_damage", 0) if is_crit(rate, self.rng) else None
@@ -571,7 +580,7 @@ class Battle(object):
             for victim in victims:
                 if not victim.alive:
                     continue
-                crit_pct = self.roll_crit(unit, victim)
+                crit_pct = self.roll_crit(unit, victim, skill)
                 amount = self.strike_amount(unit, victim, skill, percent, crit_pct)
                 weapon = off if (i == 1 and off is not None) else None
                 self.strike(unit, victim, skill, name, weapon=weapon, amount=amount,
@@ -953,7 +962,7 @@ class Battle(object):
             return 0
         crit_pct = None
         if amount is None:
-            crit_pct = self.roll_crit(attacker, target)
+            crit_pct = self.roll_crit(attacker, target, skill)
             amount = self.hit_amount(attacker, target, skill, crit_pct, weapon)
         if dodgeable and self.evades(target):
             amount = evaded_damage(amount)
@@ -1035,7 +1044,7 @@ class Battle(object):
                         break                     # remaining hits are lost
                     self.strike(unit, target, None, name)
             else:
-                crit_pct = self.roll_crit(unit, target)
+                crit_pct = self.roll_crit(unit, target, skill)
                 amount = self.hit_amount(unit, target, skill, crit_pct)
                 victims = self.cleave_victims(unit, target) if skill is None else []
                 slash = self.focused_slash(unit, victims, amount) if skill is None else 0

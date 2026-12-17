@@ -909,6 +909,23 @@ class ThiefTest(unittest.TestCase):
         self.assertEqual(b.hit_amount(u, e, None), front + bonus)
         u.tile = (1, 4)                                           # beside: not behind
         self.assertFalse(b.is_backstab(u, e))
+        b2, u2, e2 = self.battle(self.thief(), enemy_tile=(2, 3), tile=(0, 3))
+        self.assertFalse(b2.is_backstab(u2, e2))                  # 2 rows behind: no
+        u2.tile = (1, 5)
+        self.assertTrue(b2.is_backstab(u2, e2))                   # the row behind, any column
+
+    def test_backstab_bonus_cannot_crit_and_skills_dont_get_it(self):
+        from rpg.damage import hit_damage, total_attack
+        from rpg.skills import get_skill
+        b, u, e = self.battle(self.thief(), tile=(0, 3))
+        st = u.stats()
+        bonus = total_attack(st, "physical", u.weapon) * 300 // 100
+        self.assertEqual(b.hit_amount(u, e, None, crit_pct=100),
+                         hit_damage(st, e.stats(), "physical", u.weapon,
+                                    crit_damage_percent=100) + bonus)
+        self.assertEqual(b.backstab_bonus(u, e, st, u.weapon, 0), bonus)
+        self.assertEqual(b.hit_amount(u, e, get_skill("Assassinate")),
+                         hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=1000))
 
     def test_no_follow_up(self):
         from rpg.equipment import Weapon, Subweapon
@@ -951,11 +968,9 @@ class ThiefTest(unittest.TestCase):
         st = u.stats()
         self.assertEqual(b.hit_amount(u, e, s),
                          hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=250))
-        u.tile = (0, 3)
-        bonus = total_attack(st, "physical", u.weapon) * 300 // 100
+        u.tile = (0, 3)                         # Backstab position: 1000%, no +300%
         self.assertEqual(b.hit_amount(u, e, s),
-                         hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=1000,
-                                    bonus_damage=bonus))
+                         hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=1000))
 
     def test_deep_wounds(self):
         from rpg.battle import Plan

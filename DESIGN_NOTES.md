@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 520 tests (with the old prototype's), all
+**Status (2026-12-17):** 521 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -89,8 +89,7 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); Thief / Assassin
-guesses (see Thief); Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); Demon Lord's Token thresholds (600/650 placeholders);
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -137,8 +136,9 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Dual-Wield** - a second main weapon in the subweapon slot (Novice
   Duelist). **Dual Wield skills** - skills only usable while dual
   wielding; each counts as **2 different attacks** (strikes).
-- **Backstab** - an attack done from behind an enemy (or in Stealth):
-  +300% PATK as Bonus Damage (Thief). **Stealth** - a status: +50% EVA,
+- **Backstab** - a **Basic Attack** done from the **row right behind** an
+  enemy (or in Stealth): +300% PATK as Bonus Damage (Thief). Assassinate
+  checks for Backstab position too. **Stealth** - a status: +50% EVA,
   and the next attack always counts as a Backstab (Assassin).
 - **Class skill** - a skill unlocked by a class perk (Double Strike, the
   Cross trio, Parry). **Parry Stance** - Parry's stance until your next
@@ -1153,33 +1153,38 @@ specializes in:
   `roll_crit`, `start_stealth`; `damage.hit_damage(bonus_damage=...)`.
   Aggressive already looks for tiles behind enemies (plans are worked out
   from each tile it can reach).
-- *Guesses (to confirm):*
-  1. A main-hand dagger is melee with a sword's reach (1 ahead plus the
-     tiles beside), uses its own ATK and fills the Extra Attack Meter.
+- Confirmed:
+  1. On a Thief / Assassin, **a main-hand dagger is basically a sword
+     without Cleave**: melee, sword's reach, its own ATK, fills the Extra
+     Attack Meter.
   2. Two daggers **count as Dual Wielding**: the off-hand adds half its
-     ATK, and -1 Movement / -1 Initiative. No Dual Wield skills (those
-     come from the Novice Duelist line).
-  3. Follow Up is off for a Thief with any weapon (a sword plus a dagger
-     too).
-  4. **"Behind"** = any row on the side the enemy's back faces (enemies
-     face the party, so above them), any column. Beside isn't behind.
-  5. Backstab only adds to **physical** attacks (it's PATK). The 300%
-     includes the weapon's ATK, isn't multiplied by a crit, and comes
-     before defense. A Backstab Assassinate is 1000% **plus** the 300%.
+     ATK, and -1 Movement / -1 Initiative. No Dual Wield skills.
+  3. **A Thief can't Follow Up** with a dagger off-hand (with any weapon)
+     - not their style.
+  4. **"Behind" = the row right behind the targeted unit** (the side its
+     back faces; enemies face the party), any column. A "side the unit
+     looks at right now" system would be too many checks for one class.
+     It takes a lot of movement, which is the point.
+  5. **Backstab is Basic Attack only.** The main attack can crit as usual;
+     the **300% Bonus Damage is flat and can't crit** (a Special Attack
+     in that sense), added before defense. **Assassinate doesn't get the
+     300%**: it only checks for Backstab position (1000% instead of
+     250%).
   6. Gold Finder: each Thief / Assassin alive adds +25% to the party's
      gold (added to the Trial gold bonus).
-  7. Deep Wounds: 10% of the damage dealt (after defense) is added to
-     the same hit as true damage.
-  8. Stealth's +50% EVA is +50 EVA points, still capped by MAX EVA. It
-     lasts through your next 3 turns (the turn you cast it doesn't
-     count). Any attack (Basic Attack, skill - every target of it) uses
-     it up; casting other non-attack skills doesn't. When it's lost, the
-     EVA goes too.
+  7. Deep Wounds: 10% of the damage dealt (after defense) is added to the
+     same hit as true damage.
+  8. Stealth: +50 EVA points, capped by MAX EVA; lasts through your next 3
+     turns (not the cast turn); any attack uses it up (every target of
+     it); other non-attack skills don't; the EVA goes with it.
   9. Strategies: Aggressive, Kiting and Focus use Stealth first when not
-     in Stealth, unless they can kill an enemy right now. Turtle uses it
-     as a defensive skill (after Aggro skills and Parry). Support and
-     Guardian don't use it.
-  10. Assassinate and Stealth count toward dagger Weapon Mastery.
+     in it, unless they can kill now; Turtle as a defensive skill; Support
+     and Guardian don't.
+  10. Assassinate and Stealth count toward dagger Weapon Mastery. **Dagger
+      skills only exist on this class line** (and its advanced classes),
+      for now.
+- *Guess:* Hidden Blade's +50% CRIT applies to Basic Attack Backstabs and
+  to an Assassinate in Backstab position.
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,
