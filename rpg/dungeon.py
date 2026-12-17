@@ -40,6 +40,23 @@ def tokens_for(trial_difficulty):
 
 FLOORS_PER_DUNGEON = 100
 
+# Equipment drop rarity by floor (difficulty 1; "about something like
+# this" - DRAFT). Not used yet: loot comes with the rewards session.
+# Unique items are separate (rare loot only).
+DROP_RARITY_WEIGHTS = (
+    (40, {"normal": 60, "rare": 35, "epic": 5}),
+    (80, {"normal": 40, "rare": 40, "epic": 15, "legendary": 5}),
+    (FLOORS_PER_DUNGEON, {"normal": 20, "rare": 40, "epic": 30, "legendary": 10}),
+)
+
+
+def drop_rarity_weights(floor):
+    """{rarity: weight} for an equipment drop on this floor."""
+    for last_floor, weights in DROP_RARITY_WEIGHTS:
+        if floor <= last_floor:
+            return dict(weights)
+    return dict(DROP_RARITY_WEIGHTS[-1][1])
+
 
 def always_take(offered, run):
     """Default Trial choice: take the first of the Trials offered."""
@@ -146,6 +163,7 @@ class BattleRecord(object):
         self.reward_counting = result.reward_counting
         self.rewards = (0, 0, [])     # (exp, gold, loot) if it counted
         self.loot_bonus = 0           # % more loot (Trials + Lucky), for the rewards session
+        self.lucky_roll = 0           # % party Lucky Roll chance, for the rewards session
 
 
 class DungeonRun(object):
@@ -233,6 +251,7 @@ class DungeonRun(object):
             # Loot % waits for the rewards session; kept for it (Trials,
             # accessories, Lucky).
             record.loot_bonus = bonus.get("loot", 0) + sum(c.loot_bonus() for c in self.alive())
+            record.lucky_roll = bonus.get("lucky_roll", 0)     # party's, for loot later
             record.rewards = (exp, gold, list(loot))
             self.add_exp(exp)
             self.add_rewards(gold, loot)

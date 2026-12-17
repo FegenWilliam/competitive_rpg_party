@@ -241,7 +241,9 @@ class AccessoryImplicitTest(unittest.TestCase):
     def test_party_bonus_like_trials(self):
         c = Character("A")
         c.equip(Equipment("Ring", "ring", implicits={"gold": 10}))
-        self.assertEqual(c.party_bonus(), {"gold": 10, "loot": 0})
+        bonus = c.party_bonus()
+        self.assertEqual((bonus["gold"], bonus["loot"]), (10, 0))
+        self.assertEqual(set(bonus), {"gold", "loot", "lucky_roll"})
 
     def test_gold_is_party_exp_is_personal(self):
         c = Character("A")
@@ -588,6 +590,23 @@ class ModRarityTest(unittest.TestCase):
             p = [m for m in MOD_POOL if m.mod == {"stat": stat}][0]
             self.assertTrue(p.is_exceptional)
             self.assertEqual((p.min_rarity, p.kinds, p.improve(7)), ("epic", ("amulet",), 2))
+
+    def test_lucky_roll(self):
+        lr = [p for p in MOD_POOL if p.mod == {"stat": "lucky_roll"}][0]
+        self.assertTrue(lr.is_exceptional)
+        self.assertEqual((lr.min_rarity, lr.kinds), ("legendary", ("amulet",)))
+        self.assertEqual([lvl for lvl in range(2, 51) if lr.improve(lvl)], [25, 50])
+        c = Character("A")
+        base = c.party_bonus()["lucky_roll"]
+        c.equip(Equipment("Amulet", "amulet", rarity="legendary",
+                          mods=[{"stat": "lucky_roll", "value": 4, "rarity": "legendary"}]))
+        self.assertEqual(c.party_bonus()["lucky_roll"], base + 4)
+
+    def test_drop_rarity_by_floor(self):
+        from rpg.dungeon import drop_rarity_weights
+        self.assertEqual(drop_rarity_weights(40), {"normal": 60, "rare": 35, "epic": 5})
+        self.assertEqual(drop_rarity_weights(41)["legendary"], 5)
+        self.assertEqual(drop_rarity_weights(100)["epic"], 30)
 
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace

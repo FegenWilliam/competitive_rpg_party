@@ -446,6 +446,12 @@ GAIN_RANGES = {"epic": {1: (10, 20), 2: (20, 30), 3: (30, 40), 4: (40, 50), 5: (
 GAIN_RANGES["legendary"] = dict((lvl, (lo + 10, hi + 10))
                                 for lvl, (lo, hi) in GAIN_RANGES["epic"].items())
 
+# Lucky Roll: Exceptional, Legendary only, amulet only. +1 at mod level 25
+# and at mod level 50 (exactly those), nothing else. The rare item grinder
+# mod: counts for the whole party.
+LUCKY_ROLL_RANGES = {"legendary": {1: (1, 2), 2: (1, 2), 3: (2, 3), 4: (2, 4), 5: (3, 5)}}
+LUCKY_ROLL_LEVELS = (25, 50)
+
 MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS),
              PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=MATK_KINDS),
              PoolMod({"stat": "hp"}, HP_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS,
@@ -473,7 +479,9 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
              PoolMod({"stat": "exp_gain"}, GAIN_RANGES, kinds=("amulet",),
                      improve=lambda new_level: 2),
              PoolMod({"stat": "gold_gain"}, GAIN_RANGES, kinds=("amulet",),
-                     improve=lambda new_level: 2)] +
+                     improve=lambda new_level: 2),
+             PoolMod({"stat": "lucky_roll"}, LUCKY_ROLL_RANGES, kinds=("amulet",),
+                     improve=lambda new_level: 1 if new_level in LUCKY_ROLL_LEVELS else 0)] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 

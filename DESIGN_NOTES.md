@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 611 tests (with the old prototype's), all
+**Status (2026-12-17):** 613 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -801,9 +801,25 @@ feeds Heavy Hitter.
   | 4 | 40-50 | 50-60 |
   | 5 | 50-60 | 60-70 |
 
+- **+Lucky Roll** - an **Exceptional Mod**, **Legendary only**, **amulet
+  only**. **Improving: +1 at mod level 25 and at mod level 50**, nothing
+  else (mod level, not improvements). **Counts for the whole party** (like
+  gold; LUK's Lucky Roll too - assumed). "The rare item grinder mod": some
+  parties will aim for 4 maxed copies.
+
+  | Item level | L |
+  |---|---|
+  | 1 | 1-2 |
+  | 2 | 1-2 |
+  | 3 | 2-3 |
+  | 4 | 2-4 |
+  | 5 | 3-5 |
+
+  **What a Lucky Roll does is not designed yet** (to ask).
 - **The pool so far:** +PATK, +MATK, +HP, +MP, +PDEF, +MDEF, +EVA, +MAX EVA,
   +Initiative, +Movement, +CRIT, +CRIT DMG, +Extra Attack, +Block Chance,
-  +Block Damage Reduction, +EXP %, +Gold % and the 6 attributes. More mods come with the
+  +Block Damage Reduction, +EXP %, +Gold %, +Lucky Roll and the 6
+  attributes. More mods come with the
   list per slot.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)
@@ -1743,6 +1759,16 @@ specializes in:
   EXP implicit, EXP mods, LUK): they add up into one % for that character
   only (`Character.personal_exp_bonus`), applied when the run's exp is
   handed out. Trial EXP % still goes to the whole party.
+- **Equipment drop rarity by floor** (given 2026-12-17, "about something
+  like this"; `dungeon.DROP_RARITY_WEIGHTS`, not used until loot exists):
+
+  | Floors | N | R | E | L |
+  |---|---|---|---|---|
+  | 1-40 | 60% | 35% | 5% | - |
+  | 41-80 | 40% | 40% | 15% | 5% |
+  | 81-100 | 20% | 40% | 30% | 10% |
+
+  Unique items are separate (rare loot only).
 
 ### Others
 - **Floor Trials - numbers:** every Trial and pool for difficulty 1 is a

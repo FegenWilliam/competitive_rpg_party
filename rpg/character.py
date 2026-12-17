@@ -207,6 +207,7 @@ class Character(object):
         bonus = dict((k, self.implicit_total(k)) for k in PARTY_IMPLICITS)
         stats = self.stats()
         bonus["gold"] += stats.get("gold_gain", 0) + stats.get("exp_gold_gain", 0)
+        bonus["lucky_roll"] = stats.get("lucky_roll", 0)
         return bonus
 
     def personal_exp_bonus(self):
