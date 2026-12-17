@@ -698,14 +698,14 @@ feeds Heavy Hitter.
 
   | Item level | N | R | E | L |
   |---|---|---|---|---|
-  | 1 | 2-3 | 3-3 | 3-3 (4-3?) | 4-4 |
+  | 1 | 2-3 | 3-3 | 3-3 | 4-4 |
   | 2 | 3-6 | 4-6 | 5-6 | 5-7 |
   | 3 | 5-8 | 6-8 | 7-8 | 7-9 |
   | 4 | 7-9 | 8-9 | 9-9 | 9-10 |
   | 5 | 8-10 | 9-10 | 10-10 | 10-11 |
 
-  Epic item level 1 would be 4-3 (min above max): held at 3-3 for now -
-  to confirm.
+  Epic item level 1 would be 4-3 (min above max): **held at 3-3**
+  (confirmed).
 - **The pool so far:** +PATK, +MATK, +HP, +PDEF, +MDEF, +EVA, +Initiative,
   +Movement and the 6 attributes. More mods come with the
   list per slot.

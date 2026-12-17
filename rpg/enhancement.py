@@ -341,7 +341,7 @@ DEFENSE_RANGES = shifted_ranges([(2, 4), (3, 6), (5, 10), (9, 14), (12, 16)])
 
 # EVA: an Exceptional Mod, helmet, boots and pants only. Rare: min +1,
 # Epic: min +1 again, Legendary: max +1. A min above the max is held at
-# the max (Epic item level 1: 4-3 -> 3-3; to confirm). Improving: +1 a level.
+# the max (Epic item level 1: 4-3 -> 3-3; confirmed). Improving: +1 a level.
 EVA_NORMAL = [(2, 3), (3, 6), (5, 8), (7, 9), (8, 10)]
 EVA_SHIFTS = {"normal": (0, 0), "rare": (1, 0), "epic": (2, 0), "legendary": (2, 1)}
 EVA_RANGES = dict(
