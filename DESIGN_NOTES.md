@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 598 tests (with the old prototype's), all
+**Status (2026-12-17):** 600 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -76,8 +76,8 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   stat/attribute (`stat`), skill mod (`applies_to="innate_spell"`), effect
   mod (`effect`, names in `EFFECTS`). Each has an internal **mod level**
   (`level`, new = 1). **+N = sum of mod levels + buff steps.**
-- **The mod pool** is in `rpg/enhancement.py`: `MOD_POOL` = +PATK and
-  +STR/INT/DEX/VIT/AGI/LUK (both confirmed tables). `PoolMod(mod,
+- **The mod pool** is in `rpg/enhancement.py`: `MOD_POOL` = +PATK, +MATK,
+  +HP and +STR/INT/DEX/VIT/AGI/LUK (confirmed tables). `PoolMod(mod,
   ranges, kinds)`: ranges = {Mod Rarity: {item level: (low, high)}}; a
   missing rarity = minimum rarity. `roll_mod` rolls Mod Rarity
   (`MOD_RARITY_WEIGHTS`), then the mod, then the value. `Modifier.rarity`.
@@ -625,7 +625,20 @@ feeds Heavy Hitter.
   | 4 | 9-15 | 10-16 | 11-17 | 12-18 |
   | 5 | 12-18 | 13-19 | 14-20 | 15-21 |
 
-- **The pool so far:** +PATK and the 6 attributes. More mods come with the
+- **+MATK** rolls **exactly like +PATK** (same table, same item kinds).
+- **+HP** (Normal minimum; item kinds: any - assumed). Each rarity **+20**
+  both ends; rolls in **blocks of 10** (Normal level 1: 10, 20, 30, 40 or
+  50; improvements too). In code: `PoolMod(roll_step=10)`.
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 10-50 | 30-70 | 50-90 | 70-110 |
+  | 2 | 40-90 | 60-110 | 80-130 | 100-150 |
+  | 3 | 80-150 | 100-170 | 120-190 | 140-210 |
+  | 4 | 120-200 | 140-220 | 160-240 | 180-260 |
+  | 5 | 180-300 | 200-320 | 220-340 | 240-360 |
+
+- **The pool so far:** +PATK, +MATK, +HP and the 6 attributes. More mods come with the
   list per slot.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)

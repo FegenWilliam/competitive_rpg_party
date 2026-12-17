@@ -415,6 +415,22 @@ class ModRarityTest(unittest.TestCase):
         self.assertFalse(attrs[0].fits(Weapon("S", "sword", attack=10)))
         self.assertFalse(attrs[0].fits(Subweapon("D", "dagger", attack=5)))
 
+    def test_matk_rolls_like_patk(self):
+        matk = [p for p in MOD_POOL if p.mod == {"stat": "magical_damage"}][0]
+        patk = [p for p in MOD_POOL if p.mod == {"stat": "physical_damage"}][0]
+        self.assertEqual((matk.ranges, matk.kinds), (patk.ranges, patk.kinds))
+
+    def test_hp_table_in_blocks_of_10(self):
+        from rpg.enhancement import HP_RANGES
+        self.assertEqual(HP_RANGES["normal"], {1: (10, 50), 2: (40, 90), 3: (80, 150),
+                                               4: (120, 200), 5: (180, 300)})
+        self.assertEqual(HP_RANGES["rare"][1], (30, 70))
+        self.assertEqual(HP_RANGES["legendary"][5], (240, 360))
+        hp = [p for p in MOD_POOL if p.mod == {"stat": "hp"}][0]
+        rng = random.Random(3)
+        seen = {hp.roll_value("normal", 1, rng) for _ in range(300)}
+        self.assertEqual(seen, {10, 20, 30, 40, 50})
+
     def test_patk_only_on_non_armor(self):
         patk = [p for p in MOD_POOL if p.mod == {"stat": "physical_damage"}][0]
         for kind in ("helmet", "body_armor", "gloves", "pants", "boots"):

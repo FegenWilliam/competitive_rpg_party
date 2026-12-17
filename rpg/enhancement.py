@@ -230,9 +230,11 @@ class PoolMod(object):
     improve: only for **Exceptional Mods** - mods that grow their own way
     when improved: improve(new_level) -> what that improvement adds (e.g.
     Movement +1 a level, +2 from level 5). Every other mod improves by a
-    new roll in its range at its own rarity."""
+    new roll in its range at its own rarity.
 
-    def __init__(self, mod, ranges, kinds=None, improve=None):
+    roll_step: values come in blocks of this (HP: 10 -> 10, 20, ... 50)."""
+
+    def __init__(self, mod, ranges, kinds=None, improve=None, roll_step=1):
         self.mod = dict(mod)    # {"stat": "STR"} / {"effect": ...} / {..., "applies_to"}
         for rarity in ranges:
             if rarity not in MOD_RARITIES:
@@ -240,6 +242,7 @@ class PoolMod(object):
         self.ranges = ranges
         self.kinds = tuple(kinds) if kinds else None
         self.improve = improve
+        self.roll_step = roll_step
 
     @property
     def is_exceptional(self):
@@ -263,7 +266,8 @@ class PoolMod(object):
         if bounds is None:
             raise ValueError("{} can't roll {} at item level {}.".format(
                 self.mod, rarity, item_level))
-        return rng.randint(*bounds)
+        low, high = bounds
+        return rng.randrange(low, high + 1, self.roll_step)
 
     def roll(self, item, rarity, rng):
         d = dict(self.mod, rarity=rarity)
@@ -290,7 +294,15 @@ PATK_RANGES = shifted_ranges([(5, 10), (7, 12), (10, 15), (14, 18), (20, 25)])
 # subweapons).
 ATTRIBUTE_RANGES = shifted_ranges([(3, 5), (4, 8), (6, 10), (9, 15), (12, 18)])
 
-MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=NON_ARMOR_KINDS)] +
+# MATK rolls exactly like PATK (same table, same item kinds).
+MATK_RANGES = PATK_RANGES
+# HP: Normal row, each rarity +20 both ends, in blocks of 10. Item kinds:
+# any (assumed).
+HP_RANGES = shifted_ranges([(10, 50), (40, 90), (80, 150), (120, 200), (180, 300)], step=20)
+
+MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=NON_ARMOR_KINDS),
+             PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=NON_ARMOR_KINDS),
+             PoolMod({"stat": "hp"}, HP_RANGES, roll_step=10)] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 
