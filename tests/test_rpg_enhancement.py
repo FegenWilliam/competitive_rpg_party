@@ -480,6 +480,22 @@ class ModRarityTest(unittest.TestCase):
             self.assertFalse(p.fits_kind(Subweapon("D", "dagger", attack=5)))
             self.assertFalse(p.fits_kind(Weapon("S", "sword", attack=10)))
 
+    def test_eva_exceptional_mod(self):
+        from rpg.enhancement import EVA_RANGES
+        eva = [p for p in MOD_POOL if p.mod == {"stat": "evasion"}][0]
+        self.assertTrue(eva.is_exceptional)
+        self.assertEqual(eva.kinds, ("helmet", "boots", "pants"))
+        self.assertEqual(EVA_RANGES["normal"][2], (3, 6))
+        self.assertEqual(EVA_RANGES["rare"][2], (4, 6))
+        self.assertEqual(EVA_RANGES["epic"][2], (5, 6))
+        self.assertEqual(EVA_RANGES["legendary"][5], (10, 11))
+        self.assertEqual(EVA_RANGES["epic"][1], (3, 3))     # 4-3 held at the max
+        boots = Equipment("Boots", "boots", mods=[{"stat": "evasion", "value": 5}])
+        rng = random.Random(1)
+        for _ in range(3):
+            enhance(boots, "mod", rich(), rng, [eva])
+        self.assertEqual((boots.mods[0].value, boots.mods[0].level), (8, 4))
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

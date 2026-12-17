@@ -339,6 +339,17 @@ DEFENSE_KINDS = ARMOR_KINDS + ("boots", "subweapon:mark")
 DEFENSE_RANGES = shifted_ranges([(2, 4), (3, 6), (5, 10), (9, 14), (12, 16)])
 
 
+# EVA: an Exceptional Mod, helmet, boots and pants only. Rare: min +1,
+# Epic: min +1 again, Legendary: max +1. A min above the max is held at
+# the max (Epic item level 1: 4-3 -> 3-3; to confirm). Improving: +1 a level.
+EVA_NORMAL = [(2, 3), (3, 6), (5, 8), (7, 9), (8, 10)]
+EVA_SHIFTS = {"normal": (0, 0), "rare": (1, 0), "epic": (2, 0), "legendary": (2, 1)}
+EVA_RANGES = dict(
+    (rarity, dict((level, (min(low + dl, high + dh), high + dh))
+                  for level, (low, high) in enumerate(EVA_NORMAL, 1)))
+    for rarity, (dl, dh) in EVA_SHIFTS.items())
+
+
 def fixed_ranges(rows):
     """{rarity: (value per item level 1-5)} -> a table of fixed values."""
     return dict((rarity, dict((level, (n, n)) for level, n in enumerate(row, 1)))
@@ -366,7 +377,9 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
              PoolMod({"stat": "movement"}, MOVEMENT_RANGES, kinds=("boots", "belt"),
                      improve=movement_improve),
              PoolMod({"stat": "physical_defense"}, DEFENSE_RANGES, kinds=DEFENSE_KINDS),
-             PoolMod({"stat": "magical_defense"}, DEFENSE_RANGES, kinds=DEFENSE_KINDS)] +
+             PoolMod({"stat": "magical_defense"}, DEFENSE_RANGES, kinds=DEFENSE_KINDS),
+             PoolMod({"stat": "evasion"}, EVA_RANGES, kinds=("helmet", "boots", "pants"),
+                     improve=lambda new_level: 1)] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 
