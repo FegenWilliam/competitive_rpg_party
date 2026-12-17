@@ -89,8 +89,7 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); Purify guesses
-(see Cleric Adept); Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); Demon Lord's Token thresholds (600/650 placeholders);
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -1242,13 +1241,11 @@ specializes in:
   Weapon Mastery). Debuffs it removes: **Stun, Poison, Burn (the pooled
   fire), Stagger, Armor Break** (the PDEF comes back), Earth affinity's
   mark. `Battle.debuffs`, `Battle.purify`.
-  - *Guesses (to confirm):*
-    1. Target: one ally (or itself) within healing reach, like heals.
-    2. It isn't a healing spell: Efficient Healing doesn't cut its MP,
-       Powerful Heals doesn't touch it.
-    3. **Support and Guardian** (the healers) use it after healing Low
-       HP allies: on an ally who is **stunned** first, else one with
-       **Poison or Burn**. Stagger or Armor Break alone isn't worth 50 MP.
+  - Confirmed: target one ally (or itself) within healing reach. It
+    isn't a healing spell (Efficient Healing and Powerful Heals don't
+    touch it). **Support and Guardian** use it after healing Low HP
+    allies: a **stunned** ally first, else one with **Poison or Burn**;
+    Stagger or Armor Break alone isn't worth 50 MP ("about right").
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,
