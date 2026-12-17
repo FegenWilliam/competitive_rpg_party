@@ -496,6 +496,22 @@ class ModRarityTest(unittest.TestCase):
             enhance(boots, "mod", rich(), rng, [eva])
         self.assertEqual((boots.mods[0].value, boots.mods[0].level), (8, 4))
 
+    def test_max_eva_epic_minimum(self):
+        from rpg.enhancement import max_eva_improve
+        cap = [p for p in MOD_POOL if p.mod == {"stat": "evasion_cap"}][0]
+        self.assertTrue(cap.is_exceptional)
+        self.assertEqual(cap.min_rarity, "epic")
+        self.assertEqual(cap.kinds, ("helmet", "boots", "pants"))
+        self.assertEqual([lvl for lvl in range(2, 22) if max_eva_improve(lvl)], [6, 11, 16, 21])
+        # Normal items (up to Rare mods) can't roll it; Rare items (up to Epic) can.
+        self.assertFalse(cap.fits(Equipment("H", "helmet")))
+        self.assertTrue(cap.fits(Equipment("H", "helmet", rarity="rare")))
+        rng = random.Random(4)
+        for _ in range(100):
+            m = roll_mod(Equipment("H", "helmet", rarity="rare", item_level=5), rng, [cap])
+            self.assertEqual(m.rarity, "epic")
+            self.assertTrue(3 <= m.value <= 4)
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

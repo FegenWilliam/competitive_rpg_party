@@ -350,6 +350,19 @@ EVA_RANGES = dict(
     for rarity, (dl, dh) in EVA_SHIFTS.items())
 
 
+# MAX EVA (evasion cap): an Exceptional Mod, Epic minimum, same slots as
+# EVA. Improving: +1 every 5 improvements (mod levels 6, 11, 16...).
+MAX_EVA_RANGES = {
+    "epic": {1: (1, 2), 2: (1, 2), 3: (2, 3), 4: (2, 4), 5: (3, 4)},
+    "legendary": {1: (2, 3), 2: (2, 4), 3: (3, 4), 4: (3, 5), 5: (4, 6)},
+}
+MAX_EVA_EVERY = 5
+
+
+def max_eva_improve(new_level):
+    return 1 if (new_level - 1) % MAX_EVA_EVERY == 0 else 0
+
+
 def fixed_ranges(rows):
     """{rarity: (value per item level 1-5)} -> a table of fixed values."""
     return dict((rarity, dict((level, (n, n)) for level, n in enumerate(row, 1)))
@@ -379,7 +392,9 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
              PoolMod({"stat": "physical_defense"}, DEFENSE_RANGES, kinds=DEFENSE_KINDS),
              PoolMod({"stat": "magical_defense"}, DEFENSE_RANGES, kinds=DEFENSE_KINDS),
              PoolMod({"stat": "evasion"}, EVA_RANGES, kinds=("helmet", "boots", "pants"),
-                     improve=lambda new_level: 1)] +
+                     improve=lambda new_level: 1),
+             PoolMod({"stat": "evasion_cap"}, MAX_EVA_RANGES,
+                     kinds=("helmet", "boots", "pants"), improve=max_eva_improve)] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 

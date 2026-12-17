@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 604 tests (with the old prototype's), all
+**Status (2026-12-17):** 605 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -77,8 +77,8 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   mod (`effect`, names in `EFFECTS`). Each has an internal **mod level**
   (`level`, new = 1). **+N = sum of mod levels + buff steps.**
 - **The mod pool** is in `rpg/enhancement.py`: `MOD_POOL` = +PATK, +MATK,
-  +HP, +PDEF, +MDEF, +EVA, +Initiative and +Movement (the last three
-  Exceptional) and +STR/INT/DEX/VIT/AGI/LUK. `PoolMod(mod,
+  +HP, +PDEF, +MDEF, +EVA, +MAX EVA, +Initiative and +Movement (the last
+  four Exceptional) and +STR/INT/DEX/VIT/AGI/LUK. `PoolMod(mod,
   ranges, kinds)`: ranges = {Mod Rarity: {item level: (low, high)}}; a
   missing rarity = minimum rarity. `roll_mod` rolls Mod Rarity
   (`MOD_RARITY_WEIGHTS`), then the mod, then the value. `Modifier.rarity`.
@@ -706,8 +706,23 @@ feeds Heavy Hitter.
 
   Epic item level 1 would be 4-3 (min above max): **held at 3-3**
   (confirmed).
-- **The pool so far:** +PATK, +MATK, +HP, +PDEF, +MDEF, +EVA, +Initiative,
-  +Movement and the 6 attributes. More mods come with the
+- **+MAX EVA** (Evasion Cap) - an **Exceptional Mod**, **Epic minimum**
+  (the first mod with one: Normal items can't roll it, Rare items can, as
+  an Epic mod), same slots as EVA (helmet, boots, pants). **Improving: +1
+  every 5 improvements** (mod levels 6, 11, 16...).
+
+  | Item level | E | L |
+  |---|---|---|
+  | 1 | 1-2 | 2-3 |
+  | 2 | 1-2 | 2-4 |
+  | 3 | 2-3 | 3-4 |
+  | 4 | 2-4 | 3-5 |
+  | 5 | 3-4 | 4-6 |
+
+- **Fixed-value mods (no range):** Initiative and Movement - on purpose
+  for now (designer asked 2026-12-17; may get ranges later).
+- **The pool so far:** +PATK, +MATK, +HP, +PDEF, +MDEF, +EVA, +MAX EVA,
+  +Initiative, +Movement and the 6 attributes. More mods come with the
   list per slot.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)
