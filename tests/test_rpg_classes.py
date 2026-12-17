@@ -1273,6 +1273,11 @@ class GeneralistTest(unittest.TestCase):
         g.arts_levels["axe"] = 4
         self.assertEqual(g.top_masteries(), ["axe"])
         self.assertEqual(self.gen(levels={"sword": 1, "axe": 1}).top_masteries(), [])
+        from rpg.equipment import Weapon
+        spread = self.gen(3, {"sword": 3, "fire magic": 3, "wind magic": 3,
+                              "healing magic": 3}, Weapon("Sword", "sword", attack=20))
+        self.assertEqual(len(spread.top_masteries()), 4)        # no staff needed
+        self.assertEqual(spread.multi_weapon_boost(), 80)
 
     def test_multi_weapon_boost(self):
         from rpg.equipment import Weapon

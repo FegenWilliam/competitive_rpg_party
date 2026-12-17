@@ -90,8 +90,7 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); Generalist
-guesses (see Generalist); Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); Demon Lord's Token thresholds (600/650 placeholders);
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -1263,22 +1262,19 @@ specializes in:
   3 -> **2**. Spear to 3 -> **3**. One of the three to 4 -> back to **1**.
   **Level 1 never counts; the minimum is level 2.**
 - Inherits All-Rounder (Jack of All Trades, Nimble, Great Initiator).
-- *Guesses (to confirm):*
-  1. "Weapons" = **every Weapon Mastery**: each weapon type, each
-     element's Magic and Healing Magic (each has its own bar). A staff's
-     mastery is its element's Magic.
-  2. Multi-Weapon Boost: only while the **equipped** weapon's mastery is
-     one of the highest; then **every hit** it deals (Basic Attacks,
-     skills, Special Attacks) does +20% x the count, after defense. Not
-     Burn / Poison. (Battle estimates don't count it yet - it's the same
-     % on all its options.)
+- Confirmed:
+  1. "Weapons" = **every Weapon Mastery**: each weapon type, **each
+     element's Magic** and Healing Magic - **they count whatever is
+     equipped** (no staff needed). The idea: a spread-out build instead of
+     a focused one. A staff's own mastery is its element's Magic.
+  2. Multi-Weapon Boost: only while the equipped weapon's mastery is one
+     of the highest; then every hit it deals (Basic Attacks, skills,
+     Special Attacks) does +20% x the count, after defense. Not Burn /
+     Poison.
   3. True Generalist counts whatever is equipped. +4% EVA = +4 points,
      +1% MAX EVA = +1 point. PATK unless a staff is equipped (MATK).
-  4. Multi-Talented's +50% is 1.5x; Weapon Mastery multipliers don't
-     stack (the best one counts), so it never stacks with a 2x either.
-  5. Lucky: each Generalist alive adds +25% to the party's loot bonus
-     (with the Trial loot bonus). Loot % itself waits for the rewards
-     session (`BattleRecord.loot_bonus` keeps it).
+  4. Multi-Talented's +50% is 1.5x; mastery multipliers don't stack.
+  5. Lucky: each Generalist alive adds +25% to the party's loot bonus.
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,
