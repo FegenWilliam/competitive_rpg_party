@@ -440,6 +440,12 @@ BLOCK_CHANCE_RANGES = {"legendary": {1: (2, 5), 2: (4, 8), 3: (6, 10), 4: (9, 15
 BLOCK_REDUCTION_RANGES = {"legendary": {1: (1, 1), 2: (1, 1), 3: (1, 1), 4: (1, 1),
                                         5: (1, 2)}}
 
+# EXP / Gold gain: Exceptional, Epic minimum, amulet only. Legendary +10
+# both ends. Improving: +2 a level (no new roll).
+GAIN_RANGES = {"epic": {1: (10, 20), 2: (20, 30), 3: (30, 40), 4: (40, 50), 5: (50, 60)}}
+GAIN_RANGES["legendary"] = dict((lvl, (lo + 10, hi + 10))
+                                for lvl, (lo, hi) in GAIN_RANGES["epic"].items())
+
 MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS),
              PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=MATK_KINDS),
              PoolMod({"stat": "hp"}, HP_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS,
@@ -463,7 +469,11 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
              PoolMod({"stat": "block_chance"}, BLOCK_CHANCE_RANGES, kinds=("gloves",),
                      improve=every_n_improve(3)),
              PoolMod({"stat": "block_reduction"}, BLOCK_REDUCTION_RANGES, kinds=("helmet",),
-                     improve=every_n_improve(15))] +
+                     improve=every_n_improve(15)),
+             PoolMod({"stat": "exp_gain"}, GAIN_RANGES, kinds=("amulet",),
+                     improve=lambda new_level: 2),
+             PoolMod({"stat": "gold_gain"}, GAIN_RANGES, kinds=("amulet",),
+                     improve=lambda new_level: 2)] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 

@@ -568,6 +568,15 @@ class ModRarityTest(unittest.TestCase):
         helm.mods[0].value = 9
         self.assertEqual(c.stats()["block_reduction"], 95)
 
+    def test_exp_and_gold_gain(self):
+        from rpg.enhancement import GAIN_RANGES
+        self.assertEqual(GAIN_RANGES["legendary"][1], (20, 30))
+        self.assertEqual(GAIN_RANGES["legendary"][5], (60, 70))
+        for stat in ("exp_gain", "gold_gain"):
+            p = [m for m in MOD_POOL if m.mod == {"stat": stat}][0]
+            self.assertTrue(p.is_exceptional)
+            self.assertEqual((p.min_rarity, p.kinds, p.improve(7)), ("epic", ("amulet",), 2))
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

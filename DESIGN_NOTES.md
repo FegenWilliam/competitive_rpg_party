@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 609 tests (with the old prototype's), all
+**Status (2026-12-17):** 610 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -787,9 +787,23 @@ feeds Heavy Hitter.
   +1 every 15 improvements** (mod levels 16, 31, 46). The way to the 95%
   cap today: a level-46 mod that rolled 2 on an item level 5 helmet
   (2 + 3 = 5; 90 -> 95) - "46 out of 50".
+- **+EXP % / +Gold %** - two separate **Exceptional Mods**, the same
+  table; **Epic minimum**, **amulet only**. Legendary +10 both ends.
+  **Improving: +2 a level** (no new roll). Stats `exp_gain` / `gold_gain`
+  (LUK's `exp_gold_gain` gives both). Who they count for (wearer or whole
+  party) waits for the economy - the rewards are 0 until then.
+
+  | Item level | E | L |
+  |---|---|---|
+  | 1 | 10-20 | 20-30 |
+  | 2 | 20-30 | 30-40 |
+  | 3 | 30-40 | 40-50 |
+  | 4 | 40-50 | 50-60 |
+  | 5 | 50-60 | 60-70 |
+
 - **The pool so far:** +PATK, +MATK, +HP, +MP, +PDEF, +MDEF, +EVA, +MAX EVA,
   +Initiative, +Movement, +CRIT, +CRIT DMG, +Extra Attack, +Block Chance,
-  +Block Damage Reduction and the 6 attributes. More mods come with the
+  +Block Damage Reduction, +EXP %, +Gold % and the 6 attributes. More mods come with the
   list per slot.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)

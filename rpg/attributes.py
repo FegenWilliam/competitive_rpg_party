@@ -22,6 +22,8 @@ STATS = (
     "evasion_cap",         # %
     "initiative",    # compared with the enemy's to decide who goes first
     "exp_gold_gain",       # % bonus to both exp and gold
+    "exp_gain",            # % bonus to exp only (EXP mods)
+    "gold_gain",           # % bonus to gold only (Gold mods)
     "lucky_roll",          # % chance to lucky roll an equipment drop
     "movement",            # tiles per move on the battlefield
     "heavy_hitter_damage", # axe only: bonus damage from extra attack x STR
