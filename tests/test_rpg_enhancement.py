@@ -399,6 +399,35 @@ class ModRarityTest(unittest.TestCase):
         self.assertEqual((m.level, m.rarity), (2, "epic"))
         self.assertEqual(len([x for x in helm.mods if x]), 1)
 
+    def test_patk_only_on_non_armor(self):
+        patk = [p for p in MOD_POOL if p.mod == {"stat": "physical_damage"}][0]
+        for kind in ("helmet", "body_armor", "gloves", "pants", "boots"):
+            self.assertFalse(patk.fits(Equipment("A", kind)))
+        for kind in ("belt", "ring", "amulet"):
+            self.assertTrue(patk.fits(Equipment("A", kind)))
+        self.assertTrue(patk.fits(Weapon("S", "sword", attack=10)))
+
+    def test_improve_rolls_its_own_rarity_range(self):
+        helm = Equipment("Helm", "helmet", rarity="epic", item_level=2,
+                         mods=[{"stat": "STR", "value": 9, "rarity": "legendary"}, None, None,
+                               None, None])
+        pool = [PoolMod({"stat": "STR"}, {"normal": {2: (1, 1)}, "legendary": {2: (50, 50)}})]
+        m = enhance(helm, "mod", rich(), random.Random(1), pool)
+        self.assertEqual((m.value, m.level), (59, 2))
+
+    def test_exceptional_mod_improves_its_own_way(self):
+        # The designer's example: Movement +1 a level, +2 from level 5.
+        movement = PoolMod({"stat": "movement"}, {"rare": {1: (1, 1)}}, kinds=["boots"],
+                           improve=lambda level: 2 if level >= 5 else 1)
+        self.assertTrue(movement.is_exceptional)
+        boots = Equipment("Boots", "boots", rarity="rare",
+                          mods=[{"stat": "movement", "value": 1, "rarity": "rare"}, None, None, None])
+        rng = random.Random(2)
+        for _ in range(5):
+            enhance(boots, "mod", rich(), rng, [movement])
+        m = boots.mods[0]
+        self.assertEqual((m.level, m.value), (6, 1 + 1 + 1 + 1 + 2 + 2))
+
     def test_reforge_rolls_rarity_from_same_pool(self):
         spear = create_item("Bone Spear+2")
         new = reforge(spear, 0, rich(), random.Random(9))

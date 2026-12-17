@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 594 tests (with the old prototype's), all
+**Status (2026-12-17):** 597 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -65,8 +65,8 @@ wins (temporary).
 are DONE.** Classes were done before that.
 **NOW: the mod list** - the second half of "Enchantment and
 modifiers". **System started 2026-12-17** (see Mods in the Decisions log:
-pools by item level and rarity, Mod Rarity, +PATK's table). Next: mod
-leveling, then the actual list of mods per slot. Then the designer makes
+pools by item level and rarity, Mod Rarity, +PATK's table). Next: the
+attribute table (one for all 6), then the actual list of mods per slot. Then the designer makes
 the PR; don't open one yourself.
 Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 `tests/test_rpg_classes.py`.
@@ -81,6 +81,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   ranges, kinds)`: ranges = {Mod Rarity: {item level: (low, high)}}; a
   missing rarity = minimum rarity. `roll_mod` rolls Mod Rarity
   (`MOD_RARITY_WEIGHTS`), then the mod, then the value. `Modifier.rarity`.
+  Exceptional Mods: `PoolMod(improve=...)`.
 - **How much an improvement adds is a mods topic.** Designer's example:
   Movement +1 per level, then +2 from mod level 5. Right now an
   improvement adds a fresh roll of that mod (`_improve_amount`).
@@ -284,6 +285,8 @@ Confirmed 2026-12-16. Code names follow these where it matters
   opposed to mods). Buff steps raise implicits.
 - **Mod Rarity** - a mod's own rarity (N, R, E, L), at most one step above
   the item's rarity. Sets the mod's roll range. Unique items' mods are U.
+- **Exceptional Mod** - a mod that improves its own way when upgraded
+  (every other mod adds a new roll of its range).
 - **Mod Pool** - the mods that can roll on an item, set by its Item Level,
   rarity and kind.
 - **Mod Level** - internal level of one mod (new = 1, +1 per improvement).
@@ -573,13 +576,15 @@ feeds Heavy Hitter.
   cheese builds) - tentative; an item will guarantee or skew Mod Rarity
   later. Weights in `MOD_RARITY_WEIGHTS` are DRAFT (Legendary item:
   N 10 / R 40 / E 40 / L 10).
-- **Roll order** (assumed): Mod Rarity first, then a random mod that can
-  have that rarity on this item, then its value.
+- **Roll order** (confirmed): Mod Rarity first (rarity dictates what you
+  can get), then a random mod that can have that rarity on this item, then
+  its value (each mod has its own ranges).
 - **Values:** a range per Mod Rarity per item level; every number in the
   range is equally likely (both ends included). Higher item level = better
   range; higher Mod Rarity = a bit better ("marginal, but 6 high mods add
   up"). An item that skews rolls higher will exist (lower: maybe).
-- **+PATK** (the example; Normal minimum, basic, any item kind - assumed):
+- **+PATK** (Normal minimum, basic; **weapons, subweapons and accessories
+  only** - no armor):
 
   | Item level | N | R | E | L |
   |---|---|---|---|---|
@@ -596,14 +601,21 @@ feeds Heavy Hitter.
   **Rare minimum**, barely grows (a level-25 max-roll Legendary Movement
   mod = +5; maxed out by mod levels about +10, a massive investment).
 - **Mod steps on a mod the item has** just improve it; **no new rarity
-  roll**, the mod keeps its rarity. (How much an improvement adds: mod
-  leveling, later. Draft now: a new roll at the mod's rarity.)
+  roll**, the mod keeps its rarity.
+- **Improving a mod** (confirmed, may change later): adds **a new roll in
+  its own range** (its Mod Rarity, the item's level). **Exceptional Mods**
+  are the only exceptions: they improve their own way (e.g. Movement +1 a
+  level, +2 from mod level 5). In code: `PoolMod(..., improve=rule)`.
+- **Example items' mods** (Bone Spear, Butcher's Axe...) count as Normal
+  for now - they're examples from before the mod system. Only the Uniques
+  are final-ish.
 - **Reforging and other crafting currency** roll from the same pool and
   rarity rules unless stated otherwise.
 - **Display:** one letter after the mod: "+12 physical_damage (R)".
   **Unique items' mods are all Unique (U)** (they're fixed, never rolled).
 - **Drafts:** the attribute mods (+STR... with a stand-in table) are the
-  only other mods in `MOD_POOL` until the list is made.
+  only other mods in `MOD_POOL`. **Next:** the designer gives one
+  attribute table; all 6 attributes roll the same ranges.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)
 Armor is mostly a defense stat stick and a mod container. What each slot

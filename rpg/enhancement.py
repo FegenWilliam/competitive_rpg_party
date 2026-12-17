@@ -225,15 +225,25 @@ class PoolMod(object):
     a value rolls evenly in its range, both ends included. A rarity missing
     from the table can't roll (Movement: Rare minimum), nor can an item
     level missing from it. kinds: item kinds it can roll on (None = any;
-    some mods are slot exclusive)."""
+    some mods are slot exclusive).
 
-    def __init__(self, mod, ranges, kinds=None):
+    improve: only for **Exceptional Mods** - mods that grow their own way
+    when improved: improve(new_level) -> what that improvement adds (e.g.
+    Movement +1 a level, +2 from level 5). Every other mod improves by a
+    new roll in its range at its own rarity."""
+
+    def __init__(self, mod, ranges, kinds=None, improve=None):
         self.mod = dict(mod)    # {"stat": "STR"} / {"effect": ...} / {..., "applies_to"}
         for rarity in ranges:
             if rarity not in MOD_RARITIES:
                 raise ValueError("Unknown mod rarity: {}".format(rarity))
         self.ranges = ranges
         self.kinds = tuple(kinds) if kinds else None
+        self.improve = improve
+
+    @property
+    def is_exceptional(self):
+        return self.improve is not None
 
     @property
     def min_rarity(self):
@@ -269,12 +279,15 @@ def allowed_mod_rarities(item):
     return MOD_RARITIES[:top + 1]
 
 
-# Normal row per item level 1-5 (confirmed example). Each rarity +1 both ends.
+NON_ARMOR_KINDS = ("weapon", "subweapon") + ACCESSORY_KINDS
+
+# Normal row per item level 1-5 (confirmed). Each rarity +1 both ends.
+# Weapons, subweapons and accessories only (no armor).
 PATK_RANGES = shifted_ranges([(5, 10), (7, 12), (10, 15), (14, 18), (20, 25)])
 # DRAFT stand-ins for the attributes until their tables are set.
 ATTRIBUTE_RANGES = shifted_ranges([(2, 4), (4, 8), (6, 12), (8, 16), (10, 20)])
 
-MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES)] +
+MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=NON_ARMOR_KINDS)] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES) for attr in ATTRIBUTES])
 
 
@@ -306,10 +319,12 @@ def roll_mod(item, rng, pool=None, exclude=()):
 
 
 def _improve_amount(item, mod, pool, rng):
-    """How much one improvement adds. DRAFT until mod leveling: a new roll
-    of that mod at its own rarity, or (a mod the pool doesn't have) its
-    average per level."""
+    """How much one improvement adds: a new roll of that mod in its range at
+    its own rarity and the item level. Exceptional Mods use their own rule.
+    A mod the pool doesn't have: its average per level."""
     for entry in pool:
+        if entry.matches(mod) and entry.is_exceptional:
+            return entry.improve(mod.level + 1)
         if entry.matches(mod) and entry.range_for(mod.rarity, item.item_level):
             return entry.roll_value(mod.rarity, item.item_level, rng)
     if isinstance(mod.value, bool) or not isinstance(mod.value, (int, float)):
@@ -362,13 +377,16 @@ def enhance(item, step, purse, rng=None, pool=None):
             item.enhance_stats(amounts)
         return amounts
 
+    index = None
     if None in item.mods:
         mod = roll_mod(item, rng, pool)
-        item.enhance_with_mod(mod)    # a mod it has: just improves that one
-        for m in item.mods:
-            if m is not None and m.same_kind(mod):
-                return m
-    index = rng.choice([i for i, m in enumerate(item.mods) if m is not None])
+        have = [i for i, m in enumerate(item.mods) if m is not None and m.same_kind(mod)]
+        if not have:
+            item.enhance_with_mod(mod)
+            return mod
+        index = have[0]    # a mod it has: just improves that one (no new rarity)
+    if index is None:
+        index = rng.choice([i for i, m in enumerate(item.mods) if m is not None])
     item.improve_mod(index, _improve_amount(item, item.mods[index],
                                             mod_pool_for(item, pool), rng))
     return item.mods[index]
