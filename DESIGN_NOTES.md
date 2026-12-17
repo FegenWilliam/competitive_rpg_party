@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 533 tests (with the old prototype's), all
+**Status (2026-12-17):** 535 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -89,9 +89,8 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); **Purify** (Cleric
-Adept rank 3 - not designed) and the Bow / Mage / Cleric Adept guesses;
-Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); Purify guesses
+(see Cleric Adept); Demon Lord's Token thresholds (600/650 placeholders);
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -1215,32 +1214,41 @@ specializes in:
     Bonus Healing (Mini-Heal: 40 + 10% MATK).
   - **Efficient Healing:** healing spells cost **30% less MP** (rounded
     down: Mini-Heal 20 -> 14).
-  - Rank 3 - **Cleansing Magic:** gain the skill **Purify** (not designed
-    yet - nothing is unlocked until it is).
+  - Rank 3 - **Cleansing Magic:** gain the skill **Purify** - MP 50:
+    **removes all debuffs from the target.**
   - Rank 5 - **Powerful Heals:** Healing Magic heals **+50% more**.
 - Built: element perks (`Perk(element=...)`, checked against the staff's
   element), `Character.heal_amount`, Burn pools per % (`BurnTracker`),
   `Battle.aoe_targets`, `Unit.earth_marked`.
-- *Guesses (to confirm):*
-  1. **Bow User, Magic User and Healing Magic User don't replace X
-     Learner** (they have no 2x line), so the Trainee's 2x stays.
-  2. Bow Adept perks need a bow; Mage and Cleric Adept perks need a
-     staff.
-  3. Proper Position is checked live, whenever the stats are read, and
-     multiplies the final PATK / MATK.
-  4. Rapid Fire's % is on the shot's damage after defense; the first
+- Confirmed:
+  1. **Inheriting is core:** Bow User, Magic User and Healing Magic User
+     don't replace X Learner (the Trainee's 2x stays).
+  2. Bow Adept perks need a bow; Mage and Cleric Adept perks a staff.
+  3. Proper Position is a live check (in effect: where the unit stops).
+  4. Rapid Fire's % is on each shot's damage after defense; the first
      shot gets nothing.
-  5. Magic User: the innate spell's % x1.3 (like the "deals double
-     damage" innate mods), before defense.
-  6. Fire: only the part of the pool that came from you burns at 25%;
-     other attackers' part stays 20% (still one pooled tick).
-  7. Wind: +5% per target hit, the main one included (3 targets: +15%
-     on each). AOE spells only (Gust, Gale, Volcano).
-  8. Water: any Knockback from your skills (Push).
-  9. Earth: the +10% lasts until the end of the Staggered enemy's next
-     turn, and counts Burn and Poison too (not stall damage).
-  10. Bonus Healing's 5% MATK includes the staff's ATK; Powerful Heals
-      x1.5 comes after it. Efficient Healing covers every healing spell.
+  5. Magic User: the innate spell's % x1.3, before defense.
+  6. Fire: only your part of the pool burns at 25%; others' stays 20%.
+  7. Wind: +5% per target hit (main included), **wind AOE spells only**
+     (Gust, Gale - not Volcano, it's from a fire tome).
+  8. Water: **Knockback from Water Spells** only (not abusable by other
+     knockback).
+  9. Earth: +10% until the end of the Staggered enemy's next turn; Burn
+     and Poison count, stall damage doesn't.
+  10. **Bonus Healing** works like Bonus Damage, for healing. Powerful
+      Heals x1.5 comes after it; Efficient Healing covers every healing
+      spell.
+- **Purify** (built): a class skill spell (needs a staff, Healing Magic
+  Weapon Mastery). Debuffs it removes: **Stun, Poison, Burn (the pooled
+  fire), Stagger, Armor Break** (the PDEF comes back), Earth affinity's
+  mark. `Battle.debuffs`, `Battle.purify`.
+  - *Guesses (to confirm):*
+    1. Target: one ally (or itself) within healing reach, like heals.
+    2. It isn't a healing spell: Efficient Healing doesn't cut its MP,
+       Powerful Heals doesn't touch it.
+    3. **Support and Guardian** (the healers) use it after healing Low
+       HP allies: on an ally who is **stunned** first, else one with
+       **Poison or Burn**. Stagger or Armor Break alone isn't worth 50 MP.
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,

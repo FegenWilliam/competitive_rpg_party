@@ -154,6 +154,7 @@ class Unit(object):
         self.stealth_eva = 0
         self.stealth_cast = False   # cast this turn (that turn doesn't count)
         self.earth_marked = 0       # Earth affinity: +% damage taken while Staggered
+        self.armor_broken = 0       # PDEF lost to Armor Break (a debuff)
         self.moved_by_choice = False
         self.killed_next_to = False
 
@@ -435,7 +436,7 @@ class Battle(object):
                 percent = (percent or skill.damage_percent) * (100 + innate) // 100
             damage = skill_damage(skill, stats, dstats, weapon, bonus, crit_pct,
                                   percent=percent, bonus_damage=backstab)
-            if (skill.category == SPELL and self.aoe_targets > 1
+            if (skill.category == SPELL and skill.element == "wind" and self.aoe_targets > 1
                     and attacker.character.perk_flag("wind_affinity")):
                 from .classes import WIND_AFFINITY_PERCENT       # per target hit
                 damage = damage * (100 + WIND_AFFINITY_PERCENT * self.aoe_targets) // 100
@@ -602,6 +603,55 @@ class Battle(object):
                 weapon = off if (i == 1 and off is not None) else None
                 self.strike(unit, victim, skill, name, weapon=weapon, amount=amount,
                             crit=crit_pct is not None)
+
+    # --- Debuffs ----------------------------------------------------------
+    def debuffs(self, unit):
+        """The debuffs on a unit: Stun, Poison, Burn (pooled fire), Stagger,
+        Armor Break, Earth affinity's mark."""
+        found = []
+        if unit.stunned:
+            found.append("stun")
+        if unit.poison:
+            found.append("poison")
+        if self.burn.pooled.get(unit.uid, 0) > 0:
+            found.append("burn")
+        if unit.movement.staggered:
+            found.append("stagger")
+        if unit.armor_broken:
+            found.append("armor break")
+        if unit.earth_marked:
+            found.append("earth mark")
+        return found
+
+    def purify(self, unit):
+        """Remove every debuff from the unit."""
+        unit.stunned = 0
+        unit.poison = []
+        self.burn.pooled.pop(unit.uid, None)
+        self.burn.boosted.pop(unit.uid, None)
+        unit.movement.staggered = 0
+        if unit.armor_broken:
+            unit.stat_mods["physical_defense"] = (
+                unit.stat_mods.get("physical_defense", 0) + unit.armor_broken)
+            unit.armor_broken = 0
+        unit.earth_marked = 0
+
+    def purify_plans(self, unit):
+        """Purify on the ally who needs it most: stunned first, then
+        Poison or Burn (Stagger / Armor Break alone aren't worth 50 MP)."""
+        skills = [s for s in unit.usable_skills() if s.cleanse]
+        if not skills:
+            return []
+        worth = [u for u in self.friends(unit)
+                 if set(self.debuffs(u)) & {"stun", "poison", "burn"}]
+        if not worth:
+            return []
+        patient = min(worth, key=lambda u: ("stun" not in self.debuffs(u), u.hp))
+        plans = []
+        for tile, path in self.reachable(unit).items():
+            if patient.tile in unit.heal_tiles(tile) or patient is unit:
+                plans.extend(Plan(s, tile, path, heal_target=patient) for s in skills)
+        return plans
 
     # --- Aggro ------------------------------------------------------------
     def holds_aggro(self, unit):
@@ -822,6 +872,9 @@ class Battle(object):
                 heals = self.heal_plans(unit, patient)
                 if heals:
                     return min(heals, key=lambda p: (p.moves, -p.tile[1]))
+            cleanses = self.purify_plans(unit)      # then Purify
+            if cleanses:
+                return min(cleanses, key=lambda p: (p.moves, -p.tile[1]))
         if strategy in RETREATING and is_low_hp(unit.hp, unit.max_hp):
             return self.retreat(unit)
         if strategy not in HEALERS and strategy != "turtle":
@@ -1025,11 +1078,13 @@ class Battle(object):
         if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):
             target.stat_mods["physical_defense"] = (     # Trial: Armor Breaker
                 target.stat_mods.get("physical_defense", 0) - attacker.enemy.armor_break)
+            target.armor_broken += attacker.enemy.armor_break
         item = weapon or attacker.weapon
         if item is not None:
             for value in item.effects("armor_break"):
                 target.stat_mods["physical_defense"] = (
                     target.stat_mods.get("physical_defense", 0) - value)
+                target.armor_broken += value
             for value in item.effects("poison"):
                 target.poison.append((value, attacker.uid))
         if attacker.enemy is not None:
@@ -1065,6 +1120,9 @@ class Battle(object):
             return 0
         if skill is not None and skill.parry:
             unit.parry = skill.parry          # Parry Stance until its next Turn Start
+            return 0
+        if plan.heal_target is not None and skill.cleanse:
+            self.purify(plan.heal_target)
             return 0
         if plan.heal_target is not None:
             patient = plan.heal_target
@@ -1159,7 +1217,9 @@ class Battle(object):
                 if skill.knockback:
                     victim.tile = knockback(unit.tile, victim.tile, skill.knockback,
                                             self.occupied(exclude=victim))
-                    if unit.character is not None and unit.character.perk_flag("water_affinity"):
+                    if (skill.category == SPELL and skill.element == "water"
+                            and unit.character is not None
+                            and unit.character.perk_flag("water_affinity")):
                         victim.movement.stagger(1)    # Water affinity
             if skill.innate and unit.weapon is not None:
                 for gain in unit.weapon.effects("after_innate_spell_gain"):

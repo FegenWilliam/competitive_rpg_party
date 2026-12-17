@@ -1197,9 +1197,50 @@ class ClericAdeptTest(unittest.TestCase):
         st5 = c5.stats()
         self.assertEqual(c5.heal_amount(heal, st5), c1.heal_amount(heal, st5) * 150 // 100)
 
-    def test_purify_not_designed_yet(self):
+    def test_purify_unlocks_at_rank_3(self):
+        self.assertNotIn("Purify", adept("Cleric Trainee", "Cleric Adept", 1, staff("water")).skills())
+        self.assertIn("Purify", adept("Cleric Trainee", "Cleric Adept", 3, staff("water")).skills())
+        m = Character("M", attributes=dict(ATTRS))
+        m.equip(staff("water"))
+        self.assertNotIn("Purify", m.skills())                  # not a normal healing spell
+
+    def test_purify_removes_all_debuffs(self):
+        from rpg.battle import Plan
+        from rpg.skills import get_skill
         c = adept("Cleric Trainee", "Cleric Adept", 3, staff("water"))
-        self.assertNotIn("Purify", c.skills())
+        friend = Character("F", attributes=dict(ATTRS))
+        from rpg.battle import Battle
+        from rpg.combat import Enemy
+        b = Battle([(c, (3, 3), None, None), (friend, (3, 4), None, None)],
+                   [(Enemy("E", {"hp": 100}), (0, 0))],
+                   type("D", (), {"random": lambda self: 0.99})())
+        u, f = b.units[0], b.units[1]
+        f.stunned, f.poison = 1, [(5, "E 1")]
+        b.burn.fire_hit(f.uid, 100)
+        f.movement.stagger(2)
+        f.stat_mods["physical_defense"] = -7
+        f.armor_broken = 7
+        pdef = f.stats()["physical_defense"]
+        self.assertEqual(set(b.debuffs(f)), {"stun", "poison", "burn", "stagger", "armor break"})
+        u.character.strategy = "support"                       # healers purify
+        plan = b.decide(u)
+        self.assertTrue(plan.skill.cleanse)
+        self.assertIs(plan.heal_target, f)
+        b.execute(u, plan)
+        self.assertEqual(b.debuffs(f), [])
+        self.assertEqual(f.stats()["physical_defense"], pdef + 7)
+        self.assertEqual(u.mp, u.max_mp - 50)
+
+    def test_affinities_need_the_spells_element(self):
+        from rpg.battle import Plan
+        from rpg.skills import get_skill
+        m = adept("Mage Trainee", "Mage Adept", 5, staff("wind", "Volcano"))
+        b = dummy_battle(m, [({}, (2, 2)), ({}, (2, 3))])
+        u, e = b.units[0], b.units[1]
+        volcano = get_skill("Volcano")
+        one = b.hit_amount(u, e, volcano)
+        b.aoe_targets = 2
+        self.assertEqual(b.hit_amount(u, e, volcano), one)       # fire spell: no wind bonus
 
 
 if __name__ == "__main__":

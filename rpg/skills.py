@@ -54,7 +54,8 @@ class Skill(object):
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
                  defense_ignore_percent=0, fills_meter_once=False,
                  crit_damage_bonus=0, class_skill=False, parry=None,
-                 aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None):
+                 aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
+                 cleanse=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -127,6 +128,7 @@ class Skill(object):
         self.backstab_percent = backstab_percent
         # Stealth: (turns, +EVA)
         self.stealth = stealth
+        self.cleanse = cleanse                # Purify: removes all debuffs
 
     @property
     def arts_type(self):
@@ -137,7 +139,7 @@ class Skill(object):
             return self.weapon_type
         if self.innate:
             return None
-        if self.heal:
+        if self.heal or self.cleanse:
             return HEALING_MAGIC
         return magic_type(self.element) if self.element else None
 
@@ -271,6 +273,9 @@ SKILLS = {
         description="Deal 300% of MATK to every enemy on the battlefield; "
                     "never allies.",
         damage_type="magical", damage_percent=300, all_enemies=True),
+    "Purify": Skill(
+        "Purify", SPELL, mp_cost=50, class_skill=True, cleanse=True,
+        description="Removes all debuffs from the target."),
     "Mini-Heal": Skill(
         "Mini-Heal", SPELL, mp_cost=20, level=1, heal=40, heal_percent=5,
         description="Heal 1 target (the caster too) for 40 + 5% of MATK."),
@@ -329,7 +334,8 @@ def healing_spells(healing_level=1):
     """Names of the healing spells known at this healing magic level. Any
     staff can cast them, whatever its element."""
     return sorted(sk.name for sk in SKILLS.values()
-                  if sk.arts_type == HEALING_MAGIC and sk.level <= healing_level)
+                  if sk.arts_type == HEALING_MAGIC and not sk.class_skill
+                  and sk.level <= healing_level)
 
 
 def centered_area_tiles(skill, center):
