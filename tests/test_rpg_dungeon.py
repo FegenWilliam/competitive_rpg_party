@@ -177,6 +177,16 @@ class DungeonRunTest(unittest.TestCase):
         self.assertEqual(run.pending_exp, 10 * fought)
         self.assertEqual(run.battles[-1].rewards, (0, 0, []))
 
+    def test_accessory_exp_and_gold_for_the_whole_party(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann")
+        ann.equip(Equipment("Ring", "ring", implicits={"gold": 50}))
+        run = DungeonRun([ann, hero("Bob")], self.dungeon(rewards=lambda e, f, b: (0, 100, [])),
+                         rng=random.Random(4))
+        record = run.fight_next()
+        self.assertTrue(record.reward_counting)
+        self.assertEqual(run.gold, 150)
+
     def test_exp_given_after_the_wipe(self):
         run = DungeonRun([hero("Ann")], self.dungeon(rewards=lambda e, f, b: (1000, 0, [])),
                          rng=random.Random(5))

@@ -127,11 +127,6 @@ class BuffTest(unittest.TestCase):
         self.assertEqual(sorted(amounts), ["magical_defense", "physical_defense"])
         self.assertEqual(plate.enhancement, 1)
 
-    def test_accessory_buff_not_designed(self):
-        ring = Equipment("Ring", "ring")
-        with self.assertRaises(ValueError):
-            enhance(ring, "buff", rich())
-
     def test_saved(self):
         robe = Equipment("Robe", "body_armor", stat_bonuses={"magical_defense": 20})
         enhance(robe, "buff", rich(), random.Random(3))
@@ -185,17 +180,61 @@ class SubweaponBuffTest(unittest.TestCase):
         rng, purse = random.Random(1), rich()
         enhance(mark, "buff", purse, rng)
         self.assertTrue(0 < mark.enhancement_stats["physical_defense"] < 50)
-        while mark.enhancement < 50 and buff_stats(mark):
+        while mark.enhancement < 50:
             enhance(mark, "buff", purse, rng)
-        self.assertEqual(mark.enhancement_stats, {"physical_defense": 50,
-                                                  "magical_defense": 50})
-        with self.assertRaises(ValueError):          # no downside left
-            enhance(mark, "buff", purse, rng)
+        self.assertGreater(mark.enhancement_stats["physical_defense"], 50)  # can go positive
         c = Character("A")
         before = c.stats()
         c.equipment["subweapon"] = mark
-        self.assertEqual(c.stats()["physical_defense"], before["physical_defense"])
+        gain = mark.enhancement_stats["physical_defense"] - 50
+        self.assertEqual(c.stats()["physical_defense"], before["physical_defense"] + gain)
         self.assertEqual(c.stats()["movement"], before["movement"] + 3)
+
+
+class AccessoryImplicitTest(unittest.TestCase):
+    def test_only_the_7_kinds_and_one_attribute(self):
+        Equipment("Ring", "ring", implicits={"exp": 5, "gold": 5, "loot": 5, "STR": 3,
+                                             "hp_percent": 2, "mp_percent": 2,
+                                             "damage_percent": 2})
+        with self.assertRaises(ValueError):
+            Equipment("Ring", "ring", implicits={"crit_rate": 5})
+        with self.assertRaises(ValueError):
+            Equipment("Ring", "ring", implicits={"STR": 5, "DEX": 5})
+        with self.assertRaises(ValueError):
+            Equipment("Helm", "helmet", implicits={"exp": 5})
+
+    def test_attribute_counts_like_gear_attributes(self):
+        c = Character("A")
+        before = c.total_attributes().get("STR", 0)
+        c.equip(Equipment("Belt", "belt", implicits={"STR": 10}))
+        self.assertEqual(c.total_attributes()["STR"], before + 10)
+
+    def test_hp_mp_damage_percent(self):
+        c = Character("A", attributes={"STR": 20, "VIT": 20, "INT": 20})
+        before = c.stats()
+        c.equip(Equipment("Amulet", "amulet",
+                          implicits={"hp_percent": 10, "mp_percent": 10, "damage_percent": 10}))
+        after = c.stats()
+        for stat in ("hp", "mp", "physical_damage", "magical_damage"):
+            self.assertEqual(after[stat], before[stat] * 110 // 100)
+
+    def test_party_bonus_like_trials(self):
+        c = Character("A")
+        c.equip(Equipment("Ring", "ring", implicits={"exp": 5, "gold": 10}))
+        self.assertEqual(c.party_bonus(), {"exp": 5, "gold": 10, "loot": 0})
+
+    def test_buffing_buffs_the_implicits(self):
+        ring = Equipment("Ring", "ring", implicits={"exp": 5, "DEX": 4}, item_level=2)
+        amounts = enhance(ring, "buff", rich(), random.Random(1))
+        self.assertEqual(sorted(amounts), ["DEX", "exp"])
+        total = ring.total_implicits()
+        self.assertEqual(total, {"exp": 5 + amounts["exp"], "DEX": 4 + amounts["DEX"]})
+        again = item_from_dict(ring.to_dict())
+        self.assertEqual(again.total_implicits(), total)
+
+    def test_no_implicit_nothing_to_buff(self):
+        with self.assertRaises(ValueError):
+            enhance(Equipment("Ring", "ring"), "buff", rich())
 
 
 class ModStepTest(unittest.TestCase):

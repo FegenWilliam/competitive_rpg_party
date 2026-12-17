@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 571 tests (with the old prototype's), all
+**Status (2026-12-17):** 577 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -225,6 +225,8 @@ Confirmed 2026-12-16. Code names follow these where it matters
   step (a random mod).
 - **Item Level** - hidden item stat: floor section (1-20 = 1 ... 81-100 =
   5) x dungeon difficulty. Sets buff ranges and the mod pool.
+- **Implicit** - the stat line on the top of an item (its base stats, as
+  opposed to mods). Buff steps raise implicits.
 - **Mod Level** - internal level of one mod (new = 1, +1 per improvement).
 - **Enhancement Crystal** - loot; paid with gold for every step.
   **Reforging Crystal** - rare; swaps one mod for another random one.
@@ -1367,10 +1369,19 @@ specializes in:
   its ATK to the bow. Orb: its MP. **Aggression / Turtle marks:** their
   stack bonus as a small **passive** (Aggression +PATK and +PDEF, Turtle
   +PDEF and +MDEF), on top of the stacks. **Nimble:** slowly loses its
-  downside (the defense penalty shrinks; it stops at 0, then it has
-  nothing left to buff - guess). Mark amounts are DRAFT (1-2 x item level).
-- **Open:** accessories' buff ("something else"). `Purse` holds gold and
-  crystals for now.
+  downside, and **can go positive** (designer may cap it later). Mark
+  amounts are DRAFT (1-2 x item level).
+- **Accessory implicits (confirmed 2026-12-17):** exactly 7 kinds can sit
+  on top of an accessory: **+% EXP, +% Gold, +% Loot** (like Floor Trial
+  rewards: **the whole party**), **+Attribute** (one of any), **+% HP,
+  +% MP, +% Damage**. Buffing an accessory buffs its implicits.
+  - Guesses in code: an accessory can have several implicits and a buff
+    raises all of them; only alive members' party bonuses count (like
+    Gold Finder); % Damage = % PATK and MATK; % HP/MP/Damage apply after
+    gear, before class perks; the attribute implicit counts toward
+    requirements. Buff sizes DRAFT (% ones +1-2 flat, attribute 1-2 x
+    item level).
+- `Purse` holds gold and crystals for now.
 
 ### Rewards & economy (deep system - needs its own full session, like enhancement)
 - How much exp, gold and loot per enemy and boss; loot tables and rarity

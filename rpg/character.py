@@ -190,6 +190,17 @@ class Character(object):
         """% more loot from class perks (Lucky)."""
         return self.perk_total("loot_bonus")
 
+    def implicit_total(self, key):
+        """An accessory implicit summed over this character's gear."""
+        return sum(item.total_implicits().get(key, 0)
+                   for item in self.equipment.values() if item is not None)
+
+    def party_bonus(self):
+        """{"exp", "gold", "loot"}: % more for the whole party from this
+        character's accessories (they work like Floor Trial rewards)."""
+        from .equipment import PARTY_IMPLICITS
+        return dict((k, self.implicit_total(k)) for k in PARTY_IMPLICITS)
+
     def gold_bonus(self):
         """% more gold from class perks (Gold Finder)."""
         c = self.class_info()
@@ -439,6 +450,13 @@ class Character(object):
             stacks = min(mark_stacks, sub.mark_cap)
             for stat, per_stack in sub.mark_bonus.items():
                 stats[stat] += mark_stack_bonus(per_stack, stacks)
+        # Accessory implicits: % HP, % MP, % Damage (PATK and MATK).
+        for key, targets in (("hp_percent", ("hp",)), ("mp_percent", ("mp",)),
+                             ("damage_percent", ("physical_damage", "magical_damage"))):
+            pct = self.implicit_total(key)
+            if pct:
+                for stat in targets:
+                    stats[stat] = max(0, stats[stat] * (100 + pct) // 100)
         c = self.class_info()
         if c is not None:                  # class perks, after gear
             rank, wtype = self.class_rank(), self.weapon_type()

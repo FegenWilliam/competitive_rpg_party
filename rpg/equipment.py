@@ -61,6 +61,23 @@ SLOT_ROLES = {
 }
 ACCESSORY_KINDS = ("belt", "ring", "amulet")
 
+# Implicits: the stat line on the top of an item. Accessories have their
+# own 7 kinds. exp / gold / loot work like Floor Trial rewards (% more for
+# the whole party); "attribute" is +one of any attribute; the rest are %.
+ACCESSORY_IMPLICITS = ("exp", "gold", "loot", "hp_percent", "mp_percent",
+                       "damage_percent")
+PARTY_IMPLICITS = ("exp", "gold", "loot")
+
+
+def check_accessory_implicits(implicits):
+    attrs = [k for k in implicits if k in ATTRIBUTES]
+    for key in implicits:
+        if key not in ACCESSORY_IMPLICITS and key not in ATTRIBUTES:
+            raise ValueError("Unknown accessory implicit: {}".format(key))
+    if len(attrs) > 1:
+        raise ValueError("The attribute implicit is one attribute.")
+
+
 # Unique items (rarity "unique") are also what used to be called Rare
 # Special: they only drop as rare loot and can never be starting gear.
 
@@ -198,7 +215,8 @@ def can_be_starting_gear(item):
 class Equipment(object):
     def __init__(self, name, kind, requirements=None, attribute_bonuses=None,
                  stat_bonuses=None, rarity="normal", mods=None, enhancement=0,
-                 item_level=1, enhancement_stats=None):
+                 item_level=1, enhancement_stats=None, implicits=None,
+                 enhancement_implicits=None):
         if rarity not in RARITIES:
             raise ValueError("Unknown rarity: {}".format(rarity))
         slots = mod_slots_for(rarity)
@@ -242,6 +260,18 @@ class Equipment(object):
             if stat not in STATS:
                 raise ValueError("Unknown stat: {}".format(stat))
         self.enhancement_stats = enhancement_stats
+        # Accessories: {"exp": 5, "STR": 10, "hp_percent": 3, ...} and what
+        # enhancement buffs added to them.
+        implicits = dict(implicits or {})
+        enhancement_implicits = dict(enhancement_implicits or {})
+        if (implicits or enhancement_implicits) and kind not in ACCESSORY_KINDS:
+            raise ValueError("Only accessories have these implicits.")
+        check_accessory_implicits(implicits)
+        for key in enhancement_implicits:
+            if key not in implicits:
+                raise ValueError("Enhancement can only buff an implicit the item has.")
+        self.implicits = implicits
+        self.enhancement_implicits = enhancement_implicits
 
     def enhance_with_mod(self, mod):
         """One enhancement step that adds a mod. If the item already has a mod
@@ -267,6 +297,21 @@ class Equipment(object):
                                     m.effect, m.level + 1)
         self.enhancement += 1
 
+    def total_implicits(self):
+        """Accessory implicits with enhancement buffs."""
+        total = dict(self.implicits)
+        for key, n in self.enhancement_implicits.items():
+            total[key] = total.get(key, 0) + n
+        return total
+
+    def enhance_implicits(self, amounts):
+        """One enhancement step that buffs an accessory's implicits."""
+        for key, n in amounts.items():
+            if key not in self.implicits:
+                raise ValueError("{} has no {} implicit.".format(self.name, key))
+            self.enhancement_implicits[key] = self.enhancement_implicits.get(key, 0) + n
+        self.enhancement += 1
+
     def enhance_stats(self, amounts):
         """One enhancement step that buffs stats, e.g. {"physical_defense": 12}."""
         for stat, n in amounts.items():
@@ -288,8 +333,12 @@ class Equipment(object):
         return self.rarity == "unique"
 
     def total_attribute_bonuses(self):
-        """attribute_bonuses plus attribute modifiers."""
+        """attribute_bonuses plus attribute modifiers (and an accessory's
+        attribute implicit)."""
         total = dict(self.attribute_bonuses)
+        for key, n in self.total_implicits().items():
+            if key in ATTRIBUTES:
+                total[key] = total.get(key, 0) + n
         for m in self.mods:
             if m is not None and m.is_attribute:
                 total[m.stat] = total.get(m.stat, 0) + m.value
@@ -334,7 +383,9 @@ class Equipment(object):
                 "mods": [m.to_dict() if m else None for m in self.mods],
                 "enhancement": self.enhancement,
                 "item_level": self.item_level,
-                "enhancement_stats": dict(self.enhancement_stats)}
+                "enhancement_stats": dict(self.enhancement_stats),
+                "implicits": dict(self.implicits),
+                "enhancement_implicits": dict(self.enhancement_implicits)}
 
 
 # Which damage a weapon's ATK counts toward.
@@ -528,7 +579,8 @@ def item_from_dict(d):
                      d.get("stat_bonuses"),
                      d.get("rarity", "normal"), d.get("mods"),
                      d.get("enhancement", 0), d.get("item_level", 1),
-                     d.get("enhancement_stats"))
+                     d.get("enhancement_stats"), d.get("implicits"),
+                     d.get("enhancement_implicits"))
 
 
 # Which requirements each subweapon type may have (None = not decided yet).

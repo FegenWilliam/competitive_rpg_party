@@ -9,7 +9,9 @@ picks one of two steps, and both add 1 to +N:
   and rarity; at most about +5, on the best boots). Daggers and quivers:
   ATK. Orbs: MP. Aggression and Turtle marks: a little of their stack
   bonus as a passive (PATK + PDEF / PDEF + MDEF). Nimble marks: slowly
-  lose their downside (the defense penalty shrinks, never past 0).
+  lose their downside (the defense penalty shrinks, and can go positive).
+  Accessories: their implicits (EXP / Gold / Loot %, an attribute,
+  HP / MP / Damage %).
   Accessories: something else (not designed yet). Each buff rolls in a
   range set by the item's level and rarity; every step rolls that same
   range again.
@@ -33,7 +35,7 @@ Numbers marked DRAFT are placeholders for the designer's balance pass.
 import random
 
 from .constants import ATTRIBUTES
-from .equipment import RARITIES, Modifier, Subweapon, Weapon
+from .equipment import ACCESSORY_KINDS, RARITIES, Modifier, Subweapon, Weapon
 
 MAX_ENHANCEMENT = 50          # may be lowered later
 FLOORS_PER_SECTION = 20
@@ -135,15 +137,16 @@ def buff_steps_taken(item):
 RARITY_BUFF_PERCENT = {"normal": 100, "rare": 125, "epic": 150, "legendary": 200}
 
 
-def nimble_penalties(item):
-    """{stat: how much penalty is left} on a Nimble mark."""
-    left = {}
-    for stat, value in item.mark_bonus.items():
-        if value < 0:
-            rest = -value - item.enhancement_stats.get(stat, 0)
-            if rest > 0:
-                left[stat] = rest
-    return left
+def nimble_downsides(item):
+    """The stats a Nimble mark takes away (its buffs raise these)."""
+    return tuple(sorted(s for s, v in item.mark_bonus.items() if v < 0))
+
+
+# DRAFT: accessory implicit buffs. The attribute scales like other buffs;
+# the % ones are flat.
+IMPLICIT_BUFFS = {"exp": (1, 2), "gold": (1, 2), "loot": (1, 2),
+                  "hp_percent": (1, 1), "mp_percent": (1, 1), "damage_percent": (1, 1)}
+ATTRIBUTE_IMPLICIT_BUFF = (1, 2)    # per item level, then rarity
 
 
 def buff_stats(item):
@@ -157,10 +160,12 @@ def buff_stats(item):
         if kind == "orb":
             return ("mp",)
         if kind == "mark" and item.mark_type == "nimble":
-            return tuple(sorted(nimble_penalties(item)))
+            return nimble_downsides(item)
         if kind == "mark":
             return MARK_PASSIVE_BUFFS[item.mark_type]
         return ()
+    if item.kind in ACCESSORY_KINDS:
+        return tuple(sorted(item.implicits))
     if item.kind == "boots":
         return ("movement",)
     if item.kind in ARMOR_KINDS:
@@ -170,7 +175,11 @@ def buff_stats(item):
 
 def buff_range(item, stat):
     """(low, high) a buff step to `stat` rolls on this item."""
-    if getattr(item, "subweapon_type", None) == "mark":
+    if item.kind in ACCESSORY_KINDS:
+        if stat in IMPLICIT_BUFFS:
+            return IMPLICIT_BUFFS[stat]
+        low, high = ATTRIBUTE_IMPLICIT_BUFF
+    elif getattr(item, "subweapon_type", None) == "mark":
         low, high = MARK_BUFF_PER_ITEM_LEVEL
     elif stat in FLAT_BUFFS:
         return FLAT_BUFFS[stat]
@@ -269,11 +278,10 @@ def enhance(item, step, purse, rng=None, pool=None):
             amounts = {"movement": 1} if steps % boots_steps_per_movement(item) == 0 else {}
         else:
             amounts = dict((s, rng.randint(*buff_range(item, s))) for s in stats)
-        if getattr(item, "mark_type", None) == "nimble":   # never past 0
-            left = nimble_penalties(item)
-            amounts = dict((s, min(n, left[s])) for s, n in amounts.items())
         if "attack" in amounts:
             item.enhance_attack(amounts["attack"])
+        elif item.kind in ACCESSORY_KINDS:
+            item.enhance_implicits(amounts)
         else:
             item.enhance_stats(amounts)
         return amounts
