@@ -409,6 +409,11 @@ class ModRarityTest(unittest.TestCase):
                                                                "AGI", "LUK")]
         self.assertEqual(len(attrs), 6)
         self.assertTrue(all(p.ranges is ATTRIBUTE_RANGES for p in attrs))
+        for kind in ("helmet", "body_armor", "gloves", "pants", "boots", "belt", "ring",
+                     "amulet"):
+            self.assertTrue(attrs[0].fits(Equipment("A", kind)))
+        self.assertFalse(attrs[0].fits(Weapon("S", "sword", attack=10)))
+        self.assertFalse(attrs[0].fits(Subweapon("D", "dagger", attack=5)))
 
     def test_patk_only_on_non_armor(self):
         patk = [p for p in MOD_POOL if p.mod == {"stat": "physical_damage"}][0]

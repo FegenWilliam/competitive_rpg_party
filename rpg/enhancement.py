@@ -280,16 +280,19 @@ def allowed_mod_rarities(item):
 
 
 NON_ARMOR_KINDS = ("weapon", "subweapon") + ACCESSORY_KINDS
+ARMOR_AND_ACCESSORY_KINDS = ARMOR_KINDS + ("boots",) + ACCESSORY_KINDS
 
 # Normal row per item level 1-5 (confirmed). Each rarity +1 both ends.
 # Weapons, subweapons and accessories only (no armor).
 PATK_RANGES = shifted_ranges([(5, 10), (7, 12), (10, 15), (14, 18), (20, 25)])
 # Every attribute mod (+STR ... +LUK) rolls these (confirmed). Normal row,
-# each rarity +1 both ends. Item kinds: any (assumed).
+# each rarity +1 both ends. Armor and accessories only (not weapons or
+# subweapons).
 ATTRIBUTE_RANGES = shifted_ranges([(3, 5), (4, 8), (6, 10), (9, 15), (12, 18)])
 
 MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=NON_ARMOR_KINDS)] +
-            [PoolMod({"stat": attr}, ATTRIBUTE_RANGES) for attr in ATTRIBUTES])
+            [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
+             for attr in ATTRIBUTES])
 
 
 def mod_pool_for(item, pool=None):

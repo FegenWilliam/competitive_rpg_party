@@ -614,7 +614,8 @@ feeds Heavy Hitter.
 - **Display:** one letter after the mod: "+12 physical_damage (R)".
   **Unique items' mods are all Unique (U)** (they're fixed, never rolled).
 - **Attribute mods** (+STR, +INT, +DEX, +VIT, +AGI, +LUK): **all six roll
-  the same ranges** (Normal minimum; item kinds: any - assumed):
+  the same ranges** (Normal minimum; **every item except main weapons and
+  subweapons**):
 
   | Item level | N | R | E | L |
   |---|---|---|---|---|
