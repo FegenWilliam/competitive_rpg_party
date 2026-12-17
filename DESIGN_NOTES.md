@@ -599,9 +599,9 @@ feeds Heavy Hitter.
   In code: `shifted_ranges(normal row, step)` writes a table like this
   (each rarity + step); any mod can also have a hand-written table
   (dicts: {rarity: {item level: (low, high)}}).
-- **Minimum rarity:** some mods only roll from a Mod Rarity up. Movement:
-  **Rare minimum**, barely grows (a level-25 max-roll Legendary Movement
-  mod = +5; maxed out by mod levels about +10, a massive investment).
+- **Minimum rarity:** some mods only roll from a Mod Rarity up (none so
+  far). Movement barely grows (final game: a level-25 max-roll Legendary
+  Movement mod = +5; maxed by mod levels about +10, a massive investment).
 - **Mod steps on a mod the item has** just improve it; **no new rarity
   roll**, the mod keeps its rarity.
 - **Improving a mod** (confirmed, may change later): adds **a new roll in

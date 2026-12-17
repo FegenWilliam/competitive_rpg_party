@@ -223,7 +223,7 @@ def shifted_ranges(rows, start="normal", step=1):
 class PoolMod(object):
     """One mod in the pool. ranges: {mod rarity: {item level: (low, high)}};
     a value rolls evenly in its range, both ends included. A rarity missing
-    from the table can't roll (Movement: Rare minimum), nor can an item
+    from the table can't roll (a minimum rarity), nor can an item
     level missing from it. kinds: item kinds it can roll on (None = any;
     some mods are slot exclusive). A kind can name a weapon or subweapon
     type: "weapon:staff", "subweapon:orb" ("weapon" = every main weapon).
