@@ -522,7 +522,8 @@ def item_from_dict(d):
                          d.get("enhancement", 0), d.get("element"),
                          d.get("tome", False), d.get("unique_skills"),
                          d.get("attack", 0), d.get("bow_attack", 0),
-                         d.get("item_level", 1), d.get("enhancement_stats"))
+                         d.get("item_level", 1), d.get("enhancement_stats"),
+                         d.get("enhancement_attack", 0))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
                      d.get("stat_bonuses"),
                      d.get("rarity", "normal"), d.get("mods"),
@@ -586,7 +587,7 @@ class Subweapon(Equipment):
                  mark_type=None, mark_bonus=None, mark_cap=None, stat_bonuses=None,
                  rarity="normal", mods=None, enhancement=0, element=None,
                  tome=False, unique_skills=None, attack=0, bow_attack=0,
-                 item_level=1, enhancement_stats=None):
+                 item_level=1, enhancement_stats=None, enhancement_attack=0):
         if subweapon_type not in SUBWEAPON_TYPES:
             raise ValueError("Unknown subweapon type: {}".format(subweapon_type))
         if attack and subweapon_type != "dagger":
@@ -634,8 +635,10 @@ class Subweapon(Equipment):
                                         rarity, mods, enhancement, item_level,
                                         enhancement_stats)
         self.subweapon_type = subweapon_type   # a tome: the type it mimics
-        self.attack = attack           # daggers: the dagger's own ATK (Follow Up)
-        self.bow_attack = bow_attack   # quivers: "+12 ATK to Bow"
+        self.base_attack = attack           # daggers: own ATK (Follow Up)
+        self.base_bow_attack = bow_attack   # quivers: "+12 ATK to Bow"
+        # Daggers and quivers: ATK added by enhancement buffs.
+        self.enhancement_attack = enhancement_attack
         self.tome = tome
         self.unique_skills = list(unique_skills or [])
         self.element = element.lower() if element else None   # quivers only
@@ -650,6 +653,27 @@ class Subweapon(Equipment):
     cleave = 0
     innate_spell = None
     barrage_gain = barrage_cap = barrage_save = None
+
+    @property
+    def attack(self):
+        """A dagger's ATK: base + enhancement."""
+        if self.subweapon_type == "dagger":
+            return self.base_attack + self.enhancement_attack
+        return self.base_attack
+
+    @property
+    def bow_attack(self):
+        """ATK a quiver adds to the bow: base + enhancement."""
+        if self.subweapon_type == "quiver":
+            return self.base_bow_attack + self.enhancement_attack
+        return self.base_bow_attack
+
+    def enhance_attack(self, amount):
+        """One enhancement step that buffs a dagger's or quiver's ATK."""
+        if self.subweapon_type not in ("dagger", "quiver"):
+            raise ValueError("Only daggers and quivers have ATK to buff.")
+        self.enhancement_attack += amount
+        self.enhancement += 1
 
     @property
     def weapon_type(self):
@@ -690,8 +714,9 @@ class Subweapon(Equipment):
         d["mark_cap"] = self.mark_cap
         d["element"] = self.element
         d["tome"] = self.tome
-        d["attack"] = self.attack
-        d["bow_attack"] = self.bow_attack
+        d["attack"] = self.base_attack
+        d["bow_attack"] = self.base_bow_attack
+        d["enhancement_attack"] = self.enhancement_attack
         d["unique_skills"] = list(self.unique_skills)
         return d
 

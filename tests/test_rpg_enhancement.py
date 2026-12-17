@@ -6,7 +6,7 @@ from rpg.character import Character
 from rpg.enhancement import (MAX_ENHANCEMENT, PoolMod, Purse, boots_steps_per_movement,
                              buff_range, buff_stats, buff_steps_taken, enhance,
                              enhancement_cost, item_level_for, reforge, reforge_cost)
-from rpg.equipment import Equipment, Modifier, Weapon, item_from_dict
+from rpg.equipment import Equipment, Modifier, Subweapon, Weapon, item_from_dict
 
 
 def rich():
@@ -138,6 +138,64 @@ class BuffTest(unittest.TestCase):
         again = item_from_dict(robe.to_dict())
         self.assertEqual(again.total_stat_bonuses(), robe.total_stat_bonuses())
         self.assertEqual(again.enhancement, 1)
+
+
+class SubweaponBuffTest(unittest.TestCase):
+    def test_dagger_atk(self):
+        dagger = create_item("Mythril Dagger+3")
+        amounts = enhance(dagger, "buff", rich(), random.Random(1))
+        self.assertEqual(dagger.attack, 35 + amounts["attack"])
+        self.assertEqual(dagger.display_name, "Mythril Dagger+4")
+        again = item_from_dict(dagger.to_dict())
+        self.assertEqual((again.attack, again.base_attack), (dagger.attack, 35))
+
+    def test_quiver_atk_goes_to_the_bow(self):
+        quiver = create_item("Leather Quiver+1")
+        amounts = enhance(quiver, "buff", rich(), random.Random(1))
+        self.assertEqual(quiver.bow_attack, 12 + amounts["attack"])
+        c = Character("A")
+        c.equip(create_item("Iron Sword"))
+        c.equipment["weapon"] = Weapon("Bow", "bow", attack=10)
+        c.equipment["subweapon"] = quiver
+        self.assertEqual(c.weapon_attack_bonus(), quiver.bow_attack)
+        self.assertEqual(item_from_dict(quiver.to_dict()).bow_attack, quiver.bow_attack)
+
+    def test_orb_mp(self):
+        orb = create_item("Glowing Orb+1")
+        amounts = enhance(orb, "buff", rich(), random.Random(1))
+        self.assertEqual(list(amounts), ["mp"])
+        self.assertEqual(orb.total_stat_bonuses()["mp"], 250 + amounts["mp"])
+
+    def test_aggression_and_turtle_get_a_little_passive(self):
+        for mark_type, stats in (("aggression", ["physical_damage", "physical_defense"]),
+                                 ("turtle", ["magical_defense", "physical_defense"])):
+            mark = Subweapon("Mark", "mark", mark_type=mark_type,
+                             mark_bonus={"physical_defense": 5})
+            amounts = enhance(mark, "buff", rich(), random.Random(1))
+            self.assertEqual(sorted(amounts), stats)
+            c = Character("A")
+            before = c.stats()
+            c.equipment["subweapon"] = mark          # 0 stacks: passive only
+            after = c.stats()
+            for stat in stats:
+                self.assertEqual(after[stat] - before[stat], amounts[stat])
+
+    def test_nimble_slowly_loses_its_downside(self):
+        mark = create_item("Mark of The Nimble III")     # +3 Move, -50 PDEF, -50 MDEF
+        rng, purse = random.Random(1), rich()
+        enhance(mark, "buff", purse, rng)
+        self.assertTrue(0 < mark.enhancement_stats["physical_defense"] < 50)
+        while mark.enhancement < 50 and buff_stats(mark):
+            enhance(mark, "buff", purse, rng)
+        self.assertEqual(mark.enhancement_stats, {"physical_defense": 50,
+                                                  "magical_defense": 50})
+        with self.assertRaises(ValueError):          # no downside left
+            enhance(mark, "buff", purse, rng)
+        c = Character("A")
+        before = c.stats()
+        c.equipment["subweapon"] = mark
+        self.assertEqual(c.stats()["physical_defense"], before["physical_defense"])
+        self.assertEqual(c.stats()["movement"], before["movement"] + 3)
 
 
 class ModStepTest(unittest.TestCase):

@@ -6,7 +6,10 @@ picks one of two steps, and both add 1 to +N:
 - **Buff:** the item's own base stat goes up. Weapons: ATK. Armor: the
   defense the item itself gives (PDEF, MDEF or EVA; all it has, in one
   step). Boots: +1 Movement after a number of buff steps (set by item level
-  and rarity; at most about +5, on the best boots).
+  and rarity; at most about +5, on the best boots). Daggers and quivers:
+  ATK. Orbs: MP. Aggression and Turtle marks: a little of their stack
+  bonus as a passive (PATK + PDEF / PDEF + MDEF). Nimble marks: slowly
+  lose their downside (the defense penalty shrinks, never past 0).
   Accessories: something else (not designed yet). Each buff rolls in a
   range set by the item's level and rarity; every step rolls that same
   range again.
@@ -30,7 +33,7 @@ Numbers marked DRAFT are placeholders for the designer's balance pass.
 import random
 
 from .constants import ATTRIBUTES
-from .equipment import ACCESSORY_KINDS, RARITIES, Modifier, Weapon
+from .equipment import RARITIES, Modifier, Subweapon, Weapon
 
 MAX_ENHANCEMENT = 50          # may be lowered later
 FLOORS_PER_SECTION = 20
@@ -101,6 +104,15 @@ BUFF_PER_ITEM_LEVEL = {
     "attack": (4, 6),
     "physical_defense": (4, 6),
     "magical_defense": (4, 6),
+    "mp": (15, 25),
+}
+# DRAFT: marks get "just a little" (Aggression/Turtle passive, Nimble's
+# penalty shrinking).
+MARK_BUFF_PER_ITEM_LEVEL = (1, 2)
+# Marks: which stats a buff gives as a passive.
+MARK_PASSIVE_BUFFS = {
+    "aggression": ("physical_damage", "physical_defense"),
+    "turtle": ("physical_defense", "magical_defense"),
 }
 # DRAFT: doesn't grow with item level.
 FLAT_BUFFS = {"evasion": (1, 1)}
@@ -123,10 +135,32 @@ def buff_steps_taken(item):
 RARITY_BUFF_PERCENT = {"normal": 100, "rare": 125, "epic": 150, "legendary": 200}
 
 
+def nimble_penalties(item):
+    """{stat: how much penalty is left} on a Nimble mark."""
+    left = {}
+    for stat, value in item.mark_bonus.items():
+        if value < 0:
+            rest = -value - item.enhancement_stats.get(stat, 0)
+            if rest > 0:
+                left[stat] = rest
+    return left
+
+
 def buff_stats(item):
-    """Which stats a buff step raises on this item (empty = can't buff yet)."""
+    """Which stats a buff step raises on this item (empty = can't buff)."""
     if isinstance(item, Weapon):
         return ("attack",)
+    if isinstance(item, Subweapon):
+        kind = item.subweapon_type
+        if kind in ("dagger", "quiver"):
+            return ("attack",)
+        if kind == "orb":
+            return ("mp",)
+        if kind == "mark" and item.mark_type == "nimble":
+            return tuple(sorted(nimble_penalties(item)))
+        if kind == "mark":
+            return MARK_PASSIVE_BUFFS[item.mark_type]
+        return ()
     if item.kind == "boots":
         return ("movement",)
     if item.kind in ARMOR_KINDS:
@@ -136,9 +170,12 @@ def buff_stats(item):
 
 def buff_range(item, stat):
     """(low, high) a buff step to `stat` rolls on this item."""
-    if stat in FLAT_BUFFS:
+    if getattr(item, "subweapon_type", None) == "mark":
+        low, high = MARK_BUFF_PER_ITEM_LEVEL
+    elif stat in FLAT_BUFFS:
         return FLAT_BUFFS[stat]
-    low, high = BUFF_PER_ITEM_LEVEL[stat]
+    else:
+        low, high = BUFF_PER_ITEM_LEVEL[stat]
     pct = RARITY_BUFF_PERCENT[item.rarity]
     level = item.item_level
     return low * level * pct // 100, high * level * pct // 100
@@ -216,7 +253,7 @@ def enhance(item, step, purse, rng=None, pool=None):
     if step == BUFF:
         stats = buff_stats(item)
         if not stats:
-            raise ValueError("{} has nothing to buff (not designed yet).".format(item.name))
+            raise ValueError("{} has nothing to buff.".format(item.name))
     elif step == MOD:
         candidates = mod_pool_for(item, pool)
         if not candidates and None in item.mods:
@@ -232,7 +269,10 @@ def enhance(item, step, purse, rng=None, pool=None):
             amounts = {"movement": 1} if steps % boots_steps_per_movement(item) == 0 else {}
         else:
             amounts = dict((s, rng.randint(*buff_range(item, s))) for s in stats)
-        if isinstance(item, Weapon):
+        if getattr(item, "mark_type", None) == "nimble":   # never past 0
+            left = nimble_penalties(item)
+            amounts = dict((s, min(n, left[s])) for s, n in amounts.items())
+        if "attack" in amounts:
             item.enhance_attack(amounts["attack"])
         else:
             item.enhance_stats(amounts)
