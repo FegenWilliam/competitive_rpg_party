@@ -659,8 +659,11 @@ feeds Heavy Hitter.
 
   **Improving:** +1 Initiative after **4** improvements, then **8** more,
   then **12** more (mod levels 5, 13, 25); the other improvements add
-  nothing. Same for every rarity. Assumed: counted in improvements (a new
-  mod is level 1), and the gap keeps growing by 4 after the third.
+  nothing. Same for every rarity. Confirmed: the gaps add up (counted in
+  improvements; a new mod is level 1), and the gap keeps growing by 4 (16
+  more for a 4th, at mod level 41 - reachable under the +50 cap on an item
+  that puts 41 steps into it). Designer: "think if one of your members
+  needs one or 2" - mod slots are limited.
 - **The pool so far:** +PATK, +MATK, +HP, +Initiative and the 6 attributes. More mods come with the
   list per slot.
 
