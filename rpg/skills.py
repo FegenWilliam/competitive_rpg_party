@@ -54,7 +54,7 @@ class Skill(object):
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
                  defense_ignore_percent=0, fills_meter_once=False,
                  crit_damage_bonus=0, class_skill=False, parry=None,
-                 aggro_reach=0, aggro_ring=False):
+                 aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -123,6 +123,10 @@ class Skill(object):
         # around the user (Provoking Cry).
         self.aggro_reach = aggro_reach
         self.aggro_ring = aggro_ring
+        # Assassinate: % of PATK instead of damage_percent on a Backstab.
+        self.backstab_percent = backstab_percent
+        # Stealth: (turns, +EVA)
+        self.stealth = stealth
 
     @property
     def arts_type(self):
@@ -225,6 +229,18 @@ SKILLS = {
         "Provoking Cry", WEAPON_ART, mp_cost=50, class_skill=True, aggro=True,
         aggro_reach=2, aggro_ring=True,
         description="Applies Aggro to all enemies in a 2 tile ring radius around you."),
+    "Assassinate": Skill(
+        "Assassinate", WEAPON_ART, mp_cost=30, weapon_type="dagger", class_skill=True,
+        description="Dagger only. Deal 250% of PATK as damage to the target. If it is "
+                    "a Backstab, deal 1000% of PATK instead.",
+        damage_type="physical", damage_percent=250, backstab_percent=1000),
+    "Stealth": Skill(
+        "Stealth", WEAPON_ART, mp_cost=40, weapon_type="dagger", class_skill=True,
+        defensive=True,
+        description="Dagger only. For the next 3 turns, gain +50% EVA, and your next "
+                    "attack always counts as a Backstab, regardless of position. The "
+                    "next attack loses the status.",
+        stealth=(3, 50)),
     "Parry": Skill(
         "Parry", WEAPON_ART, mp_cost=30, dual_wield=True, defensive=True,
         description="Dual Wield only. Enter Parry Stance for the turn: the next melee "
@@ -343,7 +359,7 @@ def skill_mp_cost(skill, weapon=None):
 
 
 def skill_damage(skill, attacker_stats, defender_stats, weapon=None,
-                 attack_bonus=0, crit_damage_percent=None):
+                 attack_bonus=0, crit_damage_percent=None, percent=None, bonus_damage=0):
     """One hit of a damaging skill: damage_percent% of ATK/MATK (weapon ATK
     included) - defense (min 1). Uses damage.hit_damage, so weapon effects
     (defense bypass...) and Heavy Hitter apply. Innate-skill mods on the
@@ -353,7 +369,7 @@ def skill_damage(skill, attacker_stats, defender_stats, weapon=None,
         raise ValueError("{} deals no damage.".format(skill.name))
     if skill.damage_percent is None:
         raise ValueError("{}'s damage isn't decided yet.".format(skill.name))
-    percent = skill.damage_percent
+    percent = skill.damage_percent if percent is None else percent
     for extra in _innate_effects(skill, weapon, "innate_spell_damage"):
         percent = percent * extra // 100
     if any(_innate_effects(skill, weapon, "innate_spell_ignores_defense")):
@@ -362,7 +378,8 @@ def skill_damage(skill, attacker_stats, defender_stats, weapon=None,
     return hit_damage(attacker_stats, defender_stats, skill.damage_type, weapon,
                       heavy_hitter_multiplier=skill.heavy_hitter_multiplier,
                       attack_bonus=attack_bonus, stat_percent=percent,
-                      crit_damage_percent=crit_damage_percent)
+                      crit_damage_percent=crit_damage_percent,
+                      bonus_damage=bonus_damage if skill.damage_type == "physical" else 0)
 
 
 def heal_amount(skill, caster_stats, weapon=None):

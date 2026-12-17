@@ -119,7 +119,17 @@ class Character(object):
     def dual_wielding(self):
         """True if a second main weapon is in the subweapon slot."""
         from .equipment import Weapon
-        return isinstance(self.equipment.get("subweapon"), Weapon)
+        sub = self.equipment.get("subweapon")
+        if isinstance(sub, Weapon):
+            return True
+        main = self.equipment.get("weapon")    # Thief: dagger + dagger
+        return (main is not None and main.kind == "subweapon"
+                and getattr(sub, "subweapon_type", None) == "dagger")
+
+    def gold_bonus(self):
+        """% more gold from class perks (Gold Finder)."""
+        c = self.class_info()
+        return c.gold_bonus(self.class_rank()) if c is not None else 0
 
     def skill_mp_cost(self, skill):
         """MP a skill costs this character: the weapon's rules (innate
@@ -219,7 +229,18 @@ class Character(object):
         entry. slot is only needed to pick a ring slot (defaults to an
         empty one, else ring_1)."""
         allowed = SLOTS_FOR_KIND[item.kind]
-        if item.kind == "weapon" and slot == "subweapon":
+        if item.kind == "subweapon" and slot == "weapon":
+            c = self.class_info()            # Thief: a dagger as the main weapon
+            if c is None or not c.has("dagger_main", self.class_rank()):
+                raise ValueError("Only a Dagger Specialist can use a dagger as the main weapon.")
+            if item.subweapon_type != "dagger":
+                raise ValueError("Only a dagger can go in the main weapon slot.")
+            off = self.equipment.get("subweapon")
+            if off is not None and getattr(off, "weapon_type", None) not in (None, "dagger") \
+                    and off.kind == "weapon":
+                raise ValueError("Both weapons must be the same type.")
+            allowed = ("weapon",)
+        elif item.kind == "weapon" and slot == "subweapon":
             self._check_dual_wield(item)
             allowed = ("subweapon",)
         elif item.kind == "weapon" and self.dual_wielding():

@@ -49,7 +49,7 @@ def crit_multiply(damage, crit_damage_percent):
 
 def hit_damage(attacker_stats, defender_stats, damage_type, weapon=None,
                heavy_hitter_multiplier=1.0, attack_bonus=0, stat_percent=100,
-               crit_damage_percent=None):
+               crit_damage_percent=None, bonus_damage=0):
     """Damage of one hit. Order: X% of PATK/MATK -> crit multiplier ->
     + Bonus Damage (Heavy Hitter) -> - defense -> at least 1.
     (Elven Bonus Damage is its own magical part: elven_bonus_damage.)
@@ -69,6 +69,7 @@ def hit_damage(attacker_stats, defender_stats, damage_type, weapon=None,
         damage = crit_multiply(damage, crit_damage_percent)
     if damage_type == "physical":
         damage += int(attacker_stats.get("heavy_hitter_damage", 0) * heavy_hitter_multiplier)
+    damage += bonus_damage     # other Bonus Damage (Backstab): after crit, before defense
     damage -= max(0, defender_stats[damage_type + "_defense"] - bypass)
     return max(MIN_DAMAGE, int(damage))
 

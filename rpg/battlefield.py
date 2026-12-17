@@ -44,6 +44,7 @@ WEAPON_RANGE = {
     "staff": (1, 2),
     "bow": (2, 2),
     "tome": None,      # every tome sets its own range (see equipment.Weapon)
+    "dagger": (0, 1),  # a dagger in the main weapon slot (Thief): melee
 }
 UNARMED_RANGE = (0, 1)
 

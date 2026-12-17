@@ -42,7 +42,8 @@ class Perk(object):
                  stat_percent=None, stat_flat=None, flags=(), rank=1, weapon=None,
                  heavy_hitter_dex=0, cleave_bonus=0, cleave_below=None,
                  focused_slash_cap=0, relentless=None, skills=(), skill_mp_percent=None,
-                 choices=None, replaces=()):
+                 choices=None, replaces=(), gold_bonus=0, backstab_crit=0,
+                 stealth_attacks=0):
         """mastery_exp: {arts type (or ELEMENT_MAGIC): multiplier}.
         character_exp: % bonus to Character EXP.
         stat_percent: {stat: % change} (e.g. physical_damage +10).
@@ -81,6 +82,9 @@ class Perk(object):
         # Prerequisite-class perks this one replaces (an upgrade, or perks
         # the later class gets rid of): they aren't inherited.
         self.replaces = tuple(replaces)
+        self.gold_bonus = gold_bonus          # % more gold (Gold Finder)
+        self.backstab_crit = backstab_crit    # +CRIT on a Backstab (Hidden Blade)
+        self.stealth_attacks = stealth_attacks  # attacks before Stealth is lost
 
 
 class CharacterClass(object):
@@ -169,6 +173,15 @@ class CharacterClass(object):
             if skill_name in p.skill_mp_percent:
                 pct = pct * p.skill_mp_percent[skill_name] // 100
         return pct
+
+    def gold_bonus(self, rank=MAX_RANK):
+        return sum(p.gold_bonus for p in self.active_perks(rank))
+
+    def backstab_crit(self, rank=MAX_RANK):
+        return sum(p.backstab_crit for p in self.active_perks(rank))
+
+    def stealth_attacks(self, rank=MAX_RANK):
+        return max([p.stealth_attacks for p in self.active_perks(rank)] or [0]) or 1
 
     def has(self, flag, rank=MAX_RANK):
         return any(flag in p.flags for p in self.perks if p.rank <= rank)
@@ -302,6 +315,28 @@ CLASSES["Blocker"] = CharacterClass("Blocker", BEGINNER, [
          stat_flat={"block_chance": BLOCK_CHANCE, "block_reduction": BLOCK_REDUCTION}),
     Perk("Adept Blocker", "+15% Block Chance", stat_flat={"block_chance": 15}, rank=5),
 ])
+
+BACKSTAB_PERCENT = 300          # Backstab: % of PATK as Bonus Damage
+DEEP_WOUNDS_PERCENT = 10        # % of a Backstab Assassinate's damage as true damage
+
+CLASSES["Thief"] = CharacterClass("Thief", BEGINNER, [
+    Perk("Dagger Specialist", "A Dagger can go in the main weapon slot. Can Dual Wield "
+         "Daggers. Follow Up is disabled.", flags=("dagger_main", "no_follow_up")),
+    Perk("Backstab", "Any attack done from behind an enemy deals 300% PATK as Bonus "
+         "Damage.", flags=("backstab",)),
+    Perk("Gold Finder", "+25% Gold Bonus", gold_bonus=25, rank=3),
+    Perk("Hidden Blade", "An attack that triggers Backstab has +50% CRIT",
+         backstab_crit=50, rank=5),
+])
+
+CLASSES["Assassin"] = CharacterClass("Assassin", INTERMEDIATE, [
+    Perk("Assassin", "Gain the skill Assassinate.", skills=("Assassinate",)),
+    Perk("Stealth", "Gain the skill Stealth.", skills=("Stealth",)),
+    Perk("Deep Wounds", "Assassinate that counts as a Backstab also deals 10% of its "
+         "damage as Bonus True Damage", flags=("deep_wounds",), rank=3),
+    Perk("Extra Stealthy", "Stealth is only lost after 2 attacks instead of 1",
+         stealth_attacks=2, rank=5),
+], prerequisite="Thief")
 
 DOUBLE_BLOCK = "double block chance"
 BETTER_BLOCK = "block damage reduction"

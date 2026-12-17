@@ -224,7 +224,8 @@ class DungeonRun(object):
             exp, gold, loot = self.dungeon.rewards(enemies, floor, boss_room)
             bonus = self.trials.reward_bonus()
             exp = exp * (100 + bonus["exp"]) // 100
-            gold = gold * (100 + bonus["gold"]) // 100
+            finders = sum(c.gold_bonus() for c in self.alive())    # Gold Finder
+            gold = gold * (100 + bonus["gold"] + finders) // 100
             record.rewards = (exp, gold, list(loot))
             self.add_exp(exp)
             self.add_rewards(gold, loot)

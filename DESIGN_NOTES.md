@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-16):** 508 tests (with the old prototype's), all
+**Status (2026-12-17):** 520 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -50,9 +50,10 @@ Uniques), armor slot roles, damage, combat rules, skills, elements, battle
 loop, dungeon runs (100 floors, clear reward, secret reward), enemies and
 spawns, Floor Trials (grades I-V, 3 offered, Trial Preference, rarity
 weights, Trial Difficulty), Demon Lord's Tokens (temporary playtest),
-classes (all beginner classes with rank perks, Blocker included;
-intermediate: Axe, Sword, Spear Adept, Duelist, Defender), Dual Wield
-skills, Parry, Aggro (Taunt, Provoking Cry), Block.
+classes (all beginner classes with rank perks, Blocker and Thief included;
+intermediate: Axe, Sword, Spear Adept, Duelist, Defender, Assassin), Dual
+Wield skills, Parry, Aggro (Taunt, Provoking Cry), Block, Backstab,
+Stealth, Assassinate.
 
 **Scope for now: the game is one difficulty 1 dungeon of 100 floors.**
 First playtest goal: the first party to collect 10 Demon Lord's Tokens
@@ -60,7 +61,8 @@ wins (temporary).
 
 **Right now (2026-12-16): designing classes.** The designer is sending the
 intermediate classes one at a time. Done: Axe, Sword, Spear Adept;
-**Duelist** (from Novice Duelist); **Blocker -> Defender**. **Still to come:** Bow Adept, Mage
+**Duelist** (from Novice Duelist); **Blocker -> Defender**; **Thief ->
+Assassin**. **Still to come:** Bow Adept, Mage
 Adept, Cleric Adept (Cleric Trainee was a "maybe"), and whatever
 **All-Rounder** leads into.
 Each Adept: 2x its Weapon Mastery EXP + a unique perk, rank 3 and rank 5
@@ -87,7 +89,8 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); Thief / Assassin
+guesses (see Thief); Demon Lord's Token thresholds (600/650 placeholders);
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -134,6 +137,9 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Dual-Wield** - a second main weapon in the subweapon slot (Novice
   Duelist). **Dual Wield skills** - skills only usable while dual
   wielding; each counts as **2 different attacks** (strikes).
+- **Backstab** - an attack done from behind an enemy (or in Stealth):
+  +300% PATK as Bonus Damage (Thief). **Stealth** - a status: +50% EVA,
+  and the next attack always counts as a Backstab (Assassin).
 - **Class skill** - a skill unlocked by a class perk (Double Strike, the
   Cross trio, Parry). **Parry Stance** - Parry's stance until your next
   Turn Start.
@@ -1119,6 +1125,61 @@ specializes in:
   reduction (no class has both so far, but kept possible).
 - **A Block isn't an evade: a Blocked hit still deals at least 1.** (Same
   for Parry's -80% and the ranged -50%.)
+
+### Thief (beginner) -> Assassin (intermediate)
+- **Thief:**
+  - **Dagger Specialist:** a **Dagger can go in the main weapon slot**.
+    **Can Dual Wield Daggers.** **Follow Up is disabled.**
+  - **Backstab:** any attack done **from behind an enemy** deals **300%
+    PATK as Bonus Damage**.
+  - Rank 3 - **Gold Finder:** +25% Gold Bonus.
+  - Rank 5 - **Hidden Blade:** an attack that triggers Backstab has
+    **+50% CRIT**.
+- **Assassin** (Character Level 35, Thief at rank 5; **inherits everything
+  from Thief**):
+  - **Assassin:** gain the skill **Assassinate**.
+  - **Stealth:** gain the skill **Stealth**.
+  - Rank 3 - **Deep Wounds:** an Assassinate that counts as a Backstab
+    also deals **10% of its damage as Bonus True Damage**.
+  - Rank 5 - **Extra Stealthy:** Stealth is only lost after **2 attacks**
+    instead of 1.
+- **Assassinate** - MP 30, dagger only: deal **250% of PATK**; if it's a
+  Backstab, **1000% of PATK** instead.
+- **Stealth** - MP 40, dagger only: for the next **3 turns**, **+50% EVA**,
+  and your **next attack always counts as a Backstab**, whatever your
+  position. The next attack loses the status.
+- Built: a main-hand dagger is the dagger item itself (`Subweapon` acts as
+  a weapon: type "dagger"); `Battle.is_backstab`, `backstab_bonus`,
+  `roll_crit`, `start_stealth`; `damage.hit_damage(bonus_damage=...)`.
+  Aggressive already looks for tiles behind enemies (plans are worked out
+  from each tile it can reach).
+- *Guesses (to confirm):*
+  1. A main-hand dagger is melee with a sword's reach (1 ahead plus the
+     tiles beside), uses its own ATK and fills the Extra Attack Meter.
+  2. Two daggers **count as Dual Wielding**: the off-hand adds half its
+     ATK, and -1 Movement / -1 Initiative. No Dual Wield skills (those
+     come from the Novice Duelist line).
+  3. Follow Up is off for a Thief with any weapon (a sword plus a dagger
+     too).
+  4. **"Behind"** = any row on the side the enemy's back faces (enemies
+     face the party, so above them), any column. Beside isn't behind.
+  5. Backstab only adds to **physical** attacks (it's PATK). The 300%
+     includes the weapon's ATK, isn't multiplied by a crit, and comes
+     before defense. A Backstab Assassinate is 1000% **plus** the 300%.
+  6. Gold Finder: each Thief / Assassin alive adds +25% to the party's
+     gold (added to the Trial gold bonus).
+  7. Deep Wounds: 10% of the damage dealt (after defense) is added to
+     the same hit as true damage.
+  8. Stealth's +50% EVA is +50 EVA points, still capped by MAX EVA. It
+     lasts through your next 3 turns (the turn you cast it doesn't
+     count). Any attack (Basic Attack, skill - every target of it) uses
+     it up; casting other non-attack skills doesn't. When it's lost, the
+     EVA goes too.
+  9. Strategies: Aggressive, Kiting and Focus use Stealth first when not
+     in Stealth, unless they can kill an enemy right now. Turtle uses it
+     as a defensive skill (after Aggro skills and Parry). Support and
+     Guardian don't use it.
+  10. Assassinate and Stealth count toward dagger Weapon Mastery.
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,

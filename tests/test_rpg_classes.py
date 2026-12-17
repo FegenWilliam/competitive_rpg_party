@@ -37,7 +37,7 @@ class TraineeTest(unittest.TestCase):
         self.assertEqual(beginner_classes(), ["All-Rounder", "Axe Trainee", "Blocker", "Bow Trainee",
                                               "Cleric Trainee", "Mage Trainee",
                                               "Novice Duelist", "Spear Trainee",
-                                              "Sword Trainee"])
+                                              "Sword Trainee", "Thief"])
         with self.assertRaises(ValueError):
             Character("A", character_class="Wizard King")
 
@@ -854,6 +854,165 @@ class BlockTest(unittest.TestCase):
             b.strike(e, u, None, "Basic Attack")
             self.assertEqual(hp - u.hp, full * 10 // 100 if blocked else full)
             self.assertEqual(b.blocks.get(u.uid, 0), 1 if blocked else 0)
+
+
+class ThiefTest(unittest.TestCase):
+    def thief(self, cls="Thief", rank=1, dual=False, strategy="aggressive"):
+        from rpg.equipment import Subweapon
+        c = Character("T", level=35, attributes=dict(ATTRS, INT=60),
+                      character_class="Thief", strategy=strategy)
+        if cls == "Assassin":
+            for _ in range(4):
+                c.rank_up()
+            c.change_class("Assassin")
+        for _ in range(rank - 1):
+            c.rank_up()
+        c.equip(Subweapon("Knife", "dagger", attack=20), slot="weapon")
+        if dual:
+            c.equip(Subweapon("Knife 2", "dagger", attack=10), slot="subweapon")
+        return c
+
+    def battle(self, c, enemy_tile=(1, 3), tile=(2, 3), dice=0.99, hp=10 ** 6):
+        from rpg.battle import Battle
+        from rpg.combat import Enemy
+        b = Battle([(c, tile, None, None)],
+                   [(Enemy("Dummy", {"hp": hp, "physical_damage": 1, "physical_defense": 0}),
+                     enemy_tile)],
+                   type("D", (), {"random": lambda self: dice})())
+        return b, b.units[0], b.units[1]
+
+    def test_dagger_main_only_for_dagger_specialists(self):
+        from rpg.equipment import Subweapon
+        t = self.thief()
+        self.assertEqual(t.weapon_type(), "dagger")
+        self.assertFalse(t.dual_wielding())
+        other = Character("O", character_class="Sword Trainee")
+        with self.assertRaises(ValueError):
+            other.equip(Subweapon("Knife", "dagger", attack=20), slot="weapon")
+        with self.assertRaises(ValueError):
+            self.thief().equip(Subweapon("Q", "quiver"), slot="weapon")
+
+    def test_dual_daggers(self):
+        single, dual = self.thief(), self.thief(dual=True)
+        self.assertTrue(dual.dual_wielding())
+        self.assertEqual(dual.weapon_attack_bonus(), 5)          # half the off-hand's ATK
+        self.assertEqual(dual.stats()["movement"], single.stats()["movement"] - 1)
+
+    def test_backstab_from_behind(self):
+        from rpg.damage import total_attack
+        b, u, e = self.battle(self.thief(), tile=(2, 3))         # in front of the enemy
+        front = b.hit_amount(u, e, None)
+        self.assertFalse(b.is_backstab(u, e))
+        u.tile = (0, 3)                                           # behind it
+        self.assertTrue(b.is_backstab(u, e))
+        bonus = total_attack(u.stats(), "physical", u.weapon) * 300 // 100
+        self.assertEqual(b.hit_amount(u, e, None), front + bonus)
+        u.tile = (1, 4)                                           # beside: not behind
+        self.assertFalse(b.is_backstab(u, e))
+
+    def test_no_follow_up(self):
+        from rpg.equipment import Weapon, Subweapon
+        c = Character("T", attributes=dict(ATTRS), character_class="Thief")
+        c.equip(Weapon("Sword", "sword", attack=20))
+        c.equip(Subweapon("Knife", "dagger", attack=20))
+        b, u, e = self.battle(c)
+        b.take_turn(u)
+        self.assertEqual(10 ** 6 - e.hp, b.hit_amount(u, e, None))   # no Follow Up hit
+
+    def test_hidden_blade_crit(self):
+        class Dice(object):
+            def __init__(self):
+                self.calls = 0
+
+            def random(self):
+                return 0.40                       # crits only with 50%+ CRIT
+        t = self.thief(rank=5)
+        b, u, e = self.battle(t, tile=(0, 3))
+        b.rng = Dice()
+        self.assertIsNotNone(b.roll_crit(u, e))
+        u.tile = (2, 3)
+        self.assertIsNone(b.roll_crit(u, e))                      # not a Backstab
+        b3, u3, e3 = self.battle(self.thief(rank=3), tile=(0, 3))
+        b3.rng = Dice()
+        self.assertIsNone(b3.roll_crit(u3, e3))                   # Hidden Blade is rank 5
+
+    def test_gold_finder(self):
+        self.assertEqual(self.thief(rank=3).gold_bonus(), 25)
+        self.assertEqual(self.thief(rank=1).gold_bonus(), 0)
+
+    def test_assassinate(self):
+        from rpg.damage import hit_damage, total_attack
+        from rpg.skills import get_skill
+        a = self.thief("Assassin")
+        self.assertIn("Assassinate", a.skills())
+        self.assertIn("Stealth", a.skills())
+        s = get_skill("Assassinate")
+        b, u, e = self.battle(a, tile=(2, 3))
+        st = u.stats()
+        self.assertEqual(b.hit_amount(u, e, s),
+                         hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=250))
+        u.tile = (0, 3)
+        bonus = total_attack(st, "physical", u.weapon) * 300 // 100
+        self.assertEqual(b.hit_amount(u, e, s),
+                         hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=1000,
+                                    bonus_damage=bonus))
+
+    def test_deep_wounds(self):
+        from rpg.battle import Plan
+        from rpg.skills import get_skill
+        s = get_skill("Assassinate")
+        b, u, e = self.battle(self.thief("Assassin", rank=3), tile=(0, 3))
+        hit = b.hit_amount(u, e, s)
+        b.execute(u, Plan(s, u.tile, [], e, hits=[(e, hit)]))
+        self.assertEqual(10 ** 6 - e.hp, hit + hit * 10 // 100)
+
+    def test_stealth(self):
+        from rpg.battle import Plan
+        from rpg.skills import get_skill
+        b, u, e = self.battle(self.thief("Assassin"), tile=(2, 3))
+        eva = u.stats()["evasion"]
+        b.execute(u, Plan(get_skill("Stealth"), u.tile, [], None))
+        self.assertEqual(u.mp, u.max_mp - 40)
+        self.assertEqual(u.stats()["evasion"], min(eva + 50, u.stats()["evasion_cap"]))
+        self.assertTrue(b.is_backstab(u, e))                      # from the front
+        b.execute(u, Plan(None, u.tile, [], e, hits=[(e, 0)]))   # the next attack
+        self.assertEqual(u.stealth_turns, 0)
+        self.assertFalse(b.is_backstab(u, e))
+        self.assertEqual(u.stats()["evasion"], eva)
+
+    def test_stealth_lasts_3_turns(self):
+        from rpg.battle import Plan
+        from rpg.skills import get_skill
+        b, u, e = self.battle(self.thief("Assassin"), enemy_tile=(0, 7), tile=(4, 0))
+        b.execute(u, Plan(get_skill("Stealth"), u.tile, [], None))
+        u.mp = 0
+        u.stat_mods["movement"] = -100   # stays put: no attack
+        b.take_turn(u)                 # finishes the turn it was cast: doesn't count
+        for left in (2, 1, 0):
+            b.take_turn(u)
+            self.assertEqual(u.stealth_turns, left)
+
+    def test_extra_stealthy(self):
+        from rpg.battle import Plan
+        from rpg.skills import get_skill
+        b, u, e = self.battle(self.thief("Assassin", rank=5), tile=(2, 3))
+        b.execute(u, Plan(get_skill("Stealth"), u.tile, [], None))
+        b.execute(u, Plan(None, u.tile, [], e, hits=[(e, 0)]))
+        self.assertGreater(u.stealth_turns, 0)                    # 2 attacks at rank 5
+        b.execute(u, Plan(None, u.tile, [], e, hits=[(e, 0)]))
+        self.assertEqual(u.stealth_turns, 0)
+
+    def test_aggressive_thief_goes_behind(self):
+        from rpg.battle import Battle
+        from rpg.combat import Enemy
+        t = self.thief()
+        b = Battle([(t, (2, 3), None, None)],
+                   [(Enemy("Dummy", {"hp": 10 ** 6, "physical_damage": 1}), (1, 3))],
+                   type("D", (), {"random": lambda self: 0.99})())
+        u = b.units[0]
+        u.movement.start_turn(u.stats()["movement"])
+        plan = b.decide(u)
+        self.assertLess(plan.tile[0], 1)                          # attacks from behind
 
 
 if __name__ == "__main__":

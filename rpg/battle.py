@@ -66,7 +66,7 @@ def in_aggro_reach(skill, user_tile, tile):
 
 PARRY_RANGED_REDUCTION = 50      # % off ranged attacks while in Parry Stance
 MELEE_RANGES = (WEAPON_RANGE["sword"], WEAPON_RANGE["axe"], WEAPON_RANGE["spear"])
-MELEE_WEAPONS = ("sword", "axe", "spear")
+MELEE_WEAPONS = ("sword", "axe", "spear", "dagger")
 
 
 def is_melee(unit):
@@ -149,6 +149,10 @@ class Unit(object):
         self.aggro_turns = 0
         self.forced = None          # this turn's Aggro target
         self.parry = None           # Parry Stance: (% off, counter %)
+        self.stealth_turns = 0      # Stealth: turns left (0 = not in Stealth)
+        self.stealth_attacks = 0    # attacks left before Stealth is lost
+        self.stealth_eva = 0
+        self.stealth_cast = False   # cast this turn (that turn doesn't count)
         self.moved_by_choice = False
         self.killed_next_to = False
 
@@ -407,16 +411,74 @@ class Battle(object):
             return damage * (100 + bonus_pct) // 100 if bonus_pct else damage
         weapon = weapon or attacker.weapon
         bonus = attacker.character.weapon_attack_bonus() if weapon is attacker.weapon else 0
+        backstab = self.backstab_bonus(attacker, defender, stats, weapon, bonus)
         if skill is not None:
-            damage = skill_damage(skill, stats, dstats, weapon, bonus, crit_pct)
+            percent = (skill.backstab_percent if skill.backstab_percent and backstab
+                       else None)
+            damage = skill_damage(skill, stats, dstats, weapon, bonus, crit_pct,
+                                  percent=percent, bonus_damage=backstab)
         else:
             dtype = getattr(weapon, "damage_type", None) or "physical"
             damage = hit_damage(stats, dstats, dtype, weapon, attack_bonus=bonus,
-                                crit_damage_percent=crit_pct)
+                                crit_damage_percent=crit_pct,
+                                bonus_damage=backstab if dtype == "physical" else 0)
         element = attacker.character.attack_element(skill)
         if weapon is attacker.weapon:
             damage += elven_bonus_damage(stats, dstats, weapon, element, bonus)
         return damage
+
+    # --- Backstab and Stealth ---------------------------------------------
+    def is_backstab(self, attacker, target):
+        """A Backstab: the attacker (with the Backstab perk) is behind the
+        target - on the side its back faces - or is in Stealth."""
+        c = attacker.character.class_info() if attacker.character is not None else None
+        if c is None or not c.has("backstab", attacker.character.class_rank()):
+            return False
+        if attacker.stealth_turns > 0:
+            return True
+        return (attacker.tile[0] - target.tile[0]) * target.facing < 0
+
+    def backstab_bonus(self, attacker, target, stats, weapon, attack_bonus):
+        """Backstab's Bonus Damage: 300% PATK (weapon ATK included)."""
+        if not self.is_backstab(attacker, target):
+            return 0
+        from .classes import BACKSTAB_PERCENT
+        from .damage import total_attack
+        return total_attack(stats, "physical", weapon, attack_bonus) * BACKSTAB_PERCENT // 100
+
+    def roll_crit(self, attacker, target):
+        """CRIT DMG if the hit crits, else None. Hidden Blade: +50% CRIT on
+        a Backstab."""
+        stats = attacker.stats()
+        rate = stats.get("crit_rate", 0)
+        if attacker.character is not None and self.is_backstab(attacker, target):
+            c = attacker.character.class_info()
+            rate += c.backstab_crit(attacker.character.class_rank())
+        return stats.get("crit_damage", 0) if is_crit(rate, self.rng) else None
+
+    def start_stealth(self, unit, skill):
+        turns, eva = skill.stealth
+        self.end_stealth(unit)
+        c = unit.character.class_info()
+        unit.stealth_turns = turns
+        unit.stealth_attacks = c.stealth_attacks(unit.character.class_rank()) if c else 1
+        unit.stealth_eva = eva
+        unit.stealth_cast = True
+        unit.stat_mods["evasion"] = unit.stat_mods.get("evasion", 0) + eva
+
+    def end_stealth(self, unit):
+        if unit.stealth_turns > 0 or unit.stealth_eva:
+            unit.stat_mods["evasion"] = unit.stat_mods.get("evasion", 0) - unit.stealth_eva
+        unit.stealth_turns = unit.stealth_attacks = unit.stealth_eva = 0
+
+    def stealth_plan(self, unit):
+        """Stealth, if it can be used and the unit isn't in Stealth."""
+        if unit.stealth_turns > 0:
+            return None
+        for s in unit.usable_skills():
+            if s.stealth:
+                return Plan(s, unit.tile, [])
+        return None
 
     def barrage_hits(self, unit, target):
         """Predicted stacks for a bow Basic Attack on target."""
@@ -509,9 +571,7 @@ class Battle(object):
             for victim in victims:
                 if not victim.alive:
                     continue
-                stats = unit.stats()
-                crit_pct = (stats.get("crit_damage", 0)
-                            if is_crit(stats.get("crit_rate", 0), self.rng) else None)
+                crit_pct = self.roll_crit(unit, victim)
                 amount = self.strike_amount(unit, victim, skill, percent, crit_pct)
                 weapon = off if (i == 1 and off is not None) else None
                 self.strike(unit, victim, skill, name, weapon=weapon, amount=amount,
@@ -616,54 +676,64 @@ class Battle(object):
         basic = unit.basic_skill()
         skills = [s for s in unit.usable_skills() if s.damage_type is not None]
         plans = []
+        home = unit.tile
         for tile, path in reach.items():
-            in_range = unit.range_tiles(tile)
-            targets = [o for o in opponents if o.tile in in_range]
-            for t in targets:
-                # Basic Attack (Bolt for a staff)
-                if basic is not None:
-                    hits = [(t, self.hit_amount(unit, t, basic))]
-                else:
-                    dmg = self.hit_amount(unit, t, None)
-                    n = self.barrage_hits(unit, t) if unit.weapon_type == "bow" and unit.character else 1
-                    victims = self.cleave_victims(unit, t)
-                    slash = self.focused_slash(unit, victims, dmg)
-                    hits = [(t, dmg * n + slash)]
-                    hits += [(v, dmg + slash) for v in victims]
-                plans.append(Plan(basic, tile, path, t, hits=hits))
-                for s in skills:
-                    if s.all_enemies or s.centered_area:
-                        continue
-                    if s.is_self and not can_target(s, tile, t.tile):
-                        continue
-                    if s.area:
-                        area = set(area_tiles(s, tile, t.tile))
-                        hit = [o for o in opponents if o.tile in area]
-                        if t not in hit:
-                            hit.append(t)
-                    elif s.strikes:
-                        hit = [t] + self.cross_extra_targets(unit, t, s)
-                        plans.append(Plan(s, tile, path, t,
-                                          hits=[(o, self.multi_strike_estimate(unit, o, s))
-                                                for o in hit]))
-                        continue
-                    else:
-                        hit = [t]
-                    plans.append(Plan(s, tile, path, t,
-                                      hits=[(o, self.hit_amount(unit, o, s)) for o in hit]))
+            unit.tile = tile                  # damage depends on where it stands (Backstab)
+            try:
+                plans.extend(self._plans_from(unit, tile, path, opponents, basic, skills, home))
+            finally:
+                unit.tile = home
+        return plans
+
+    def _plans_from(self, unit, tile, path, opponents, basic, skills, home):
+        plans = []
+        in_range = unit.range_tiles(tile)
+        targets = [o for o in opponents if o.tile in in_range]
+        for t in targets:
+            # Basic Attack (Bolt for a staff)
+            if basic is not None:
+                hits = [(t, self.hit_amount(unit, t, basic))]
+            else:
+                dmg = self.hit_amount(unit, t, None)
+                n = self.barrage_hits(unit, t) if unit.weapon_type == "bow" and unit.character else 1
+                victims = self.cleave_victims(unit, t)
+                slash = self.focused_slash(unit, victims, dmg)
+                hits = [(t, dmg * n + slash)]
+                hits += [(v, dmg + slash) for v in victims]
+            plans.append(Plan(basic, tile, path, t, hits=hits))
             for s in skills:
-                if s.centered_area:
-                    for center in in_range:
-                        area = set(centered_area_tiles(s, center))
-                        hit = [o for o in opponents if o.tile in area]
-                        if hit:
-                            main = self.unit_at(center) if self.unit_at(center) in hit else \
-                                min(hit, key=lambda o: o.hp)
-                            plans.append(Plan(s, tile, path, main, center=center,
-                                              hits=[(o, self.hit_amount(unit, o, s)) for o in hit]))
-                elif s.all_enemies and tile == unit.tile:
-                    plans.append(Plan(s, tile, path, min(opponents, key=lambda o: o.hp),
-                                      hits=[(o, self.hit_amount(unit, o, s)) for o in opponents]))
+                if s.all_enemies or s.centered_area:
+                    continue
+                if s.is_self and not can_target(s, tile, t.tile):
+                    continue
+                if s.area:
+                    area = set(area_tiles(s, tile, t.tile))
+                    hit = [o for o in opponents if o.tile in area]
+                    if t not in hit:
+                        hit.append(t)
+                elif s.strikes:
+                    hit = [t] + self.cross_extra_targets(unit, t, s)
+                    plans.append(Plan(s, tile, path, t,
+                                      hits=[(o, self.multi_strike_estimate(unit, o, s))
+                                            for o in hit]))
+                    continue
+                else:
+                    hit = [t]
+                plans.append(Plan(s, tile, path, t,
+                                  hits=[(o, self.hit_amount(unit, o, s)) for o in hit]))
+        for s in skills:
+            if s.centered_area:
+                for center in in_range:
+                    area = set(centered_area_tiles(s, center))
+                    hit = [o for o in opponents if o.tile in area]
+                    if hit:
+                        main = self.unit_at(center) if self.unit_at(center) in hit else \
+                            min(hit, key=lambda o: o.hp)
+                        plans.append(Plan(s, tile, path, main, center=center,
+                                          hits=[(o, self.hit_amount(unit, o, s)) for o in hit]))
+            elif s.all_enemies and tile == home:
+                plans.append(Plan(s, tile, path, min(opponents, key=lambda o: o.hp),
+                                  hits=[(o, self.hit_amount(unit, o, s)) for o in opponents]))
         return plans
 
     def heal_plans(self, unit, patient):
@@ -714,6 +784,10 @@ class Battle(object):
                     return min(heals, key=lambda p: (p.moves, -p.tile[1]))
         if strategy in RETREATING and is_low_hp(unit.hp, unit.max_hp):
             return self.retreat(unit)
+        if strategy not in HEALERS and strategy != "turtle":
+            stealth = self.stealth_plan(unit)     # Stealth first, unless it can kill now
+            if stealth is not None and not any(p.kills for p in self.plans(unit)):
+                return stealth
         return getattr(self, "_" + strategy)(unit, opponents)
 
     def _aggressive(self, unit, opponents):
@@ -764,7 +838,7 @@ class Battle(object):
         aggro = self.pick_aggro(unit, self.aggro_plans(unit, unit.tile))
         if aggro is not None:                # Aggro first, then Parry Stance
             return aggro
-        stance = self.stance_plan(unit)     # defensive skills
+        stance = self.stance_plan(unit) or self.stealth_plan(unit)   # defensive skills
         if stance is not None:
             return stance
         plans = self.plans(unit, tiles={unit.tile})
@@ -879,9 +953,7 @@ class Battle(object):
             return 0
         crit_pct = None
         if amount is None:
-            stats = attacker.stats()
-            if is_crit(stats.get("crit_rate", 0), self.rng):
-                crit_pct = stats.get("crit_damage", 0)
+            crit_pct = self.roll_crit(attacker, target)
             amount = self.hit_amount(attacker, target, skill, crit_pct, weapon)
         if dodgeable and self.evades(target):
             amount = evaded_damage(amount)
@@ -897,6 +969,12 @@ class Battle(object):
                 amount = max(MIN_DAMAGE, amount * (100 - PARRY_RANGED_REDUCTION) // 100)
                 parry = None
         amount = self.block(target, amount)
+        if (skill is not None and skill.backstab_percent and attacker.character is not None
+                and attacker.character.class_info().has(
+                    "deep_wounds", attacker.character.class_rank())
+                and self.is_backstab(attacker, target)):
+            from .classes import DEEP_WOUNDS_PERCENT     # Bonus True Damage
+            amount += amount * DEEP_WOUNDS_PERCENT // 100
         if crit_pct is not None or crit:
             target.movement.stagger(CRIT_STAGGER)
         self.damage(attacker, target, amount, source)
@@ -936,6 +1014,9 @@ class Battle(object):
                     victim.aggro_on = unit.uid     # a new Taunt replaces an old one
                     victim.aggro_turns = AGGRO_TURNS
             return 0
+        if skill is not None and skill.stealth:
+            self.start_stealth(unit, skill)
+            return 0
         if skill is not None and skill.parry:
             unit.parry = skill.parry          # Parry Stance until its next Turn Start
             return 0
@@ -954,9 +1035,7 @@ class Battle(object):
                         break                     # remaining hits are lost
                     self.strike(unit, target, None, name)
             else:
-                stats = unit.stats()
-                crit_pct = (stats.get("crit_damage", 0)
-                            if is_crit(stats.get("crit_rate", 0), self.rng) else None)
+                crit_pct = self.roll_crit(unit, target)
                 amount = self.hit_amount(unit, target, skill, crit_pct)
                 victims = self.cleave_victims(unit, target) if skill is None else []
                 slash = self.focused_slash(unit, victims, amount) if skill is None else 0
@@ -1022,16 +1101,22 @@ class Battle(object):
                         bucket[stat] = bucket.get(stat, 0) + value
         # Follow Up: any attack on an enemy right beside, once per turn.
         sub = unit.subweapon
+        c = unit.character.class_info() if unit.character is not None else None
         if unit.character is not None and unit.character.dual_wielding():
-            c = unit.character.class_info()
             from .classes import OffHand
             sub = OffHand(sub) if c is not None and c.has("second_weapon_follow_up") else None
+        if c is not None and c.has("no_follow_up", unit.character.class_rank()):
+            sub = None                        # Dagger Specialist: Follow Up is disabled
         if (target is not None and target.alive and sub is not None and
                 unit.follow_up.try_follow_up(sub.subweapon_type, unit.own_weapon_type,
                                              unit.tile, target.tile)):
             self.strike(unit, target, None, "Follow Up", weapon=sub)
             if uses_extra_attack_meter(unit.weapon_type):
                 unit.meter.follow_up(unit.stats().get("extra_attack", 0))
+        if unit.stealth_turns > 0:            # the attack uses Stealth up
+            unit.stealth_attacks -= 1
+            if unit.stealth_attacks <= 0:
+                self.end_stealth(unit)
         return bonus
 
     def leftover(self, unit):
@@ -1108,6 +1193,13 @@ class Battle(object):
         if self.winner() is None:
             self.leftover(unit)
         # Turn End
+        if unit.stealth_turns > 0:
+            if unit.stealth_cast:
+                unit.stealth_cast = False     # the turn it was cast doesn't count
+            else:
+                unit.stealth_turns -= 1
+                if unit.stealth_turns <= 0:
+                    self.end_stealth(unit)
         if unit.mark is not None:
             near = any(is_near(unit.tile, o.tile) for o in self.opponents(unit))
             unit.mark.end_turn(near_enemy=near, killed=unit.killed_next_to,

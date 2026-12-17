@@ -597,6 +597,24 @@ class Subweapon(Equipment):
         self.arrow_effects = list(arrow_effects or [])   # e.g. ["fire damage"]
         self.barrage_bonus = barrage_bonus               # e.g. {"cap": 2, "save": 1}
 
+    # A dagger in the main weapon slot (Thief's Dagger Specialist) acts like
+    # a melee main weapon with its own ATK.
+    cleave = 0
+    innate_spell = None
+    barrage_gain = barrage_cap = barrage_save = None
+
+    @property
+    def weapon_type(self):
+        return self.subweapon_type
+
+    @property
+    def acts_as(self):
+        return self.subweapon_type
+
+    @property
+    def attack_range(self):
+        return WEAPON_RANGE.get(self.subweapon_type)
+
     def needs_weapon(self):
         """Main weapon types this subweapon needs, or None if any."""
         return SUBWEAPON_NEEDS_WEAPON.get(self.subweapon_type)
