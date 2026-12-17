@@ -719,8 +719,9 @@ feeds Heavy Hitter.
   | 4 | 2-4 | 3-5 |
   | 5 | 3-4 | 4-6 |
 
-- **Fixed-value mods (no range):** Initiative and Movement - on purpose
-  for now (designer asked 2026-12-17; may get ranges later).
+- **Fixed-value mods (no range):** Initiative and Movement. The designer
+  thinks these may have been given without ranges by mistake (2026-12-17)
+  - waiting on whether they get ranges.
 - **The pool so far:** +PATK, +MATK, +HP, +PDEF, +MDEF, +EVA, +MAX EVA,
   +Initiative, +Movement and the 6 attributes. More mods come with the
   list per slot.
