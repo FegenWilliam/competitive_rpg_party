@@ -1348,14 +1348,23 @@ specializes in:
     one, back to level 1, and **+N drops by** the old mod's level - 1.
   - **Max +50** (may be lowered). **Unique items can't be enhanced** -
     fixed as they are.
-- **Guesses in the code (to confirm):** buff ranges, cost numbers and the
-  mod pool are DRAFTS (the pool is just +STR/INT/... until the mod list
-  session). An armor piece with two defenses buffs both in one step;
-  boots buff only Movement (+1 a step); an improvement adds a new roll of
-  that mod; a reforge costs 1 Reforging Crystal, the player picks the
-  slot, and the new mod isn't one the item already has. Subweapons have
-  no buff yet. `Purse` holds gold and crystals until the economy says
-  whose they are.
+- **Confirmed 2026-12-17 (round 2):**
+  - Armor with two defenses buffs **both** in one step.
+  - **Boots:** +1 Movement only **after a number of buff steps**, that
+    number set by item level and rarity (designer decides). No more than
+    +5 from enhancement, and +5 only on the best boots. (Mod steps don't
+    count toward it.)
+  - **Reforge:** 1 Reforging Crystal **and a lot of gold**. The player
+    picks the slot; the new mod isn't one the item already has.
+  - **How much an improvement adds** is a mods topic: it can depend on
+    the mod's level (e.g. Movement +1 a level, +2 from level 5).
+  - **Gold has no limit.** Inventory and its limits come later.
+- **Drafts in the code:** buff ranges, step cost, reforge gold (10x the
+  next step's gold), boots steps per Movement (25/20/15/12 by rarity, -1
+  per item level above 1, at least 10), the mod pool (just +STR/INT/...
+  until the mod list). An improvement adds a new roll of that mod for now.
+- **Open:** what a buff step does on subweapons (dagger, quiver, orb,
+  mark) and accessories. `Purse` holds gold and crystals for now.
 
 ### Rewards & economy (deep system - needs its own full session, like enhancement)
 - How much exp, gold and loot per enemy and boss; loot tables and rarity

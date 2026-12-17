@@ -4,7 +4,9 @@ Each step costs gold and Enhancement Crystals (part of loot). The player
 picks one of two steps, and both add 1 to +N:
 
 - **Buff:** the item's own base stat goes up. Weapons: ATK. Armor: the
-  defense the item itself gives (PDEF, MDEF or EVA). Boots: Movement.
+  defense the item itself gives (PDEF, MDEF or EVA; all it has, in one
+  step). Boots: +1 Movement after a number of buff steps (set by item level
+  and rarity; at most about +5, on the best boots).
   Accessories: something else (not designed yet). Each buff rolls in a
   range set by the item's level and rarity; every step rolls that same
   range again.
@@ -13,8 +15,8 @@ picks one of two steps, and both add 1 to +N:
   With every slot full, a random existing mod is improved instead.
 
 Mods have an internal level (a new mod is 1, each improvement +1). A
-Reforging Crystal (rare) swaps a mod for another random one at level 1,
-which lowers +N by the old mod's level - 1.
+Reforging Crystal (rare) plus a lot of gold swaps a mod for another random
+one at level 1, which lowers +N by the old mod's level - 1.
 
 Max +50. No failure: the cost just keeps going up with +N and rarity
 (item level doesn't change the cost). Unique items are fixed as they are.
@@ -59,8 +61,8 @@ def enhancement_cost(item):
 
 
 class Purse(object):
-    """What enhancement is paid with. (Whose purse - party or character -
-    comes with the economy.)"""
+    """What enhancement is paid with. Gold has no limit. Inventory and its
+    limits (crystals included) come later."""
 
     def __init__(self, gold=0, enhancement_crystals=0, reforging_crystals=0):
         self.gold = gold
@@ -100,8 +102,24 @@ BUFF_PER_ITEM_LEVEL = {
     "physical_defense": (4, 6),
     "magical_defense": (4, 6),
 }
-# DRAFT: these don't grow with item level.
-FLAT_BUFFS = {"evasion": (1, 1), "movement": (1, 1)}
+# DRAFT: doesn't grow with item level.
+FLAT_BUFFS = {"evasion": (1, 1)}
+
+# Boots: +1 Movement every this many buff steps. DRAFT numbers - the
+# designer sets them by item level and rarity; no more than +5 from
+# enhancement, and +5 only on the best boots (10 steps x 5 = all 50).
+BOOTS_STEPS_PER_MOVEMENT = {"normal": 25, "rare": 20, "epic": 15, "legendary": 12}
+BOOTS_MIN_STEPS_PER_MOVEMENT = 10
+
+
+def boots_steps_per_movement(item):
+    base = BOOTS_STEPS_PER_MOVEMENT[item.rarity]
+    return max(BOOTS_MIN_STEPS_PER_MOVEMENT, base - (item.item_level - 1))
+
+
+def buff_steps_taken(item):
+    """Buff steps so far: +N minus the steps that went into mods."""
+    return item.enhancement - sum(m.level for m in item.mods if m is not None)
 RARITY_BUFF_PERCENT = {"normal": 100, "rare": 125, "epic": 150, "legendary": 200}
 
 
@@ -209,7 +227,11 @@ def enhance(item, step, purse, rng=None, pool=None):
     purse.pay(gold=gold, enhancement_crystals=crystals)
 
     if step == BUFF:
-        amounts = dict((s, rng.randint(*buff_range(item, s))) for s in stats)
+        if stats == ("movement",):       # boots: +1 every few steps
+            steps = buff_steps_taken(item) + 1
+            amounts = {"movement": 1} if steps % boots_steps_per_movement(item) == 0 else {}
+        else:
+            amounts = dict((s, rng.randint(*buff_range(item, s))) for s in stats)
         if isinstance(item, Weapon):
             item.enhance_attack(amounts["attack"])
         else:
@@ -228,7 +250,13 @@ def enhance(item, step, purse, rng=None, pool=None):
     return item.mods[index]
 
 
-REFORGE_COST = 1   # Reforging Crystals (guess)
+REFORGE_CRYSTALS = 1
+REFORGE_GOLD_TIMES = 10   # DRAFT: "a lot" = 10x the item's next step's gold
+
+
+def reforge_cost(item):
+    """(gold, reforging crystals)."""
+    return enhancement_cost(item)[0] * REFORGE_GOLD_TIMES, REFORGE_CRYSTALS
 
 
 def reforge(item, index, purse, rng=None, pool=None):
@@ -245,7 +273,8 @@ def reforge(item, index, purse, rng=None, pool=None):
                   if not any(m is not None and p.matches(m) for m in item.mods)]
     if not candidates:
         raise ValueError("No other mod can roll on {}.".format(item.name))
-    purse.pay(reforging_crystals=REFORGE_COST)
+    gold, crystals = reforge_cost(item)
+    purse.pay(gold=gold, reforging_crystals=crystals)
     new = rng.choice(candidates).roll(item, rng)
     item.mods[index] = new
     item.enhancement -= old.level - 1

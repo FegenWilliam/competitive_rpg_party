@@ -3,8 +3,9 @@ import unittest
 
 from rpg.catalog import create_item
 from rpg.character import Character
-from rpg.enhancement import (MAX_ENHANCEMENT, PoolMod, Purse, buff_range, buff_stats,
-                             enhance, enhancement_cost, item_level_for, reforge)
+from rpg.enhancement import (MAX_ENHANCEMENT, PoolMod, Purse, boots_steps_per_movement,
+                             buff_range, buff_stats, buff_steps_taken, enhance,
+                             enhancement_cost, item_level_for, reforge, reforge_cost)
 from rpg.equipment import Equipment, Modifier, Weapon, item_from_dict
 
 
@@ -96,13 +97,35 @@ class BuffTest(unittest.TestCase):
         self.assertEqual(robe.total_stat_bonuses()["magical_defense"],
                          20 + amounts["magical_defense"])
 
-    def test_boots_buff_movement(self):
+    def test_boots_gain_1_movement_every_few_steps(self):
         boots = Equipment("Boots", "boots", stat_bonuses={"movement": 1})
-        enhance(boots, "buff", rich(), random.Random(3))
+        every = boots_steps_per_movement(boots)
+        purse = rich()
+        for _ in range(every - 1):
+            self.assertEqual(enhance(boots, "buff", purse), {})
+        self.assertEqual(enhance(boots, "buff", purse), {"movement": 1})
         c = Character("A")
         base = c.stats()["movement"]
         c.equip(boots)
         self.assertEqual(c.stats()["movement"], base + 2)
+
+    def test_boots_mod_steps_dont_count(self):
+        boots = Equipment("Boots", "boots", stat_bonuses={"movement": 1},
+                          mods=[{"stat": "STR", "value": 2, "level": 3}], enhancement=3)
+        self.assertEqual(buff_steps_taken(boots), 0)
+
+    def test_boots_at_most_5_movement(self):
+        for rarity in ("normal", "rare", "epic", "legendary"):
+            for level in (1, 5, 25):
+                boots = Equipment("Boots", "boots", rarity=rarity, item_level=level)
+                self.assertLessEqual(50 // boots_steps_per_movement(boots), 5)
+
+    def test_armor_with_two_defenses_buffs_both(self):
+        plate = Equipment("Plate", "body_armor",
+                          stat_bonuses={"physical_defense": 20, "magical_defense": 10})
+        amounts = enhance(plate, "buff", rich(), random.Random(3))
+        self.assertEqual(sorted(amounts), ["magical_defense", "physical_defense"])
+        self.assertEqual(plate.enhancement, 1)
 
     def test_accessory_buff_not_designed(self):
         ring = Equipment("Ring", "ring")
@@ -177,6 +200,16 @@ class ReforgeTest(unittest.TestCase):
         self.assertEqual((new.stat, new.level), ("STR", 1))
         self.assertEqual(spear.display_name, "Bone Spear+1")
         self.assertEqual(purse.reforging_crystals, 99)
+
+    def test_costs_a_lot_of_gold(self):
+        spear = create_item("Bone Spear+2")
+        gold, crystals = reforge_cost(spear)
+        self.assertEqual(crystals, 1)
+        self.assertGreater(gold, enhancement_cost(spear)[0])
+        purse = Purse(gold=gold - 1, reforging_crystals=1)
+        with self.assertRaises(ValueError):
+            reforge(spear, 0, purse, random.Random(8))
+        self.assertEqual(spear.mods[0].stat, "extra_attack")
 
     def test_needs_a_reforging_crystal(self):
         spear = create_item("Bone Spear+2")
