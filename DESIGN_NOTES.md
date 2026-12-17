@@ -1183,8 +1183,8 @@ specializes in:
   10. Assassinate and Stealth count toward dagger Weapon Mastery. **Dagger
       skills only exist on this class line** (and its advanced classes),
       for now.
-- *Guess:* Hidden Blade's +50% CRIT applies to Basic Attack Backstabs and
-  to an Assassinate in Backstab position.
+- Confirmed: Hidden Blade's +50% CRIT applies to Basic Attack Backstabs
+  **and** to an Assassinate in Backstab position (or in Stealth).
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,

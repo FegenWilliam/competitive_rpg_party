@@ -953,6 +953,15 @@ class ThiefTest(unittest.TestCase):
         b3.rng = Dice()
         self.assertIsNone(b3.roll_crit(u3, e3))                   # Hidden Blade is rank 5
 
+    def test_hidden_blade_on_assassinate(self):
+        from rpg.skills import get_skill
+        b, u, e = self.battle(self.thief("Assassin", rank=1), tile=(0, 3))
+        for _ in range(4):
+            u.character.rank_up()                 # Assassin rank 5 (Thief's Hidden Blade kept)
+        b.rng = type("D", (), {"random": lambda self: 0.40})()
+        self.assertIsNotNone(b.roll_crit(u, e, get_skill("Assassinate")))
+        self.assertIsNone(b.roll_crit(u, e, get_skill("Stealth")))   # not a Backstab attack
+
     def test_gold_finder(self):
         self.assertEqual(self.thief(rank=3).gold_bonus(), 25)
         self.assertEqual(self.thief(rank=1).gold_bonus(), 0)
