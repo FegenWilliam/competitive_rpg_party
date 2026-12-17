@@ -782,7 +782,9 @@ class Battle(object):
                 victims = self.cleave_victims(unit, t)
                 slash = self.focused_slash(unit, victims, dmg)
                 hits = [(t, dmg * n + slash)]
-                hits += [(v, dmg + slash) for v in victims]
+                for v in victims:                 # each its own calculation
+                    own = self.hit_amount(unit, v, None)
+                    hits.append((v, own + self.focused_slash(unit, victims, own)))
             plans.append(Plan(basic, tile, path, t, hits=hits))
             for s in skills:
                 if s.all_enemies or s.centered_area:
@@ -1184,8 +1186,16 @@ class Battle(object):
                     target.movement.stagger(CRIT_STAGGER)
                 if not evaded:
                     self.strike(unit, target, skill, name, dodgeable=False, amount=ticks)
-                for v in victims:                 # cleave can't be evaded
-                    self.strike(unit, v, None, "Cleave", dodgeable=False, amount=ticks)
+                for v in victims:
+                    # Cleave is an AOE: each target gets its own calculation
+                    # (its own crit roll, defense, debuffs). It can't be evaded.
+                    if not v.alive:
+                        continue
+                    v_crit = self.roll_crit(unit, v)
+                    v_ticks = self.hit_ticks(unit, v, None, v_crit)
+                    v_ticks[0] += self.focused_slash(unit, victims, v_ticks[0])
+                    self.strike(unit, v, None, "Cleave", dodgeable=False, amount=v_ticks,
+                                crit=v_crit is not None)
             if (unit.character is not None and uses_extra_attack_meter(unit.weapon_type)
                     and not extra_attack):
                 if skill is None or skill.fills_extra_attack_meter:

@@ -82,6 +82,18 @@ class AttackTest(unittest.TestCase):
         b.take_turn(b.units[0])
         self.assertEqual([u.hp for u in b.units[1:]], [480, 480, 480])
 
+    def test_cleave_targets_each_get_their_own_damage(self):
+        """Cleave works like an AOE: each target's own defense."""
+        from rpg.combat import Enemy
+        ann = hero("Ann", "aggressive", Weapon("Sword", "sword", attack=20, cleave=2))
+        enemies = [(Enemy("G{}".format(c), {"hp": 500, "physical_defense": d}), (ENEMY_ROW, c))
+                   for c, d in ((2, 5), (3, 0), (4, 10))]
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], enemies)
+        b.take_turn(b.units[0])
+        lost = [500 - u.hp for u in b.units[1:]]
+        self.assertEqual(lost[0] - lost[2], 5)            # 5 PDEF vs 10 PDEF
+        self.assertGreater(lost[1], lost[0])
+
     def test_barrage_stacks(self):
         bow = Weapon("Bow", "bow", attack=10, barrage_gain=1, barrage_cap=3)
         robin = hero("Robin", "focus", bow)

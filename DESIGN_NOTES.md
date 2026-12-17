@@ -377,8 +377,11 @@ feeds Heavy Hitter.
   Hitting 5: cleave 1 = lower-HP of 4/6; cleave 2 = 4 and 6;
   cleave 3 = 4, 6 + lower-HP of 3/7; cleave 4 = 3, 4, 6, 7. No hard cap
   (no plans past 4). Dead/empty tiles aren't hit and cleave doesn't skip
-  past them; at the edge the missing side is lost; HP ties pick the left;
-  cleaved enemies take the same damage.
+  past them; at the edge the missing side is lost; HP ties pick the left.
+  **Cleave is an AOE** (a ring-shaped one): **each target gets its own
+  damage calculation** like AOE spells (own crit roll, defense, debuffs) -
+  changed 2026-12-17, it used to copy the main target's damage. Side
+  targets still can't evade it.
 - **Spear - Long Range.** Also hits diagonally. "Not that good on paper,
   but very funny once built" - the weapon with the most planned extra
   attack. Diagonal-block spear spam is expected to be fun.
@@ -1346,6 +1349,11 @@ specializes in:
 - **11. Deep Wounds:** its own tick of true damage, 10% of the main tick
   after defense and reductions.
 - **True Damage** deals exact damage; nothing buffs it.
+- **Confirmed 2026-12-17:** Earth's mark doesn't touch Burn (the fire
+  hit making the Burn was already boosted) or Poison. **Armor Break**
+  lowers the target's final PDEF (100 PDEF - Armor Break 20 = 80); its
+  duration is decided with modifiers. **Rapid Fire** is in the % Damage
+  pool; **Proper Position** is a +% PATK/MATK stat bonus.
 - **Damage over Time:** **Poison** (true damage) and **Burn** (20% of
   pooled fire damage, magical - MDEF reduces it).
 - **Gone with the rebuild:** class % perks of each class applying one
