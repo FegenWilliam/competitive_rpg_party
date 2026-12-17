@@ -662,7 +662,8 @@ feeds Heavy Hitter.
   nothing. Same for every rarity. Confirmed: the gaps add up (counted in
   improvements; a new mod is level 1), and the gap keeps growing by 4 (16
   more for a 4th, at mod level 41 - reachable under the +50 cap on an item
-  that puts 41 steps into it). Designer: "think if one of your members
+  that puts 41 steps into it; **allowed**, just a bad use of an item).
+  Designer: "think if one of your members
   needs one or 2" - mod slots are limited.
 - **The pool so far:** +PATK, +MATK, +HP, +Initiative and the 6 attributes. More mods come with the
   list per slot.
