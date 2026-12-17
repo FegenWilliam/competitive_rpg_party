@@ -1,0 +1,412 @@
+"""Skills (and the basic attacks that are defined like them).
+
+Attacks come in 3 kinds: Basic Attack, Skills and Special Attacks (Follow
+Up, Barrage - see weapon_mechanics). Skills are:
+- Spells: need a staff (or a tome that mimics a staff) of the spell's
+  element: Wind spells need a Wind staff. Healing spells need any staff.
+- Weapon Arts: belong to a weapon type and need that weapon.
+Bolt is defined here too, but it's a BASIC ATTACK (the staff's), not a
+skill: free, and it works like a spell.
+
+Every character has a level in EVERY arts type - axe arts, sword arts,
+fire magic, wind magic... - starting at 1, each with its own exp bar
+(designed with progression). Fire and wind magic are separate. The
+level decides which skills of that type are known; the weapon or element
+decides whether they can be used right now.
+
+Skill damage = X% of ATK or MATK - defense, where the weapon's ATK is
+added to the character's ATK/MATK (see damage.py). A skill's range is the
+weapon's range unless it says otherwise. An AOE skill has an area: tiles
+relative to where the caster stands, pointed toward the target - the
+same way knockback picks its direction (see area_tiles).
+
+Each skill costs MP. A unit either basic attacks or uses a skill on its
+turn, and again on each Extra Attack (a bonus action).
+
+"100% ATK" = basic attack damage (weapon ATK + Physical Damage). A skill
+dealing it is still NOT a basic attack: it doesn't fill the Extra Attack
+Meter (only Basic Attacks do, Bolt included) and doesn't cleave.
+A dagger's Follow Up triggers on any melee-range attack, skill or basic
+attack.
+"""
+
+from .battlefield import COLUMNS, ROWS
+from .damage import hit_damage, total_attack
+
+# Spells need one of these (Character.weapon_type(): a tome gives the type
+# it mimics).
+SPELL_WEAPONS = ("staff",)
+
+SPELL = "spell"
+WEAPON_ART = "weapon_art"
+BASIC_ATTACK = "basic_attack"    # Bolt: defined like a skill, but it isn't one
+ENEMY_SKILL = "enemy_skill"      # unique to an enemy; no weapon, MP or element rules
+SKILL_CATEGORIES = (SPELL, WEAPON_ART, BASIC_ATTACK, ENEMY_SKILL)
+
+
+class Skill(object):
+    def __init__(self, name, category, mp_cost, description, weapon_type=None,
+                 element=None, level=1, damage_type=None, damage_percent=0,
+                 heavy_hitter_multiplier=1.0, fills_extra_attack_meter=False,
+                 knockback=0, stagger=0, area=None, centered_area=None,
+                 all_enemies=False, innate=False, heal=0, heal_percent=0,
+                 stun=0, aggro=False, defensive=False, dual_wield=False,
+                 strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
+                 defense_ignore_percent=0, fills_meter_once=False,
+                 crit_damage_bonus=0, class_skill=False, parry=None,
+                 aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
+                 cleanse=False):
+        if category not in SKILL_CATEGORIES:
+            raise ValueError("Unknown skill category: {}".format(category))
+        if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
+                and not (dual_wield or class_skill)):
+            raise ValueError("A Weapon Art or basic attack belongs to a weapon type.")
+        if category == SPELL and weapon_type is not None:
+            raise ValueError("Spells don't belong to a weapon type.")
+        if category in (WEAPON_ART, BASIC_ATTACK) and element is not None:
+            raise ValueError("Weapon Arts and basic attacks have no element.")
+        if damage_type not in (None, "physical", "magical"):
+            raise ValueError("Unknown damage type: {}".format(damage_type))
+        if area and centered_area:
+            raise ValueError("An area is either from the caster or centered on a tile.")
+        if level < 1:
+            raise ValueError("Skill levels start at 1.")
+        if mp_cost < 0:
+            raise ValueError("MP cost can't be negative.")
+        self.name = name
+        self.category = category
+        self.mp_cost = mp_cost
+        self.description = description
+        self.weapon_type = weapon_type        # Weapon Arts only
+        self.element = element                # Spells: None = any staff (Bolt)
+        self.level = level                    # weapon experience needed
+        self.damage_type = damage_type        # None = deals no damage
+        self.damage_percent = damage_percent  # % of PATK / MATK added to weapon ATK
+        self.heavy_hitter_multiplier = heavy_hitter_multiplier
+        self.fills_extra_attack_meter = fills_extra_attack_meter     # only Bolt so far
+        self.knockback = knockback            # tiles pushed (combat.knockback)
+        self.stagger = stagger                # movement taken next turn (earth)
+        # AOE: (tiles ahead, tiles to the side) offsets from the caster,
+        # "ahead" being toward the target.
+        # None = a single target in the weapon's range.
+        self.area = tuple(area) if area else None
+        # AOE centered on a tile the caster picks inside its weapon's range
+        # (not tied to the caster): (row, column) offsets from that tile.
+        self.centered_area = tuple(centered_area) if centered_area else None
+        self.all_enemies = all_enemies        # hits every enemy, no ally
+        self.innate = innate                  # only from its staff/tome, not learned
+        self.heal = heal                      # flat HP healed (healing spells)
+        self.heal_percent = heal_percent      # + this % of MATK (staff ATK included)
+        self.stun = stun                      # turns the target's turn is skipped
+        self.aggro = aggro                    # makes enemies focus on the user
+        self.defensive = defensive            # a defensive skill (none exist yet)
+        # Dual Wield skills: only while dual wielding. weapon_type None = any
+        # Dual-Wield weapon type (Double Strike).
+        self.dual_wield = dual_wield
+        # Each strike is its own attack (own evasion, crit, on-hit effects):
+        # % of PATK per strike. Strike 1 is the main weapon, strike 2 the
+        # off-hand (whose on-hit effects it triggers).
+        self.strikes = tuple(strikes) if strikes else None
+        if self.strikes:
+            self.damage_percent = sum(self.strikes)
+        self.extra_target_per_cleave = extra_target_per_cleave   # Cross Slash
+        self.max_extra_targets = max_extra_targets
+        self.defense_ignore_percent = defense_ignore_percent       # Cross Strike
+        self.fills_meter_once = fills_meter_once                   # Cross Strike
+        self.crit_damage_bonus = crit_damage_bonus                 # Cross Strike
+        # Class skills: only from a class perk (Double Strike, the Cross
+        # trio, Parry); weapon_type None = any weapon.
+        self.class_skill = class_skill or dual_wield
+        # Parry: (% damage taken off, counterattack % of PATK)
+        self.parry = parry
+        # Aggro skills: how far it reaches (tiles). aggro_ring False = one
+        # enemy in a straight line (Taunt); True = every enemy in the ring
+        # around the user (Provoking Cry).
+        self.aggro_reach = aggro_reach
+        self.aggro_ring = aggro_ring
+        # Assassinate: % of PATK instead of damage_percent on a Backstab.
+        self.backstab_percent = backstab_percent
+        # Stealth: (turns, +EVA)
+        self.stealth = stealth
+        self.cleanse = cleanse                # Purify: removes all debuffs
+
+    @property
+    def arts_type(self):
+        """Which arts level this skill counts toward: "axe" for Axe Arts,
+        "wind magic" for Wind spells, "healing magic" for healing. None for
+        Bolt and innate spells (they come with the staff)."""
+        if self.category == WEAPON_ART:
+            return self.weapon_type
+        if self.innate:
+            return None
+        if self.heal or self.cleanse:
+            return HEALING_MAGIC
+        return magic_type(self.element) if self.element else None
+
+    @property
+    def is_self(self):
+        """"Self": the effect is placed from where the caster stands
+        (Push's knockback, Gust's area in front of the caster). Self skills
+        can't be aimed diagonally. Without Self, the area or target is
+        chosen within the caster's range (or the range the skill names)."""
+        return bool(self.knockback or self.area)
+
+    def unusable_reason(self, weapon_type, mp, element=None):
+        """None if the skill can be used, else why not.
+        weapon_type: Character.weapon_type() (a tome gives its mimicked type).
+        element: the staff's element (spells)."""
+        if self.dual_wield and self.weapon_type is None:
+            from .classes import DUAL_WIELD_TYPES
+            if weapon_type not in DUAL_WIELD_TYPES:
+                return "{} needs a sword, axe or spear.".format(self.name)
+        elif self.class_skill and self.weapon_type is None:
+            if weapon_type is None:
+                return "{} needs a weapon.".format(self.name)
+        elif self.category in (WEAPON_ART, BASIC_ATTACK) and weapon_type != self.weapon_type:
+            return "{} needs a {}.".format(self.name, self.weapon_type)
+        if self.category == SPELL and weapon_type not in SPELL_WEAPONS:
+            return "Spells need a staff."
+        if self.category == SPELL and self.element and element != self.element:
+            return "{} needs a {} staff.".format(self.name, self.element)
+        if mp < self.mp_cost:
+            return "Not enough MP for {} ({} needed).".format(self.name, self.mp_cost)
+        return None
+
+    def can_use(self, weapon_type, mp, element=None):
+        return self.unusable_reason(weapon_type, mp, element) is None
+
+
+HEALING_MAGIC = "healing magic"   # no element; any staff; its own arts level
+
+
+def can_target(skill, caster, target):
+    """False if the target tile is diagonal to the caster and the skill is
+    tied to the caster's position (no diagonal Push or Gust). Range is
+    checked separately (weapon range)."""
+    if skill.is_self:
+        return caster[0] == target[0] or caster[1] == target[1]
+    return True
+
+
+def magic_type(element):
+    """The arts type of an element's spells: "wind" -> "wind magic"."""
+    return "{} magic".format(element)
+
+
+SKILLS = {
+    "Heavy Strike": Skill(
+        "Heavy Strike", WEAPON_ART, mp_cost=10, weapon_type="axe",
+        description="Deal 100% ATK with Double Heavy Hitter Bonus.",
+        level=1, damage_type="physical", damage_percent=100,
+        heavy_hitter_multiplier=2.0),
+    # --- Dual Wield skills: two strikes, each its own attack ----------
+    "Double Strike": Skill(
+        "Double Strike", WEAPON_ART, mp_cost=15, dual_wield=True,
+        description="Dual Wield only. Deal 110%+40% of PATK as damage.",
+        damage_type="physical", strikes=(110, 40)),
+    "Cross Slash": Skill(
+        "Cross Slash", WEAPON_ART, mp_cost=35, weapon_type="sword", dual_wield=True,
+        description="Dual Wield only. Deal 125%+125% of PATK as damage. Targets "
+                    "an extra enemy for every 2 Cleave, up to 2.",
+        damage_type="physical", strikes=(125, 125),
+        extra_target_per_cleave=2, max_extra_targets=2),
+    "Cross Swipe": Skill(
+        "Cross Swipe", WEAPON_ART, mp_cost=35, weapon_type="spear", dual_wield=True,
+        description="Dual Wield only. Deal 125%+125% of PATK as damage. Ignores "
+                    "50% of the target's defense; fills the Extra Attack Meter "
+                    "once (not on an Extra Attack).",
+        damage_type="physical", strikes=(125, 125),
+        defense_ignore_percent=50, fills_meter_once=True),
+    "Cross Strike": Skill(
+        "Cross Strike", WEAPON_ART, mp_cost=35, weapon_type="axe", dual_wield=True,
+        description="Dual Wield only. Deal 125%+125% of PATK as damage. Each "
+                    "strike has 200% Heavy Hitter and +50% CRIT DMG.",
+        damage_type="physical", strikes=(125, 125),
+        heavy_hitter_multiplier=2.0, crit_damage_bonus=50),
+    "Taunt": Skill(
+        "Taunt", WEAPON_ART, mp_cost=20, class_skill=True, aggro=True, aggro_reach=2,
+        description="Target an enemy within 2 tiles of you (no diagonals) and force "
+                    "them to move and attack you (Aggro)."),
+    "Provoking Cry": Skill(
+        "Provoking Cry", WEAPON_ART, mp_cost=50, class_skill=True, aggro=True,
+        aggro_reach=2, aggro_ring=True,
+        description="Applies Aggro to all enemies in a 2 tile ring radius around you."),
+    "Assassinate": Skill(
+        "Assassinate", WEAPON_ART, mp_cost=30, weapon_type="dagger", class_skill=True,
+        description="Dagger only. Deal 250% of PATK as damage to the target. If it is "
+                    "a Backstab, deal 1000% of PATK instead.",
+        damage_type="physical", damage_percent=250, backstab_percent=1000),
+    "Stealth": Skill(
+        "Stealth", WEAPON_ART, mp_cost=40, weapon_type="dagger", class_skill=True,
+        defensive=True,
+        description="Dagger only. For the next 3 turns, gain +50% EVA, and your next "
+                    "attack always counts as a Backstab, regardless of position. The "
+                    "next attack loses the status.",
+        stealth=(3, 50)),
+    "Parry": Skill(
+        "Parry", WEAPON_ART, mp_cost=30, dual_wield=True, defensive=True,
+        description="Dual Wield only. Enter Parry Stance for the turn: the next melee "
+                    "attack you take has its damage reduced by 80%, and you "
+                    "counterattack with 200% of your PATK as damage. While it's up "
+                    "you can't evade, and ranged attacks are reduced by 50% (they "
+                    "don't trigger it).",
+        parry=(80, 200)),
+    "Gust": Skill(
+        "Gust", SPELL, mp_cost=12, element="wind",
+        description="Deal 60% of MATK as damage to 3 tiles in front of the caster.",
+        damage_type="magical", damage_percent=60,
+        area=[(1, -1), (1, 0), (1, 1)]),
+    "Shake": Skill(
+        "Shake", SPELL, mp_cost=20, element="earth",
+        description="Deal 120% of MATK as damage to the target and Stagger 1.",
+        damage_type="magical", damage_percent=120, stagger=1),
+    # Swirling Staff's innate spell.
+    "Gale": Skill(
+        "Gale", SPELL, mp_cost=35, element="wind", innate=True,
+        description="Deal 90% of MATK to a 9-tile AOE centered on a tile the "
+                    "caster picks within the staff's range.",
+        damage_type="magical", damage_percent=90,
+        centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)]),
+    # Tome of Volcano's innate spell.
+    "Volcano": Skill(
+        "Volcano", SPELL, mp_cost=500, element="fire", innate=True,
+        description="Deal 300% of MATK to every enemy on the battlefield; "
+                    "never allies.",
+        damage_type="magical", damage_percent=300, all_enemies=True),
+    "Purify": Skill(
+        "Purify", SPELL, mp_cost=50, class_skill=True, cleanse=True,
+        description="Removes all debuffs from the target."),
+    "Mini-Heal": Skill(
+        "Mini-Heal", SPELL, mp_cost=20, level=1, heal=40, heal_percent=5,
+        description="Heal 1 target (the caster too) for 40 + 5% of MATK."),
+    "Push": Skill(
+        "Push", SPELL, mp_cost=15, element="water",
+        description="Deal 80% of MATK as damage and push the enemy 1 tile "
+                    "backwards.",
+        damage_type="magical", damage_percent=80, knockback=1),
+    # The staff basic attack, for every staff. Never has an element, even
+    # from a fire staff. Staff range.
+    "Bolt": Skill(
+        "Bolt", BASIC_ATTACK, mp_cost=0, weapon_type="staff",
+        description="Deal 110% MATK. The staff's Basic Attack: free, works "
+                    "like a spell, fills the Extra Attack Meter.",
+        damage_type="magical", damage_percent=110, fills_extra_attack_meter=True),
+    # --- enemy skills (used every 3rd turn, no MP) ---
+    "Hard Stab": Skill(
+        "Hard Stab", ENEMY_SKILL, mp_cost=0,
+        description="Goblin. Deal 120% ATK: a slightly stronger basic attack.",
+        damage_type="physical", damage_percent=120),
+}
+
+BASIC_ATTACK_SKILLS = ("Bolt",)   # basic attacks, not listed as skills
+
+
+def get_skill(name):
+    if name not in SKILLS:
+        raise KeyError("Unknown skill: {}".format(name))
+    return SKILLS[name]
+
+
+def weapon_arts(weapon_type, weapon_level=1):
+    """Names of the Weapon Arts known with this weapon type at this level
+    of weapon experience (1 = just equipped)."""
+    return sorted(sk.name for sk in SKILLS.values()
+                  if sk.category == WEAPON_ART and sk.weapon_type == weapon_type
+                  and not sk.class_skill and sk.level <= weapon_level)
+
+
+def mastery_type(skill, weapon_type):
+    """The Weapon Mastery a use of this skill counts toward: its own arts
+    type, or for a class skill with no fixed weapon (Double Strike, Parry)
+    whatever weapon is equipped."""
+    return skill.arts_type or weapon_type
+
+
+def spells(element, weapon_level=1):
+    """Names of the Spells a staff of this element gives at this level of
+    that magic (1 = start). Bolt and innate spells aren't listed."""
+    return sorted(sk.name for sk in SKILLS.values()
+                  if sk.arts_type is not None and sk.arts_type == magic_type(element)
+                  and sk.level <= weapon_level)
+
+
+def healing_spells(healing_level=1):
+    """Names of the healing spells known at this healing magic level. Any
+    staff can cast them, whatever its element."""
+    return sorted(sk.name for sk in SKILLS.values()
+                  if sk.arts_type == HEALING_MAGIC and not sk.class_skill
+                  and sk.level <= healing_level)
+
+
+def centered_area_tiles(skill, center):
+    """Tiles a centered AOE (Gale) hits around the chosen center tile.
+    Off-board tiles are dropped."""
+    if skill.centered_area is None:
+        raise ValueError("{} isn't centered on a chosen tile.".format(skill.name))
+    tiles = [(center[0] + r, center[1] + c) for r, c in skill.centered_area]
+    return [t for t in tiles if 0 <= t[0] < ROWS and 0 <= t[1] < COLUMNS]
+
+
+def _innate_effects(skill, weapon, name):
+    """Values of an innate-skill effect mod on the weapon that grants this
+    skill (e.g. Tome of Volcano's mods on Volcano)."""
+    if weapon is None or not skill.innate or getattr(weapon, "innate_spell", None) != skill.name:
+        return []
+    return weapon.effects(name)
+
+
+def skill_mp_cost(skill, weapon=None):
+    """MP the skill costs with this weapon ("Innate Spell costs half the
+    MP"). Rounded down."""
+    cost = skill.mp_cost
+    for percent in _innate_effects(skill, weapon, "innate_spell_mp_cost"):
+        cost = cost * percent // 100
+    return cost
+
+
+def skill_damage(skill, attacker_stats, defender_stats, weapon=None,
+                 attack_bonus=0, crit_damage_percent=None, percent=None, bonus_damage=0):
+    """One hit of a damaging skill: damage_percent% of ATK/MATK (weapon ATK
+    included) - defense (min 1). Uses damage.hit_damage, so weapon effects
+    (defense bypass...) and Heavy Hitter apply. Innate-skill mods on the
+    granting weapon apply too: "deals double damage" multiplies the %,
+    "ignores enemy defense" drops defense to 0."""
+    if skill.damage_type is None:
+        raise ValueError("{} deals no damage.".format(skill.name))
+    if skill.damage_percent is None:
+        raise ValueError("{}'s damage isn't decided yet.".format(skill.name))
+    percent = skill.damage_percent if percent is None else percent
+    for extra in _innate_effects(skill, weapon, "innate_spell_damage"):
+        percent = percent * extra // 100
+    if any(_innate_effects(skill, weapon, "innate_spell_ignores_defense")):
+        defender_stats = dict(defender_stats)
+        defender_stats[skill.damage_type + "_defense"] = 0
+    return hit_damage(attacker_stats, defender_stats, skill.damage_type, weapon,
+                      heavy_hitter_multiplier=skill.heavy_hitter_multiplier,
+                      attack_bonus=attack_bonus, stat_percent=percent,
+                      crit_damage_percent=crit_damage_percent,
+                      bonus_damage=bonus_damage if skill.damage_type == "physical" else 0)
+
+
+def heal_amount(skill, caster_stats, weapon=None):
+    """HP a healing spell restores: flat heal + heal_percent% of MATK
+    (staff ATK included), rounded down. Capping at max HP is the caller's
+    job; it can't revive."""
+    if not skill.heal:
+        raise ValueError("{} doesn't heal.".format(skill.name))
+    return skill.heal + total_attack(caster_stats, "magical", weapon) * skill.heal_percent // 100
+
+
+def area_tiles(skill, position, toward):
+    """The tiles an AOE skill hits from the caster's position, pointed at
+    the tile `toward` (the target) like knockback: up, down, left or right.
+    Off-board tiles are dropped. No diagonal aim."""
+    from .combat import push_direction
+    if skill.area is None:
+        raise ValueError("{} has no area.".format(skill.name))
+    dr, dc = push_direction(position, toward)
+    side_r, side_c = abs(dc), abs(dr)     # sideways, across the aim
+    row, col = position
+    tiles = [(row + dr * ahead + side_r * side, col + dc * ahead + side_c * side)
+             for ahead, side in skill.area]
+    return [t for t in tiles if 0 <= t[0] < ROWS and 0 <= t[1] < COLUMNS]

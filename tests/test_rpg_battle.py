@@ -1,0 +1,338 @@
+import random
+import unittest
+
+from rpg import battle as battle_module
+from rpg.battle import ALLY, ENEMY, Battle
+from rpg.battlefield import ENEMY_ROW, FRONT_ROW, PARTY_BACK_ROW, PARTY_ROW
+from rpg.catalog import create_item
+from rpg.character import Character
+from rpg.combat import Enemy
+from rpg.equipment import Subweapon, Weapon
+
+
+class Dice(object):
+    """rng stand-in: always rolls `value` (0.99 = no crits, no evasion)."""
+
+    def __init__(self, value=0.99):
+        self.value = value
+
+    def random(self):
+        return self.value
+
+
+def hero(name, strategy, weapon=None, sub=None, **attrs):
+    base = {"STR": 0, "INT": 0, "DEX": 0, "VIT": 0, "AGI": 0, "LUK": 0}
+    base.update(attrs)
+    c = Character(name, attributes=base, strategy=strategy)
+    if weapon is not None:
+        c.equip(weapon)
+    if sub is not None:
+        c.equip(sub)
+    return c
+
+
+def goblin(hp=50, dmg=10, **stats):
+    s = {"hp": hp, "physical_damage": dmg, "physical_defense": 0, "magical_defense": 0}
+    s.update(stats)
+    return Enemy("Goblin", s)
+
+
+def fight(allies, enemies, dice=None):
+    return Battle(allies, enemies, dice or Dice())
+
+
+class SetupTest(unittest.TestCase):
+    def test_units_and_names(self):
+        b = fight([(hero("Ann", "aggressive"), (PARTY_ROW, 0), None, None)],
+                  [(goblin(), (ENEMY_ROW, 0)), (goblin(), (ENEMY_ROW, 1))])
+        self.assertEqual([u.uid for u in b.units], ["Ann", "Goblin 1", "Goblin 2"])
+        self.assertEqual(b.units[0].hp, b.units[0].max_hp)
+
+    def test_hp_and_mp_carry_in(self):
+        b = fight([(hero("Ann", "aggressive"), (PARTY_ROW, 0), 30, 0)],
+                  [(goblin(), (ENEMY_ROW, 0))])
+        self.assertEqual(b.units[0].hp, 30)
+
+    def test_party_wins_initiative_ties(self):
+        ann = hero("Ann", "aggressive", Weapon("Sword", "sword", attack=100))
+        b = fight([(ann, (FRONT_ROW, 0), None, None)], [(goblin(hp=50, dmg=500), (ENEMY_ROW, 0))])
+        result = b.run()
+        self.assertEqual(result.winner, ALLY)      # killed it before it could act
+        self.assertEqual(result.cycles, 1)
+
+    def test_higher_enemy_initiative_goes_first(self):
+        ann = hero("Ann", "aggressive", Weapon("Sword", "sword", attack=100))
+        fast = goblin(hp=50, dmg=500, initiative=10)
+        result = fight([(ann, (FRONT_ROW, 0), None, None)], [(fast, (ENEMY_ROW, 0))]).run()
+        self.assertEqual(result.winner, ENEMY)
+
+
+class AttackTest(unittest.TestCase):
+    def test_melee_walks_up_and_hits(self):
+        ann = hero("Ann", "aggressive", Weapon("Sword", "sword", attack=20))
+        b = fight([(ann, (PARTY_ROW, 3), None, None)], [(goblin(hp=500), (ENEMY_ROW, 3))])
+        b.take_turn(b.units[0])
+        self.assertEqual(b.units[0].tile, (FRONT_ROW, 3))
+        self.assertEqual(b.units[1].hp, 500 - (20 + 0))
+
+    def test_cleave_hits_the_sides(self):
+        ann = hero("Ann", "aggressive", Weapon("Sword", "sword", attack=20, cleave=2))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)],
+                  [(goblin(hp=500), (ENEMY_ROW, c)) for c in (2, 3, 4)])
+        b.take_turn(b.units[0])
+        self.assertEqual([u.hp for u in b.units[1:]], [480, 480, 480])
+
+    def test_barrage_stacks(self):
+        bow = Weapon("Bow", "bow", attack=10, barrage_gain=1, barrage_cap=3)
+        robin = hero("Robin", "focus", bow)
+        b = fight([(robin, (PARTY_ROW, 3), None, None)], [(goblin(hp=1000), (ENEMY_ROW, 3))])
+        r, g = b.units
+        for _ in range(3):
+            b.take_turn(r)
+        # 1 hit, then 2, then 3 (cap): 6 hits of 10
+        self.assertEqual(g.hp, 1000 - 60)
+
+    def test_remaining_hits_lost_on_a_kill(self):
+        bow = Weapon("Bow", "bow", attack=10, barrage_cap=5)
+        robin = hero("Robin", "aggressive", bow)
+        b = fight([(robin, (PARTY_ROW, 3), None, None)],
+                  [(goblin(hp=15), (ENEMY_ROW, 3)), (goblin(hp=1000), (ENEMY_ROW, 7))])
+        r = b.units[0]
+        r.barrage.last_target, r.barrage.stacks = "Goblin 1", 4
+        b.take_turn(r)
+        self.assertFalse(b.units[1].alive)
+        self.assertEqual(b.units[2].hp, 1000)
+
+    def test_follow_up_once_per_turn(self):
+        axe = Weapon("Axe", "axe", attack=10)
+        dagger = Subweapon("Knife", "dagger", attack=7)
+        brute = hero("Brute", "aggressive", axe, dagger)
+        b = fight([(brute, (FRONT_ROW, 3), None, None)], [(goblin(hp=500), (ENEMY_ROW, 3))])
+        b.take_turn(b.units[0])
+        self.assertEqual(b.units[1].hp, 500 - 10 - 7)
+
+    def test_mythril_dagger_armor_break_and_poison(self):
+        sword = Weapon("Sword", "sword", attack=10)
+        ann = hero("Ann", "aggressive", sword, create_item("Mythril Dagger+3"))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)],
+                  [(goblin(hp=1000, physical_defense=100), (ENEMY_ROW, 3))])
+        a, g = b.units
+        b.take_turn(a)
+        self.assertEqual(g.stats()["physical_defense"], 100 - 20)    # Armor Break 20
+        self.assertEqual(g.poison, [(20, "Ann")])
+        hp = g.hp
+        b.take_turn(g)                                              # Turn Start: Poison
+        self.assertEqual(g.poison, [])
+        self.assertLessEqual(g.hp, hp - 20)
+
+    def test_extra_attack_meter_gives_a_bonus_action(self):
+        sword = Weapon("Sword", "sword", attack=10)
+        quick = hero("Quick", "aggressive", sword, AGI=25)   # 5 Extra Attack per attack
+        b = fight([(quick, (FRONT_ROW, 3), None, None)], [(goblin(hp=1000), (ENEMY_ROW, 3))])
+        q, g = b.units
+        q.meter.fill = 5
+        b.take_turn(q)
+        self.assertEqual(g.hp, 1000 - 20)        # 2 attacks: the meter filled
+
+    def test_extra_attack_per_ten_points(self):
+        from rpg.attributes import ExtraAttackMeter
+        for points, extra in ((9, 0), (10, 1), (20, 2), (200, 20)):
+            self.assertEqual(ExtraAttackMeter().gain(points), extra)
+
+    def test_evaded_hit_deals_nothing(self):
+        sword = Weapon("Sword", "sword", attack=10)
+        ann = hero("Ann", "aggressive", sword)
+        b = fight([(ann, (FRONT_ROW, 3), None, None)],
+                  [(goblin(hp=100, evasion=50), (ENEMY_ROW, 3))], Dice(0.0))
+        b.take_turn(b.units[0])
+        self.assertEqual(b.units[1].hp, 100)
+
+    def test_crit_staggers(self):
+        sword = Weapon("Sword", "sword", attack=10)
+        ann = hero("Ann", "aggressive", sword, LUK=100)    # 5% crit, dice 0.0 -> crit
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=100), (ENEMY_ROW, 3))], Dice(0.0))
+        b.take_turn(b.units[0])
+        self.assertEqual(b.units[1].movement.staggered, 1)
+
+
+class SkillTest(unittest.TestCase):
+    def water_mage(self, strategy="aggressive", **attrs):
+        staff = Weapon("Tide Staff", "staff", attack=10, innate_spell="Gale", element="water")
+        return hero("Mage", strategy, staff, create_item("Glowing Orb+1"), INT=100, **attrs)
+
+    def test_skill_costs_mp(self):
+        b = fight([(self.water_mage(), (PARTY_ROW, 3), None, None)],
+                  [(goblin(hp=5000), (ENEMY_ROW, c)) for c in (2, 3, 4)])
+        m = b.units[0]
+        mp = m.mp
+        b.take_turn(m)
+        self.assertLess(m.mp, mp)
+
+    def test_push_knocks_back(self):
+        b = fight([(self.water_mage(), (FRONT_ROW, 3), None, None)],
+                  [(goblin(hp=5000), (ENEMY_ROW, 3))])
+        m, g = b.units
+        plan = [p for p in b.plans(m, tiles={m.tile}) if p.skill and p.skill.name == "Push"][0]
+        b.execute(m, plan)
+        self.assertEqual(g.tile, (ENEMY_ROW - 1, 3))
+
+    def test_gale_debuff_stacks(self):
+        swirl = create_item("Swirling Staff+2")
+        mage = hero("Mage", "aggressive", swirl, create_item("Glowing Orb+1"), INT=150)
+        b = fight([(mage, (PARTY_ROW, 3), None, None)], [(goblin(hp=5000, magical_defense=50),
+                                                          (ENEMY_ROW, 3))])
+        m, g = b.units
+        gale = [p for p in b.plans(m, tiles={m.tile}) if p.skill and p.skill.name == "Gale"][0]
+        b.execute(m, gale)
+        b.execute(m, gale)
+        self.assertEqual(g.stats()["magical_defense"], 50 - 20)
+
+    def test_volcano_gain_once(self):
+        tome = create_item("Tome of Volcano")
+        mage = hero("Mage", "aggressive", tome, create_item("Glowing Orb+1"), INT=200, STR=100)
+        b = fight([(mage, (PARTY_ROW, 3), None, None)], [(goblin(hp=99999), (ENEMY_ROW, 3))])
+        m = b.units[0]
+        m.mp = 1000
+        volcano = [p for p in b.plans(m, tiles={m.tile}) if p.skill and p.skill.name == "Volcano"][0]
+        b.execute(m, volcano)
+        self.assertEqual(m.mp, 750)                    # half MP from the tome
+        self.assertEqual(m.attr_buffs, {"INT": 100})
+        b.execute(m, volcano)
+        self.assertEqual(m.attr_buffs, {"INT": 100})   # one stack max
+
+    def test_fire_burns(self):
+        tome = create_item("Tome of Volcano")
+        mage = hero("Mage", "aggressive", tome, create_item("Glowing Orb+1"), INT=200, STR=100)
+        b = fight([(mage, (PARTY_ROW, 3), None, None)], [(goblin(hp=99999), (ENEMY_ROW, 3))])
+        m, g = b.units
+        volcano = [p for p in b.plans(m, tiles={m.tile}) if p.skill and p.skill.name == "Volcano"][0]
+        b.execute(m, volcano)
+        dealt = 99999 - g.hp
+        b.take_turn(g)
+        self.assertEqual(b.summary.damage_taken[g.uid] - dealt, dealt * 20 // 100)
+
+
+class StrategyTest(unittest.TestCase):
+    def test_turtle_never_moves(self):
+        tank = hero("Tank", "turtle", Weapon("Sword", "sword", attack=10))
+        b = fight([(tank, (PARTY_ROW, 3), None, None)], [(goblin(hp=500), (ENEMY_ROW, 3))])
+        b.take_turn(b.units[0])
+        self.assertEqual(b.units[0].tile, (PARTY_ROW, 3))
+        self.assertEqual(b.units[1].hp, 500)
+
+    def test_kiting_backs_off(self):
+        bow = Weapon("Bow", "bow", attack=10)
+        robin = hero("Robin", "kiting", bow)
+        b = fight([(robin, (FRONT_ROW, 3), None, None)], [(goblin(hp=500), (ENEMY_ROW, 3))])
+        b.take_turn(b.units[0])
+        r = b.units[0]
+        self.assertLess(b.units[1].hp, 500)
+        self.assertGreater(r.tile[0], FRONT_ROW)       # moved away, toward the bottom
+
+    def test_support_heals_low_hp(self):
+        staff = Weapon("Staff", "staff", attack=10, innate_spell="Gale", element="water")
+        medic = hero("Medic", "support", staff, create_item("Glowing Orb+1"), INT=150)
+        ann = hero("Ann", "aggressive")
+        b = fight([(medic, (PARTY_ROW, 3), None, None), (ann, (PARTY_ROW, 4), 10, None)],
+                  [(goblin(hp=500), (ENEMY_ROW, 0))])
+        m, a, g = b.units
+        b.take_turn(m)
+        self.assertGreater(a.hp, 10)
+
+    def test_heat_seeker_goes_for_the_lowest_hp(self):
+        strong = hero("Strong", "turtle")
+        weak = hero("Weak", "turtle")
+        b = fight([(strong, (PARTY_ROW, 2), None, None), (weak, (PARTY_ROW, 5), 20, None)],
+                  [(goblin(hp=500), (ENEMY_ROW, 3))])
+        g = b.units[2]
+        b.take_turn(g)
+        self.assertEqual(g.lock.uid, "Weak")
+        self.assertLess(b.units[1].hp, 20)
+
+    def test_enemy_skill_every_third_turn(self):
+        shaman = Enemy("Shaman", {"hp": 500, "magical_damage": 30}, attack_range=(1, 2),
+                       damage_type="magical", skill="Shake")
+        ann = hero("Ann", "turtle")
+        b = fight([(ann, (PARTY_ROW, 3), None, None)], [(shaman, (ENEMY_ROW, 3))])
+        a, s = b.units
+        for _ in range(3):
+            b.take_turn(s)
+        self.assertEqual(a.movement.staggered, 1)      # Shake: Stagger 1, on turn 3
+
+
+class EndTest(unittest.TestCase):
+    def test_wipe_and_summary(self):
+        ann = hero("Ann", "aggressive", Weapon("Sword", "sword", attack=30))
+        result = fight([(ann, (PARTY_ROW, 3), None, None)],
+                       [(goblin(hp=50), (ENEMY_ROW, c)) for c in (1, 3, 5)]).run()
+        self.assertEqual(result.winner, ALLY)
+        self.assertEqual(result.summary.kills["Ann"], 3)
+        self.assertIn("Ann", result.allies)
+
+    def test_stall_damage_breaks_a_deadlock(self):
+        tank = hero("Tank", "turtle", VIT=50)
+        idle = Enemy("Statue", {"hp": 100, "movement": 0})
+        b = fight([(tank, (PARTY_BACK_ROW, 0), None, None)], [(idle, (ENEMY_ROW, 7))])
+        t, statue = b.units
+        hp = t.hp
+        result = b.run()
+        # No damage in Cycles 1-3; 10 to everyone at the end of Cycles 3..12.
+        self.assertEqual(result.winner, ALLY)
+        self.assertEqual(result.cycles, 12)
+        self.assertEqual(statue.hp, 0)
+        self.assertEqual(hp - t.hp, 100)
+
+    def test_stall_damage_scales_with_floor_and_difficulty(self):
+        tank = hero("Tank", "turtle")
+        idle = Enemy("Statue", {"hp": 1000, "movement": 0})
+        b = Battle([(tank, (PARTY_BACK_ROW, 0), None, None)], [(idle, (ENEMY_ROW, 7))], Dice(),
+                   floor=2, difficulty=3)
+        b.stall_damage()
+        self.assertEqual(b.units[1].hp, 1000 - 60)
+        self.assertEqual(b.real_hits, 0)              # does not reset the count
+
+    def test_party_wipe_loses_a_double_ko(self):
+        tank = hero("Tank", "turtle")
+        idle = Enemy("Statue", {"hp": 1, "movement": 0})
+        b = fight([(tank, (PARTY_BACK_ROW, 0), 1, None)], [(idle, (ENEMY_ROW, 7))])
+        b.stall_damage()
+        self.assertEqual(b.winner(), ENEMY)
+
+    def test_guardian_heals_low_hp_including_itself(self):
+        staff = Weapon("Staff", "staff", attack=10, innate_spell="Gale", element="water")
+        guard = hero("Guard", "guardian", staff, create_item("Glowing Orb+1"), INT=150, VIT=40)
+        ann = hero("Ann", "aggressive")
+        b = fight([(guard, (PARTY_ROW, 3), 20, None), (ann, (PARTY_ROW, 4), None, None)],
+                  [(goblin(hp=500), (ENEMY_ROW, 0))])
+        g = b.units[0]
+        b.take_turn(g)
+        self.assertGreater(g.hp, 20)
+
+    def test_random_fights_keep_the_rules(self):
+        rng = random.Random(7)
+        for _ in range(40):
+            allies = []
+            for i, col in enumerate(rng.sample(range(8), 3)):
+                w = rng.choice([Weapon("S", "sword", attack=20, cleave=2),
+                                Weapon("B", "bow", attack=15, barrage_cap=4),
+                                Weapon("W", "staff", attack=15, innate_spell="Gale", element="wind"),
+                                Weapon("X", "axe", attack=25), None])
+                c = hero("H%d" % i, rng.choice(["aggressive", "kiting", "turtle", "guardian",
+                                                "support", "focus"]), w,
+                         VIT=rng.randint(0, 60), AGI=rng.randint(0, 40), INT=rng.randint(0, 80))
+                allies.append((c, (PARTY_ROW, col), None, None))
+            enemies = [(goblin(hp=rng.randint(30, 150), dmg=rng.randint(5, 40),
+                               movement=rng.randint(2, 5)), (ENEMY_ROW, col))
+                       for col in rng.sample(range(8), rng.randint(1, 8))]
+            b = Battle(allies, enemies, rng)
+            result = b.run()
+            self.assertIn(result.winner, (ALLY, ENEMY))
+            tiles = [u.tile for u in b.units if u.alive]
+            self.assertEqual(len(tiles), len(set(tiles)))
+            for u in b.units:
+                self.assertTrue(0 <= u.hp <= u.max_hp)
+                self.assertGreaterEqual(u.mp, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

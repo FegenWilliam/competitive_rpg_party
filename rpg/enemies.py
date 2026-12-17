@@ -1,0 +1,115 @@
+"""Enemy templates and where they spawn.
+
+An enemy is a template: a name, PATK or MATK (its damage type), PDEF and
+MDEF, a speed class, an evasion class, a range class, an element (none
+if not given) and usually one skill. Enemies don't crit.
+
+- Speed: Slow (Movement 3, Initiative 1), Normal (4, 2), Fast (6, 3).
+- Evasion: Normal 0%, Nimble 15%, Quick 40%, Ghastly 75%.
+- Range: Melee (sword/axe range), Mage (staff range), Ranged (bow range).
+
+Templates spawn in a dungeon by chance, inside a floor range (Goblins on
+floors 1-20 of the first dungeon, say). Bosses are picked the same way
+from a boss pool; only the floor-100 boss is truly unique.
+
+Numbers per floor (how strong a template is on floor N) come from Floor
+Trials - not designed yet; templates have their base numbers only.
+"""
+
+from .battlefield import WEAPON_RANGE
+from .combat import Enemy
+
+SPEEDS = {"slow": (3, 1), "normal": (4, 2), "fast": (6, 3)}   # (Movement, Initiative)
+EVASIONS = {"normal": 0, "nimble": 15, "quick": 40, "ghastly": 75}
+RANGES = {"melee": WEAPON_RANGE["sword"], "mage": WEAPON_RANGE["staff"],
+          "ranged": WEAPON_RANGE["bow"]}
+DAMAGE_STATS = {"physical": "physical_damage", "magical": "magical_damage"}
+
+# Non-boss battles hold 2-4 enemies without Floor Trials; Trials can raise
+# the minimum or maximum, never past 8. A boss room holds only the boss.
+MIN_ENEMIES, MAX_ENEMIES = 2, 4
+ENEMY_HARD_CAP = 8
+
+
+class EnemyTemplate(object):
+    def __init__(self, name, damage_type, attack, hp, physical_defense=0,
+                 magical_defense=0, speed="normal", evasion="normal", attack_range="melee",
+                 element=None, skill=None, boss=False):
+        if damage_type not in DAMAGE_STATS:
+            raise ValueError("An enemy deals physical (PATK) or magical (MATK) damage.")
+        for value, table, what in ((speed, SPEEDS, "speed"), (evasion, EVASIONS, "evasion"),
+                                   (attack_range, RANGES, "range")):
+            if value not in table:
+                raise ValueError("Unknown {}: {}".format(what, value))
+        self.name = name
+        self.damage_type = damage_type
+        self.attack = attack
+        self.hp = hp
+        self.physical_defense = physical_defense
+        self.magical_defense = magical_defense
+        self.speed = speed
+        self.evasion = evasion
+        self.attack_range = attack_range
+        self.element = element
+        self.skill = skill
+        self.boss = boss
+
+    def stats(self):
+        movement, initiative = SPEEDS[self.speed]
+        eva = EVASIONS[self.evasion]
+        return {
+            "hp": self.hp, "mp": 0,
+            DAMAGE_STATS[self.damage_type]: self.attack,
+            "physical_defense": self.physical_defense,
+            "magical_defense": self.magical_defense,
+            "movement": movement, "initiative": initiative,
+            "evasion": eva, "evasion_cap": max(50, eva),
+        }
+
+    def create(self, final_boss=False):
+        return Enemy(self.name, self.stats(), RANGES[self.attack_range], self.damage_type,
+                     boss=self.boss or final_boss, skill=self.skill, element=self.element,
+                     final_boss=final_boss)
+
+
+class Spawn(object):
+    """A template's chance to appear on floors first..last of a dungeon.
+    chance is a weight against the other spawns open on that floor."""
+
+    def __init__(self, template, first=1, last=None, chance=1):
+        self.template = template
+        self.first = first
+        self.last = last
+        self.chance = chance
+
+    def open_on(self, floor):
+        return self.first <= floor and (self.last is None or floor <= self.last)
+
+
+def pick(spawns, floor, rng):
+    """One template from the spawns open on this floor, by chance."""
+    pool = [s for s in spawns if s.open_on(floor)]
+    if not pool:
+        raise ValueError("Nothing spawns on floor {}.".format(floor))
+    roll = rng.random() * sum(s.chance for s in pool)
+    for s in pool:
+        roll -= s.chance
+        if roll < 0:
+            return s.template
+    return pool[-1].template
+
+
+def enemy_count(floor, rng, extra_min=0, extra_max=0):
+    """How many enemies a normal battle has: 2-4 at random, plus what
+    Floor Trials add to the minimum and maximum (hard cap 8)."""
+    high = min(ENEMY_HARD_CAP, MAX_ENEMIES + extra_max)
+    low = min(high, MIN_ENEMIES + extra_min)
+    return rng.randint(low, high)
+
+
+TEMPLATES = {
+    # PLACEHOLDER numbers (HP, ATK, defenses) until Floor Trials.
+    "Goblin": EnemyTemplate("Goblin", "physical", attack=10, hp=60, physical_defense=2,
+                            magical_defense=2, speed="normal", evasion="normal",
+                            attack_range="melee", skill="Hard Stab"),
+}

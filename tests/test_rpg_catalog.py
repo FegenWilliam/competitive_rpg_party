@@ -32,7 +32,7 @@ class RarityTest(unittest.TestCase):
             registry.register(Equipment("Crown of Ash", "helmet", rarity="unique"))
 
     def test_tome_damage_type(self):
-        tome = Weapon("Codex", "tome", mimics="staff", innate_skill="X", damage_type="physical", attack=10)
+        tome = Weapon("Codex", "tome", mimics="staff", innate_spell="X", damage_type="physical", attack=10)
         self.assertEqual(tome.damage_type, "physical")
         self.assertEqual(hit_damage({"physical_damage": 5}, {"physical_defense": 0},
                                     "physical", tome), 15)
@@ -125,7 +125,7 @@ class DamageTest(unittest.TestCase):
     def test_magical_uses_staff_atk(self):
         c = Character("A", ability_points=100)
         c.allocate("INT", 30)
-        staff = Weapon("Oak Staff", "staff", attack=12, innate_skill="Spark")
+        staff = Weapon("Oak Staff", "staff", attack=12, innate_spell="Spark")
         c.equip(staff)
         enemy = {"physical_defense": 0, "magical_defense": 8}
         self.assertEqual(hit_damage(c.stats(), enemy, "magical", staff), 12 + 30 - 8)
@@ -240,7 +240,7 @@ class SwirlingStaffTest(unittest.TestCase):
         self.assertEqual((staff.weapon_type, staff.attack, staff.element),
                          ("staff", 60, "wind"))
         self.assertEqual(staff.requirements, {"INT": 150})
-        self.assertEqual(staff.innate_skill, "Gale")
+        self.assertEqual(staff.innate_spell, "Gale")
         self.assertEqual(staff.damage_type, "magical")
         self.assertEqual(staff.mods[2], None)
 
@@ -252,12 +252,12 @@ class SwirlingStaffTest(unittest.TestCase):
         stats = c.stats()
         self.assertEqual(stats["magical_defense"], plain["magical_defense"])
         self.assertEqual(stats["mp"], plain["mp"] + 50)
-        self.assertEqual(c.skills(), ["Gale"])
+        self.assertEqual(c.skills(), ["Gust", "Mini-Heal", "Gale"])   # Wind spells + healing
         self.assertEqual(c.basic_attack(), "Bolt")
 
     def test_skill_mods(self):
         staff = create_item("Swirling Staff+2")
-        (mod,) = staff.skill_mods("innate_skill")
+        (mod,) = staff.skill_mods("innate_spell")
         self.assertEqual((mod.stat, mod.value), ("magical_defense", -10))
 
     def test_saved(self):
@@ -267,9 +267,9 @@ class SwirlingStaffTest(unittest.TestCase):
         self.assertEqual(staff.to_dict(), create_item("Swirling Staff+2").to_dict())
 
     def test_repeated_skill_mod_improves(self):
-        staff = Weapon("Staff", "staff", innate_skill="Gale")
-        staff.enhance_with_mod({"stat": "magical_defense", "value": -10, "applies_to": "innate_skill"})
-        staff.enhance_with_mod({"stat": "magical_defense", "value": -5, "applies_to": "innate_skill"})
+        staff = Weapon("Staff", "staff", innate_spell="Gale")
+        staff.enhance_with_mod({"stat": "magical_defense", "value": -10, "applies_to": "innate_spell"})
+        staff.enhance_with_mod({"stat": "magical_defense", "value": -5, "applies_to": "innate_spell"})
         staff.enhance_with_mod({"stat": "magical_defense", "value": 5})   # a different mod
         self.assertEqual(staff.mods[0].value, -15)
         self.assertTrue(staff.mods[1].is_stat)
@@ -277,7 +277,7 @@ class SwirlingStaffTest(unittest.TestCase):
 
 class ElementTest(unittest.TestCase):
     def test_staff_only(self):
-        self.assertEqual(Weapon("S", "staff", innate_skill="Gale", element="Wind").element, "wind")
+        self.assertEqual(Weapon("S", "staff", innate_spell="Gale", element="Wind").element, "wind")
         for wtype in ("sword", "spear", "axe", "bow"):
             with self.assertRaises(ValueError):
                 Weapon("W", wtype, element="wind")
@@ -351,9 +351,9 @@ class ElvenBonusTest(unittest.TestCase):
         from rpg.damage import elven_bonus_damage
         bow = create_item("Elf Queen's Bow")
         attacker = {"physical_damage": 225, "magical_damage": 0}
-        # 100% of 225 phys damage stat; magical defense 50 - 20 bypass = 30
-        self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 50}, bow, "elven"), 195)
-        self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 10}, bow, "elven"), 225)
+        # 100% of ATK = 45 bow ATK + 225; MDEF 50 - 20 bypass = 30
+        self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 50}, bow, "elven"), 240)
+        self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 10}, bow, "elven"), 270)
         self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 999}, bow, "elven"), 0)
         self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 0}, bow, "fire"), 0)
 
@@ -364,10 +364,10 @@ class ElvenBonusTest(unittest.TestCase):
         bow = c.equipment["weapon"]
         enemy = {"physical_defense": 50, "magical_defense": 50}
         # 100 DEX with a bow also gives 200 magical damage -> ATK 45 + 100.
-        # 145 ATK + 225 phys - (50 - 20) = 340, plus 225 - 30 = 195 Elven
+        # 145 bow ATK + 225 = 370 ATK - (50 - 20) = 340; Elven: 370 - 30 = 340
         self.assertEqual(stats["magical_damage"], 200)
         self.assertEqual(hit_damage(stats, enemy, "physical", bow), 340)
-        self.assertEqual(elven_bonus_damage(stats, enemy, bow, c.quiver_element()), 195)
+        self.assertEqual(elven_bonus_damage(stats, enemy, bow, c.quiver_element()), 340)
 
     def test_rare_loot_only(self):
         from rpg.equipment import can_be_starting_gear
@@ -378,12 +378,12 @@ class TomeOfVolcanoTest(unittest.TestCase):
     def test_reference_item(self):
         from rpg.equipment import can_be_starting_gear
         tome = create_item("Tome of Volcano")
-        self.assertEqual((tome.weapon_type, tome.attack, tome.element, tome.innate_skill),
+        self.assertEqual((tome.weapon_type, tome.attack, tome.element, tome.innate_spell),
                          ("tome", 60, "fire", "Volcano"))
         self.assertEqual(tome.requirements, {"STR": 100, "INT": 200})
         self.assertEqual((tome.rarity, tome.kind, len(tome.mods)), ("unique", "weapon", 6))
         self.assertFalse(can_be_starting_gear(tome))
-        self.assertEqual(tome.effects("after_innate_skill_gain"),
+        self.assertEqual(tome.effects("after_innate_spell_gain"),
                          [{"INT": 100}, {"magical_defense": 250}])
 
     def test_grants_its_skill(self):
@@ -395,7 +395,7 @@ class TomeOfVolcanoTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             Weapon("Stick", "staff")
         with self.assertRaises(ValueError):
-            Weapon("Blade", "sword", innate_skill="Slash")
+            Weapon("Blade", "sword", innate_spell="Slash")
 
     def test_saved(self):
         c = Character("Pyro")
@@ -408,7 +408,7 @@ class TomeMimicTest(unittest.TestCase):
     def test_volcano_acts_as_staff(self):
         tome = create_item("Tome of Volcano")
         self.assertEqual((tome.mimics, tome.acts_as), ("staff", "staff"))
-        self.assertEqual(tome.reach, (1, 2))
+        self.assertEqual(tome.attack_range, (1, 2))
         self.assertEqual(tome.damage_type, "magical")
         c = Character("Pyro")
         c.equip(tome)
@@ -417,7 +417,7 @@ class TomeMimicTest(unittest.TestCase):
 
     def test_every_main_tome_mimics(self):
         with self.assertRaises(ValueError):
-            Weapon("Blank", "tome", reach=(1, 1))
+            Weapon("Blank", "tome", attack_range=(1, 1))
         with self.assertRaises(ValueError):
             Weapon("Loop", "tome", mimics="tome")
         with self.assertRaises(ValueError):
@@ -425,7 +425,7 @@ class TomeMimicTest(unittest.TestCase):
 
     def test_gets_the_mimicked_type_s_things(self):
         sword_tome = Weapon("Blade Codex", "tome", mimics="sword", cleave=2)
-        self.assertEqual((sword_tome.cleave, sword_tome.reach), (2, (0, 1)))
+        self.assertEqual((sword_tome.cleave, sword_tome.attack_range), (2, (0, 1)))
         with self.assertRaises(ValueError):
             Weapon("Blade Codex", "tome", mimics="sword", element="fire")
         with self.assertRaises(ValueError):
@@ -445,8 +445,8 @@ class TomeMimicTest(unittest.TestCase):
         self.assertEqual(c.stats()["heavy_hitter_damage"], 40)   # 2 x 0.5 x 40
 
     def test_still_a_tome(self):
-        tome = Weapon("Codex", "tome", mimics="spear", reach=(3, 2), damage_type="magical")
-        self.assertEqual((tome.reach, tome.damage_type, tome.rarity), ((3, 2), "magical", "unique"))
+        tome = Weapon("Codex", "tome", mimics="spear", attack_range=(3, 2), damage_type="magical")
+        self.assertEqual((tome.attack_range, tome.damage_type, tome.rarity), ((3, 2), "magical", "unique"))
         self.assertFalse(can_be_starting_gear(tome))
 
 
@@ -459,7 +459,7 @@ class MythrilDaggerTest(unittest.TestCase):
         self.assertEqual(dagger.unmet_requirements({"STR": 10, "DEX": 45}), {})
         self.assertEqual(dagger.unmet_requirements({"STR": 40, "DEX": 30}),
                          {"STR/DEX": (45, 40)})
-        self.assertEqual((dagger.effects("armor_break"), dagger.effects("delayed_damage")),
+        self.assertEqual((dagger.effects("armor_break"), dagger.effects("poison")),
                          ([20], [20]))
         self.assertEqual(dagger.mods[2], None)
 
@@ -468,16 +468,16 @@ class MythrilDaggerTest(unittest.TestCase):
         self.assertEqual(hit_damage({"physical_damage": 50}, {"physical_defense": 10},
                                     "physical", dagger), 75)
 
-    def test_delayed_damage_is_true_damage(self):
+    def test_poison_is_true_damage(self):
         from rpg.damage import true_damage
         dagger = create_item("Mythril Dagger+3")
-        self.assertEqual(true_damage(sum(dagger.effects("delayed_damage"))), 20)
+        self.assertEqual(true_damage(sum(dagger.effects("poison"))), 20)
 
     def test_built_step_by_step(self):
         dagger = Subweapon("Mythril Dagger", "dagger", {"STR/DEX": 45}, attack=35)
         dagger.enhance_with_mod({"effect": "armor_break", "value": 10})
         dagger.enhance_with_mod({"effect": "armor_break", "value": 10})
-        dagger.enhance_with_mod({"effect": "delayed_damage", "value": 20})
+        dagger.enhance_with_mod({"effect": "poison", "value": 20})
         self.assertEqual(dagger.to_dict(), create_item("Mythril Dagger+3").to_dict())
 
     def test_only_daggers_have_atk(self):

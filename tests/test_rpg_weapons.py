@@ -1,12 +1,12 @@
 import unittest
 
 from rpg import attributes
-from rpg.attributes import derive_stats, heavy_hitter_damage, uses_extra_attack_bar
+from rpg.attributes import derive_stats, heavy_hitter_damage, uses_extra_attack_meter
 from rpg.battlefield import (ENEMY_FACING, ENEMY_ROW, FRONT_ROW, PARTY_ROW,
                              attack_tiles)
 from rpg.character import Character
 from rpg.battlefield import weapon_attack_tiles
-from rpg.equipment import (RARE_SPECIAL, Equipment, UniqueRegistry, Weapon,
+from rpg.equipment import (Equipment, UniqueRegistry, Weapon,
                            can_be_starting_gear)
 from rpg.weapon_mechanics import BarrageTracker, cleave_targets
 
@@ -145,9 +145,9 @@ class HeavyHitterTest(unittest.TestCase):
         self.assertEqual(derive_stats({"STR": 40, "AGI": 10}, "sword")["heavy_hitter_damage"], 0)
 
     def test_no_bar_for_axes(self):
-        self.assertFalse(uses_extra_attack_bar("axe"))
-        self.assertTrue(uses_extra_attack_bar("sword"))
-        self.assertTrue(uses_extra_attack_bar(None))
+        self.assertFalse(uses_extra_attack_meter("axe"))
+        self.assertTrue(uses_extra_attack_meter("sword"))
+        self.assertTrue(uses_extra_attack_meter(None))
 
     def test_attacks_per_turn_capped(self):
         self.assertEqual(derive_stats({}, "axe")["attacks_per_turn"], 1)
@@ -170,58 +170,58 @@ class HeavyHitterTest(unittest.TestCase):
         self.assertEqual(heavy_hitter_damage(2, 40, skill_multiplier=0.25), 10)
 
 
-class InnateSkillTest(unittest.TestCase):
+class InnateSpellTest(unittest.TestCase):
     def test_every_staff_needs_one(self):
         with self.assertRaises(ValueError):
             Weapon("Plain Staff", "staff")
-        Weapon("Ember Staff", "staff", {"INT": 20}, innate_skill="Fireball")
+        Weapon("Ember Staff", "staff", {"INT": 20}, innate_spell="Fireball")
 
     def test_only_staffs(self):
         with self.assertRaises(ValueError):
-            Weapon("Sword", "sword", innate_skill="Fireball")
+            Weapon("Sword", "sword", innate_spell="Fireball")
 
     def test_gained_by_equipping(self):
         c = Character("A")
         self.assertEqual(c.skills(), [])
-        c.equip(Weapon("Ember Staff", "staff", innate_skill="Fireball"))
-        self.assertEqual(c.skills(), ["Fireball"])
+        c.equip(Weapon("Ember Staff", "staff", innate_spell="Fireball"))
+        self.assertEqual(c.skills(), ["Mini-Heal", "Fireball"])
         c.unequip("weapon")
         self.assertEqual(c.skills(), [])
 
     def test_staff_basic_attack_is_bolt(self):
         c = Character("A")
         self.assertEqual(c.basic_attack(), "Attack")
-        c.equip(Weapon("Ember Staff", "staff", innate_skill="Fireball"))
+        c.equip(Weapon("Ember Staff", "staff", innate_spell="Fireball"))
         self.assertEqual(c.basic_attack(), "Bolt")
 
     def test_saved(self):
         c = Character("A")
-        c.equip(Weapon("Ember Staff", "staff", innate_skill="Fireball"))
-        self.assertEqual(Character.from_dict(c.to_dict()).skills(), ["Fireball"])
+        c.equip(Weapon("Ember Staff", "staff", innate_spell="Fireball"))
+        self.assertEqual(Character.from_dict(c.to_dict()).skills(), ["Mini-Heal", "Fireball"])
 
 
 class TomeTest(unittest.TestCase):
     def make(self, **kw):
-        kw.setdefault("reach", (3, 2))
+        kw.setdefault("attack_range", (3, 2))
         kw.setdefault("mimics", "spear")
         return Weapon("Codex of Storms", "tome", {"INT": 60, "DEX": 10, "STR": 5}, **kw)
 
-    def test_needs_its_own_reach(self):
+    def test_needs_its_own_range(self):
         with self.assertRaises(ValueError):
             Weapon("Blank Tome", "tome")
         with self.assertRaises(ValueError):
-            Weapon("Sword", "sword", reach=(3, 3))
+            Weapon("Sword", "sword", attack_range=(3, 3))
 
-    def test_uses_its_own_reach(self):
+    def test_uses_its_own_range(self):
         tiles = weapon_attack_tiles(self.make(), (PARTY_ROW, 4))
         self.assertEqual([t for t in tiles if t[0] == ENEMY_ROW],
                          [(ENEMY_ROW, c) for c in range(1, 8)])
-        narrow = weapon_attack_tiles(self.make(reach=(0, 2)), (PARTY_ROW, 4))
+        narrow = weapon_attack_tiles(self.make(attack_range=(0, 2)), (PARTY_ROW, 4))
         self.assertEqual([t for t in narrow if t[0] == ENEMY_ROW], [(ENEMY_ROW, 4)])
 
-    def test_rare_special_and_never_starting_gear(self):
+    def test_unique_and_never_starting_gear(self):
         tome = self.make()
-        self.assertEqual(tome.category, RARE_SPECIAL)
+        self.assertTrue(tome.is_unique)
         self.assertFalse(can_be_starting_gear(tome))
         self.assertTrue(can_be_starting_gear(Weapon("Sword", "sword")))
         self.assertTrue(can_be_starting_gear(Equipment("Helm", "helmet")))
@@ -253,15 +253,15 @@ class TomeTest(unittest.TestCase):
         again = UniqueRegistry.from_dict(registry.to_dict())
         self.assertTrue(again.exists("Codex of Storms"))
 
-    def test_other_weapons_keep_type_reach(self):
-        self.assertEqual(Weapon("Longbow", "bow").reach, (2, 2))
+    def test_other_weapons_keep_type_range(self):
+        self.assertEqual(Weapon("Longbow", "bow").attack_range, (2, 2))
 
     def test_saved(self):
         c = Character("A")
         c.equip(self.make())
         tome = Character.from_dict(c.to_dict()).equipment["weapon"]
-        self.assertEqual(tome.reach, (3, 2))
-        self.assertEqual(tome.category, RARE_SPECIAL)
+        self.assertEqual(tome.attack_range, (3, 2))
+        self.assertTrue(tome.is_unique)
 
     def test_unique_skills_saved(self):
         c = Character("A")
@@ -280,7 +280,7 @@ class RangeTest(unittest.TestCase):
                          [(ENEMY_ROW, 3), (ENEMY_ROW, 4), (ENEMY_ROW, 5)])
         self.assertEqual(attack_tiles("spear", (FRONT_ROW, 0)), [(ENEMY_ROW, 0), (ENEMY_ROW, 1)])
 
-    def test_from_start_row_only_reaches_front_row(self):
+    def test_from_start_row_only_ranges_to_front_row(self):
         # Nothing is there unless an enemy moved up to the party.
         self.assertEqual(attack_tiles("sword", (PARTY_ROW, 4)), [(FRONT_ROW, 4)])
 

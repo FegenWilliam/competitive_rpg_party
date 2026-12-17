@@ -1,9 +1,14 @@
 """A character: level, exp, attributes, ability points, equipment slots."""
 
-from .attributes import EVASION_HARD_CAP, derive_stats
+from .attributes import EVASION_HARD_CAP, derive_stats, heavy_hitter_damage
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
+from .skills import (HEALING_MAGIC, SPELL_WEAPONS, healing_spells, magic_type, spells,
+                     weapon_arts, SKILLS)
 from .equipment import mark_stack_bonus, BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SLOTS_FOR_KIND, item_from_dict
+
+
+DUAL_WIELD_PENALTY = {"movement": 1, "initiative": 1}
 
 
 def exp_to_next(level):
@@ -14,14 +19,207 @@ def exp_to_next(level):
 
 class Character(object):
     def __init__(self, name, level=1, exp=0, attributes=None,
-                 ability_points=STARTING_ABILITY_POINTS, equipment=None, strategy=None):
+                 ability_points=STARTING_ABILITY_POINTS, equipment=None, strategy=None,
+                 arts_levels=None, character_class=None):
         self.name = name
+        # The class picked at the start (a classes.CLASSES name).
+        if character_class is not None:
+            from .classes import get_class
+            get_class(character_class)
+        self.character_class = character_class
+        self.class_ranks = {}      # {class name: rank 1-5}; rank 1 if not listed
+        self.class_choices = {}    # {class name: option picked} (Defender rank 5)
         self.level = level
         self.exp = exp
         self.attributes = attributes or dict((a, 0) for a in ATTRIBUTES)
         self.ability_points = ability_points
         self.equipment = equipment or dict((slot, None) for slot in EQUIPMENT_SLOTS)
         self.strategy = strategy   # combat.STRATEGIES key, picked during prep
+        # Level per arts type ("axe", "wind magic"...). Every type starts at
+        # level 1, so only raised ones are stored. Each has its own exp bar
+        # (progression - not designed yet).
+        self.arts_levels = dict(arts_levels or {})
+
+    def arts_level(self, arts_type):
+        return self.arts_levels.get(arts_type, 1)
+
+    # --- class ----------------------------------------------------------
+    def class_info(self):
+        if self.character_class is None:
+            return None
+        from .classes import effective_class
+        return effective_class(self.character_class, self.class_ranks)
+
+    def class_rank(self, name=None):
+        name = name or self.character_class
+        return self.class_ranks.get(name, 1) if name else 0
+
+    def choose(self, option):
+        """Pick an option of the current class's choice perk (e.g. Defender
+        rank 5). The perk does nothing until one is picked."""
+        c = self.class_info()
+        options = [o for p in (c.active_perks(self.class_rank()) if c else [])
+                   for o in p.choices]
+        if option not in options:
+            raise ValueError("Not an option here: {}".format(option))
+        self.class_choices[self.character_class] = option
+
+    def class_choice(self):
+        return self.class_choices.get(self.character_class) if self.character_class else None
+
+    def rank_up(self):
+        """Raise the current class one rank (max 5). The gold cost and the
+        test (a stat check) are not designed yet - call this once both are
+        paid and passed. Returns the new rank."""
+        from .classes import MAX_RANK
+        if self.character_class is None:
+            raise ValueError("No class to rank up.")
+        rank = self.class_rank()
+        if rank >= MAX_RANK:
+            raise ValueError("{} is already rank {}.".format(self.character_class, MAX_RANK))
+        self.class_ranks[self.character_class] = rank + 1
+        return rank + 1
+
+    def change_class(self, name):
+        """Move to another class. An intermediate class needs Character
+        Level 35+ and its prerequisite class at rank 5. The prerequisite's
+        perks keep working (classes.effective_class)."""
+        from .classes import INTERMEDIATE, INTERMEDIATE_LEVEL, MAX_RANK, get_class
+        new = get_class(name)
+        if new.tier == INTERMEDIATE and self.level < INTERMEDIATE_LEVEL:
+            raise ValueError("{} needs Character Level {}.".format(name, INTERMEDIATE_LEVEL))
+        if new.prerequisite and self.class_rank(new.prerequisite) < MAX_RANK:
+            raise ValueError("{} needs {} at rank {}.".format(name, new.prerequisite, MAX_RANK))
+        self.character_class = name
+
+    def cleave(self):
+        """The sword's Cleave with class perks (0 without a sword)."""
+        weapon = self.equipment.get("weapon")
+        if weapon is None or self.weapon_type() != "sword":
+            return 0
+        base = weapon.cleave
+        c = self.class_info()
+        if c is not None:
+            base += c.cleave_bonus(weapon.cleave, self.class_rank(), "sword")
+        return base
+
+    def relentless(self):
+        """Relentless Stabbing (% of PATK, times per turn), or None."""
+        c = self.class_info()
+        if c is None:
+            return None
+        return c.relentless(self.class_rank(), self.weapon_type())
+
+    def focused_slash_cap(self):
+        c = self.class_info()
+        if c is None or self.weapon_type() != "sword":
+            return 0
+        return c.focused_slash_cap(self.class_rank(), "sword")
+
+    def dual_wielding(self):
+        """True if a second main weapon is in the subweapon slot."""
+        from .equipment import Weapon
+        sub = self.equipment.get("subweapon")
+        if isinstance(sub, Weapon):
+            return True
+        main = self.equipment.get("weapon")    # Thief: dagger + dagger
+        return (main is not None and main.kind == "subweapon"
+                and getattr(sub, "subweapon_type", None) == "dagger")
+
+    def staff_element(self):
+        """The staff's element (element perks), or None."""
+        weapon = self.equipment.get("weapon")
+        if weapon is None or self.weapon_type() != "staff":
+            return None
+        return getattr(weapon, "element", None)
+
+    def active_perks(self):
+        """The class perks working right now (rank, weapon, staff element)."""
+        c = self.class_info()
+        if c is None:
+            return []
+        return c.active_perks(self.class_rank(), self.weapon_type(), self.staff_element())
+
+    def perk_flag(self, flag):
+        return any(flag in p.flags for p in self.active_perks())
+
+    def perk_total(self, attr):
+        return sum(getattr(p, attr, 0) for p in self.active_perks())
+
+    def heal_amount(self, skill, stats):
+        """HP a healing spell restores with class perks: + Bonus Healing (%
+        of MATK, staff ATK included), then x Powerful Heals."""
+        from .skills import heal_amount
+        from .damage import total_attack
+        weapon = self.equipment.get("weapon")
+        healed = heal_amount(skill, stats, weapon)
+        healed += total_attack(stats, "magical", weapon) * self.perk_total("heal_bonus_percent") // 100
+        return healed * (100 + self.perk_total("heal_more_percent")) // 100
+
+    def top_masteries(self):
+        """The Weapon Masteries tied at the highest level (level 2+), as a
+        list of arts types. Sword 3, axe 2, spear 2 -> [sword]; axe to 3 ->
+        [sword, axe]; any of them to 4 -> just that one."""
+        from .classes import MIN_TOP_MASTERY
+        levels = dict((k, v) for k, v in self.arts_levels.items() if v >= MIN_TOP_MASTERY)
+        if not levels:
+            return []
+        top = max(levels.values())
+        return sorted(k for k, v in levels.items() if v == top)
+
+    def equipped_mastery(self):
+        """The Weapon Mastery of the equipped weapon (a staff: its element's
+        magic)."""
+        from .skills import magic_type
+        wtype = self.weapon_type()
+        if wtype == "staff":
+            element = self.staff_element()
+            return magic_type(element) if element else None
+        return wtype
+
+    def multi_weapon_boost(self):
+        """Multi-Weapon Boost: +20% damage per highest mastery, if the
+        equipped weapon is one of them."""
+        from .classes import MULTI_WEAPON_BOOST
+        if not self.perk_flag("multi_weapon_boost"):
+            return 0
+        top = self.top_masteries()
+        return MULTI_WEAPON_BOOST * len(top) if self.equipped_mastery() in top else 0
+
+    def loot_bonus(self):
+        """% more loot from class perks (Lucky)."""
+        return self.perk_total("loot_bonus")
+
+    def gold_bonus(self):
+        """% more gold from class perks (Gold Finder)."""
+        c = self.class_info()
+        return c.gold_bonus(self.class_rank()) if c is not None else 0
+
+    def skill_mp_cost(self, skill):
+        """MP a skill costs this character: the weapon's rules (innate
+        spells) and class perks (Parry Enthusiast)."""
+        from .skills import skill_mp_cost
+        from .skills import HEALING_MAGIC
+        cost = skill_mp_cost(skill, self.equipment.get("weapon"))
+        c = self.class_info()
+        if c is not None:
+            cost = cost * c.skill_mp_percent(skill.name, self.class_rank(),
+                                             self.weapon_type()) // 100
+            if skill.heal:                 # Efficient Healing: all healing spells
+                cost = cost * c.skill_mp_percent(HEALING_MAGIC, self.class_rank(),
+                                                 self.weapon_type()) // 100
+        return cost
+
+    def character_exp_with_bonus(self, amount):
+        """Character EXP after class perks (e.g. Studious +25%)."""
+        c = self.class_info()
+        return amount * (100 + c.character_exp_bonus(self.class_rank())) // 100 if c else amount
+
+    def mastery_exp_with_bonus(self, arts_type, amount):
+        """Weapon Mastery EXP for an arts type after class perks (e.g.
+        Axe Learner 2x). Mastery exp gain itself is not designed yet."""
+        c = self.class_info()
+        return amount * c.mastery_exp_multiplier(arts_type, self.class_rank()) if c else amount
 
     @property
     def at_cap(self):
@@ -61,11 +259,31 @@ class Character(object):
         return BASIC_ATTACKS.get(self.weapon_type(), DEFAULT_BASIC_ATTACK)
 
     def skills(self):
-        """Skills this character can use right now. So far only skills
-        granted by the weapon and subweapon (staff innate skill, tome
-        unique skills).
-        Class skills come later."""
-        skills = []
+        """Skills this character can use right now: the Weapon Arts of the
+        weapon type and, with a staff, the Spells of its element - up to
+        the character's level in that arts type,
+        plus skills granted by the weapon and subweapon (staff innate
+        skill, tome unique skills). Class skills come later. The basic
+        attack (e.g. Bolt) isn't listed - see basic_attack()."""
+        weapon_type = self.weapon_type()
+        skills = weapon_arts(weapon_type, self.arts_level(weapon_type)) if weapon_type else []
+        c = self.class_info()
+        if c is not None:                  # class skills (Double Strike, Parry...)
+            for name in c.skills(self.class_rank(), weapon_type):
+                sk = SKILLS.get(name)
+                if sk is None or name in skills:
+                    continue
+                if sk.dual_wield and not self.dual_wielding():
+                    continue               # Dual Wield skills: only while dual wielding
+                if sk.weapon_type not in (None, weapon_type):
+                    continue
+                skills.append(name)
+        weapon = self.equipment.get("weapon")
+        if weapon_type in SPELL_WEAPONS:
+            if weapon.element:
+                skills.extend(spells(weapon.element,
+                                     self.arts_level(magic_type(weapon.element))))
+            skills.extend(healing_spells(self.arts_level(HEALING_MAGIC)))
         for slot in ("weapon", "subweapon"):
             item = self.equipment.get(slot)
             if item is not None:
@@ -79,6 +297,25 @@ class Character(object):
         entry. slot is only needed to pick a ring slot (defaults to an
         empty one, else ring_1)."""
         allowed = SLOTS_FOR_KIND[item.kind]
+        if item.kind == "subweapon" and slot == "weapon":
+            c = self.class_info()            # Thief: a dagger as the main weapon
+            if c is None or not c.has("dagger_main", self.class_rank()):
+                raise ValueError("Only a Dagger Specialist can use a dagger as the main weapon.")
+            if item.subweapon_type != "dagger":
+                raise ValueError("Only a dagger can go in the main weapon slot.")
+            off = self.equipment.get("subweapon")
+            if off is not None and getattr(off, "weapon_type", None) not in (None, "dagger") \
+                    and off.kind == "weapon":
+                raise ValueError("Both weapons must be the same type.")
+            allowed = ("weapon",)
+        elif item.kind == "weapon" and slot == "subweapon":
+            self._check_dual_wield(item)
+            allowed = ("subweapon",)
+        elif item.kind == "weapon" and self.dual_wielding():
+            off = self.equipment["subweapon"]
+            if item.weapon_type != off.weapon_type:
+                raise ValueError("Both weapons must be the same type ({}).".format(
+                    off.weapon_type))
         if slot is None:
             empty = [s for s in allowed if self.equipment[s] is None]
             slot = empty[0] if empty else allowed[0]
@@ -91,6 +328,17 @@ class Character(object):
         old = self.equipment[slot]
         self.equipment[slot] = item
         return old
+
+    def _check_dual_wield(self, weapon):
+        from .classes import DUAL_WIELD_TYPES
+        c = self.class_info()
+        if c is None or not c.has("dual_wield"):
+            raise ValueError("Only a class with Dual-Wield can put a weapon in the subweapon slot.")
+        if weapon.weapon_type not in DUAL_WIELD_TYPES:
+            raise ValueError("Only a melee weapon can be dual-wielded.")
+        main = self.equipment.get("weapon")
+        if main is None or main.weapon_type != weapon.weapon_type:
+            raise ValueError("Both weapons must be the same type.")
 
     def unequip(self, slot):
         old = self.equipment[slot]
@@ -123,16 +371,24 @@ class Character(object):
         gain = weapon.barrage_gain + bonus.get("gain", 0)
         for limit in weapon.effects("max_barrage_gain"):
             gain = min(gain, limit)
-        cap = weapon.barrage_cap + bonus.get("cap", 0)
+        perks = {}
+        for p in self.active_perks():      # Bow Adept: Bow User, Deep Focus
+            for k, v in p.barrage_bonus.items():
+                perks[k] = perks.get(k, 0) + v
+        gain += perks.get("gain", 0)
+        cap = weapon.barrage_cap + bonus.get("cap", 0) + perks.get("cap", 0)
         for item in (weapon, self.equipment.get("subweapon")):
             if item is not None:
                 cap += sum(item.effects("barrage_cap_bonus"))
-        return (gain, cap, weapon.barrage_save + bonus.get("save", 0))
+        return (gain, cap, weapon.barrage_save + bonus.get("save", 0) + perks.get("save", 0))
 
     def weapon_attack_bonus(self):
         """ATK the subweapon adds to the main weapon ("+12 ATK to Bow")."""
         weapon = self.equipment.get("weapon")
         sub = self.equipment.get("subweapon")
+        if weapon is not None and self.dual_wielding():
+            from .classes import OFF_HAND_ATK_PERCENT
+            return sub.attack * OFF_HAND_ATK_PERCENT // 100   # Dual-Wield: half ATK
         if weapon is None or weapon.acts_as != "bow":
             return 0
         return getattr(sub, "bow_attack", 0) or 0
@@ -147,19 +403,33 @@ class Character(object):
         overrides = weapon.effects("set_quiver_element") if weapon else []
         return overrides[-1].lower() if overrides else sub.element
 
+    def attack_element(self, skill=None):
+        """The element of an attack: a spell's own element; any bow attack
+        (skills too) takes the quiver's element; Bolt and everything else
+        have none."""
+        if skill is not None and skill.category == "spell":
+            return skill.element
+        if self.weapon_type() == "bow":
+            return self.quiver_element()
+        return None
+
     def arrow_effects(self):
         """Effects every attack and skill gets from the quiver."""
         return list(getattr(self.equipment.get("subweapon"), "arrow_effects", []) or [])
 
-    def stats(self, mark_stacks=0):
+    def stats(self, mark_stacks=0, extra_attributes=None):
         """Stats with gear. mark_stacks: current Aggression/Turtle stacks in
-        battle (from a MarkTracker)."""
+        battle (from a MarkTracker). extra_attributes: battle-only attribute
+        gains (e.g. +100 INT after Volcano)."""
         flat = {}
         for item in self.equipment.values():
             if item is not None:
                 for stat, value in item.total_stat_bonuses().items():
                     flat[stat] = flat.get(stat, 0) + value
-        stats = derive_stats(self.total_attributes(), self.weapon_type(), flat)
+        attributes = self.total_attributes()
+        for attr, n in (extra_attributes or {}).items():
+            attributes[attr] = attributes.get(attr, 0) + n
+        stats = derive_stats(attributes, self.weapon_type(), flat)
         sub = self.equipment.get("subweapon")
         mark = getattr(sub, "mark_type", None)
         if mark == "nimble":
@@ -169,6 +439,44 @@ class Character(object):
             stacks = min(mark_stacks, sub.mark_cap)
             for stat, per_stack in sub.mark_bonus.items():
                 stats[stat] += mark_stack_bonus(per_stack, stacks)
+        c = self.class_info()
+        if c is not None:                  # class perks, after gear
+            rank, wtype = self.class_rank(), self.weapon_type()
+            element = self.staff_element()
+            for group in c.stat_percent_by_class(rank, wtype, element):
+                for stat, pct in group.items():
+                    if stat in stats:
+                        stats[stat] = max(0, stats[stat] * (100 + pct) // 100)
+            for stat, value in c.stat_flat(rank, wtype, element).items():
+                stats[stat] = max(0, stats.get(stat, 0) + value)
+            if wtype == "axe":
+                # Recount Heavy Hitter after class perks (Extra Attack gains,
+                # Complex Hits: a % of DEX on top of STR).
+                strength = int(attributes.get("STR", 0))
+                strength += int(attributes.get("DEX", 0)) * c.heavy_hitter_dex(rank, wtype) // 100
+                stats["heavy_hitter_damage"] = heavy_hitter_damage(stats["extra_attack"], strength)
+        if c is not None and self.perk_flag("true_generalist"):
+            from .classes import TRUE_GENERALIST, TRUE_GENERALIST_ATK
+            n = len(self.top_masteries())
+            for stat, per in TRUE_GENERALIST.items():
+                stats[stat] = stats.get(stat, 0) + per * n
+            atk = "magical_damage" if self.weapon_type() == "staff" else "physical_damage"
+            stats[atk] = stats[atk] * (100 + TRUE_GENERALIST_ATK * n) // 100
+        if stats.get("block_chance"):      # Block (Blocker / Defender)
+            from .classes import (BLOCK_REDUCTION_CAP, DOUBLE_BLOCK, BETTER_BLOCK,
+                                  DOUBLE_BLOCK_REDUCTION)
+            choice = self.class_choice() if c is not None and self.class_rank() >= 5 else None
+            cap = BLOCK_REDUCTION_CAP
+            if choice == DOUBLE_BLOCK:
+                stats["block_chance"] *= 2
+                stats["block_reduction"] = cap = DOUBLE_BLOCK_REDUCTION
+            elif choice == BETTER_BLOCK:
+                stats["block_reduction"] = stats.get("block_reduction", 0) + 5
+            stats["block_reduction"] = min(stats.get("block_reduction", 0), cap)
+        if self.dual_wielding():           # Dual Wielding: -1 Movement, -1 Initiative
+            for stat in DUAL_WIELD_PENALTY:
+                stats[stat] = stats.get(stat, 0) - DUAL_WIELD_PENALTY[stat]
+            stats["movement"] = max(0, stats["movement"])
         # Defense never goes below 0 (0 = no damage reduction at all).
         for stat in ("physical_defense", "magical_defense"):
             stats[stat] = max(0, stats[stat])
@@ -205,11 +513,19 @@ class Character(object):
             "equipment": dict((slot, item.to_dict() if item else None)
                               for slot, item in self.equipment.items()),
             "strategy": self.strategy,
+            "arts_levels": dict(self.arts_levels),
+            "character_class": self.character_class,
+            "class_ranks": dict(self.class_ranks),
+            "class_choices": dict(self.class_choices),
         }
 
     @classmethod
     def from_dict(cls, d):
         equipment = dict((slot, item_from_dict(item))
                          for slot, item in d["equipment"].items())
-        return cls(d["name"], d["level"], d["exp"], dict(d["attributes"]),
-                   d["ability_points"], equipment, d.get("strategy"))
+        c = cls(d["name"], d["level"], d["exp"], dict(d["attributes"]),
+                   d["ability_points"], equipment, d.get("strategy"),
+                   d.get("arts_levels"), d.get("character_class"))
+        c.class_ranks = dict(d.get("class_ranks", {}))
+        c.class_choices = dict(d.get("class_choices", {}))
+        return c

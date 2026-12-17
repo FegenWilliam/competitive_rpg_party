@@ -56,7 +56,7 @@ def cleave_targets(enemy_hp, target, cleave):
 #     switching. Higher caps need more save to keep up.
 #   - A skill on the same target keeps the stacks but doesn't add any
 #     (unless the skill says so). A skill on another target is a switch.
-#   - The extra-attack bar multiplies: a double attack at 3 stacks = 6 hits.
+#   - The Extra Attack Meter multiplies: a double attack at 3 stacks = 6 hits.
 BASE_BARRAGE_GAIN = 1
 BASE_BARRAGE_CAP = 2
 BASE_BARRAGE_SAVE = 0
@@ -76,7 +76,7 @@ class BarrageTracker(object):
     def attack(self, target, gain=BASE_BARRAGE_GAIN, cap=BASE_BARRAGE_CAP,
                save=BASE_BARRAGE_SAVE, bar_hits=1):
         """Call once per basic attack. bar_hits is 2 when the extra-attack
-        bar triggers. Returns the total number of hits."""
+        meter triggers. Returns the total number of hits."""
         if target == self.last_target:
             self.stacks = min(self.stacks + gain, cap)
         else:
@@ -93,26 +93,31 @@ class BarrageTracker(object):
 
 
 # --- Dagger (subweapon): Follow Up ---------------------------------------
-# After a basic attack with a melee weapon (sword, axe, or unarmed - not
-# spear), the dagger attacks one extra time. Bows get it too when the
-# target is at melee range (the tile directly in front).
+# After an attack (basic attack or skill) on an enemy right beside you -
+# up, down, left or right - the dagger attacks one extra time. Any main
+# weapon counts (unarmed too) EXCEPT a staff or a tome.
 #   - At most once per turn, unless something says otherwise.
-#   - It fills the extra-attack bar at half the normal rate
-#     (ExtraAttackBar.follow_up) and is never doubled by the bar.
-#   - Axe users have no bar: the Follow Up is just extra damage.
-FOLLOW_UP_WEAPONS = ("sword", "axe", None)   # None = unarmed
+#   - It fills the Extra Attack Meter at half the normal rate
+#     (ExtraAttackMeter.follow_up) and is never doubled by the meter.
+#   - Axe users have no meter: the Follow Up is just extra damage.
+NO_FOLLOW_UP_WEAPONS = ("staff", "tome")
 
 
-def follow_up_triggers(subweapon_type, weapon_type, attacker, target, facing=-1):
-    """attacker/target are (row, col) tiles. True if this attack qualifies
-    for a dagger Follow Up (ignoring the once-per-turn limit)."""
+def is_beside(a, b):
+    """True if tile b is directly up, down, left or right of tile a."""
+    return abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1
+
+
+def follow_up_triggers(subweapon_type, weapon_type, attacker, target):
+    """attacker/target are (row, col) tiles. weapon_type: the main weapon's
+    OWN type (a tome is "tome", whatever it mimics; None = unarmed).
+    True if this attack qualifies for a dagger Follow Up (ignoring the
+    once-per-turn limit)."""
     if subweapon_type != "dagger":
         return False
-    if weapon_type in FOLLOW_UP_WEAPONS:
-        return True
-    if weapon_type == "bow":
-        return target == (attacker[0] + facing, attacker[1])
-    return False
+    if weapon_type in NO_FOLLOW_UP_WEAPONS:
+        return False
+    return is_beside(attacker, target)
 
 
 class FollowUpTracker(object):
@@ -125,11 +130,11 @@ class FollowUpTracker(object):
     def new_turn(self):
         self.used = 0
 
-    def try_follow_up(self, subweapon_type, weapon_type, attacker, target, facing=-1):
+    def try_follow_up(self, subweapon_type, weapon_type, attacker, target):
         """True (and counts it) if the dagger follows up this attack."""
         if self.used >= self.per_turn:
             return False
-        if not follow_up_triggers(subweapon_type, weapon_type, attacker, target, facing):
+        if not follow_up_triggers(subweapon_type, weapon_type, attacker, target):
             return False
         self.used += 1
         return True

@@ -20,8 +20,8 @@ class FixedRng(object):
 
 class InitiativeTest(unittest.TestCase):
     def test_combined_totals(self):
-        party = [{"party_initiative": 3}, {"party_initiative": 1}, {"party_initiative": 0}]
-        enemies = [{"party_initiative": 2}, {"party_initiative": 1}]
+        party = [{"initiative": 3}, {"initiative": 1}, {"initiative": 0}]
+        enemies = [{"initiative": 2}, {"initiative": 1}]
         self.assertEqual(total_initiative(party), 4)
         self.assertEqual(first_side(party, enemies), "party")
         self.assertEqual(first_side(enemies[:1], party), "enemy")
@@ -29,7 +29,7 @@ class InitiativeTest(unittest.TestCase):
     def test_from_agi(self):
         fast = Character("Fast")
         fast.allocate("AGI", 40)        # 2 initiative
-        goblins = [Enemy("Goblin", {"party_initiative": 1})] * 3
+        goblins = [Enemy("Goblin", {"initiative": 1})] * 3
         self.assertEqual(first_side([fast.stats()], [g.stats for g in goblins]), "enemy")
 
 
@@ -98,7 +98,7 @@ class FloorTest(unittest.TestCase):
 class EnemyAndStrategyTest(unittest.TestCase):
     def test_enemy_stat_block(self):
         imp = Enemy("Lesser Demon", {"hp": 900, "magical_damage": 60},
-                    reach=(1, 2), damage_type="magical", boss=True)
+                    attack_range=(1, 2), damage_type="magical", boss=True)
         self.assertEqual(imp.stats["physical_defense"], 5)   # base stats fill the rest
         self.assertEqual(Enemy.from_dict(imp.to_dict()).to_dict(), imp.to_dict())
 
@@ -110,13 +110,13 @@ class EnemyAndStrategyTest(unittest.TestCase):
 
 class RoundRulesTest(unittest.TestCase):
     def test_whole_side_then_the_other(self):
-        party = [{"party_initiative": 2}]
-        enemies = [{"party_initiative": 3}]
+        party = [{"initiative": 2}]
+        enemies = [{"initiative": 3}]
         self.assertEqual(side_order(party, enemies), ("enemy", "party"))
         self.assertEqual(side_order(enemies, party), ("party", "enemy"))
 
     def test_tie_goes_to_the_party(self):
-        self.assertEqual(side_order([{"party_initiative": 2}], [{"party_initiative": 2}]),
+        self.assertEqual(side_order([{"initiative": 2}], [{"initiative": 2}]),
                          ("party", "enemy"))
 
     def test_enemies_block(self):
@@ -208,3 +208,50 @@ class RewardsTest(unittest.TestCase):
         run.add_rewards(gold=30, loot=[create_item("Iron Sword")])
         run.add_rewards(gold=12)
         self.assertEqual((run.gold, [i.name for i in run.loot]), (42, ["Iron Sword"]))
+
+
+class EvasionDamageTest(unittest.TestCase):
+    def test_evaded_hit_deals_nothing_by_default(self):
+        from rpg.combat import DAMAGE_ON_EVASION, evaded_damage
+        self.assertEqual(DAMAGE_ON_EVASION, 0)
+        self.assertEqual(evaded_damage(100), 0)
+        self.assertEqual(evaded_damage(100, 25), 25)   # a mod could raise it
+
+
+class RowNamesTest(unittest.TestCase):
+    def test_names(self):
+        from rpg.battlefield import ENEMY_ROW, PARTY_ROW, ROW_NAMES
+        self.assertEqual(ROW_NAMES[ENEMY_ROW], "Top Middle")
+        self.assertEqual(ROW_NAMES[PARTY_ROW], "Bottom Middle")
+
+
+class CritOrderTest(unittest.TestCase):
+    """Crit multiplies the hit, then Bonus Damage is added, then defense."""
+
+    def test_crit_before_bonus_and_defense(self):
+        from rpg.damage import hit_damage
+        from rpg.equipment import Weapon
+        axe = Weapon("Axe", "axe", attack=50)
+        attacker = {"physical_damage": 50, "heavy_hitter_damage": 30}
+        enemy = {"physical_defense": 40}
+        # (50 + 50) x 150% = 150, + 30 Heavy Hitter = 180, - 40 PDEF = 140
+        self.assertEqual(hit_damage(attacker, enemy, "physical", axe,
+                                    crit_damage_percent=50), 140)
+        # no crit: 100 + 30 - 40
+        self.assertEqual(hit_damage(attacker, enemy, "physical", axe), 90)
+
+    def test_base_crit_deals_normal_damage(self):
+        from rpg.damage import hit_damage
+        attacker = {"physical_damage": 50}
+        enemy = {"physical_defense": 10}
+        self.assertEqual(hit_damage(attacker, enemy, "physical", crit_damage_percent=0),
+                         hit_damage(attacker, enemy, "physical"))
+
+    def test_skill_crit(self):
+        from rpg.equipment import Weapon
+        from rpg.skills import get_skill, skill_damage
+        staff = Weapon("Staff", "staff", attack=50, innate_spell="Gale", element="earth")
+        # 120% of 100 = 120, x 200% = 240, - 40
+        self.assertEqual(skill_damage(get_skill("Shake"), {"magical_damage": 50},
+                                      {"magical_defense": 40}, staff,
+                                      crit_damage_percent=100), 200)

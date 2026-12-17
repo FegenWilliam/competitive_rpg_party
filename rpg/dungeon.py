@@ -1,20 +1,112 @@
 """Dungeons and dungeon runs.
 
-Each dungeon has its own enemies and difficulty. A run collects exp while
-the party fights, and hands it out only when the run ends.
+Each dungeon has its own enemies and difficulty. A run fights battle after
+battle - floors of 4 battles and a boss room - until the party wipes or
+clears all 100 floors. Clearing floor 100 grants the dungeon's own
+special clear reward.
+HP and MP carry over between battles; after each boss room the survivors
+heal 10% of max HP and MP. Dead members stay down.
 
-Nobody can enter while wearing gear they don't meet the requirements for.
-Members left out of `members` stay home.
+Reward Counting: a battle counts for exp, gold and loot when the enemies
+are wiped - the party wins, or both sides are wiped at once (the run still
+ends then). A battle the party loses doesn't count.
+
+Exp is held until the run ends. Nobody can enter while wearing gear they
+don't meet the requirements for. Members left out of `members` stay home.
 """
 
+import random
+
+from .battle import ALLY, Battle
+from .combat import (check_formation, floor_of, heal_between_floors,
+                     is_boss_battle, place_enemies)
 from .constants import MAX_ENEMIES_PER_BATTLE
+from .enemies import EnemyTemplate, Spawn, enemy_count, pick
+from .trials import TRIALS, TrialSet, apply_to_enemy, secret_rewards, weights_for
+
+# TEMPORARY, first playtest only: clearing floor 100 gives Demon Lord's
+# Tokens - 1, or 2 / 3 with enough Trial Difficulty (PLACEHOLDER numbers).
+# The first party to collect TOKENS_TO_WIN wins the playtest.
+TOKEN = "Demon Lord's Token"
+TOKEN_THRESHOLDS = ((650, 3), (600, 2), (0, 1))   # (Trial Difficulty at least, tokens)
+TOKENS_TO_WIN = 10
+
+
+def tokens_for(trial_difficulty):
+    for least, tokens in TOKEN_THRESHOLDS:
+        if trial_difficulty >= least:
+            return tokens
+    return 0
+
+FLOORS_PER_DUNGEON = 100
+
+
+def always_take(offered, run):
+    """Default Trial choice: take the first of the Trials offered."""
+    return offered[0] if offered else None
+
+
+def no_rewards(enemies, floor, boss):
+    """Placeholder until the rewards session: (exp, gold, loot)."""
+    return 0, 0, []
 
 
 class Dungeon(object):
-    def __init__(self, name, difficulty, enemies):
+    def __init__(self, name, difficulty, enemies, boss=None, lineup=None, rewards=None,
+                 clear_reward=None, floors=FLOORS_PER_DUNGEON, final_boss=None):
+        """enemies: Spawns (or plain templates/Enemies, open on every floor)
+        for normal battles. boss: the boss pool, Spawns the same way (or one
+        template/Enemy). final_boss: the unique last-floor boss (a template
+        or Enemy); stall damage can't kill it. Without one the boss pool is
+        used. lineup(dungeon, floor, boss_room, rng) -> [Enemy] and
+        rewards(enemies, floor, boss_room) -> (exp, gold, loot) can replace
+        the defaults (rewards are placeholders). clear_reward: the special
+        reward for clearing the last floor (not designed yet). difficulty
+        feeds stall damage and Floor Trials."""
         self.name = name
         self.difficulty = difficulty
-        self.enemies = list(enemies)   # enemy kinds that appear here (not designed yet)
+        self.enemies = [_spawn(e) for e in enemies]
+        if boss is None:
+            boss = []
+        elif not isinstance(boss, (list, tuple)):
+            boss = [boss]
+        self.bosses = [_spawn(b) for b in boss]
+        self.final_boss = final_boss
+        self.lineup_rule = lineup
+        self.rewards_rule = rewards or no_rewards
+        self.clear_reward = clear_reward
+        self.floors = floors
+
+    def lineup(self, floor, boss_room, rng, extra_min=0, extra_max=0):
+        """The enemies of one battle: 2-4 (Floor Trials can add, max 8)
+        picked by chance from what spawns on this floor; a boss room holds
+        only one boss."""
+        if self.lineup_rule is not None:
+            return self.lineup_rule(self, floor, boss_room, rng)
+        if boss_room:
+            if floor >= self.floors and self.final_boss is not None:
+                return [_create(self.final_boss, final_boss=True)]
+            if not self.bosses:
+                raise ValueError("{} has no boss.".format(self.name))
+            return [_create(pick(self.bosses, floor, rng))]
+        return [_create(pick(self.enemies, floor, rng))
+                for _ in range(enemy_count(floor, rng, extra_min, extra_max))]
+
+    def rewards(self, enemies, floor, boss_room):
+        return self.rewards_rule(enemies, floor, boss_room)
+
+
+def _spawn(entry):
+    return entry if isinstance(entry, Spawn) else Spawn(entry)
+
+
+def _create(entry, final_boss=False):
+    """A fresh Enemy from a template; a plain Enemy is used as is."""
+    if isinstance(entry, EnemyTemplate):
+        return entry.create(final_boss=final_boss)
+    if final_boss:
+        entry.final_boss = True
+    return entry
 
 
 class EntryBlocked(Exception):
@@ -43,12 +135,29 @@ def describe_entry_problems(problems):
     return "; ".join(lines)
 
 
-class DungeonRun(object):
-    """A run always ends in a wipe (there's no reason to leave early)."""
+class BattleRecord(object):
+    """What happened in one battle of the run."""
 
-    def __init__(self, members, dungeon):
+    def __init__(self, number, floor, boss_room, result):
+        self.number = number
+        self.floor = floor
+        self.boss_room = boss_room
+        self.result = result
+        self.reward_counting = result.reward_counting
+        self.rewards = (0, 0, [])     # (exp, gold, loot) if it counted
+        self.loot_bonus = 0           # % more loot (Trials + Lucky), for the rewards session
+
+
+class DungeonRun(object):
+    """A run ends in a wipe or by clearing the last floor (there's no
+    reason to leave early)."""
+
+    def __init__(self, members, dungeon, formation=None, rng=None, trial_choice=None):
         """members: the characters going in, in turn order (set before going
-        in). Anyone left out stays home.
+        in). Anyone left out stays home. formation: {name: party-row
+        column}; default columns 1, 3, 5, 7. trial_choice(offered names, run)
+        -> the name to take after a boss, or None to pass; usually a
+        TrialPreference (default: always take the first offered).
         Raises EntryBlocked if any of them can't use their gear."""
         if not members:
             raise ValueError("At least one member has to enter.")
@@ -57,16 +166,123 @@ class DungeonRun(object):
             raise EntryBlocked(problems)
         self.party = list(members)
         self.dungeon = dungeon
+        if formation is None:
+            formation = dict((c.name, 1 + 2 * i) for i, c in enumerate(self.party))
+        self.tiles = check_formation(formation)
+        missing = [c.name for c in self.party if c.name not in self.tiles]
+        if missing:
+            raise ValueError("No starting tile for: {}".format(", ".join(missing)))
+        self.rng = rng or random.Random()
         self.pending_exp = 0
         self.gold = 0          # rewards: exp, gold and loot (equipment)
         self.loot = []
+        self.battles = []      # BattleRecord per battle fought
+        self.hp = {}           # name -> current HP / MP (None = full)
+        self.mp = {}
         self.finished = False
+        self.levels_gained = None
+        self.trials = TrialSet()
+        self.trial_choice = trial_choice or always_take
+        self.cleared = False   # cleared all floors
+        self.clear_reward = None
+        self.secret_rewards = []   # [(secret name, reward)] earned on a clear
+        self.tokens = 0            # Demon Lord's Tokens (temporary playtest item)
 
     def start_battle(self, enemies):
         if len(enemies) > MAX_ENEMIES_PER_BATTLE:
             raise ValueError("A battle can have at most {} enemies.".format(
                 MAX_ENEMIES_PER_BATTLE))
-        # Combat not designed yet.
+
+    def alive(self):
+        return [c for c in self.party if self.hp.get(c.name) is None or self.hp[c.name] > 0]
+
+    def fight_next(self):
+        """Fight the next battle. Returns its BattleRecord."""
+        if self.finished:
+            raise RuntimeError("This run is already finished.")
+        number = len(self.battles) + 1
+        floor, boss_room = floor_of(number), is_boss_battle(number)
+        effects = self.trials.enemy_effects(boss_room)
+        if self.dungeon.lineup_rule is not None:
+            enemies = self.dungeon.lineup(floor, boss_room, self.rng)
+        else:
+            enemies = self.dungeon.lineup(floor, boss_room, self.rng,
+                                          effects.get("min_enemies", 0),
+                                          effects.get("max_enemies", 0))
+        for e in enemies:
+            apply_to_enemy(e, effects)
+        self.start_battle(enemies)
+        allies = [(c, self.tiles[c.name], self.hp.get(c.name), self.mp.get(c.name))
+                  for c in self.alive()]
+        placed = list(zip(enemies, place_enemies(enemies, self.rng)))
+        result = Battle(allies, placed, self.rng, floor=floor,
+                        difficulty=self.dungeon.difficulty).run()
+        for name, (hp, mp) in result.allies.items():
+            self.hp[name], self.mp[name] = hp, mp
+        record = BattleRecord(number, floor, boss_room, result)
+        self.battles.append(record)
+        if record.reward_counting:
+            exp, gold, loot = self.dungeon.rewards(enemies, floor, boss_room)
+            bonus = self.trials.reward_bonus()
+            exp = exp * (100 + bonus["exp"]) // 100
+            finders = sum(c.gold_bonus() for c in self.alive())    # Gold Finder
+            gold = gold * (100 + bonus["gold"] + finders) // 100
+            # Loot % waits for the rewards session; kept for it (Trials + Lucky).
+            record.loot_bonus = bonus.get("loot", 0) + sum(c.loot_bonus() for c in self.alive())
+            record.rewards = (exp, gold, list(loot))
+            self.add_exp(exp)
+            self.add_rewards(gold, loot)
+        if result.winner != ALLY:
+            self.levels_gained = self.finish()
+        elif boss_room and floor >= self.dungeon.floors:
+            self.cleared = True
+            self.clear_reward = self.dungeon.clear_reward
+            self.secret_rewards = secret_rewards(self.dungeon.difficulty, self.trials.grades)
+            self.tokens = tokens_for(self.trials.difficulty)
+            self.levels_gained = self.finish()
+        elif boss_room:
+            self.heal_floor()
+            self.offer_trial(floor + 1)
+        return record
+
+    def offer_trial(self, next_floor):
+        """After a boss: 3 Trials at random for the next floor; the Trial
+        Preference takes one or passes. Returns the name taken, or None."""
+        offered = self.trials.offer(self.dungeon.difficulty, next_floor, self.rng)
+        if not offered:
+            return None
+        titles = [TRIALS[n].title(self.trials.next_grade(n)) for n in offered]
+        name = self.trial_choice(list(offered), self)
+        if name is not None and name not in offered:
+            raise ValueError("{} wasn't offered.".format(name))
+        taken = None
+        if name is not None:
+            taken = TRIALS[name].title(self.trials.next_grade(name))
+            weight = weights_for(self.dungeon.difficulty, next_floor)[name]
+            self.trials.take(name, weight)
+        self.trials.history.append((next_floor - 1, titles, taken))
+        return name
+
+    def heal_floor(self):
+        """Between floors: survivors heal 10% of max HP and MP."""
+        for c in self.alive():
+            hp, mp = self.hp.get(c.name), self.mp.get(c.name)
+            stats = c.stats()
+            if hp is not None:
+                self.hp[c.name] = heal_between_floors(hp, stats["hp"])
+            if mp is not None:
+                self.mp[c.name] = heal_between_floors(mp, stats["mp"])
+
+    def run(self):
+        """Fight until the party wipes or clears the last floor.
+        Returns {name: levels gained}."""
+        while not self.finished:
+            self.fight_next()
+        return self.levels_gained
+
+    @property
+    def floors_cleared(self):
+        return sum(1 for b in self.battles if b.boss_room and b.result.winner == ALLY)
 
     def add_rewards(self, gold=0, loot=()):
         """Gold and loot (equipment) earned in a battle."""
@@ -78,9 +294,10 @@ class DungeonRun(object):
         self.pending_exp += amount
 
     def finish(self):
-        """The party has wiped: hand out the run's exp now.
+        """The run is over (wipe or clear): hand out the run's exp now.
         Returns {character name: levels gained}."""
         if self.finished:
             raise RuntimeError("This run is already finished.")
         self.finished = True
-        return dict((c.name, c.gain_exp(self.pending_exp)) for c in self.party)
+        return dict((c.name, c.gain_exp(c.character_exp_with_bonus(self.pending_exp)))
+                    for c in self.party)

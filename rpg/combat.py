@@ -1,7 +1,7 @@
 """Combat rules (auto-battle). Pure rules only; the battle loop comes later.
 
 How a battle flows (designer's rules):
-- Add up the party initiative of every party member, and of every enemy.
+- Add up the Initiative of every ally, and of every enemy.
   The higher total goes first (a tie goes to the party). The WHOLE side
   acts, then the whole other side. (Expect "initiative stick" members -
   a strategy that sacrifices one slot.)
@@ -32,13 +32,14 @@ How a battle flows (designer's rules):
 - Enemies: usually 1 skill per enemy type, otherwise the basic attack.
   They can crit and evade, but get no extra attacks.
 - Rewards: exp, gold and loot (equipment).
-- When per-turn effects tick (marks, delayed damage, Follow Up limit) is
+- When per-turn effects tick (marks, poison, Follow Up limit) is
   defined per mechanic.
 """
 
 
 from .attributes import BASE_STATS
-from .battlefield import COLUMNS, ENEMY_ROW, PARTY_ROW, UNARMED_RANGE
+from .damage import crit_multiply
+from .battlefield import COLUMNS, ENEMY_ROW, PARTY_ROW, ROWS, UNARMED_RANGE
 
 # --- Strategies ---------------------------------------------------------
 # Picked per character during prep. Behaviour comes later; only the names
@@ -50,7 +51,7 @@ STRATEGIES = {
                   "(great with Mark of Aggression)",
     "kiting": "keep away from enemies: attack from the edge of your range, "
               "then use leftover movement to back off (bows, staffs)",
-    "turtle": "never move by choice; attack whatever is in reach "
+    "turtle": "never move by choice; attack whatever is in range "
               "(Mark of the Turtle)",
     "guardian": "stand between enemies and your back line to block them; "
                 "hit what comes close",
@@ -87,8 +88,8 @@ def heal_between_floors(current, maximum):
 
 # --- Initiative ---------------------------------------------------------
 def total_initiative(stats_list):
-    """Combined party initiative of a side (list of stat dicts)."""
-    return sum(s.get("party_initiative", 0) for s in stats_list)
+    """Combined Initiative of a side (list of stat dicts)."""
+    return sum(s.get("initiative", 0) for s in stats_list)
 
 
 def first_side(party_stats, enemy_stats):
@@ -107,10 +108,20 @@ def side_order(party_stats, enemy_stats):
 
 
 # --- Hits ---------------------------------------------------------------
+# An evaded hit deals this % of its damage. 0 = no damage; mods may raise
+# it later.
+DAMAGE_ON_EVASION = 0
+
+
 def evades(evasion, rng):
-    """True if the hit is evaded: a straight roll against evasion %
-    (already capped by Character.stats)."""
+    """True if the hit is evaded: a straight roll against EVA %
+    (already capped by MAX EVA in Character.stats). No accuracy stat."""
     return rng.random() * 100 < evasion
+
+
+def evaded_damage(damage, percent=DAMAGE_ON_EVASION):
+    """Damage an evaded hit still deals (0 by default)."""
+    return damage * percent // 100
 
 
 def is_crit(crit_rate, rng):
@@ -118,16 +129,16 @@ def is_crit(crit_rate, rng):
 
 
 def crit_damage(damage, crit_damage_percent):
-    """Damage of a crit. Crit damage starts at 0%, so a crit with no bonus
-    deals normal damage - it still staggers."""
-    return damage * (100 + crit_damage_percent) // 100
+    """The crit multiplier (see damage.crit_multiply). It applies to the
+    hit's damage BEFORE Bonus Damage and defense - hit_damage does that
+    when given crit_damage_percent."""
+    return crit_multiply(damage, crit_damage_percent)
 
 
-STAGGER_MOVEMENT = 1           # movement lost on the next turn per crit
+CRIT_STAGGER = 1           # movement lost on the next turn per crit
 
 
 # --- Movement -----------------------------------------------------------
-ROWS = 3
 
 
 def is_orthogonal_step(a, b):
@@ -139,6 +150,45 @@ def on_battlefield(tile):
     return 0 <= tile[0] < ROWS and 0 <= tile[1] < COLUMNS
 
 
+# --- Knockback ----------------------------------------------------------
+# "Moves the target in a direction from an attack." Most water spells do
+# it. The attack sets the distance (tiles) and where the push comes from
+# (the origin - often the caster, not always). The target is pushed
+# straight away from the origin, one tile at a time,
+# and stops at the furthest tile it can get to: any unit (ally or enemy) or
+# the edge of the battlefield blocks it. Knockback is not a chosen move
+# (Mark of the Turtle keeps its stacks).
+#   caster bottom row col 5, enemy middle row col 5 -> top row col 5
+#   caster middle row col 6, enemy middle row col 5 -> middle row col 4
+#   ...a unit on middle col 4 blocks it (no push); one on col 3 doesn't.
+# No diagonal pushes: the target must be in the origin's row or column
+# (for a Self skill like Push: skills.can_target).
+
+
+def push_direction(origin, target):
+    """(row step, column step) straight away from the origin. The target
+    must be in the origin's row or column."""
+    dr, dc = target[0] - origin[0], target[1] - origin[1]
+    if dr and dc:
+        raise ValueError("No diagonal pushes or aims.")
+    if not dr and not dc:
+        raise ValueError("Origin and target share a tile.")
+    return ((dr > 0) - (dr < 0), (dc > 0) - (dc < 0))
+
+
+def knockback(origin, target, distance, occupied=()):
+    """Where the target ends up. origin: the tile the push comes from.
+    occupied: tiles of every other unit."""
+    step = push_direction(origin, target)
+    tile = target
+    for _ in range(distance):
+        nxt = (tile[0] + step[0], tile[1] + step[1])
+        if not on_battlefield(nxt) or nxt in occupied:
+            break
+        tile = nxt
+    return tile
+
+
 
 class Movement(object):
     """One combatant's movement for the current turn. It can be split
@@ -146,11 +196,14 @@ class Movement(object):
 
     def __init__(self):
         self.left = 0
-        self.staggered = 0      # movement lost next turn (from crits)
+        self.staggered = 0      # movement lost next turn (crits, earth)
 
-    def stagger(self):
-        """Hit by a crit: -1 movement on the next turn."""
-        self.staggered += STAGGER_MOVEMENT
+    def stagger(self, amount=CRIT_STAGGER):
+        """Staggered: less movement on the next turn. A crit is 1; earth
+        spells can stagger by more. Staggers add up."""
+        if amount < 0:
+            raise ValueError("Stagger can't be negative.")
+        self.staggered += amount
 
     def start_turn(self, movement_stat):
         self.left = max(0, movement_stat - self.staggered)
@@ -183,35 +236,49 @@ class Movement(object):
 class Enemy(object):
     """A simple stat block (a goblin, a lesser demon...). Enemies don't use
     attributes or gear like characters do. Usually one skill per enemy type,
-    otherwise the basic attack. They can crit and evade but never get extra
-    attacks (extra_attack is always 0)."""
+    otherwise the basic attack. They evade but never crit and never get
+    extra attacks. Usually built from an EnemyTemplate (rpg/enemies.py).
+    element: the element of all its attacks (None = none). final_boss:
+    the dungeon's last boss - stall damage can't kill it."""
 
-    def __init__(self, name, stats=None, reach=UNARMED_RANGE, damage_type="physical",
-                 boss=False, strategy="heat_seeking", skill=None):
+    def __init__(self, name, stats=None, attack_range=UNARMED_RANGE, damage_type="physical",
+                 boss=False, strategy="heat_seeking", skill=None, element=None,
+                 final_boss=False):
         if strategy not in STRATEGIES:
             raise ValueError("Unknown strategy: {}".format(strategy))
         merged = dict(BASE_STATS)
         merged.update(stats or {})
         if merged.get("extra_attack"):
             raise ValueError("Enemies don't get extra attacks.")
+        if merged.get("crit_rate") or merged.get("crit_damage"):
+            raise ValueError("Enemies don't crit.")
         merged["attacks_per_turn"] = 1
-        self.skill = skill         # skill name; skills aren't designed yet
+        self.skill = skill         # skill name (an enemy skill)
+        self.element = element
+        self.final_boss = final_boss
+        self.damage_bonus = 0          # Floor Trials (rpg/trials.py)
+        self.skill_damage_bonus = 0
+        self.skill_every_cut = 0
+        self.skill_stagger = 0
+        self.armor_break = 0
         self.name = name
         self.stats = merged
-        self.reach = tuple(reach)
+        self.attack_range = tuple(attack_range)
         self.damage_type = damage_type
         self.boss = boss
         self.strategy = strategy   # most enemies are heat-seeking missiles
 
     def to_dict(self):
-        return {"name": self.name, "stats": dict(self.stats), "reach": list(self.reach),
+        return {"name": self.name, "stats": dict(self.stats), "attack_range": list(self.attack_range),
                 "damage_type": self.damage_type, "boss": self.boss,
-                "strategy": self.strategy, "skill": self.skill}
+                "strategy": self.strategy, "skill": self.skill,
+                "element": self.element, "final_boss": self.final_boss}
 
     @classmethod
     def from_dict(cls, d):
-        return cls(d["name"], d["stats"], d["reach"], d["damage_type"], d["boss"],
-                   d.get("strategy", "heat_seeking"), d.get("skill"))
+        return cls(d["name"], d["stats"], d["attack_range"], d["damage_type"], d["boss"],
+                   d.get("strategy", "heat_seeking"), d.get("skill"), d.get("element"),
+                   d.get("final_boss", False))
 
 
 class TargetLock(object):

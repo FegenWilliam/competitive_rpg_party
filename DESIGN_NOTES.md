@@ -13,47 +13,231 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 ## Handover: where we are (read this first in a new chat)
 
 **Starting a new chat:** read this whole file first, then run the tests.
-Work on branch `claude/upbeat-brown-mfuaow`. Only commit when all tests
+Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-15):** 218 `rpg` tests, all passing. Nothing is
-playable yet: there's no battle loop, no menus and no save file for a
-whole game. What exists are tested rules and items.
+**Status (2026-12-17):** 540 tests (with the old prototype's), all
+passing. **A whole dungeon run plays out:** battle after battle, floor
+after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
+`rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
+placeholders. Not yet: menus, the main game loop, a save file for a whole
+game.
 
 | File | What's in it |
 |---|---|
 | `rpg/constants.py` | level cap, party size, slots, weapon and subweapon types |
-| `rpg/attributes.py` | attributes -> stats, extra-attack bar, Heavy Hitter |
+| `rpg/attributes.py` | attributes -> stats, Extra Attack Meter, Heavy Hitter |
 | `rpg/character.py` | character: points, gear, stats, barrage, skills, save/load |
 | `rpg/equipment.py` | items, requirements, rarity, mods (stat, skill, effect), enhancement, Unique registry, slot roles |
 | `rpg/catalog.py` | the reference items (see Items) |
-| `rpg/battlefield.py` | 3x8 grid, weapon reach |
+| `rpg/battlefield.py` | 5x8 grid, weapon range |
 | `rpg/weapon_mechanics.py` | Cleave, Barrage, Follow Up, marks, Armor Break |
 | `rpg/damage.py` | hit damage, Elven bonus, true damage |
-| `rpg/combat.py` | initiative, turn sides, movement, evasion, crits, floors, setup, enemies, strategies |
-| `rpg/dungeon.py` | dungeon door check, run (exp/gold/loot held until the wipe) |
+| `rpg/combat.py` | initiative, turn sides, movement, evasion, crits, stagger, knockback, floors, setup, enemies, strategies |
+| `rpg/skills.py` | Spells (by element, healing, innate) and Weapon Arts, arts levels, MP cost, damage, heals, areas, targeting; every skill so far |
+| `rpg/elements.py` | elements, fire burn |
+| `rpg/strategies.py` | strategy decisions (Aggressive: kills, then most damage; cleave target, AOE center) |
+| `rpg/battle_summary.py` | battle highlights |
+| `rpg/battle.py` | the battle loop: units, Cycles and turns, every strategy, attacks, skills, effects, result |
+| `rpg/enemies.py` | enemy templates (speed, evasion, range classes), spawn tables by floor range, lineup size; the Goblin |
+| `rpg/trials.py` | Floor Trials: grades I-V, Trial Preference, enemy effects, reward bonuses, pools per 20 floors (difficulty 1 drafted) |
+| `rpg/classes.py` | classes, perks, ranks 1-5, inheritance (`effective_class`, `replaces`), class skills, perk choices; every beginner and intermediate class |
+| `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp held until the wipe |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
 weapon types, all four subweapon types plus tomes, items (rarity, mods,
-Uniques), armor slot roles, damage, combat rules.
+Uniques), armor slot roles, damage, combat rules, skills, elements, battle
+loop, dungeon runs (100 floors, clear reward, secret reward), enemies and
+spawns, Floor Trials (grades I-V, 3 offered, Trial Preference, rarity
+weights, Trial Difficulty), Demon Lord's Tokens (temporary playtest),
+classes (all beginner classes with rank perks, Blocker and Thief included;
+intermediate: Axe, Sword, Spear, Bow, Mage, Cleric Adept, Duelist,
+Defender, Assassin, Generalist - **every intermediate class**), Dual
+Wield skills, Parry, Aggro (Taunt, Provoking Cry), Block, Backstab,
+Stealth, Assassinate.
 
-**Deep systems - each needs its own full session:**
-1. Enhancement
-2. Rewards & economy (exp/gold/loot numbers, loot tables, exp curve)
+**Scope for now: the game is one difficulty 1 dungeon of 100 floors.**
+First playtest goal: the first party to collect 10 Demon Lord's Tokens
+wins (temporary).
 
-**Next topics (pick one):**
-- **Skills** - probably the biggest gap: Bolt, Gale, Volcano, MP costs,
-  enemy skills, revival. Staffs, tomes, Aggressive ("spam skills"), Support
-  (heals) and the skill mods all wait on it.
-- **Classes** - planned, built on top of the base.
+**Right now (2026-12-17): classes are DONE** (every beginner and
+intermediate class, with inheritance; advanced classes come later).
+**NEXT TOPIC: Enchantment and modifiers** - one system (enhancement +
+mods). Start from the "Enhancement" rabbit hole below and the existing
+mods/enhancement code in `rpg/equipment.py`; wait for the designer to
+describe it before building.
+**The designer makes the PR after enchantment and modifiers is done**, then
+continues in a new chat (this one got too long). Don't open a PR yourself.
+Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
+`tests/test_rpg_classes.py`.
+
+**Designer's priority list (updated 2026-12-17):**
+1. **Enchantment and modifiers - NEXT** (**one system**: enhancement + mods)
+2. Economy (rewards, gold, rank-up cost and test, Block choice swap cost,
+   exp curve, using the loot bonus)
+3. Advanced classes (later)
+(Classes: done.)
+**Save/load for a whole game comes LAST**, once every system is in place -
+don't keep bringing it up.
+
+**Working with the designer:**
+- **Keep reminding them of the glossary** - it's a big project; when a new
+  term comes up or an old word is used, point to the agreed term (e.g.
+  Weapon Mastery = arts level; Cycle vs Turn; Extra Attack Meter).
+- Build what's described, confirm guesses in a short numbered list, record
+  answers here. Numbers they give replace drafts; drafts are marked.
+- They answer numbered questions by number; "yes"/"yep" confirms the
+  guess as written.
+- Commit and push after every confirmed change (branch above), messages
+  end with the Co-Authored-By / Claude-Session lines.
+
+**Open questions waiting on the designer** (see the sections below too):
+rank-up test (which stat check) and gold cost (economy); Demon Lord's Token thresholds (600/650 placeholders);
+the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
+Trial weights; dungeon clear reward; enemy numbers per template; more
+enemies, bosses and the unique floor-100 boss.
+
+**Testing aid (not in the repo):** a random-battle fuzzer was used to check
+the battle loop (no shared tiles, HP/MP in bounds, no crash). Rebuild one
+if big battle changes land: random parties of mixed weapons/strategies vs
+2-8 random Enemies (no crit stats - enemies can't crit), run `Battle.run()`
+a few hundred times and assert the invariants.
+
+**Gotchas found while building:**
+- Extra Attacks don't fill the Extra Attack Meter (else 10+ Extra Attack
+  chained forever). One attack can fill it several times (20 = 2).
+- Unit tests that need a staff must give it `innate_spell` and `element`.
+- Heavy Hitter is recounted after class perks in `Character.stats`.
+- Class % perks add up per class before applying (Novice -20% + Not a
+  Novice +20% = 0); flat perks (EVA, MAX EVA, Movement) are points.
+- When editing files with scripted replacements, assert each target text
+  occurs exactly once (an empty match once mangled a test file).
+
+**Other topics:**
 - **Modifiers** - the mod list and keywords (e.g. "Armor Break 20"),
-  helmet and accessory-only mods.
-- **Battle loop** - each strategy's behaviour in detail, so a fight can
-  actually run.
-- Later: the main game loop (parties, turns, dungeon list, leaderboard),
-  JSON save/load for a whole game, the Claude handover system.
+  helmet and accessory-only mods; tied to enhancement (one system).
+- Later: the main game loop (4 parties, turns, dungeon list, leaderboard,
+  the token race), then JSON save/load for a whole game.
 
 ---
+
+## Glossary (agreed terms - use these words)
+
+Confirmed 2026-12-16. Code names follow these where it matters
+(`ExtraAttackMeter`, `attack_range`, `BASIC_ATTACK`, `innate_spell`,
+`poison`, `initiative`, `CRIT_STAGGER`, `DAMAGE_ON_EVASION`,
+`Skill.is_self`, `ROW_NAMES`). Stats keep their long code names
+(`physical_damage` = PATK...).
+
+- **Weapon Mastery** - the level and exp bar of an **arts type** (Axe
+  Arts, Wind Magic, Healing Magic...). **Weapon Mastery EXP** fills it.
+  (Code still says `arts_levels` / `arts_level`.)
+- **Character Level / Character EXP** - the character's own level and exp.
+- **Class** - picked at the start (a **beginner class**); has **Perks**
+  (named upsides, sometimes downsides). **Rank** - a class's rank, 1 to 5.
+  **Intermediate class** - needs its prerequisite class at rank 5.
+- **Dual-Wield** - a second main weapon in the subweapon slot (Novice
+  Duelist). **Dual Wield skills** - skills only usable while dual
+  wielding; each counts as **2 different attacks** (strikes).
+- **Backstab** - a **Basic Attack** done from the **row right behind** an
+  enemy (or in Stealth): +300% PATK as Bonus Damage (Thief). Assassinate
+  checks for Backstab position too. **Stealth** - a status: +50% EVA,
+  and the next attack always counts as a Backstab (Assassin).
+- **Class skill** - a skill unlocked by a class perk (Double Strike, the
+  Cross trio, Parry). **Parry Stance** - Parry's stance until your next
+  Turn Start.
+- **Party** - a player's team of 4 characters. Each of the (up to) 4
+  competitors has one party.
+- **Cycle** - the whole party takes its turns, then the whole enemy side
+  (or the other way round, by initiative).
+- **Turn** - one character's (or enemy's) own turn inside a Cycle.
+- **Turn Start / Turn End** - keywords for "at the start / end of this
+  unit's turn" (Burn and Poison tick at Turn Start; marks update at Turn
+  End). **Cycle Start / Cycle End** may become keywords too (noted only).
+- **Low HP** - **40% of max HP or less.** A keyword: strategies and many
+  modifiers check it.
+- **Aggro** - a forced taunt: the enemy must **move toward and attack the
+  user** on its next turn. Lasts **1 turn** unless something adds to it.
+  **Aggro skill** - a skill that applies Aggro (Taunt, Provoking Cry).
+- **Block** - a hit that lands can be **Blocked** on a **Block Chance**
+  roll (no hard cap); a Block takes **Block Damage Reduction** % off the
+  damage (base 90%, hard cap 95%). Blocker / Defender.
+- **Attack** - the action of attacking something. Three kinds:
+  - **Basic Attack** - costs nothing, deals 100% PATK to the target,
+    range from the weapon. **Bolt is a Basic Attack** (the staff's;
+    110% MATK, works like a spell).
+  - **Skills** - **Weapon Arts** and **Spells**. Cost MP.
+  - **Special Attacks** - **Follow Up** and **Barrage**, and anything
+    that sounds similar later.
+- **Extra Attack** - the stat (points into the meter). **Extra Attack
+  Meter** - the meter it fills; **only Basic Attacks fill it.** Special
+  Attacks only count if they say so (case by case: Follow Up fills it at
+  half rate). An Extra Attack (the action) is **a bonus action to attack
+  once more** - not a turn.
+- **Levels:** **Character Level**; **Skill Level** (Arts and Spells);
+  marks have a **Grade** (I, II, III); items have an **Enhancement
+  Level** (+N).
+- **Stacks** - every status has its own stacking rules; to be settled
+  in the modifiers discussion.
+- **Stagger** - reduces a target's movement on its next turn (crits,
+  earth spells). **Stagger N** = N less movement.
+- **Stun** (not built yet) - a status effect that **skips the target's
+  turn entirely for X turns** (usually 1; set by the skill or effect).
+- **Range** - how far an attack hits. Always "range", never "reach".
+- **Attributes** - STR, INT, DEX, VIT, AGI, LUK. **Attribute Points**:
+  100 to start, 5 per level up (maybe other sources later). Attributes
+  produce **stats**.
+- **PATK** = Physical Damage, **MATK** = Magical Damage. **PDEF / MDEF**
+  reduce them. Every Basic Attack deals PATK - **except Bolt** (MATK).
+- **True Damage** - exact damage, can't be reduced.
+- **Bonus Damage** - added damage, **after everything, before defense**.
+  Elf Queen's Bow: 100% PATK added as MATK (150 PATK -> N + 150 MATK).
+  Heavy Hitter works the same way.
+- **Damage over Time (DoT):** **Poison** - true damage, not pooled, one
+  tick per hit (Mythril Dagger; formerly "delayed damage"). **Burn** -
+  20% of the pooled fire damage, fire only, magical (MDEF reduces it).
+- **CRIT** (Critical Rate) - crit chance. **CRIT DMG** (Critical Damage)
+  - a **direct multiplier** on the hit's damage. A crit has **Stagger 1** (base; mods may
+  raise it later).
+- **EVA** (Evasion Chance) - chance to avoid a hit. **MAX EVA** (Evasion
+  Cap) - 50% base, **hard cap 95%**. No accuracy stat. An evaded hit
+  deals **0 damage** (a variable - mods may change it later).
+- **Knockback** - moves the target in a direction from an attack (the
+  origin isn't always the caster). Units and the edge block it.
+- **AOE** (Area of Effect). **Self** - anything tied to the caster's
+  position (Push, Gust). Without "Self" it's chosen within the caster's
+  range, or the range the attack names.
+- **Debuffs** - Stun, Poison, Burn, **Stagger** and other harmful status
+  effects.
+  **Buffs** are separate. Both **last the whole battle unless they give a
+  duration.**
+- **CC** (crowd control) - **Stun, Knockback, Stagger.** Nothing else
+  planned.
+- **Weapon Speciality** - a weapon type's own mechanic (Cleave, Long
+  Range, Heavy Hitter, Barrage, Innate Spell).
+- **Mod = Modifier** (same thing). **Keyword** - a named mod: "Attack
+  reduces the target's PDEF by x" = **Armor Break x**. (Details:
+  modifiers session.)
+- **Rarity** - Normal, Rare, Epic, Legendary, Unique. **Unique** - no
+  duplicates, **only rare loot, never starting gear** ("Rare Special" is
+  merged into Unique).
+- **Innate Spell** - the spell a staff or tome comes with (Gale,
+  Volcano). Always a spell; can be outside the normal spell pool.
+- **Arts** - all weapon skills (Axe Arts...). **Spells = Magic**
+  (interchangeable): Wind Spells / Wind Magic, Healing Spells.
+- **Unit** - anything on the battlefield. **Character** - a specific
+  unit. **Enemy** - the other side. **Ally** - the party's side.
+- **Movement** - the stat (not "movement speed").
+- **Initiative** - pooled per side (not "party initiative").
+- **Rows** (1-5, top to bottom): **Top, Top Middle, Middle, Bottom
+  Middle, Bottom.** Enemies start on Top Middle, allies on Bottom Middle.
+- **Dungeon** (the place) -> **Run** (one trip in, until a **Wipe**) ->
+  **Floor** (4 battles + a **Boss Room**) -> **Battle**.
+- **Reward Counting** - whether a battle counts for exp, gold and loot.
+  Party wins: yes. Party wipe: no. Both sides wiped at once: yes, but the
+  party is wiped, so the run ends.
+- **Strategy** - the behaviour picked per character. **Heat-seeking** -
+  the default enemy strategy (enemies' Aggressive).
 
 ## Decisions log (confirmed rules)
 
@@ -91,12 +275,12 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 | INT | 1 mag damage per 1 · 1 mag defense per 2 · 4 MP per 1 |
 | DEX | bows: 2 phys & 2 mag damage per 1 · other weapons: 1 & 1 per 5 · 1 extra attack per 10 · 2% crit damage per 5 |
 | VIT | 2 HP per 1 · 1 phys defense per 1 · 1 mag defense per 4 |
-| AGI | 1% evasion per 10 · 1 extra attack per 5 · 1 party initiative per 20 · 1% evasion cap per 50 |
+| AGI | 1% evasion per 10 · 1 extra attack per 5 · 1 Initiative per 20 · 1% evasion cap per 50 |
 | LUK | 1% crit rate per 20 · 1% exp & gold gain per 10 (one combined stat) · 1% lucky roll (equipment) per 100 |
 
 - **Main attribute for requirements:** STR = equipment weight,
   INT = equipment complexity, DEX = weapon handling.
-- Healing is based on magical damage.
+- Healing is based on magical damage (MATK; e.g. Mini-Heal 40 + 5%).
 - **Base stats:** 100 HP, 0 MP, 5 phys defense, 5 mag defense,
   1 attack per turn, movement 4, evasion cap 50%. Everything else 0.
 - **Evasion cap:** base 50%, going higher is a premium. **Hard cap 95%,
@@ -104,12 +288,16 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - **Crit damage base is 0.** That's fine: weapon-related stats have crit
   synergies that don't deal extra damage.
 - Percent stats are whole numbers (crit_rate 3 = 3%).
-- **Extra-attack bar:** attacks per turn and extra attack are separate.
+- **Extra Attack Meter:** attacks per turn and extra attack are separate.
+  **An Extra Attack doesn't fill the Extra Attack Meter** (2026-12-16), so
+  a full meter can't chain into endless Extra Attacks. **One attack can
+  fill it several times:** 20 Extra Attack = 2 Extra Attacks per attack,
+  200 = 20.
   Every attack adds your extra attack stat to a bar of size 10; when full,
   the next attack hits twice. 10 AGI = 2 per attack -> the 6th attack is
   doubled. Gear never gives a full attack per turn, only extra attack
   points (if it ever did, 1 attack = 10 points).
-- **Party initiative:** a simple number check deciding whether the party
+- **Initiative:** a simple number check deciding whether the party
   or the enemy acts first. (How a party's number is formed is not decided.)
 - **Defense never goes below 0.** 0 defense = full damage taken.
 
@@ -130,12 +318,18 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 
 ### Battlefield (`rpg/battlefield.py`)
 ```
-1 2 3 4 5 6 7 8   enemy tiles
-1 2 3 4 5 6 7 8   empty tiles the party can move into
+1 2 3 4 5 6 7 8   enemy back row
+1 2 3 4 5 6 7 8   enemy starting tiles
+1 2 3 4 5 6 7 8   empty middle row
 1 2 3 4 5 6 7 8   party starting tiles
+1 2 3 4 5 6 7 8   party back row
 ```
+- **5 rows of 8** (changed 2026-12-16 from 3: a back row was added behind
+  each side). **Both sides still start on their starting rows**; the
+  middle row and the back rows start empty. **The back rows are just
+  room to move** (useful for kiting).
 - Base movement 4 (changed by gear and weapon later).
-- **Reach is relative to the attacker.** You usually move up to attack,
+- **Range is relative to the attacker.** You usually move up to attack,
   unless an enemy got initiative and moved to you first.
 - Enemies can move; enemy movement is designed later.
 
@@ -158,7 +352,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   but very funny once built" - the weapon with the most planned extra
   attack. Diagonal-block spear spam is expected to be fun.
 - **Axe - Heavy Hitter.** The "unga bunga" big-hit weapon. Attacks per turn
-  hard-capped at 1; **no extra-attack bar**. Every extra attack point
+  hard-capped at 1; **no Extra Attack Meter**. Every extra attack point
   becomes bonus damage: **extra attack x 0.5 x STR** (rounded down). Expect
   balance passes - it could be broken. Applies to skills too, each skill
   with its own multiplier. Always physical, added before defense.
@@ -171,25 +365,27 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
     Higher caps need more save.
   - Only switching targets breaks it. A skill on the same target keeps
     stacks but doesn't add (unless the skill says so).
-  - The extra-attack bar **multiplies**: double attack at 3 stacks = 6 hits.
-- **Staff - Innate Skill.** Every staff has a skill you get by equipping it.
+  - The Extra Attack Meter **multiplies**: double attack at 3 stacks = 6 hits.
+- **Staff - Innate Spell.** Every staff has a skill you get by equipping it.
   Every staff's basic attack is the skill **Bolt**.
 - **Tome - Unique.** **Tomes mimic another weapon type, and are always
   Unique.** Its own special category: usually a unique skill or two and
   stats unique to it; it can override its mimicked range or damage type.
-  **Rare Special** equipment: can't start with one, only found as rare
-  loot. **Subweapon tomes mimic a subweapon type** - dagger, quiver or orb
+  Like every Unique: can't start with one, only found as rare loot. **Subweapon tomes mimic a subweapon type** - dagger, quiver or orb
   (**no mark tomes**) - and get its things: a dagger-tome has Follow Up, a
   quiver-tome needs a bow and gives arrows/barrage bonuses/an element, an
   orb-tome gives MP.
 
 ### Subweapons
 - **Dagger - Follow Up.** The pick for an extra attack on a melee weapon.
-  After a basic attack with sword/axe/unarmed (not spear), the dagger
-  attacks once more. Bows get it when attacking at melee range (tile
-  directly in front). **Once per turn** unless something says otherwise.
-  Fills the extra-attack bar at **half rate**, never doubled by it. Axes
-  (no bar) just get the extra damage - though axes usually want marks.
+  After an attack - **a basic attack or a skill** - on an enemy **right
+  beside you (any side: up, down, left, right)**, the dagger attacks once
+  more. **Any main weapon except a staff or a tome** (unarmed counts; bows
+  and - since 2026-12-16 - spears too). **Once per turn** unless
+  something says otherwise.
+  Fills the Extra Attack Meter at **half rate** (it says so - Special
+  Attacks only count when they say they do), never doubled by it. Axes
+  (no meter) just get the extra damage - though axes usually want marks.
 - **Quiver - Arrows.** Bow only (can't equip without a bow; if the bow is
   swapped out, the door blocks). Arrows buff all attacks including skills
   with whatever the quiver gives (e.g. fire damage). The best quivers give
@@ -221,8 +417,8 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   **Butcher's Axe+3** (120 STR, ATK 75+15, Rare, +1 Extra Attack and
   +20 STR mods) - "a really good midgame axe". Its +20 STR mod counts
   toward its own 120 STR requirement.
-  **Swirling Staff+2** (150 INT, ATK 60, Wind, innate skill Gale, Normal,
-  mods: "Innate Skill reduces Magical Defense of the target by 10" and
+  **Swirling Staff+2** (150 INT, ATK 60, Wind, innate spell Gale, Normal,
+  mods: "Innate Spell reduces Magical Defense of the target by 10" and
   +50 MP).
   **Elf Queen's Bow** - the first Unique, "hyper late game, very
   powerful": 300 DEX, ATK 45, Barrage 1/20/20 (gain/cap/save), mods:
@@ -230,21 +426,22 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   deals bonus damage = 100% of Physical Damage as Magical Damage ·
   +25 Physical Damage · attacks from this weapon bypass 20 Physical and
   Magical Defense · Magical Damage boosts this weapon's ATK at half its
-  value. **Rare Special:** super rare loot from one of the hardest dungeons.
+  value. Super rare loot from one of the hardest dungeons.
 - **Elven bonus:** every Elven hit (barrage hits included) adds magical
-  damage = 100% of the **Physical Damage stat** (not weapon ATK), reduced
-  by the enemy's magical defense; the 20 bypass applies to both sides.
+  **Bonus Damage = 100% of PATK as MATK** (weapon ATK included; changed
+  2026-12-16, it used to exclude it), reduced by the enemy's MDEF; the 20
+  bypass applies to both sides. 150 PATK -> the hit deals N + 150 MATK.
 - **Elven** is an element unique to this bow (for now).
 - **Bonus damage can be 0.** The only real minimum is 1 per hit.
 - **Tome of Volcano** - the first tome: 100 STR / 200 INT, ATK 60, innate
-  skill Volcano, Fire, main weapon slot, Unique. Mods: Innate Skill costs
+  skill Volcano, Fire, main weapon slot, Unique. Mods: Innate Spell costs
   half the MP · deals double damage · ignores enemy defense · gain +100
   INT after using it · gain +250 Magical Defense after using it · Non-Fire
   spells are disabled. (Skill mods are stored; they take effect with
   skills.)
 - **"Tomes mimic another weapon type, and are always Unique."** A tome
   gets everything of the type it mimics: range, damage type, basic attack
-  and mechanics. Tome of Volcano mimics a staff, so it has an innate skill,
+  and mechanics. Tome of Volcano mimics a staff, so it has an innate spell,
   an element, staff range, magical ATK and Bolt. A sword-tome can cleave, a
   bow-tome has barrage and takes quivers, an axe-tome gets Heavy Hitter.
   A tome may still override its range or damage type.
@@ -258,26 +455,27 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   go below 0), Magical Damage -> weapon ATK (rounded down). Elven bonus damage
   works too (`damage.elven_bonus_damage`).
 - **Mythril Dagger+3** (45 STR or DEX, ATK 35, Normal; mods: attacks
-  from this weapon reduce enemy defense by 20 · deal 20 delayed damage at
+  from this weapon reduce enemy defense by 20 · deal 20 Poison at
   the start of the enemy's turn). +3 = the defense mod twice (improved),
-  then the delayed damage. Daggers have their own ATK, used by the
+  then the Poison. Daggers have their own ATK, used by the
   Follow Up hit. Mod keywords (e.g. "Armor Break 20") come with modifiers.
 - **Armor Break** (Mythril Dagger's "reduce enemy defense by 20"):
   applies on **every hit** and stacks on that enemy. "Going for the same
   enemy over and over is a commitment with a dagger." It lowers
   **physical defense** only and lasts the **whole battle**.
 - **Mark of The Nimble III** (+3 Movement, -50 PDEF, -50 MDEF, Normal, no
-  requirements). **Marks come in tiers:** "III" is a tier; I and II are weaker
+  requirements). **Marks come in Grades:** "III" is a Grade; I and II are weaker
   versions.
 - **Glowing Orb+1** (150 INT, 250 MP, 25 Magical Defense, Normal; mod:
   +5 MATK = Magical Damage).
 - **Leather Quiver+1** (25 DEX, +12 ATK to Bow, no element, Legendary;
   mod: +1 Max Barrage Stack). Quivers can add ATK to the bow.
 - **Skill mods:** a mod can change a skill instead of the character
-  ("Innate Skill reduces target's Magical Defense by 10"). Stored now,
+  ("Innate Spell reduces target's Magical Defense by 10"). Stored now,
   takes effect once skills exist.
 - **Elements: staffs (and staff-tomes) and quivers only** (Swirling Staff = Wind). **No
-  elemental damage or resistance:** each element just has a special effect.
+  elemental damage or resistance:** each element has its own specialty
+  (see Elements).
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)
 Armor is mostly a defense stat stick and a mod container. What each slot
@@ -293,7 +491,7 @@ specializes in:
 | Belt, rings, amulet | **accessories:** less defense, more utility; special mods only accessories can get |
 
 ### Combat (`rpg/combat.py`) - auto-battle
-- **Initiative:** add up the party initiative of every party member and of
+- **Initiative:** add up the Initiative of every party member and of
   every enemy; **the higher total goes first. A tie goes to the party.**
   **The whole side acts, then the whole other side.** Expect "initiative
   stick" members - a strategy that sacrifices one party slot.
@@ -320,10 +518,13 @@ specializes in:
   it). **The party's tiles are picked before entering.**
 - **No turn limit:** a battle ends when one side is wiped; then the next
   battle. A party wipe ends the run and the party gets its results.
-- **A run only ends in a wipe** - no early exit ("no downside and it's all
+- **Each dungeon has 100 floors** (2026-12-16). A run ends when the
+  party wipes **or clears floor 100**; clearing it grants that dungeon's
+  **special clear reward**.
+- **A run only ends in a wipe** (or a full clear) - no early exit ("no downside and it's all
   calculated in seconds - what's the point").
 - **Rewards:** exp, gold and loot (equipment).
-- **When per-turn effects tick** (marks, delayed damage, Follow Up) is
+- **When per-turn effects tick** (marks, Poison, Follow Up) is
   defined per mechanic, later.
 - **Enemies are simpler stat blocks** (a goblin vs a lesser demon), not
   attribute-and-gear characters. **Most are "heat-seeking missiles":** pick
@@ -338,13 +539,765 @@ specializes in:
   for the back line), **Support** (heal/buff first), **Focus** (stay on one
   target - Barrage, Armor Break).
 
+### Elements (`rpg/elements.py`)
+- **Base elements: fire, wind, water, earth.** **Unique elements** exist
+  too (Elven) - expect more.
+- **Fire = Burn (damage over time).** All fire damage an enemy takes is
+  **pooled** - from every attacker - and on **that enemy's own turn** it
+  takes **20% of the pool as one tick**, then the pool empties. Enemies
+  1, 2, 3 took 100, 200, 300 -> on their turns they take 20, 40, 60. Two
+  characters dealing 150 each to one enemy -> one tick of 60. Unlike
+  Poison (Mythril Dagger: one tick per hit). Rounded down. **The tick is
+  magical damage (MATK): the burning unit's MDEF reduces it normally**
+  (at least 1, like any hit). It used to be true damage. **Fire damage = fire spells and every
+  bow attack with a fire quiver** (a fire quiver makes all bow attacks
+  fire, skills too). **Bolt never has an element**, even from a fire
+  staff. Burn hits the party too: **enemy skills can have an element.**
+- **Wind = AOE.** Other elements get AOE too; wind's is usually bigger.
+  **Each spell sets its own shape**, **placed from where the caster
+  stands and pointed toward the target - exactly like knockback's
+  direction.** (`skills.area_tiles`)
+- **Water = knockback:** most water spells move the target. **The spell
+  sets the distance (tiles) and direction.** The target **stops at the
+  furthest tile it can reach: other units (allies or enemies) and the
+  edge block it.** Push 1 when the next tile is taken = no push.
+  **No diagonal pushes** (simpler): a knockback spell can only target a
+  unit in the caster's row or column.
+  Knockback isn't a chosen move (Turtle keeps stacks).
+  (`combat.knockback`)
+- **Earth = stagger:** lowers movement like a crit, but **an earth spell
+  can stagger by more than 1** (a crit is always 1). Staggers add up.
+- **Elven does nothing by itself** - it's only a check that the item's
+  own effects look for (Elf Queen's Bow's bonus damage).
+
+### Skills (`rpg/skills.py`) - in progress
+- **Two categories: Spells and Weapon Arts.** Every skill has an **MP
+  cost**.
+- **A unit either basic attacks or uses a skill** - a skill replaces the
+  attack.
+- **Weapon Arts** belong to a weapon type and need that weapon. A tome
+  that mimics an axe gets Axe Arts.
+- **Arts levels:** every character has a level in **every arts type**
+  (axe arts, sword arts, fire magic, wind magic...), **all starting at
+  1**, each with **its own exp bar** separate from character exp
+  (details: progression). **Fire magic and wind magic are separate.**
+  The level decides which skills are known; they're **only usable with
+  the matching weapon or element.** (In code: `Character.arts_levels`,
+  `Skill.arts_type`.)
+- **Spells:** anyone with a **staff, or a tome that counts as a staff**,
+  can cast them, and only spells of **the staff's element** (Wind spells
+  need a Wind staff).
+- **Skills in general: a stronger attack with effects, costing MP.**
+- **Skill damage = X% of PATK or MATK (weapon ATK included) - defense**,
+  rounded down, min 1 (see Damage).
+- **A skill's range is the weapon's range** unless it says otherwise.
+- **"100% PATK"** = basic attack damage (weapon ATK + PATK).
+  A skill dealing it is **not a basic attack**: it doesn't fill the
+  Extra Attack Meter (**only basic attacks do**) and doesn't cleave. A
+  dagger's **Follow Up triggers on any melee-range attack**, skill or
+  basic attack.
+- **Heavy Strike** - Axe Weapon Art, level 1, **MP 10**: "Deal 100% PATK
+  with Double Heavy Hitter Bonus." The simplest skill.
+- **Push** - Water Spell, **MP 15**: "Deal 80% of MATK as damage and
+  push the enemy 1 tile backwards" - away from the caster.
+  (Examples from the 3-row field: top = enemy start row, middle = middle
+  row, bottom = party start row.) Caster bottom col 5, enemy middle
+  col 5 -> enemy to top col 5. Caster middle col 6 -> enemy to middle
+  col 4; a unit on middle col 4 blocks it (no push), one on col 3
+  doesn't.
+- **Gust** - Wind Spell, **MP 12**: "Deal 60% of MATK as damage to 3
+  tiles in front of the caster": **the tile in front and the two beside
+  it**, pointed at the target like knockback (target to the caster's
+  left -> the 3 tiles of the column on its left).
+- **Shake** - Earth Spell, **MP 20**: "Deal 120% of MATK as damage to the
+  target and Stagger 1." 
+- **Bolt** - **the staff's Basic Attack, not a Spell** (changed
+  2026-12-16), though it works like one. **No MP cost, magical damage:
+  110% MATK** (MATK before the staff + the staff's ATK), **exactly the
+  staff's range**, fills the Extra Attack Meter like any Basic Attack.
+  Every staff has it (no element).
+- **No diagonal Self spells** (spells tied to the caster's position)
+  (Push, Gust). Spells not tied to it (Shake, Gale, Bolt) can go
+  diagonal. (`skills.can_target`)
+- **Innate skills** come with their staff/tome only - not learned through
+  arts levels.
+- **Gale** - Swirling Staff's innate spell, Wind, **MP 35**: an AOE of **9
+  tiles (3x3)** centered on **a tile the caster chooses within the
+  staff's range** - not tied to the caster. **90% of MATK.** Swirling
+  Staff's MDEF -10 mod hits **every enemy** in the area and **stacks with
+  each cast**.
+- **Volcano** - Tome of Volcano's innate spell, Fire, **MP 500**: hits
+  **every enemy** on the field, **never allies**. **300% of MATK.** With
+  the Tome of Volcano: costs half (250 MP), double damage (600%), ignores
+  defense - its mods now work (`skills.skill_mp_cost`, `skill_damage`).
+  Its "gain after using" buff (+100 INT, +250 MDEF) is **one stack
+  max and lasts the whole battle.**
+- **Healing spells:** **no element**, need **a staff** (any element), and
+  have **their own arts level** ("healing magic", unlocked separately).
+  - **Mini-Heal** - level 1 healing spell, **MP 20**: heals **1 target
+    (the caster can heal itself) for 40 + 5% of MATK.** Capped at max
+    HP; can't revive.
+  - **Revival:** a super high level healing spell - later.
+- **Buffs and debuffs last the whole battle.**
+- **Elven bonus is separate from skill damage** - always 100% of PATK,
+  not scaled by a skill's %.
+
+### Battle loop (answered 2026-12-15, built 2026-12-16 in `rpg/battle.py`)
+- **Cycle** = the whole party acts, then the whole enemy side (or the
+  other way round). **Turn** = one character's (or enemy's) own turn. Inside the party the order is set in prep; **enemies
+  act left to right** by column.
+- A unit with several attacks per turn can **pick a different target for
+  each attack and move between attacks.**
+- **Poison** (e.g. Mythril Dagger; formerly "delayed damage") lands **once**, at the start of
+  the **affected enemy's own next turn** (party acts first, hits it; the
+  enemy takes it when its own turn comes - no waiting a full round).
+  **Each hit adds a separate tick.** Lasts longer only if the mod says
+  "for X turns".
+- **Marks** are checked at the end of that character's own turn.
+  **Follow Up**: once per that character's own turn.
+- **Between battles everything resets** (barrage, marks, Extra Attack Meter,
+  stagger, Armor Break) **except HP and MP.** The party goes back to its
+  prep formation; dead members stay dead and aren't placed.
+- **Evasion and crits roll per hit** (each barrage hit, the Follow Up...).
+  **Exception: enemies hit by cleave (the side targets) can't evade it.**
+  **That's unique to cleave** (so it isn't underwhelming): AOE spells
+  can be evaded like any hit.
+- **Each attack is its own action:** an **Extra Attack is a bonus action**
+  to attack once more - again Basic Attack or skill - but **movement
+  isn't refilled**. 2 attacks = 2 choices. Not a turn. **Anything that ticks at turn start or has a
+  per-turn limit is unchanged** (Follow Up once per turn, burn, marks):
+  an extra attack is only another skill-or-attack chance.
+- **Barrage only applies to the bow's basic attack.** A skill on another
+  target still resets barrage; skills may *check* barrage stacks.
+- **Strategy decisions** (when each strategy uses which skill, where it
+  moves) are a lot of automatic decision-making - **planned as their own
+  file.** Support conserves MP for healing; Turtle and Guardian focus on
+  their job and use skills that fit. Each strategy needs its "when is
+  this optimal" situations defined.
+- **CRIT DMG multiplies the hit before Bonus Damage is added** (so not
+  the bonus, e.g. Elven), then defense.
+- **Melee range (1 tile) also counts the sides and behind**, so a unit
+  can hit an adjacent enemy in its own row or behind it. **Only up,
+  down, left, right: only spears have diagonal melee range.**
+- **Enemies hit with a pure attack value** - no weapon, no equipment.
+- If a target dies partway through several hits, **the remaining hits are
+  lost.** A dead unit's tile frees up at once.
+- **Pathing:** depends on strategy, but mainly the shortest path to the
+  goal. Ties go right.
+- **Target can't be reached:** try the next best target; if none can be
+  reached, move closer instead.
+- **General fallback:** target the **lowest-HP enemy**. Strategies other
+  than Aggressive, Turtle and Guardian **run away when low on HP**:
+  **at Low HP (40% or less), get behind an ally or close to one**, so
+  the ally can engage the enemy when it follows.
+- **Every turn, for every strategy** (`rpg/strategies.py`):
+  1. **Turn Start:** Burn and Poison tick; a Stunned unit skips its turn;
+     movement = Movement - Stagger.
+  2. **Low HP check:** at Low HP, Kiting, Support and Focus retreat
+     (behind or next to an ally) instead of pushing forward.
+  3. **Pick an action** (Basic Attack or an affordable skill) and a
+     target by the strategy's rule. **"Can reach" = in range now, or
+     after moving this turn.**
+  4. **Move** to a tile where it's in range (shortest path, ties right).
+  5. **Act.** Each Extra Attack: pick again, with the movement left.
+  6. **Leftover movement**, the strategy's way.
+  7. **Turn End:** marks update.
+- **Several Low HP allies** (healing, protecting): the **lowest current
+  HP** of them.
+- **Strategy behaviour:**
+  - **Aggressive** - the reckless DPS. **Priority: finish off enemies
+    first** (a dead enemy can't attack), **then the most total calculated
+    damage.** Gust on 3 enemies = 180% beats Shake's 120%; Gust on 1 = 60%
+    loses to it. A sword user looks for the target that **cleaves the
+    most enemies**; with Gale it centers the area where it **hits the
+    most enemies**. Ties (assumed): lowest-HP main target, then the
+    right. Uses skills whenever they're best; never saves MP; never
+    retreats. **Leftover movement depends on gear:** with a **Mark of
+    Aggression it stays put** unless it can get next to the nearest
+    enemy; **otherwise it moves on.**
+  - **Kiting** - target: the lowest-HP enemy it can reach. Moves to the
+    tile **furthest from enemies that still has the target in range**,
+    attacks, then uses leftover movement to get **as far from the nearest
+    enemy as possible** (tries even when cornered). **Skills only if they
+    kill or save movement**; otherwise Basic Attack. Retreats at Low HP.
+  - **Turtle** - never moves by choice; attacks the **lowest-HP enemy in
+    range**, waits if none. **Skills: defensive and Aggro skills first**
+    (they'll exist). Never retreats.
+  - **Guardian** - protects the ally with the **lowest current HP**: moves
+    to **block enemies so they have to move further to reach the nearest
+    ally.** **Skills: Stun -> Stagger -> Knockback -> Aggro**, then attacks
+    the lowest-HP enemy in range. Never retreats.
+  - **Support** - **heals anyone at Low HP** (several: the lowest current
+    HP). Unless someone specifically prefers being at Low HP (a class
+    thing, later). Otherwise plays like Kiting. **MP only for healing, or
+    to finish off an enemy; never MP on non-healing at 25% MP or less.**
+    Retreats at Low HP.
+  - **Focus** - the **highest-HP enemy it can reach** (usually the boss),
+    kept until it dies: if it can't reach it, it **moves closer**; it
+    **switches only when the target dies.** Best damage skill on it.
+    Retreats at Low HP.
+  - **Heat-seeking (enemies)** - **lowest HP** target, the enemies'
+    Aggressive, kept until it dies. **Enemies have no MP: they use their
+    skill every 3 turns** (assumed: their 3rd, 6th, 9th turn...),
+    otherwise Basic Attack.
+- **Bolt** (staff basic attack) **costs no MP** and deals **magical
+  damage** (MDMG).
+- **MP comes back only through consumables** in battle (plus the 10%
+  between floors). Consumables aren't designed yet.
+- **Enemy lineups** come from the dungeon and **get harder each floor.**
+  **A boss room holds only the boss.**
+- **Output:** a **summary** per battle, not the full log. **Highlights:
+  the biggest hit, kills per party member, who died to what, and who
+  took the most damage in total.** (`rpg/battle_summary.py`)
+
+- **Built** (`rpg/battle.py`): `Battle(allies, enemies, rng).run()`.
+  `allies` = (character, tile, hp, mp) with hp/mp `None` for full, so a
+  dungeon run can carry them over. Returns the winner ("ally" or
+  "enemy"), the number of Cycles, the summary, and each ally's HP/MP.
+- **Confirmed while building (2026-12-16):**
+  - Heal range = the staff's range, in any direction, allies only.
+  - **Support and Guardian heal** (Guardian only if it has a healing
+    spell). Both heal the Low HP ally with the lowest current HP, **themselves
+    included**, before anything else. Guardian's goal is keeping the whole
+    party alive. No other strategy heals.
+  - Turtle with no defensive/Aggro skill basic-attacks in range.
+  - Guardian blocks for the lowest-HP ally other than itself.
+  - Cleave side targets are hit even when the main target evades.
+  - A character with no strategy plays Aggressive.
+  - Enemy skills ignore weapon and MP requirements (they're unique to the enemy).
+  - Initiative is rolled once, when the party enters the battle.
+- **Stall damage (tiebreaker):** from Cycle 3 on, once 3 Cycles in a row
+  pass with nobody taking damage, **every unit** (both sides) takes
+  **10 x floor x difficulty** true damage at the end of each Cycle, until
+  someone takes damage again. Stall damage itself doesn't count as
+  "taking damage". Floor and difficulty values come later (default 1).
+  - **Both sides wiped at once:** the party is wiped, so the run ends,
+    but the battle still has **Reward Counting** (see Glossary).
+
+### Enemies and spawns (`rpg/enemies.py`, 2026-12-16)
+- **An enemy is a template:** a **Name** (e.g. "Goblin"), **PATK or MATK**
+  (its type: a Goblin is a PATK enemy, a Lich an MATK one), **PDEF and
+  MDEF** (all enemies), a speed, an evasion class, a range class, an
+  **element** (none unless stated) and usually **one skill**.
+- **Speed:** **Slow** (Movement 3), **Normal** (4), **Fast** (6).
+  **Initiative follows speed: 1, 2, 3.**
+- **Evasion:** **Normal** 0%, **Nimble** 15%, **Quick** 40%, **Ghastly**
+  75% (its MAX EVA rises to match).
+- **Range:** **Melee** (sword/axe range), **Mage** (staff range),
+  **Ranged** (bow range).
+- **Enemies never crit** (no CRIT or CRIT DMG). They never get Extra Attacks.
+- An enemy's element applies to all its attacks (a fire enemy burns).
+- **Enemy skills** are their own kind (no weapon, MP or element rules).
+  **Hard Stab** (Goblin): deal 120% ATK - a slightly stronger basic attack.
+- **Spawning:** each template has a **chance to spawn in a dungeon inside a
+  floor range** (e.g. the easiest dungeon: Goblins on floors 1-20; from
+  21 something else). The chance is a weight against the other spawns open
+  on that floor.
+- **Normal battles: 2-4 enemies without Floor Trials; boss rooms: always
+  1.** Trials can raise the minimum or the maximum, **hard cap 8**.
+- **Bosses** come from a boss pool the same way (by floor range). **Only
+  the floor-100 boss is truly unique**, and **stall damage can't kill it**
+  (it stops at 1 HP), so nobody can stall it to death.
+- **Difficulty** is a number per dungeon (the first is 1; later ones 3, 5,
+  7...). It feeds stall damage and Floor Trials: the same floor at
+  difficulty 3 is much harder than at 1.
+- Stall damage stays 10 x floor x difficulty: if nobody takes damage for
+  3 Cycles on floor 100, everyone dying is fine.
+
+### Floor Trials (`rpg/trials.py`, 2026-12-16)
+- A Trial **makes enemies stronger and gives the party a reward bonus**
+  (exp, gold or loot; some guarantee things, e.g. a rare item).
+- **After beating a floor's boss, 3 different Trials are offered at
+  random** from the pool, and the Trial Preference picks one (or passes). It applies from the next floor on, for the current run only.
+  Floor 1 has none; clearing floor 100 ends the run, so no Trial there.
+- **The party can pass.** It misses the bonus, but avoids the risk: it's a
+  race, and a bad Trial can cost floors through a wipe.
+- **Grades I-V** (cap raised from III, 2026-12-16): the same Trial can
+  come up again, up to V. Each grade has its own numbers; they **replace**
+  each other, they don't multiply. **Sharpened Blade: enemies +5 / 15 / 25%
+  damage, party +10 / 25 / 50% exp** at I-III (IV-V drafted: 35 / 50%,
+  75 / 100%). **A Trial at V leaves the pool.** Different Trials add up.
+- **Trial Preference** (`TrialPreference`, set before entering) picks one
+  of the 3 offered:
+  - **Whitelist:** always taken first, **ignoring every limit**.
+  - **Blacklist:** never taken - **another offered Trial is picked
+    instead.** If all 3 are blacklisted (or otherwise not allowed), pass.
+  - **Limits:** take any other Trial only while a stat buff stays under an
+    amount, e.g. "enemy damage at most +50%" (counts the total after taking
+    it, for bosses and normal enemies alike). Otherwise it's skipped.
+  - **Ranked preferred rewards:** with several Trials to pick from (two
+    whitelisted, or several allowed), take the one giving the most of the
+    top-ranked reward (exp, gold or loot), then the next. One reward alone
+    = a full gold or exp farm.
+  - **Tiebreak, picked by the party:** "harder" or "easier" - if rewards
+    don't decide, take the Trial that makes enemies harder (or easier).
+    Then the first offered. *Placeholder:* "how hard" is a rough score
+    (`THREAT_WEIGHTS`: % effects as they are, flat ones scaled, e.g. +1
+    Movement counts like +10%). Default tiebreak: easier.
+- **Who it hits:** some are boss-only, some non-boss only; unstated = all.
+- **The pool depends on difficulty and floor:** one pool per 20 floors
+  (1-20, 21-40, 41-60, 61-80, 81-100).
+- **Enemy count:** 2-4 without Trials; Trials raise the minimum or maximum,
+  hard cap 8.
+- **How effects work (built):** % more damage applies to every enemy hit
+  after defense; skill damage % adds on top for enemy skills; HP, PDEF and
+  MDEF are % of the enemy's numbers; EVA, Movement and Initiative are flat
+  (MAX EVA rises with EVA); "skill more often" takes the skill from every
+  3rd turn to every 2nd; an element Trial gives an element only to enemies
+  without one. Exp and gold % multiply each battle's rewards; loot % and
+  guarantees are stored for the rewards session.
+- **Difficulty 1 pool** (numbers in `rpg/trials.py`; designer's first
+  balance pass done 2026-12-16 on the EVA Trials, Scouts, Overlord, Titan):
+  - All floors: Sharpened Blade (damage / exp), Thick Hide (HP / gold),
+    Iron Skin (PDEF / exp), Warded (MDEF / exp).
+  - 1-20: Swarm (more enemies, non-boss), Big Game (boss HP / loot),
+    Scouts (Initiative 1/2/2/2/3, EVA 0/0/2/4/4 / exp, 50% at V), Tough
+    Crowd (non-boss HP, PDEF, MDEF / gold).
+  - 21-40: Quick Feet (Movement, Initiative), Practiced Arts (skill
+    damage), Slippery (EVA 2/4/6/8/10, non-boss / loot), Champion's Guard
+    (boss damage; III rare item, V epic), Hardened (PDEF and MDEF / loot),
+    Boss Fury (boss skills every 2nd turn and harder / gold).
+  - 41-60: Horde (many more enemies), Berserk (more damage, less defense),
+    Ember Coating (fire attacks), War Drums (damage, Movement / exp, gold),
+    Ambush (non-boss Initiative, EVA 5/5/5/5/10 / loot), **Earthen**
+    (designer's: Earth element, enemy skills Stagger 1 on hit, skill damage
+    +10..50% / loot 20..100%).
+  - 61-80: Relentless (skills every 2nd turn; III rare, V epic), Juggernaut
+    (boss HP and damage; III and V epic), Phantom Step (non-boss EVA
+    5/8/10/15/20 / exp and gold 20..100%), Elite Guard (non-boss HP and
+    damage), Infernal (fire, much harder skills), **Armor Breaker**
+    (designer's: every enemy hit is Armor Break 1..5 / exp and gold 10..50%).
+  - 81-100: Legion (full battles), **Overlord** (boss everything / exp,
+    gold, loot 50/100/150/200/200%; III a legendary, **V 3 legendary
+    items**), Bloodlust (far more damage), **Titan** (boss HP and defenses /
+    exp, gold, loot 20..100%; **V 2 legendary items**), Doom March
+    (Movement, Initiative, damage), **Glass Body** (designer's: PDEF and
+    MDEF become 0 and are added to PATK or MATK by enemy type, +30..150%
+    damage / loot 60..300%; V epic).
+  - Each pool keeps the previous tier's Trials (staples always), so grades
+    can still climb after the pool moves on.
+- **Trial rarity (weights):** every Trial has a weight in each 20-floor
+  bucket - its chance to be one of the 3 offered. Rated **only inside its
+  bucket**: the bigger the total reward (all grades, guarantees counted:
+  rare 50, epic 100, legendary 200 each), the rarer. Draft: weight 10 for
+  the bucket's smallest reward, down to 1 (`WEIGHTS` in `rpg/trials.py`).
+  Collecting 5 copies of a rare Trial is meant to be hard: on floors
+  81-100 Overlord shows up in about 4% of offers (Iron Skin about 39%),
+  and a party grabbing Overlord every time reaches Overlord V in about 3%
+  of runs.
+- **EVA is very strong** (designer): an enemy at 50% EVA is close to
+  broken, and most enemies have base EVA by floor 60, so EVA Trials stay
+  small.
+- **Demon Lord's Token (TEMPORARY, first playtest only):** clearing floor
+  100 gives 1 token, or 2 / 3 with enough **Trial Difficulty**. **The first
+  party to collect 10 tokens wins the playtest.** Trial Difficulty adds up
+  over the run: each Trial taken adds its weight inverted (11 - weight, so
+  a weight-1 Trial adds 10). (`rpg/dungeon.py`: `TOKEN_THRESHOLDS`,
+  `TOKENS_TO_WIN`; `rpg/trials.py`: `trial_difficulty`.)
+- **Secret reward:** clear a **difficulty 1** dungeon's floor-100 boss with
+  **Overlord V and Titan V** active -> a **guaranteed unique item**
+  (`SECRETS` in `rpg/trials.py`; named "Hell Crowned" as a placeholder).
+- *Guesses:* Glass Body converts defense to attack 1:1, after the other
+  PDEF/MDEF Trials; an enemy keeps one element (the first element Trial
+  taken wins, its own element always wins); Earthen's Stagger needs the
+  skill to land (not evaded).
+- Test run: four basic sword users that cleared all 100 floors without
+  Trials wipe on floor 20 taking every Trial.
+
+### Classes (`rpg/classes.py`, started 2026-12-16)
+- Every character has a **Character Level**. **At the start you pick a
+  beginner class.** Classes have **several perks (upsides)**, so choose
+  wisely. A class **doesn't limit weapons** (but why pick Axe Trainee to
+  use a sword).
+- **Weapon Trainee classes** (beginner) - for hyperfocusing one weapon:
+  ```
+  Class: Axe Trainee
+  Perks:
+    Axe Learner: 2x Axe Weapon Mastery EXP
+    Studious: +25% Character EXP
+  ```
+  **Sword, Axe, Spear, Bow Trainee; Mage Trainee** (2x Weapon Mastery EXP
+  for **every element's Magic**, each still levels on its own); **Cleric
+  Trainee** (2x Healing Magic - designer's "maybe"). **No Tome Trainee:**
+  tomes are legendary artifacts of the world; nobody trains with one.
+- **All-Rounder** (beginner, "I want to try it all"):
+  Jack of All Trades: +10% PATK and MATK, +10% PDEF and MDEF.
+  Rank 3 - **Nimble:** +10% EVA. Rank 5 - **Great Initiator:** +2 Initiative.
+- **Novice Duelist** (beginner):
+  - **Dual-Wield:** a **melee main weapon** (sword, axe or spear) can go
+    in the **subweapon slot**. It adds **half its ATK as an ATK bonus** to
+    the main weapon's attacks. **Both weapons must be the same type.**
+    Enables the **Dual Wield skills** (below).
+  - **Dual Wielding innately costs -1 Movement and -1 Initiative** (any
+    class, on top of Novice; built in `Character.stats()`).
+  - **Second-Weapon:** the second weapon **Follows Up like a dagger**, at
+    its **full** ATK.
+  - **Novice:** -20% PATK, **-30 MAX EVA (flat: 50% -> 20%** unless
+    raised; the 95% hard cap stays), -1 Movement.
+  - **Design intent:** Novice Duelist is **the best beginner class**, but
+    you have to live with its nerfs early on.
+  - **It slowly loses Novice:** rank 3 - **Adept:** +1 Movement, +30 MAX
+    EVA; rank 5 - **Not a Novice:** +20% PATK (Novice fully undone).
+- **Ranks 1-5:** each rank up costs **gold** (economy) and a **test (a
+  stat check)**. **Ranks 3 and 5 each unlock a new perk** - that's all a
+  rank does. **An intermediate class needs its prerequisite class at rank
+  5.** Intermediate classes come next.
+- **Weapon Trainee rank perks** (only while X is equipped):
+  - Rank 3 - **X Experience:** +15% PATK (MATK for the staff Trainees).
+  - Rank 5 - **X Graduate:** +1 Initiative and +1 Extra Attack.
+  (Mage and Cleric Trainee: X = staff.)
+- Studious applies when the run hands out exp (after the wipe or clear).
+- **Intermediate classes** unlock at **Character Level 35+** with the
+  **prerequisite class at rank 5**. The **X Adept** classes are the upgrade
+  from X Trainee, with **unique perks**.
+- **Axe Adept** (from Axe Trainee):
+  - **Axe User:** 2x Axe Weapon Mastery EXP, +40% CRIT DMG.
+  - **Complex Hits:** Heavy Hitter also counts **25% of DEX** (extra attack
+    x 0.5 x (STR + 25% DEX)).
+  - Rank 3: **Complex Hits has double effect** (50% of DEX).
+  - Rank 5: **See Weakpoint:** +10% CRIT.
+  - Heavy Hitter is recounted after class perks, so Axe Graduate's +1
+    Extra Attack also feeds it.
+- **Sword Adept** (from Sword Trainee; perks need a sword equipped):
+  - **Sword User:** 2x Sword Weapon Mastery EXP; **+1 Cleave if the sword's
+    Cleave is below 2.**
+  - **Focused Slash:** **excess Cleave** (Cleave that finds nobody to hit)
+    deals **50% of the attack's damage as extra damage to every target
+    hit** (main and side), **max 100% (2 Cleave)**.
+  - Rank 3: **Bigger Swings:** +1 Cleave.
+  - Rank 5: **Pinpoint Slash:** Focused Slash capped at **200% (4 Cleave)**.
+  - Example: Cleave 2 against a lone enemy = the hit x2; with only 2
+    targets (1 side enemy) = **both take +50%**.
+  - Confirmed: excess = Cleave - side enemies actually hit; an evaded main
+    target loses its hit (side targets still take theirs, bonus included);
+    Sword User only checks the sword's own Cleave, and only whether it's
+    below 2.
+- **Spear Adept** (from Spear Trainee; perks need a spear equipped):
+  - **Spear User:** 2x Spear Weapon Mastery EXP, +2 Extra Attack.
+  - **Relentless Stabbing:** when an attack fills the Extra Attack Meter,
+    first do a **Basic Attack follow up on the target** (before the Extra
+    Attack; it isn't the Extra Attack). A **Special Attack** for **50%
+    PATK**, **2 times per turn**.
+  - Rank 3: **Quick Stabs:** +3 Extra Attack.
+  - Rank 5: **Endless Stabbings:** Relentless Stabbing deals **75%**, **5
+    times per turn**.
+  - Confirmed: 50% PATK includes the weapon's ATK; the stab **can crit
+    and can be evaded**; it doesn't fill the meter (Special Attack); lost
+    if the target already died.
+  - **One stab per time the meter fills:** an attack with 20 Extra Attack
+    fills it twice -> 2 stabs (up to the per-turn limit).
+- Confirmed: class % perks apply to the final stats (after gear).
+- **A prerequisite class's perks always apply to the later class** (the
+  ranks reached in it), **unless it's the exact same perk** (same name
+  and effect: it counts once). Chains go all the way down (an advanced
+  class gets its intermediate's and beginner's perks too). Built in
+  `classes.effective_class`; `Character.class_info()` returns it.
+  - **Weapon Mastery multipliers don't stack:** the best one counts (Axe
+    Learner 2x + Axe User 2x = 2x, not 4x). The designer may drop the
+    repeated "2x" lines from the Adepts.
+  - **A perk can replace prerequisite perks** (`Perk(replaces=...)`): an
+    upgrade, or perks the later class gets rid of. Replaced perks aren't
+    inherited. Confirmed per class:
+    - **Axe / Sword / Spear Adept:** X User is a direct upgrade of X
+      Learner (replaces it). Studious, X Experience and X Graduate are
+      inherited.
+    - **Duelist:** Dual-Wield and Second-Weapon are the same (Duelist's
+      Dual-Wield replaces Novice Duelist's; it adds the Cross trio).
+      **Novice is gone, and so are Adept (R3) and Not a Novice (R5)** -
+      they were only there to undo Novice. Duelist's own +15% PATK perk is
+      **Duelling**.
+    - **Defender:** Bulky Defense is a direct upgrade of Defensive
+      (replaces it). Taunter, Block and Adept Blocker are inherited.
+  - % perks add up within a class; each class's total applies on its own
+    (only matters if two classes in a chain change the same stat by %;
+    none do now).
+- Confirmed: a character keeps its ranks in old classes when it changes;
+  "X is equipped" counts a tome copying X. % perks from one class add up
+  before they're applied (Novice -20% PATK + Not a Novice +20% = 0).
+- *Guess:* Nimble's "+10% EVA" is +10 EVA points.
+- **Open:** the rank-up test (which stat check); its gold cost
+  (economy).
+
+### Duelist (intermediate, from Novice Duelist)
+- Needs Character Level 35 and **Novice Duelist at rank 5**. **Novice is
+  gone** (Novice Duelist's Novice, Adept and Not a Novice aren't
+  inherited).
+- **Dual-Wield:** same as Novice Duelist (also unlocks the Cross trio).
+- **Second-Weapon:** same as Novice Duelist.
+- **Duelling:** +15% PATK.
+- Rank 3 - **Parry:** unlocks the skill Parry.
+- Rank 5 - **Parry Enthusiast:** halves Parry's MP cost (30 -> 15).
+
+### Class skills (`rpg/skills.py`, `rpg/classes.py`)
+- Skills a class perk unlocks (`Perk(skills=...)`); a perk can also cut a
+  skill's MP (`skill_mp_percent`, `Character.skill_mp_cost`).
+- **Weapon Mastery:** a skill with no fixed weapon (Double Strike, Parry)
+  counts toward **whatever weapon is equipped** (`skills.mastery_type`).
+- **Dual Wield skills:** only usable **while dual wielding**. Unlike other
+  skills, each one **counts as 2 different attacks**: every strike rolls
+  its own evasion and crit (Stagger 1) and **triggers on-hit effects** on
+  its own. Both strikes use the character's PATK (main ATK + half the
+  off-hand's); **strike 1 triggers the main weapon's on-hit effects,
+  strike 2 the off-hand's**. They don't fill the meter by their own hits,
+  and Follow Up can still trigger after. No Weapon Mastery level needed.
+- **Double Strike** - MP 15. **Novice Duelist** (and Duelist): deal
+  **110% + 40% of PATK** as damage.
+- **The Cross trio** - MP 35, **Duelist only**: deal **125% + 125% of
+  PATK**. By weapon:
+  - **Sword - Cross Slash:** targets **an extra enemy for every 2 Cleave,
+    up to 2** (Cleave 2-3: 1, Cleave 4+: 2). Extra targets are picked
+    like Cleave's (same row, nearest first) and take both strikes; they
+    **can** evade (no-evasion is unique to Cleave).
+  - **Spear - Cross Swipe:** **ignores 50% of the target's defense**, and
+    **fills the Extra Attack Meter once** (+10, current fill kept)
+    unless it's an Extra Attack; that fill can trigger Relentless
+    Stabbing.
+  - **Axe - Cross Strike:** each strike has **200% Heavy Hitter** and
+    **+50% CRIT DMG**.
+- **Parry** - MP 30 (Duelist rank 3), **Dual Wield only** (sword, axe,
+  spear): enter **Parry Stance for the turn**. The **next melee attack you
+  take** has its damage **reduced by 80%**, and you **counterattack with
+  200% of your PATK**.
+  - The stance lasts until your **next Turn Start**; the first melee
+    attack that lands uses it up.
+  - **No evading while the stance is up:** you want to get hit (more so
+    once the advanced class comes in).
+  - **Melee only:** while it's up, **ranged attacks are reduced by 50%**
+    but **don't trigger it** (the stance stays). "Ranged" = anything not
+    melee: enemies with mage or ranged range, bow/staff characters.
+    Melee = an enemy with melee range, a sword/axe/spear character.
+  - The counter hits the attacker; it's a **Special Attack** (can crit and
+    be evaded, doesn't fill the meter).
+  - There are **no dual wielding enemies**, so no multi-strike attack
+    ever hits a Parry.
+  - Burn, Poison and stall damage aren't attacks: they don't touch it.
+  - Using Parry is the turn's action. **Turtle is the main user** (a
+    defensive skill, used first when no stance is up). **Guardian** uses
+    it **once it holds Aggro** (an enemy is under its Aggro).
+
+### Aggro (`rpg/battle.py`, skills in `rpg/skills.py`)
+- **Aggro** = a forced taunt: on its next turn the enemy **must move
+  toward and attack** the user (skill on its skill turns, else a Basic
+  Attack). If it can't reach, it moves as close as it can. **Always 1
+  turn**, unless anything else adds to it.
+- **Taunt** - MP 20: target an enemy **within 2 tiles** of you, **no
+  diagonals** (same row or column), and apply Aggro.
+- **Provoking Cry** - MP 50: apply Aggro to **all enemies in a 2 tile ring
+  radius** around you.
+- **Turtle** uses Aggro skills first (on enemies not already under its
+  Aggro, from where it stands), then Parry Stance, then attacks.
+  **Guardian**: Stun -> Stagger -> Knockback -> Aggro skills (from its
+  blocking tile, Taunt aimed at the enemy closest to its ward); once it
+  holds Aggro it uses Parry first.
+- Confirmed: the ring is the 5x5 square around you, **diagonals
+  included** (unlike Taunt). A stunned turn uses the Aggro up. A new Aggro
+  replaces an old one; it ends early if the taunter dies. Strategies use
+  Provoking Cry when it catches 2+ enemies not already under their Aggro,
+  else Taunt (Turtle: on the hardest hitter).
+- **Taunt and Provoking Cry are class skills, no weapon limits** (Weapon
+  Mastery of the equipped weapon): **Blocker** gets Taunt, **Defender**
+  Provoking Cry.
+- **No enemy Aggro:** no plans either way - it would be a frustrating
+  mechanic.
+
+### Blocker (beginner) -> Defender (intermediate)
+- **Blocker:**
+  - **Defensive:** -70% PATK and MATK, +50% PDEF and MDEF.
+  - **Taunter:** gains the Taunt skill.
+  - Rank 3 - **Block:** gain the ability to Block: **25% base Block
+    Chance**; a Block **reduces the damage by 90%**. **Block Damage
+    Reduction is hard capped at 95%; Block Chance has no hard cap.**
+  - Rank 5 - **Adept Blocker:** +15% Block Chance.
+- **Defender** (Character Level 35, Blocker at rank 5):
+  - **Bulky Defense:** -50% PATK and MATK, +100% PDEF and MDEF.
+  - **Provoker:** gains the Provoking Cry skill.
+  - Inherits Blocker's Taunter, Block and Adept Blocker (Bulky Defense
+    replaces Defensive): 40% Block Chance, 50% at rank 3.
+  - Rank 3 - **Master Blocker:** +10% Block Chance.
+  - Rank 5 - **Choose** one (`Character.choose`, saved per class):
+    **Double Block Chance, but Block Damage Reduction is set to 60%**, or
+    **+5% Block Damage Reduction**. Nothing until one is picked.
+- Stats `block_chance` and `block_reduction` (only characters Block).
+- Confirmed: Blocker is a beginner class. "Double Block Chance" doubles the
+  whole Block Chance (gear included later). With everything (Blocker 25
+  + 15, Defender + 10 = 50) and that pick, it's **100%**; its **Block
+  Damage Reduction is hard capped at 60%**. **Swapping the pick costs
+  gold** (economy, not designed yet; `choose` allows a swap for now).
+- Confirmed: Block is rolled on any hit that lands (Basic Attacks, skills,
+  Special Attacks), not on Burn, Poison or stall damage; after Parry's
+  reduction (no class has both so far, but kept possible).
+- **A Block isn't an evade: a Blocked hit still deals at least 1.** (Same
+  for Parry's -80% and the ranged -50%.)
+
+### Thief (beginner) -> Assassin (intermediate)
+- **Thief:**
+  - **Dagger Specialist:** a **Dagger can go in the main weapon slot**.
+    **Can Dual Wield Daggers.** **Follow Up is disabled.**
+  - **Backstab:** any attack done **from behind an enemy** deals **300%
+    PATK as Bonus Damage**.
+  - Rank 3 - **Gold Finder:** +25% Gold Bonus.
+  - Rank 5 - **Hidden Blade:** an attack that triggers Backstab has
+    **+50% CRIT**.
+- **Assassin** (Character Level 35, Thief at rank 5; **inherits everything
+  from Thief**):
+  - **Assassin:** gain the skill **Assassinate**.
+  - **Stealth:** gain the skill **Stealth**.
+  - Rank 3 - **Deep Wounds:** an Assassinate that counts as a Backstab
+    also deals **10% of its damage as Bonus True Damage**.
+  - Rank 5 - **Extra Stealthy:** Stealth is only lost after **2 attacks**
+    instead of 1.
+- **Assassinate** - MP 30, dagger only: deal **250% of PATK**; if it's a
+  Backstab, **1000% of PATK** instead.
+- **Stealth** - MP 40, dagger only: for the next **3 turns**, **+50% EVA**,
+  and your **next attack always counts as a Backstab**, whatever your
+  position. The next attack loses the status.
+- Built: a main-hand dagger is the dagger item itself (`Subweapon` acts as
+  a weapon: type "dagger"); `Battle.is_backstab`, `backstab_bonus`,
+  `roll_crit`, `start_stealth`; `damage.hit_damage(bonus_damage=...)`.
+  Aggressive already looks for tiles behind enemies (plans are worked out
+  from each tile it can reach).
+- Confirmed:
+  1. On a Thief / Assassin, **a main-hand dagger is basically a sword
+     without Cleave**: melee, sword's reach, its own ATK, fills the Extra
+     Attack Meter.
+  2. Two daggers **count as Dual Wielding**: the off-hand adds half its
+     ATK, and -1 Movement / -1 Initiative. No Dual Wield skills.
+  3. **A Thief can't Follow Up** with a dagger off-hand (with any weapon)
+     - not their style.
+  4. **"Behind" = the row right behind the targeted unit** (the side its
+     back faces; enemies face the party), any column. A "side the unit
+     looks at right now" system would be too many checks for one class.
+     It takes a lot of movement, which is the point.
+  5. **Backstab is Basic Attack only.** The main attack can crit as usual;
+     the **300% Bonus Damage is flat and can't crit** (a Special Attack
+     in that sense), added before defense. **Assassinate doesn't get the
+     300%**: it only checks for Backstab position (1000% instead of
+     250%).
+  6. Gold Finder: each Thief / Assassin alive adds +25% to the party's
+     gold (added to the Trial gold bonus).
+  7. Deep Wounds: 10% of the damage dealt (after defense) is added to the
+     same hit as true damage.
+  8. Stealth: +50 EVA points, capped by MAX EVA; lasts through your next 3
+     turns (not the cast turn); any attack uses it up (every target of
+     it); other non-attack skills don't; the EVA goes with it.
+  9. Strategies: Aggressive, Kiting and Focus use Stealth first when not
+     in it, unless they can kill now; Turtle as a defensive skill; Support
+     and Guardian don't.
+  10. Assassinate and Stealth count toward dagger Weapon Mastery. **Dagger
+      skills only exist on this class line** (and its advanced classes),
+      for now.
+- Confirmed: Hidden Blade's +50% CRIT applies to Basic Attack Backstabs
+  **and** to an Assassinate in Backstab position (or in Stealth).
+
+### Bow Adept, Mage Adept, Cleric Adept (intermediate)
+- **Bow Adept** (from Bow Trainee):
+  - **Bow User:** +1 Max Barrage.
+  - **Proper Position:** +20% PATK and MATK while **no enemy is Nearby**
+    (the tiles beside you - no diagonals).
+  - Rank 3 - **Deep Focus:** +1 Barrage Save.
+  - Rank 5 - **Rapid Fire:** Barrage shots deal **+(5 x shot number)%**
+    more damage, worked out every hit. Barrage 3 = the main shot + 2 extra
+    shots (confirmed by how Barrage works: stacks = hits); the extra
+    shots get +5%, +10%, then +15%, +20%, +25%...
+- **Mage Adept** (from Mage Trainee):
+  - **Magic User:** Innate Spells deal +30% more damage.
+  - **Magical Affinity:** +20% MATK and MDEF.
+  - Rank 3 - **Elemental Bonus**, by the staff's element: Fire +15% MATK;
+    Wind +5% EVA; Water +15% MDEF; Earth +15% PDEF.
+  - Rank 5 - **Elemental Affinity**, by the staff's element:
+    - Fire: Burn from the fire damage you pooled deals **25%** of it
+      instead of 20%.
+    - Wind: spells deal **5% more damage per target hit** by the AOE.
+    - Water: Knockback also applies **Stagger 1**.
+    - Earth: enemies Staggered by your spells take **10% more damage from
+      all sources**.
+- **Cleric Adept** (from Cleric Trainee):
+  - **Healing Magic User:** healing spells also heal **5% of MATK** as
+    Bonus Healing (Mini-Heal: 40 + 10% MATK).
+  - **Efficient Healing:** healing spells cost **30% less MP** (rounded
+    down: Mini-Heal 20 -> 14).
+  - Rank 3 - **Cleansing Magic:** gain the skill **Purify** - MP 50:
+    **removes all debuffs from the target.**
+  - Rank 5 - **Powerful Heals:** Healing Magic heals **+50% more**.
+- Built: element perks (`Perk(element=...)`, checked against the staff's
+  element), `Character.heal_amount`, Burn pools per % (`BurnTracker`),
+  `Battle.aoe_targets`, `Unit.earth_marked`.
+- Confirmed:
+  1. **Inheriting is core:** Bow User, Magic User and Healing Magic User
+     don't replace X Learner (the Trainee's 2x stays).
+  2. Bow Adept perks need a bow; Mage and Cleric Adept perks a staff.
+  3. Proper Position is a live check (in effect: where the unit stops).
+  4. Rapid Fire's % is on each shot's damage after defense; the first
+     shot gets nothing.
+  5. Magic User: the innate spell's % x1.3, before defense.
+  6. Fire: only your part of the pool burns at 25%; others' stays 20%.
+  7. Wind: +5% per target hit (main included), **wind AOE spells only**
+     (Gust, Gale - not Volcano, it's from a fire tome).
+  8. Water: **Knockback from Water Spells** only (not abusable by other
+     knockback).
+  9. Earth: +10% until the end of the Staggered enemy's next turn; Burn
+     and Poison count, stall damage doesn't.
+  10. **Bonus Healing** works like Bonus Damage, for healing. Powerful
+      Heals x1.5 comes after it; Efficient Healing covers every healing
+      spell.
+- **Purify** (built): a class skill spell (needs a staff, Healing Magic
+  Weapon Mastery). Debuffs it removes: **Stun, Poison, Burn (the pooled
+  fire), Stagger, Armor Break** (the PDEF comes back), Earth affinity's
+  mark. `Battle.debuffs`, `Battle.purify`.
+  - Confirmed: target one ally (or itself) within healing reach. It
+    isn't a healing spell (Efficient Healing and Powerful Heals don't
+    touch it). **Support and Guardian** use it after healing Low HP
+    allies: a **stunned** ally first, else one with **Poison or Burn**;
+    Stagger or Armor Break alone isn't worth 50 MP ("about right").
+
+### Generalist (intermediate, from All-Rounder)
+- **Multi-Talented:** +50% all Weapon Mastery EXP, +50% Character EXP.
+- **Lucky:** +25% Loot Bonus.
+- Rank 3 - **Multi-Weapon Boost:** the weapon(s) with the **highest
+  mastery level** deal **+20% damage for every weapon at the highest
+  mastery level**.
+- Rank 5 - **True Generalist:** for every weapon at the highest mastery
+  level: **+1 Initiative, +4% EVA, +1% MAX EVA, +5% PATK or MATK** (by
+  weapon type).
+- **Highest mastery level** (`Character.top_masteries`): the masteries tied
+  at the top level. Sword 3, axe 2, spear 2, the rest 1 -> **1**. Axe to
+  3 -> **2**. Spear to 3 -> **3**. One of the three to 4 -> back to **1**.
+  **Level 1 never counts; the minimum is level 2.**
+- Inherits All-Rounder (Jack of All Trades, Nimble, Great Initiator).
+- Confirmed:
+  1. "Weapons" = **every Weapon Mastery**: each weapon type, **each
+     element's Magic** and Healing Magic - **they count whatever is
+     equipped** (no staff needed). The idea: a spread-out build instead of
+     a focused one. A staff's own mastery is its element's Magic.
+  2. Multi-Weapon Boost: only while the equipped weapon's mastery is one
+     of the highest; then every hit it deals (Basic Attacks, skills,
+     Special Attacks) does +20% x the count, after defense. Not Burn /
+     Poison.
+  3. True Generalist counts whatever is equipped. +4% EVA = +4 points,
+     +1% MAX EVA = +1 point. PATK unless a staff is equipped (MATK).
+  4. Multi-Talented's +50% is 1.5x; mastery multipliers don't stack.
+  5. Lucky: each Generalist alive adds +25% to the party's loot bonus.
+
 ### Damage (`rpg/damage.py`)
-- **Physical = weapon ATK + physical damage - enemy physical defense.**
-- **Magical = weapon (staff) ATK + magical damage - enemy magical defense.**
+- **Names (standard): PATK = Physical Damage, MATK = Magical Damage,
+  PDEF / MDEF reduce them.** (See Glossary.)
+- **The weapon's ATK is added to the character's PATK** (MATK for a
+  magical weapon like a staff). **Skills deal X% of that total**; a
+  Basic Attack is 100% PATK (Bolt: 110% MATK - the only MATK Basic
+  Attack).
+  - **Physical = X% of (weapon ATK + PATK) - enemy PDEF.**
+  - **Magical = X% of (weapon ATK + MATK) - enemy MDEF.**
 - A weapon's ATK only counts for its own damage type.
+- **Bonus Damage** (Elven, Heavy Hitter) is **added after everything,
+  before defense**: whatever the hit deals, then the bonus is added.
+- **Order of one hit: X% of PATK/MATK -> x crit multiplier (CRIT DMG) ->
+  + Bonus Damage -> - defense -> at least 1.** Bonus Damage isn't
+  multiplied by the crit. (`damage.hit_damage(crit_damage_percent=...)`)
 - **Minimum damage 1.**
-- **True damage** ignores defense. **Damage over time can't be defended**
-  (it's always true damage), e.g. Mythril Dagger's delayed damage.
+- **True Damage** deals exact damage and can't be reduced.
+- **Damage over Time (DoT):** **Poison** (true damage, not pooled, one
+  tick per hit) and **Burn** (20% of pooled fire damage, magical - MDEF
+  reduces it).
 
 ---
 
@@ -372,23 +1325,42 @@ specializes in:
   the exp curve.
 
 ### Others
+- **Floor Trials - numbers:** every Trial and pool for difficulty 1 is a
+  first draft for the designer's balance pass. Difficulty 3+ has no pool
+  yet (no Trials are offered there).
+- **Trial Preference - placeholder:** the "how hard" weights for the
+  harder/easier tiebreak.
+- **Trial supply:** cap 5 plus 10 new Trials (29 in all) means every floor
+  gets one even when a party takes everything, with spare choice: each
+  20-floor pool has 40-75 grade slots for 20 picks. Designer's aim: real
+  choice, not "just take everything".
+- **Enemy numbers:** HP, ATK/MATK, PDEF, MDEF per template (the Goblin's
+  are placeholders: 60 HP, 10 ATK, 2 PDEF, 2 MDEF). Probably Floor Trials.
+- **Dungeon run placeholders** (built in `rpg/dungeon.py`): rewards are 0
+  until the rewards session. Default formation: columns 1, 3, 5, 7.
+- **Dungeon clear reward:** what each dungeon's special reward is.
 - **Modifiers**: which mods exist, value ranges, how they roll.
-- **Elements**: which exist and each one's special effect (Wind on
-  Swirling Staff, Elven from Elf Queen's Bow; quivers can carry one too).
-- **Skills**: Bolt (discuss in skills), Gale, staff innate skills, tome unique skills, Heavy Hitter
-  multiplier per skill, MP costs.
-- **Classes**: planned, built on top of the base.
-- **Combat**: the battle loop itself; each strategy's behaviour in detail
-  (targeting, movement, skill use); which target a heat-seeker picks first
-  (placeholder: nearest, then leftmost).
-- **Tome of Volcano**: "gain after using Innate Skill" - how long it
-  lasts, and whether it stacks per use.
+- **Skills follow-ups:** revival spell (later); when each strategy uses
+  which skill (strategy decision file, battle loop session).
+- **Progression** (rabbit hole): character exp curve, and the arts exp
+  bars (one per arts type: how exp is gained, max level, which skill
+  levels unlock when).
+- **Skills**: more skills per arts type and level (progression), tome
+  unique skills, Heavy Hitter multiplier per Axe Art (default 1).
+- **Save/load for a whole game: LAST**, once every system is in place
+  (designer: don't keep coming back to it).
+- **Gear that changes Trial odds:** equipment will lower the weight of
+  rare Trials (make them show up more), so a party can build for better
+  Trials.
+- **Demon Lord's Token thresholds:** 2 tokens at 600 Trial Difficulty, 3
+  at 650 are placeholders (simulated: taking the easiest Trial every time
+  gives about 540, a random pick about 570, the hardest about 670).
+- **Consumables**: a new system (MP and probably HP in battle).
 - **Subweapon tomes** use tome requirements (any of STR/INT/DEX) -
   assumed. An orb-tome's base stats are MP / magical defense like any orb;
   its mods can be anything.
 - **Quiver requirements**: example uses DEX; not limited yet.
-- **Exp curve**: placeholder `100 x level`.
-- **Loot**: Rare Special gear only drops as rare loot; Unique items have
-  no duplicates (`UniqueRegistry`).
+- **Exp curve**: placeholder `100 x level` (progression).
+- **Loot**: Unique items only drop as rare loot and have no duplicates (`UniqueRegistry`).
 - **Example items**: armor examples optional (slot roles are set).
 - **Helmet and accessory special mods**: what they are (modifiers session).

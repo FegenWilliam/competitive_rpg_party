@@ -1,6 +1,6 @@
 import unittest
 
-from rpg.attributes import ExtraAttackBar
+from rpg.attributes import ExtraAttackMeter
 from rpg.battlefield import ENEMY_ROW, FRONT_ROW, PARTY_ROW
 from rpg.character import Character
 from rpg.dungeon import Dungeon, DungeonRun, EntryBlocked
@@ -34,7 +34,9 @@ class SubweaponTest(unittest.TestCase):
         self.assertEqual(c.subweapon_type(), "dagger")   # mimics a dagger
         self.assertEqual(tome.mimics, "dagger")
         self.assertEqual(c.skills(), ["Hex"])
-        self.assertEqual((tome.rarity, tome.category), ("unique", "rare_special"))
+        self.assertEqual(tome.rarity, "unique")
+        from rpg.equipment import can_be_starting_gear
+        self.assertFalse(can_be_starting_gear(tome))
         with self.assertRaises(ValueError):
             Subweapon("Dirk", "dagger", unique_skills=["Hex"])   # not a tome
 
@@ -287,21 +289,30 @@ class FollowUpTest(unittest.TestCase):
         hits = [t.try_follow_up("dagger", "sword", self.me, self.ahead) for _ in range(3)]
         self.assertEqual(hits, [True, True, False])
 
-    def test_not_spear_or_staff(self):
-        self.assertFalse(follow_up_triggers("dagger", "spear", self.me, self.ahead))
+    def test_any_weapon_but_staff_or_tome(self):
+        self.assertTrue(follow_up_triggers("dagger", "spear", self.me, self.ahead))
+        self.assertTrue(follow_up_triggers("dagger", "bow", self.me, self.ahead))
         self.assertFalse(follow_up_triggers("dagger", "staff", self.me, self.ahead))
+        self.assertFalse(follow_up_triggers("dagger", "tome", self.me, self.ahead))
+
+    def test_any_side(self):
+        for target in [(FRONT_ROW, 3), (FRONT_ROW, 5), (PARTY_ROW, 4), (ENEMY_ROW, 4)]:
+            self.assertTrue(follow_up_triggers("dagger", "sword", self.me, target))
+
+    def test_must_be_beside(self):
+        self.assertFalse(follow_up_triggers("dagger", "sword", self.me, (ENEMY_ROW, 5)))  # diagonal
+        self.assertFalse(follow_up_triggers("dagger", "bow", (PARTY_ROW, 4), self.ahead))
 
     def test_needs_a_dagger(self):
         self.assertFalse(follow_up_triggers("orb", "sword", self.me, self.ahead))
         self.assertFalse(follow_up_triggers(None, "sword", self.me, self.ahead))
 
-    def test_bow_only_at_melee_range(self):
-        self.assertTrue(follow_up_triggers("dagger", "bow", self.me, self.ahead))
-        self.assertFalse(follow_up_triggers("dagger", "bow", self.me, (ENEMY_ROW, 5)))
+    def test_bow_beside_the_enemy(self):
+        self.assertTrue(follow_up_triggers("dagger", "bow", self.me, (FRONT_ROW, 5)))
         self.assertFalse(follow_up_triggers("dagger", "bow", (PARTY_ROW, 4), self.ahead))
 
     def test_fills_bar_at_half_rate(self):
-        bar = ExtraAttackBar()
+        bar = ExtraAttackMeter()
         bar.attack(4)
         bar.follow_up(4)
         self.assertEqual(bar.fill, 6)
