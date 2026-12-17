@@ -25,6 +25,7 @@ STATS = (
     "lucky_roll",          # % chance to lucky roll an equipment drop
     "movement",            # tiles per move on the battlefield
     "heavy_hitter_damage", # axe only: bonus damage from extra attack x STR
+    "damage_bonus",        # % multiplier on PATK/MATK in damage (accessory % Damage)
 )
 
 # Every character starts with these before attributes. Anything not listed is 0.

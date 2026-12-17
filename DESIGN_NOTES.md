@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 577 tests (with the old prototype's), all
+**Status (2026-12-17):** 580 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -312,6 +312,15 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - **Initiative:** a simple number check deciding whether the party
   or the enemy acts first. (How a party's number is formed is not decided.)
 - **Defense never goes below 0.** 0 defense = full damage taken.
+
+**Stat order (confirmed 2026-12-17):** **attribute bonuses** (allocated
++ gear attributes) -> **class perks** (% then flat, True Generalist) ->
+**gear stats** (implicits and mods, flat; then marks; then % HP / % MP
+implicits). Axe rules (attacks over the cap -> Extra Attack, Heavy
+Hitter) are counted last, so gear Extra Attack feeds Heavy Hitter. A
+class % perk doesn't multiply a gear stat (Duelling +15% PATK leaves a
++20 PATK mod at +20). This changed 2026-12-17: gear flats used to come
+before class perks.
 
 ### Requirements (`rpg/equipment.py`)
 - Each item can require **STR, INT and/or DEX** as **raw values**, checked
@@ -1371,16 +1380,16 @@ specializes in:
   +PDEF and +MDEF), on top of the stacks. **Nimble:** slowly loses its
   downside, and **can go positive** (designer may cap it later). Mark
   amounts are DRAFT (1-2 x item level).
-- **Accessory implicits (confirmed 2026-12-17):** exactly 7 kinds can sit
-  on top of an accessory: **+% EXP, +% Gold, +% Loot** (like Floor Trial
-  rewards: **the whole party**), **+Attribute** (one of any), **+% HP,
-  +% MP, +% Damage**. Buffing an accessory buffs its implicits.
-  - Guesses in code: an accessory can have several implicits and a buff
-    raises all of them; only alive members' party bonuses count (like
-    Gold Finder); % Damage = % PATK and MATK; % HP/MP/Damage apply after
-    gear, before class perks; the attribute implicit counts toward
-    requirements. Buff sizes DRAFT (% ones +1-2 flat, attribute 1-2 x
-    item level).
+- **Accessory implicits (confirmed 2026-12-17):** an accessory has
+  **exactly one** implicit, one of: **+% EXP, +% Gold, +% Loot** (like
+  Floor Trial rewards: **the whole party**, alive members only, like Gold
+  Finder), **+Attribute** (one of the 6; counts toward requirements),
+  **+% HP, +% MP, +% Damage**. Which one to wear is the party leader's
+  choice. Buffing an accessory buffs its implicit.
+  - **% Damage** = a multiplier in the damage calculation, basically an
+    ATK buff: (weapon ATK + PATK/MATK) x skill % x (100 + % Damage), before
+    crit and defense (`damage_bonus` stat). Heals don't get it.
+- **Buff and implicit numbers: discussed later, per stat.**
 - `Purse` holds gold and crystals for now.
 
 ### Rewards & economy (deep system - needs its own full session, like enhancement)

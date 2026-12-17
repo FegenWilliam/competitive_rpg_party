@@ -65,6 +65,8 @@ def hit_damage(attacker_stats, defender_stats, damage_type, weapon=None,
         raise ValueError("Unknown damage type: {}".format(damage_type))
     bypass = sum(weapon.effects("defense_bypass")) if weapon is not None else 0
     damage = total_attack(attacker_stats, damage_type, weapon, attack_bonus) * stat_percent // 100
+    # % Damage (accessory implicit): basically an ATK buff.
+    damage = damage * (100 + attacker_stats.get("damage_bonus", 0)) // 100
     if crit_damage_percent is not None:
         damage = crit_multiply(damage, crit_damage_percent)
     if damage_type == "physical":

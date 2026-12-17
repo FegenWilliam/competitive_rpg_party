@@ -1,6 +1,7 @@
 """A character: level, exp, attributes, ability points, equipment slots."""
 
-from .attributes import EVASION_HARD_CAP, derive_stats, heavy_hitter_damage
+from .attributes import (AXE_ATTACKS_PER_TURN_CAP, EVASION_HARD_CAP, EXTRA_ATTACK_METER_SIZE,
+                         derive_stats, heavy_hitter_damage)
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
 from .skills import (HEALING_MAGIC, SPELL_WEAPONS, healing_spells, magic_type, spells,
@@ -431,16 +432,38 @@ class Character(object):
     def stats(self, mark_stacks=0, extra_attributes=None):
         """Stats with gear. mark_stacks: current Aggression/Turtle stacks in
         battle (from a MarkTracker). extra_attributes: battle-only attribute
-        gains (e.g. +100 INT after Volcano)."""
-        flat = {}
-        for item in self.equipment.values():
-            if item is not None:
-                for stat, value in item.total_stat_bonuses().items():
-                    flat[stat] = flat.get(stat, 0) + value
+        gains (e.g. +100 INT after Volcano).
+
+        Order (designer, 2026-12-17): attribute bonuses (gear attributes
+        included) -> class perks -> gear stats (implicits and mods: flat,
+        then the % implicits)."""
         attributes = self.total_attributes()
         for attr, n in (extra_attributes or {}).items():
             attributes[attr] = attributes.get(attr, 0) + n
-        stats = derive_stats(attributes, self.weapon_type(), flat)
+        wtype = self.weapon_type()
+        stats = derive_stats(attributes, wtype)
+        c = self.class_info()
+        if c is not None:                  # class perks, before gear stats
+            rank = self.class_rank()
+            element = self.staff_element()
+            for group in c.stat_percent_by_class(rank, wtype, element):
+                for stat, pct in group.items():
+                    if stat in stats:
+                        stats[stat] = max(0, stats[stat] * (100 + pct) // 100)
+            for stat, value in c.stat_flat(rank, wtype, element).items():
+                stats[stat] = max(0, stats.get(stat, 0) + value)
+        if c is not None and self.perk_flag("true_generalist"):
+            from .classes import TRUE_GENERALIST, TRUE_GENERALIST_ATK
+            n = len(self.top_masteries())
+            for stat, per in TRUE_GENERALIST.items():
+                stats[stat] = stats.get(stat, 0) + per * n
+            atk = "magical_damage" if self.weapon_type() == "staff" else "physical_damage"
+            stats[atk] = stats[atk] * (100 + TRUE_GENERALIST_ATK * n) // 100
+        # Gear stats: implicits and mods, then marks, then % implicits.
+        for item in self.equipment.values():
+            if item is not None:
+                for stat, value in item.total_stat_bonuses().items():
+                    stats[stat] = stats.get(stat, 0) + value
         sub = self.equipment.get("subweapon")
         mark = getattr(sub, "mark_type", None)
         if mark == "nimble":
@@ -450,36 +473,24 @@ class Character(object):
             stacks = min(mark_stacks, sub.mark_cap)
             for stat, per_stack in sub.mark_bonus.items():
                 stats[stat] += mark_stack_bonus(per_stack, stacks)
-        # Accessory implicits: % HP, % MP, % Damage (PATK and MATK).
-        for key, targets in (("hp_percent", ("hp",)), ("mp_percent", ("mp",)),
-                             ("damage_percent", ("physical_damage", "magical_damage"))):
+        for key, stat in (("hp_percent", "hp"), ("mp_percent", "mp")):
             pct = self.implicit_total(key)
             if pct:
-                for stat in targets:
-                    stats[stat] = max(0, stats[stat] * (100 + pct) // 100)
-        c = self.class_info()
-        if c is not None:                  # class perks, after gear
-            rank, wtype = self.class_rank(), self.weapon_type()
-            element = self.staff_element()
-            for group in c.stat_percent_by_class(rank, wtype, element):
-                for stat, pct in group.items():
-                    if stat in stats:
-                        stats[stat] = max(0, stats[stat] * (100 + pct) // 100)
-            for stat, value in c.stat_flat(rank, wtype, element).items():
-                stats[stat] = max(0, stats.get(stat, 0) + value)
-            if wtype == "axe":
-                # Recount Heavy Hitter after class perks (Extra Attack gains,
-                # Complex Hits: a % of DEX on top of STR).
-                strength = int(attributes.get("STR", 0))
-                strength += int(attributes.get("DEX", 0)) * c.heavy_hitter_dex(rank, wtype) // 100
-                stats["heavy_hitter_damage"] = heavy_hitter_damage(stats["extra_attack"], strength)
-        if c is not None and self.perk_flag("true_generalist"):
-            from .classes import TRUE_GENERALIST, TRUE_GENERALIST_ATK
-            n = len(self.top_masteries())
-            for stat, per in TRUE_GENERALIST.items():
-                stats[stat] = stats.get(stat, 0) + per * n
-            atk = "magical_damage" if self.weapon_type() == "staff" else "physical_damage"
-            stats[atk] = stats[atk] * (100 + TRUE_GENERALIST_ATK * n) // 100
+                stats[stat] = max(0, stats[stat] * (100 + pct) // 100)
+        stats["damage_bonus"] = stats.get("damage_bonus", 0) + self.implicit_total("damage_percent")
+        if wtype == "axe":
+            # Axe rules last: attacks over the cap become Extra Attack, then
+            # Heavy Hitter from the final Extra Attack (Complex Hits: a % of
+            # DEX on top of STR).
+            overcap = stats["attacks_per_turn"] - AXE_ATTACKS_PER_TURN_CAP
+            if overcap > 0:
+                stats["attacks_per_turn"] = AXE_ATTACKS_PER_TURN_CAP
+                stats["extra_attack"] += overcap * EXTRA_ATTACK_METER_SIZE
+            strength = int(attributes.get("STR", 0))
+            if c is not None:
+                strength += int(attributes.get("DEX", 0)) * c.heavy_hitter_dex(
+                    self.class_rank(), wtype) // 100
+            stats["heavy_hitter_damage"] = heavy_hitter_damage(stats["extra_attack"], strength)
         if stats.get("block_chance"):      # Block (Blocker / Defender)
             from .classes import (BLOCK_REDUCTION_CAP, DOUBLE_BLOCK, BETTER_BLOCK,
                                   DOUBLE_BLOCK_REDUCTION)

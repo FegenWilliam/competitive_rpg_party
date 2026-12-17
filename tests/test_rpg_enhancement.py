@@ -192,14 +192,14 @@ class SubweaponBuffTest(unittest.TestCase):
 
 
 class AccessoryImplicitTest(unittest.TestCase):
-    def test_only_the_7_kinds_and_one_attribute(self):
-        Equipment("Ring", "ring", implicits={"exp": 5, "gold": 5, "loot": 5, "STR": 3,
-                                             "hp_percent": 2, "mp_percent": 2,
-                                             "damage_percent": 2})
+    def test_one_implicit_of_the_7_kinds(self):
+        for key in ("exp", "gold", "loot", "STR", "LUK", "hp_percent", "mp_percent",
+                    "damage_percent"):
+            Equipment("Ring", "ring", implicits={key: 5})
         with self.assertRaises(ValueError):
             Equipment("Ring", "ring", implicits={"crit_rate": 5})
         with self.assertRaises(ValueError):
-            Equipment("Ring", "ring", implicits={"STR": 5, "DEX": 5})
+            Equipment("Ring", "ring", implicits={"exp": 5, "gold": 5})
         with self.assertRaises(ValueError):
             Equipment("Helm", "helmet", implicits={"exp": 5})
 
@@ -209,32 +209,59 @@ class AccessoryImplicitTest(unittest.TestCase):
         c.equip(Equipment("Belt", "belt", implicits={"STR": 10}))
         self.assertEqual(c.total_attributes()["STR"], before + 10)
 
-    def test_hp_mp_damage_percent(self):
-        c = Character("A", attributes={"STR": 20, "VIT": 20, "INT": 20})
-        before = c.stats()
-        c.equip(Equipment("Amulet", "amulet",
-                          implicits={"hp_percent": 10, "mp_percent": 10, "damage_percent": 10}))
-        after = c.stats()
-        for stat in ("hp", "mp", "physical_damage", "magical_damage"):
-            self.assertEqual(after[stat], before[stat] * 110 // 100)
+    def test_hp_mp_percent(self):
+        for key, stat in (("hp_percent", "hp"), ("mp_percent", "mp")):
+            c = Character("A", attributes={"VIT": 20, "INT": 20})
+            before = c.stats()[stat]
+            c.equip(Equipment("Amulet", "amulet", implicits={key: 10}))
+            self.assertEqual(c.stats()[stat], before * 110 // 100)
+
+    def test_damage_percent_multiplies_the_attack_side(self):
+        from rpg.damage import hit_damage
+        c = Character("A", attributes={"STR": 20})
+        sword = Weapon("Sword", "sword", attack=40)
+        c.equip(sword)
+        target = {"physical_defense": 10, "magical_defense": 0}
+        plain = hit_damage(c.stats(), target, "physical", sword)
+        c.equip(Equipment("Amulet", "amulet", implicits={"damage_percent": 50}))
+        stats = c.stats()
+        attack = 40 + stats["physical_damage"]
+        self.assertEqual(hit_damage(stats, target, "physical", sword),
+                         attack * 150 // 100 - 10)
+        self.assertEqual(plain, attack - 10)
 
     def test_party_bonus_like_trials(self):
         c = Character("A")
-        c.equip(Equipment("Ring", "ring", implicits={"exp": 5, "gold": 10}))
-        self.assertEqual(c.party_bonus(), {"exp": 5, "gold": 10, "loot": 0})
+        c.equip(Equipment("Ring", "ring", implicits={"gold": 10}))
+        self.assertEqual(c.party_bonus(), {"exp": 0, "gold": 10, "loot": 0})
 
-    def test_buffing_buffs_the_implicits(self):
-        ring = Equipment("Ring", "ring", implicits={"exp": 5, "DEX": 4}, item_level=2)
+    def test_buffing_buffs_the_implicit(self):
+        ring = Equipment("Ring", "ring", implicits={"DEX": 4}, item_level=2)
         amounts = enhance(ring, "buff", rich(), random.Random(1))
-        self.assertEqual(sorted(amounts), ["DEX", "exp"])
-        total = ring.total_implicits()
-        self.assertEqual(total, {"exp": 5 + amounts["exp"], "DEX": 4 + amounts["DEX"]})
-        again = item_from_dict(ring.to_dict())
-        self.assertEqual(again.total_implicits(), total)
+        self.assertEqual(list(amounts), ["DEX"])
+        self.assertEqual(ring.total_implicits(), {"DEX": 4 + amounts["DEX"]})
+        self.assertEqual(item_from_dict(ring.to_dict()).total_implicits(),
+                         ring.total_implicits())
 
     def test_no_implicit_nothing_to_buff(self):
         with self.assertRaises(ValueError):
             enhance(Equipment("Ring", "ring"), "buff", rich())
+
+
+class StatOrderTest(unittest.TestCase):
+    def test_class_perks_before_gear_stats(self):
+        """Attribute bonuses -> class perks -> gear stats: Duelling's +15%
+        PATK doesn't multiply a +20 PATK mod."""
+        c = Character("D", attributes={"STR": 40}, character_class="Duelist")
+        base = c.stats()["physical_damage"]
+        c.equip(Equipment("Gloves", "gloves", mods=[{"stat": "physical_damage", "value": 20}]))
+        self.assertEqual(c.stats()["physical_damage"], base + 20)
+
+    def test_gear_attributes_go_through_class_perks(self):
+        c = Character("D", attributes={"STR": 40}, character_class="Duelist")
+        c.equip(Equipment("Gloves", "gloves", attribute_bonuses={"STR": 40}))
+        same = Character("D", attributes={"STR": 80}, character_class="Duelist")
+        self.assertEqual(c.stats()["physical_damage"], same.stats()["physical_damage"])
 
 
 class ModStepTest(unittest.TestCase):

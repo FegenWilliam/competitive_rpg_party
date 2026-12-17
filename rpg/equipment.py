@@ -70,12 +70,11 @@ PARTY_IMPLICITS = ("exp", "gold", "loot")
 
 
 def check_accessory_implicits(implicits):
-    attrs = [k for k in implicits if k in ATTRIBUTES]
     for key in implicits:
         if key not in ACCESSORY_IMPLICITS and key not in ATTRIBUTES:
             raise ValueError("Unknown accessory implicit: {}".format(key))
-    if len(attrs) > 1:
-        raise ValueError("The attribute implicit is one attribute.")
+    if len(implicits) > 1:
+        raise ValueError("An accessory has one implicit.")
 
 
 # Unique items (rarity "unique") are also what used to be called Rare
