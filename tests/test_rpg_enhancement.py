@@ -608,6 +608,16 @@ class ModRarityTest(unittest.TestCase):
         self.assertEqual(drop_rarity_weights(41)["legendary"], 5)
         self.assertEqual(drop_rarity_weights(100)["epic"], 30)
 
+    def test_lucky_roll_cascades_up(self):
+        from rpg.dungeon import drop_rarity_weights
+        self.assertEqual(drop_rarity_weights(10, 10),
+                         {"normal": 50, "rare": 40, "epic": 10})
+        self.assertEqual(drop_rarity_weights(90, 20),
+                         {"normal": 0, "rare": 50, "epic": 35, "legendary": 15})
+        self.assertEqual(drop_rarity_weights(90, 30), drop_rarity_weights(90, 20))
+        for floor, luck in ((10, 7), (50, 13), (90, 4)):
+            self.assertAlmostEqual(sum(drop_rarity_weights(floor, luck).values()), 100)
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

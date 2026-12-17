@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 613 tests (with the old prototype's), all
+**Status (2026-12-17):** 614 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -815,7 +815,8 @@ feeds Heavy Hitter.
   | 4 | 2-4 |
   | 5 | 3-5 |
 
-  **What a Lucky Roll does is not designed yet** (to ask).
+  **What it does (2026-12-17): a flat increase to equipment drop rarity**
+  - see "Lucky Roll" under Rewards & economy.
 - **The pool so far:** +PATK, +MATK, +HP, +MP, +PDEF, +MDEF, +EVA, +MAX EVA,
   +Initiative, +Movement, +CRIT, +CRIT DMG, +Extra Attack, +Block Chance,
   +Block Damage Reduction, +EXP %, +Gold %, +Lucky Roll and the 6
@@ -1769,6 +1770,20 @@ specializes in:
   | 81-100 | 20% | 40% | 30% | 10% |
 
   Unique items are separate (rare loot only).
+- **Lucky Roll = a flat rarity increase for equipment drops** (the
+  party's total: gear, LUK). Designer: take from Normal and scale it
+  slowly into Rare and Epic, fairly, not straight to Legendary. Built as a
+  **cascade** (proposed, to confirm): Lucky Roll X% moves X% from Normal to
+  Rare, half of that on from Rare to Epic, half again from Epic to
+  Legendary (where the floor drops it). Net: Rare +X/2, Epic +X/4,
+  Legendary +X/4 (floors 1-40: Epic +X/2). It takes at most all of Normal
+  (DRAFT: more is wasted). `drop_rarity_weights(floor, lucky_roll)`.
+
+  | Floors, Lucky Roll | N | R | E | L |
+  |---|---|---|---|---|
+  | 1-40, 10% | 50 | 40 | 10 | - |
+  | 41-80, 10% | 30 | 45 | 17.5 | 7.5 |
+  | 81+, 20% | 0 | 50 | 35 | 15 |
 
 ### Others
 - **Floor Trials - numbers:** every Trial and pool for difficulty 1 is a

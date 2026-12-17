@@ -50,12 +50,29 @@ DROP_RARITY_WEIGHTS = (
 )
 
 
-def drop_rarity_weights(floor):
-    """{rarity: weight} for an equipment drop on this floor."""
-    for last_floor, weights in DROP_RARITY_WEIGHTS:
+def drop_rarity_weights(floor, lucky_roll=0):
+    """{rarity: weight %} for an equipment drop on this floor.
+
+    Lucky Roll X% (the party's) is a flat rarity increase, as a cascade:
+    X% moves from Normal to Rare, half of that moves on from Rare to Epic,
+    and half again from Epic to Legendary (where the floor drops it). Net:
+    Rare +X/2, Epic +X/4, Legendary +X/4 (Epic +X/2 with no Legendary).
+    It can take at most all of Normal (DRAFT - more is wasted)."""
+    weights = None
+    for last_floor, w in DROP_RARITY_WEIGHTS:
         if floor <= last_floor:
-            return dict(weights)
-    return dict(DROP_RARITY_WEIGHTS[-1][1])
+            weights = dict(w)
+            break
+    if weights is None:
+        weights = dict(DROP_RARITY_WEIGHTS[-1][1])
+    moved = min(lucky_roll, weights.get("normal", 0))
+    if moved > 0:
+        order = [r for r in ("normal", "rare", "epic", "legendary") if r in weights]
+        for i in range(len(order) - 1):
+            weights[order[i]] -= moved
+            weights[order[i + 1]] += moved
+            moved = moved / 2.0
+    return weights
 
 
 def always_take(offered, run):
