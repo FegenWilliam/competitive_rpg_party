@@ -16,6 +16,8 @@ picks one of two steps, and both add 1 to +N:
   range set by the item's level and rarity; every step rolls that same
   range again.
 - **Mod:** one random mod from the pool for the item's level and rarity.
+  It rolls its own Mod Rarity (at most one above the item's), then a value
+  in that mod's range for its rarity and the item level.
   It fills an empty slot, or improves the item's mod of the same kind.
   With every slot full, a random existing mod is improved instead.
 
@@ -35,7 +37,8 @@ Numbers marked DRAFT are placeholders for the designer's balance pass.
 import random
 
 from .constants import ATTRIBUTES
-from .equipment import ACCESSORY_KINDS, RARITIES, Modifier, Subweapon, Weapon
+from .equipment import (ACCESSORY_KINDS, MOD_RARITIES, Modifier, Subweapon, Weapon,
+                        max_mod_rarity)
 
 MAX_ENHANCEMENT = 50          # may be lowered later
 FLOORS_PER_SECTION = 20
@@ -191,51 +194,124 @@ def buff_range(item, stat):
 
 
 # --- Mod step -------------------------------------------------------------------
-class PoolMod(object):
-    """One entry in the mod pool. value_per_item_level: (low, high), times
-    the item level. min_item_level / min_rarity: when it can show up.
-    kinds: item kinds it can roll on (None = any)."""
+# Mod Rarity: every rolled mod has its own rarity, at most one step above
+# the item's (equipment.max_mod_rarity). Higher rarity items skew to higher
+# rarity mods. Rolled first, then a mod that can have that rarity.
+# DRAFT weights (designer: Legendary items mostly Rare-Epic, Normal mods rare
+# on them, Legendary mods about 10%). LUK doesn't change them (no LUK
+# cheese); items that guarantee or skew Mod Rarity come later.
+MOD_RARITY_WEIGHTS = {
+    "normal":    {"normal": 85, "rare": 15},
+    "rare":      {"normal": 50, "rare": 35, "epic": 15},
+    "epic":      {"normal": 25, "rare": 40, "epic": 30, "legendary": 5},
+    "legendary": {"normal": 10, "rare": 40, "epic": 40, "legendary": 10},
+}
 
-    def __init__(self, mod, value_per_item_level, min_item_level=1,
-                 min_rarity="normal", kinds=None):
+
+def shifted_ranges(rows, start="normal", step=1):
+    """Shorthand for a mod's table: `rows` is the lowest rarity's (low, high)
+    per item level (item level 1 first); each rarity above adds `step` to
+    both ends. +PATK = shifted_ranges([(5, 10), (7, 12), ...])."""
+    table = {}
+    first = MOD_RARITIES.index(start)
+    for i, rarity in enumerate(MOD_RARITIES[first:]):
+        table[rarity] = dict((level, (low + i * step, high + i * step))
+                             for level, (low, high) in enumerate(rows, 1))
+    return table
+
+
+class PoolMod(object):
+    """One mod in the pool. ranges: {mod rarity: {item level: (low, high)}};
+    a value rolls evenly in its range, both ends included. A rarity missing
+    from the table can't roll (Movement: Rare minimum), nor can an item
+    level missing from it. kinds: item kinds it can roll on (None = any;
+    some mods are slot exclusive)."""
+
+    def __init__(self, mod, ranges, kinds=None):
         self.mod = dict(mod)    # {"stat": "STR"} / {"effect": ...} / {..., "applies_to"}
-        self.value_per_item_level = value_per_item_level
-        self.min_item_level = min_item_level
-        self.min_rarity = min_rarity
+        for rarity in ranges:
+            if rarity not in MOD_RARITIES:
+                raise ValueError("Unknown mod rarity: {}".format(rarity))
+        self.ranges = ranges
         self.kinds = tuple(kinds) if kinds else None
 
+    @property
+    def min_rarity(self):
+        return min(self.ranges, key=MOD_RARITIES.index)
+
+    def range_for(self, rarity, item_level):
+        """(low, high), or None when it can't roll at this rarity/level."""
+        return self.ranges.get(rarity, {}).get(item_level)
+
     def fits(self, item):
-        return (item.item_level >= self.min_item_level
-                and RARITIES.index(item.rarity) >= RARITIES.index(self.min_rarity)
-                and (self.kinds is None or item.kind in self.kinds))
+        """Can roll on this item at some rarity the item allows."""
+        return ((self.kinds is None or item.kind in self.kinds)
+                and any(self.range_for(r, item.item_level) for r in allowed_mod_rarities(item)))
 
-    def roll_value(self, item, rng):
-        low, high = self.value_per_item_level
-        return rng.randint(low * item.item_level, high * item.item_level)
+    def roll_value(self, rarity, item_level, rng):
+        bounds = self.range_for(rarity, item_level)
+        if bounds is None:
+            raise ValueError("{} can't roll {} at item level {}.".format(
+                self.mod, rarity, item_level))
+        return rng.randint(*bounds)
 
-    def roll(self, item, rng):
-        d = dict(self.mod)
-        d["value"] = self.roll_value(item, rng)
+    def roll(self, item, rarity, rng):
+        d = dict(self.mod, rarity=rarity)
+        d["value"] = self.roll_value(rarity, item.item_level, rng)
         return Modifier.from_dict(d)
 
     def matches(self, mod):
         return Modifier.from_dict(dict(self.mod, value=0)).same_kind(mod)
 
 
-# DRAFT: a stand-in until the mod list session (what can roll on equipment).
-MOD_POOL = [PoolMod({"stat": attr}, (2, 4)) for attr in ATTRIBUTES]
+def allowed_mod_rarities(item):
+    top = MOD_RARITIES.index(max_mod_rarity(item.rarity))
+    return MOD_RARITIES[:top + 1]
+
+
+# Normal row per item level 1-5 (confirmed example). Each rarity +1 both ends.
+PATK_RANGES = shifted_ranges([(5, 10), (7, 12), (10, 15), (14, 18), (20, 25)])
+# DRAFT stand-ins for the attributes until their tables are set.
+ATTRIBUTE_RANGES = shifted_ranges([(2, 4), (4, 8), (6, 12), (8, 16), (10, 20)])
+
+MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES)] +
+            [PoolMod({"stat": attr}, ATTRIBUTE_RANGES) for attr in ATTRIBUTES])
 
 
 def mod_pool_for(item, pool=None):
     return [p for p in (MOD_POOL if pool is None else pool) if p.fits(item)]
 
 
+def roll_mod(item, rng, pool=None, exclude=()):
+    """One random mod for this item: Mod Rarity first (weights by item
+    rarity, only rarities some mod can roll at), then a mod that has that
+    rarity, then its value. `exclude`: mods the roll can't be (reforge)."""
+    candidates = [p for p in mod_pool_for(item, pool)
+                  if not any(p.matches(m) for m in exclude)]
+    weights = MOD_RARITY_WEIGHTS[item.rarity]
+    rarities = [r for r in allowed_mod_rarities(item)
+                if any(p.range_for(r, item.item_level) for p in candidates)]
+    if not rarities:
+        raise ValueError("No mod can roll on {}.".format(item.name))
+    total = sum(weights[r] for r in rarities)
+    pick = rng.uniform(0, total)
+    rarity = rarities[-1]
+    for r in rarities:
+        pick -= weights[r]
+        if pick <= 0:
+            rarity = r
+            break
+    entry = rng.choice([p for p in candidates if p.range_for(rarity, item.item_level)])
+    return entry.roll(item, rarity, rng)
+
+
 def _improve_amount(item, mod, pool, rng):
-    """How much one improvement adds: a new roll of that mod from the pool,
-    or (a mod the pool doesn't have) its average per level."""
+    """How much one improvement adds. DRAFT until mod leveling: a new roll
+    of that mod at its own rarity, or (a mod the pool doesn't have) its
+    average per level."""
     for entry in pool:
-        if entry.matches(mod):
-            return entry.roll_value(item, rng)
+        if entry.matches(mod) and entry.range_for(mod.rarity, item.item_level):
+            return entry.roll_value(mod.rarity, item.item_level, rng)
     if isinstance(mod.value, bool) or not isinstance(mod.value, (int, float)):
         raise ValueError("{!r} can't be improved.".format(mod))
     return max(1, int(mod.value // mod.level))
@@ -287,8 +363,8 @@ def enhance(item, step, purse, rng=None, pool=None):
         return amounts
 
     if None in item.mods:
-        mod = rng.choice(candidates).roll(item, rng)
-        item.enhance_with_mod(mod)
+        mod = roll_mod(item, rng, pool)
+        item.enhance_with_mod(mod)    # a mod it has: just improves that one
         for m in item.mods:
             if m is not None and m.same_kind(mod):
                 return m
@@ -317,13 +393,12 @@ def reforge(item, index, purse, rng=None, pool=None):
     old = item.mods[index]
     if old is None:
         raise ValueError("That modifier slot is empty.")
-    candidates = [p for p in mod_pool_for(item, pool)
-                  if not any(m is not None and p.matches(m) for m in item.mods)]
-    if not candidates:
+    have = [m for m in item.mods if m is not None]
+    if not any(not any(p.matches(m) for m in have) for p in mod_pool_for(item, pool)):
         raise ValueError("No other mod can roll on {}.".format(item.name))
     gold, crystals = reforge_cost(item)
     purse.pay(gold=gold, reforging_crystals=crystals)
-    new = rng.choice(candidates).roll(item, rng)
+    new = roll_mod(item, rng, pool, exclude=have)
     item.mods[index] = new
     item.enhancement -= old.level - 1
     return new

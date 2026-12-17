@@ -13,10 +13,10 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 ## Handover: where we are (read this first in a new chat)
 
 **Starting a new chat:** read this whole file first, then run the tests.
-Work on the branch the session gives you (last: `claude/sweet-bohr-r92wb0`). Only commit when all tests
+Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 583 tests (with the old prototype's), all
+**Status (2026-12-17):** 594 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -63,8 +63,10 @@ wins (temporary).
 
 **Right now (end of chat 2026-12-17): enhancement and the damage rebuild
 are DONE.** Classes were done before that.
-**NEXT CHAT: the mod list** - the second half of "Enchantment and
-modifiers". Wait for the designer to describe it. Then the designer makes
+**NOW: the mod list** - the second half of "Enchantment and
+modifiers". **System started 2026-12-17** (see Mods in the Decisions log:
+pools by item level and rarity, Mod Rarity, +PATK's table). Next: mod
+leveling, then the actual list of mods per slot. Then the designer makes
 the PR; don't open one yourself.
 Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 `tests/test_rpg_classes.py`.
@@ -74,10 +76,11 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   stat/attribute (`stat`), skill mod (`applies_to="innate_spell"`), effect
   mod (`effect`, names in `EFFECTS`). Each has an internal **mod level**
   (`level`, new = 1). **+N = sum of mod levels + buff steps.**
-- **The mod pool** is a DRAFT stand-in in `rpg/enhancement.py`
-  (`MOD_POOL` = just +STR/INT/DEX/VIT/AGI/LUK; `PoolMod` has value per item
-  level, `min_item_level`, `min_rarity`, `kinds`). The real pool replaces
-  it: what can roll on which item kind, by item level and rarity.
+- **The mod pool** is in `rpg/enhancement.py`: `MOD_POOL` = +PATK (real
+  table) and +STR/INT/DEX/VIT/AGI/LUK (DRAFT tables). `PoolMod(mod,
+  ranges, kinds)`: ranges = {Mod Rarity: {item level: (low, high)}}; a
+  missing rarity = minimum rarity. `roll_mod` rolls Mod Rarity
+  (`MOD_RARITY_WEIGHTS`), then the mod, then the value. `Modifier.rarity`.
 - **How much an improvement adds is a mods topic.** Designer's example:
   Movement +1 per level, then +2 from mod level 5. Right now an
   improvement adds a fresh roll of that mod (`_improve_amount`).
@@ -279,6 +282,10 @@ Confirmed 2026-12-16. Code names follow these where it matters
   Elven: a separate number in the same hit.
 - **Implicit** - the stat line on the top of an item (its base stats, as
   opposed to mods). Buff steps raise implicits.
+- **Mod Rarity** - a mod's own rarity (N, R, E, L), at most one step above
+  the item's rarity. Sets the mod's roll range. Unique items' mods are U.
+- **Mod Pool** - the mods that can roll on an item, set by its Item Level,
+  rarity and kind.
 - **Mod Level** - internal level of one mod (new = 1, +1 per improvement).
 - **Enhancement Crystal** - loot; paid with gold for every step.
   **Reforging Crystal** - rare; swaps one mod for another random one.
@@ -550,6 +557,53 @@ feeds Heavy Hitter.
 - **Elements: staffs (and staff-tomes) and quivers only** (Swirling Staff = Wind). **No
   elemental damage or resistance:** each element has its own specialty
   (see Elements).
+
+### Mods (`rpg/enhancement.py`, `Modifier` in `rpg/equipment.py`) - started 2026-12-17
+- **Pools:** what can roll comes from a pool set by the item's **Item
+  Level** (hidden) and **rarity** (and kind: some mods are slot
+  exclusive). Playtest 1 has **5 item levels** (difficulty 1 only), so each
+  mod has 5 ranges per Mod Rarity. The final game has 25 item levels.
+- **Mod Rarity:** mods have rarity, same names as items. **A mod can be
+  at most one rarity above its item:** Normal items -> up to Rare mods,
+  Rare -> Epic, Epic -> Legendary, Legendary -> still Legendary. Lower is
+  fine (a Legendary item can roll Normal mods).
+- **Rarity odds:** higher rarity items skew to higher rarity mods.
+  Legendary items roll mostly Rare-Epic; Normal mods are rare on them;
+  Legendary mods are about 10%. **LUK doesn't change the odds** (no LUK
+  cheese builds) - tentative; an item will guarantee or skew Mod Rarity
+  later. Weights in `MOD_RARITY_WEIGHTS` are DRAFT (Legendary item:
+  N 10 / R 40 / E 40 / L 10).
+- **Roll order** (assumed): Mod Rarity first, then a random mod that can
+  have that rarity on this item, then its value.
+- **Values:** a range per Mod Rarity per item level; every number in the
+  range is equally likely (both ends included). Higher item level = better
+  range; higher Mod Rarity = a bit better ("marginal, but 6 high mods add
+  up"). An item that skews rolls higher will exist (lower: maybe).
+- **+PATK** (the example; Normal minimum, basic, any item kind - assumed):
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 5-10 | 6-11 | 7-12 | 8-13 |
+  | 2 | 7-12 | 8-13 | 9-14 | 10-15 |
+  | 3 | 10-15 | 11-16 | 12-17 | 13-18 |
+  | 4 | 14-18 | 15-19 | 16-20 | 17-21 |
+  | 5 | 20-25 | 21-26 | 22-27 | 23-28 |
+
+  In code: `shifted_ranges(normal row, step)` writes a table like this
+  (each rarity + step); any mod can also have a hand-written table
+  (dicts: {rarity: {item level: (low, high)}}).
+- **Minimum rarity:** some mods only roll from a Mod Rarity up. Movement:
+  **Rare minimum**, barely grows (a level-25 max-roll Legendary Movement
+  mod = +5; maxed out by mod levels about +10, a massive investment).
+- **Mod steps on a mod the item has** just improve it; **no new rarity
+  roll**, the mod keeps its rarity. (How much an improvement adds: mod
+  leveling, later. Draft now: a new roll at the mod's rarity.)
+- **Reforging and other crafting currency** roll from the same pool and
+  rarity rules unless stated otherwise.
+- **Display:** one letter after the mod: "+12 physical_damage (R)".
+  **Unique items' mods are all Unique (U)** (they're fixed, never rolled).
+- **Drafts:** the attribute mods (+STR... with a stand-in table) are the
+  only other mods in `MOD_POOL` until the list is made.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)
 Armor is mostly a defense stat stick and a mod container. What each slot

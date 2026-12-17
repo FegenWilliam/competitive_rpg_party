@@ -3,10 +3,18 @@ import unittest
 
 from rpg.catalog import create_item
 from rpg.character import Character
-from rpg.enhancement import (MAX_ENHANCEMENT, PoolMod, Purse, boots_steps_per_movement,
+from rpg.enhancement import (MAX_ENHANCEMENT, MOD_POOL, MOD_RARITY_WEIGHTS, PATK_RANGES,
+                             PoolMod, Purse, boots_steps_per_movement, roll_mod,
+                             shifted_ranges,
                              buff_range, buff_stats, buff_steps_taken, enhance,
                              enhancement_cost, item_level_for, reforge, reforge_cost)
-from rpg.equipment import Equipment, Modifier, Subweapon, Weapon, item_from_dict
+from rpg.equipment import (Equipment, Modifier, Subweapon, Weapon, item_from_dict,
+                           max_mod_rarity)
+
+
+def per_level(low, high):
+    """Old-style draft table: (low, high) x item level, every rarity."""
+    return shifted_ranges([(low * n, high * n) for n in range(1, 6)], step=0)
 
 
 def rich():
@@ -279,7 +287,7 @@ class StatOrderTest(unittest.TestCase):
 
 
 class ModStepTest(unittest.TestCase):
-    POOL = [PoolMod({"stat": "STR"}, (2, 4)), PoolMod({"stat": "hp"}, (10, 20))]
+    POOL = [PoolMod({"stat": "STR"}, per_level(2, 4)), PoolMod({"stat": "hp"}, per_level(10, 20))]
 
     def test_fills_or_improves(self):
         helm = Equipment("Helm", "helmet", item_level=2)
@@ -293,27 +301,109 @@ class ModStepTest(unittest.TestCase):
 
     def test_value_rolls_by_item_level(self):
         helm = Equipment("Helm", "helmet", item_level=3)
-        m = enhance(helm, "mod", rich(), random.Random(5), [PoolMod({"stat": "STR"}, (2, 4))])
+        m = enhance(helm, "mod", rich(), random.Random(5), [PoolMod({"stat": "STR"}, per_level(2, 4))])
         self.assertTrue(6 <= m.value <= 12)
 
     def test_full_slots_improve_a_random_mod(self):
         helm = Equipment("Helm", "helmet", mods=[{"stat": "hp", "value": 1},
                                                  {"stat": "mp", "value": 1},
                                                  {"stat": "VIT", "value": 1}])
-        enhance(helm, "mod", rich(), random.Random(6), [PoolMod({"stat": "STR"}, (2, 4))])
+        enhance(helm, "mod", rich(), random.Random(6), [PoolMod({"stat": "STR"}, per_level(2, 4))])
         self.assertEqual(sorted(m.level for m in helm.mods), [1, 1, 2])
         self.assertFalse(any(m.stat == "STR" for m in helm.mods))
         self.assertEqual(helm.enhancement, 1)
 
     def test_pool_by_item_level_and_rarity(self):
-        pool = [PoolMod({"stat": "STR"}, (1, 1)),
-                PoolMod({"stat": "LUK"}, (1, 1), min_item_level=3),
-                PoolMod({"stat": "AGI"}, (1, 1), min_rarity="epic")]
+        late = dict((r, {3: (1, 1)}) for r in ("normal", "rare"))
+        pool = [PoolMod({"stat": "STR"}, per_level(1, 1)),
+                PoolMod({"stat": "LUK"}, late),                       # item level 3 only
+                PoolMod({"stat": "AGI"}, {"legendary": {1: (1, 1)}})]   # Legendary mods only
         rng = random.Random(7)
         low = Equipment("Helm", "helmet")
         for _ in range(3):
             enhance(low, "mod", rich(), rng, pool)
         self.assertEqual({m.stat for m in low.mods if m}, {"STR"})
+
+
+class ModRarityTest(unittest.TestCase):
+    def test_item_rarity_plus_one(self):
+        self.assertEqual([max_mod_rarity(r) for r in ("normal", "rare", "epic", "legendary")],
+                         ["rare", "epic", "legendary", "legendary"])
+
+    def test_item_cant_hold_a_mod_too_rare(self):
+        with self.assertRaises(ValueError):
+            Equipment("Helm", "helmet", mods=[{"stat": "STR", "value": 1, "rarity": "epic"}])
+        Equipment("Helm", "helmet", mods=[{"stat": "STR", "value": 1, "rarity": "rare"}])
+        helm = Equipment("Helm", "helmet")
+        with self.assertRaises(ValueError):
+            helm.enhance_with_mod(Modifier("STR", 1, rarity="legendary"))
+
+    def test_unique_items_have_unique_mods(self):
+        bow = create_item("Elf Queen's Bow")
+        self.assertTrue(all(m.rarity == "unique" for m in bow.mods if m))
+
+    def test_letter_and_save(self):
+        m = Modifier("physical_damage", 12, rarity="rare")
+        self.assertEqual(repr(m), "+12 physical_damage (R)")
+        self.assertEqual(Modifier.from_dict(m.to_dict()).rarity, "rare")
+        self.assertNotIn("rarity", Modifier("STR", 1).to_dict())
+
+    def test_patk_table(self):
+        self.assertEqual(PATK_RANGES["normal"], {1: (5, 10), 2: (7, 12), 3: (10, 15),
+                                                 4: (14, 18), 5: (20, 25)})
+        self.assertEqual(PATK_RANGES["rare"][1], (6, 11))
+        self.assertEqual(PATK_RANGES["epic"][3], (12, 17))
+        self.assertEqual(PATK_RANGES["legendary"][5], (23, 28))
+
+    def test_rolls_never_above_item_rarity_plus_one(self):
+        rng = random.Random(1)
+        for rarity in ("normal", "rare", "epic", "legendary"):
+            item = Equipment("Helm", "helmet", rarity=rarity, item_level=3)
+            seen = {roll_mod(item, rng).rarity for _ in range(400)}
+            self.assertEqual(seen, set(MOD_RARITY_WEIGHTS[rarity]))
+
+    def test_value_in_its_rarity_range(self):
+        rng = random.Random(2)
+        item = Equipment("Helm", "helmet", rarity="epic", item_level=4)
+        pool = [PoolMod({"stat": "physical_damage"}, PATK_RANGES)]
+        for _ in range(200):
+            m = roll_mod(item, rng, pool)
+            low, high = PATK_RANGES[m.rarity][4]
+            self.assertTrue(low <= m.value <= high)
+
+    def test_higher_rarity_items_skew_higher(self):
+        rng = random.Random(3)
+        def legendary_share(rarity):
+            item = Equipment("Helm", "helmet", rarity=rarity)
+            rolls = [roll_mod(item, rng).rarity for _ in range(2000)]
+            return rolls.count("normal") / 2000.0, rolls.count("legendary") / 2000.0
+        normal_on_leg, leg_on_leg = legendary_share("legendary")
+        self.assertLess(normal_on_leg, 0.2)
+        self.assertTrue(0.05 < leg_on_leg < 0.15)
+
+    def test_min_rarity_mod_needs_that_rarity(self):
+        movement = PoolMod({"stat": "movement"}, {"rare": {1: (1, 1)}}, kinds=["boots"])
+        self.assertEqual(movement.min_rarity, "rare")
+        pool = [PoolMod({"stat": "STR"}, per_level(1, 1)), movement]
+        rng = random.Random(4)
+        for _ in range(200):
+            m = roll_mod(Equipment("Boots", "boots"), rng, pool)
+            self.assertTrue(m.stat == "STR" or m.rarity == "rare")
+            self.assertEqual(roll_mod(Equipment("Helm", "helmet"), rng, pool).stat, "STR")
+
+    def test_repeat_improves_without_new_rarity(self):
+        helm = Equipment("Helm", "helmet", rarity="rare",
+                         mods=[{"stat": "STR", "value": 3, "rarity": "epic"}, None, None, None])
+        pool = [PoolMod({"stat": "STR"}, per_level(2, 4))]
+        m = enhance(helm, "mod", rich(), random.Random(5), pool)
+        self.assertEqual((m.level, m.rarity), (2, "epic"))
+        self.assertEqual(len([x for x in helm.mods if x]), 1)
+
+    def test_reforge_rolls_rarity_from_same_pool(self):
+        spear = create_item("Bone Spear+2")
+        new = reforge(spear, 0, rich(), random.Random(9))
+        self.assertIn(new.rarity, ("normal", "rare"))
+        self.assertTrue(any(p.matches(new) for p in MOD_POOL))
 
 
 class LimitsTest(unittest.TestCase):
@@ -334,7 +424,7 @@ class ReforgeTest(unittest.TestCase):
     def test_swaps_mod_resets_level_lowers_plus_n(self):
         spear = create_item("Bone Spear+2")      # +2 Extra Attack, level 2
         purse = rich()
-        new = reforge(spear, 0, purse, random.Random(8), [PoolMod({"stat": "STR"}, (2, 4))])
+        new = reforge(spear, 0, purse, random.Random(8), [PoolMod({"stat": "STR"}, per_level(2, 4))])
         self.assertEqual((new.stat, new.level), ("STR", 1))
         self.assertEqual(spear.display_name, "Bone Spear+1")
         self.assertEqual(purse.reforging_crystals, 99)
