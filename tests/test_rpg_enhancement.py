@@ -464,6 +464,15 @@ class ModRarityTest(unittest.TestCase):
         self.assertEqual([lvl for lvl in range(2, 51) if movement_improve(lvl)],
                          [11, 21, 31, 41])
 
+    def test_defense_tables(self):
+        from rpg.enhancement import DEFENSE_RANGES
+        self.assertEqual(DEFENSE_RANGES["normal"], {1: (2, 4), 2: (3, 6), 3: (5, 10),
+                                                    4: (9, 14), 5: (12, 16)})
+        self.assertEqual(DEFENSE_RANGES["legendary"][5], (15, 19))
+        for stat in ("physical_defense", "magical_defense"):
+            p = [m for m in MOD_POOL if m.mod == {"stat": stat}][0]
+            self.assertIs(p.ranges, DEFENSE_RANGES)
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

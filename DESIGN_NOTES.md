@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 602 tests (with the old prototype's), all
+**Status (2026-12-17):** 603 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -77,7 +77,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   mod (`effect`, names in `EFFECTS`). Each has an internal **mod level**
   (`level`, new = 1). **+N = sum of mod levels + buff steps.**
 - **The mod pool** is in `rpg/enhancement.py`: `MOD_POOL` = +PATK, +MATK,
-  +HP, +Initiative and +Movement (Exceptional) and +STR/INT/DEX/VIT/AGI/LUK. `PoolMod(mod,
+  +HP, +PDEF, +MDEF, +Initiative and +Movement (Exceptional) and +STR/INT/DEX/VIT/AGI/LUK. `PoolMod(mod,
   ranges, kinds)`: ranges = {Mod Rarity: {item level: (low, high)}}; a
   missing rarity = minimum rarity. `roll_mod` rolls Mod Rarity
   (`MOD_RARITY_WEIGHTS`), then the mod, then the value. `Modifier.rarity`.
@@ -679,8 +679,19 @@ feeds Heavy Hitter.
 
   **Improving: +1 every 10 improvements** (not growing gaps): mod levels
   11, 21, 31, 41. Separate from boots' own Movement from buff steps.
-- **The pool so far:** +PATK, +MATK, +HP, +Initiative, +Movement and the 6
-  attributes. More mods come with the
+- **+PDEF / +MDEF** - the same table, each rarity +1 both ends (Normal
+  minimum; item kinds: armor and accessories - assumed, like HP):
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 2-4 | 3-5 | 4-6 | 5-7 |
+  | 2 | 3-6 | 4-7 | 5-8 | 6-9 |
+  | 3 | 5-10 | 6-11 | 7-12 | 8-13 |
+  | 4 | 9-14 | 10-15 | 11-16 | 12-17 |
+  | 5 | 12-16 | 13-17 | 14-18 | 15-19 |
+
+- **The pool so far:** +PATK, +MATK, +HP, +PDEF, +MDEF, +Initiative,
+  +Movement and the 6 attributes. More mods come with the
   list per slot.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)
