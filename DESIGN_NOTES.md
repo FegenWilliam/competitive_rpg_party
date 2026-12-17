@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 597 tests (with the old prototype's), all
+**Status (2026-12-17):** 598 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -65,8 +65,8 @@ wins (temporary).
 are DONE.** Classes were done before that.
 **NOW: the mod list** - the second half of "Enchantment and
 modifiers". **System started 2026-12-17** (see Mods in the Decisions log:
-pools by item level and rarity, Mod Rarity, +PATK's table). Next: the
-attribute table (one for all 6), then the actual list of mods per slot. Then the designer makes
+pools by item level and rarity, Mod Rarity, +PATK's table). Attribute
+table done. Next: the rest of the list of mods per slot. Then the designer makes
 the PR; don't open one yourself.
 Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 `tests/test_rpg_classes.py`.
@@ -76,8 +76,8 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   stat/attribute (`stat`), skill mod (`applies_to="innate_spell"`), effect
   mod (`effect`, names in `EFFECTS`). Each has an internal **mod level**
   (`level`, new = 1). **+N = sum of mod levels + buff steps.**
-- **The mod pool** is in `rpg/enhancement.py`: `MOD_POOL` = +PATK (real
-  table) and +STR/INT/DEX/VIT/AGI/LUK (DRAFT tables). `PoolMod(mod,
+- **The mod pool** is in `rpg/enhancement.py`: `MOD_POOL` = +PATK and
+  +STR/INT/DEX/VIT/AGI/LUK (both confirmed tables). `PoolMod(mod,
   ranges, kinds)`: ranges = {Mod Rarity: {item level: (low, high)}}; a
   missing rarity = minimum rarity. `roll_mod` rolls Mod Rarity
   (`MOD_RARITY_WEIGHTS`), then the mod, then the value. `Modifier.rarity`.
@@ -613,9 +613,19 @@ feeds Heavy Hitter.
   rarity rules unless stated otherwise.
 - **Display:** one letter after the mod: "+12 physical_damage (R)".
   **Unique items' mods are all Unique (U)** (they're fixed, never rolled).
-- **Drafts:** the attribute mods (+STR... with a stand-in table) are the
-  only other mods in `MOD_POOL`. **Next:** the designer gives one
-  attribute table; all 6 attributes roll the same ranges.
+- **Attribute mods** (+STR, +INT, +DEX, +VIT, +AGI, +LUK): **all six roll
+  the same ranges** (Normal minimum; item kinds: any - assumed):
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 3-5 | 4-6 | 5-7 | 6-8 |
+  | 2 | 4-8 | 5-9 | 6-10 | 7-11 |
+  | 3 | 6-10 | 7-11 | 8-12 | 9-13 |
+  | 4 | 9-15 | 10-16 | 11-17 | 12-18 |
+  | 5 | 12-18 | 13-19 | 14-20 | 15-21 |
+
+- **The pool so far:** +PATK and the 6 attributes. More mods come with the
+  list per slot.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)
 Armor is mostly a defense stat stick and a mod container. What each slot

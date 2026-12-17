@@ -399,6 +399,17 @@ class ModRarityTest(unittest.TestCase):
         self.assertEqual((m.level, m.rarity), (2, "epic"))
         self.assertEqual(len([x for x in helm.mods if x]), 1)
 
+    def test_attribute_table(self):
+        from rpg.enhancement import ATTRIBUTE_RANGES
+        self.assertEqual(ATTRIBUTE_RANGES["normal"], {1: (3, 5), 2: (4, 8), 3: (6, 10),
+                                                      4: (9, 15), 5: (12, 18)})
+        self.assertEqual(ATTRIBUTE_RANGES["rare"][1], (4, 6))
+        self.assertEqual(ATTRIBUTE_RANGES["legendary"][5], (15, 21))
+        attrs = [p for p in MOD_POOL if p.mod.get("stat") in ("STR", "INT", "DEX", "VIT",
+                                                               "AGI", "LUK")]
+        self.assertEqual(len(attrs), 6)
+        self.assertTrue(all(p.ranges is ATTRIBUTE_RANGES for p in attrs))
+
     def test_patk_only_on_non_armor(self):
         patk = [p for p in MOD_POOL if p.mod == {"stat": "physical_damage"}][0]
         for kind in ("helmet", "body_armor", "gloves", "pants", "boots"):
