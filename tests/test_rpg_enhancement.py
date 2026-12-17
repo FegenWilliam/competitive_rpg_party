@@ -437,8 +437,9 @@ class ModRarityTest(unittest.TestCase):
         self.assertTrue(ini.is_exceptional)
         self.assertEqual(ini.kinds, ("belt", "ring", "amulet"))
         self.assertEqual([INITIATIVE_RANGES["legendary"][n] for n in range(1, 6)],
-                         [(2, 2), (2, 2), (2, 2), (3, 3), (3, 3)])
-        self.assertEqual(INITIATIVE_RANGES["epic"][5], (3, 3))
+                         [(1, 2), (1, 3), (2, 3), (3, 3), (3, 4)])
+        self.assertEqual(INITIATIVE_RANGES["normal"][3], (1, 2))
+        self.assertEqual(INITIATIVE_RANGES["epic"][4], (2, 4))
         # +1 after 4 improvements (mod level 5), 8 more (13), 12 more (25).
         gains = [lvl for lvl in range(2, 51) if initiative_improve(lvl)]
         self.assertEqual(gains[:3], [5, 13, 25])
@@ -458,9 +459,10 @@ class ModRarityTest(unittest.TestCase):
         self.assertTrue(mv.is_exceptional)
         self.assertEqual(mv.kinds, ("boots", "belt"))
         self.assertEqual(mv.min_rarity, "normal")
-        self.assertEqual([MOVEMENT_RANGES["rare"][n][0] for n in range(1, 6)], [1, 1, 1, 1, 2])
-        self.assertEqual([MOVEMENT_RANGES["legendary"][n][0] for n in range(1, 6)],
-                         [1, 2, 2, 2, 2])
+        self.assertEqual([MOVEMENT_RANGES["rare"][n] for n in range(1, 6)],
+                         [(1, 1), (1, 1), (1, 1), (1, 2), (2, 2)])
+        self.assertEqual([MOVEMENT_RANGES["legendary"][n] for n in range(1, 6)],
+                         [(1, 2), (2, 2), (2, 2), (2, 3), (2, 4)])
         self.assertEqual([lvl for lvl in range(2, 51) if movement_improve(lvl)],
                          [11, 21, 31, 41])
 
@@ -502,7 +504,7 @@ class ModRarityTest(unittest.TestCase):
         self.assertTrue(cap.is_exceptional)
         self.assertEqual(cap.min_rarity, "epic")
         self.assertEqual(cap.kinds, ("helmet", "boots", "pants"))
-        self.assertEqual([lvl for lvl in range(2, 22) if max_eva_improve(lvl)], [6, 11, 16, 21])
+        self.assertEqual([lvl for lvl in range(2, 51) if max_eva_improve(lvl)], [6, 16, 31])
         # Normal items (up to Rare mods) can't roll it; Rare items (up to Epic) can.
         self.assertFalse(cap.fits(Equipment("H", "helmet")))
         self.assertTrue(cap.fits(Equipment("H", "helmet", rarity="rare")))

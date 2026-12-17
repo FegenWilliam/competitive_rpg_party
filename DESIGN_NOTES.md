@@ -646,17 +646,15 @@ feeds Heavy Hitter.
   | 5 | 180-300 | 200-320 | 220-340 | 240-360 |
 
 - **+Initiative** - an **Exceptional Mod**, **accessories only**, Normal
-  minimum. A **fixed value** (no range): higher rarity starts higher.
-  **Base cap 3** for now (just the base; better at higher item levels
-  later).
+  minimum. Ranges (given 2026-12-17, replacing the first fixed values):
 
   | Item level | N | R | E | L |
   |---|---|---|---|---|
-  | 1 | 1 | 1 | 1 | 2 |
-  | 2 | 1 | 1 | 2 | 2 |
-  | 3 | 1 | 2 | 2 | 2 |
-  | 4 | 2 | 2 | 2 | 3 |
-  | 5 | 2 | 2 | 3 | 3 |
+  | 1 | 1 | 1-2 | 1-2 | 1-2 |
+  | 2 | 1 | 1-2 | 2 | 1-3 |
+  | 3 | 1-2 | 2 | 2-3 | 2-3 |
+  | 4 | 2 | 2-3 | 2-4 | 3 |
+  | 5 | 2-3 | 2-3 | 3-4 | 3-4 |
 
   **Improving:** +1 Initiative after **4** improvements, then **8** more,
   then **12** more (mod levels 5, 13, 25); the other improvements add
@@ -668,15 +666,15 @@ feeds Heavy Hitter.
   needs one or 2" - mod slots are limited.
 - **+Movement** - an **Exceptional Mod**, **boots and belts only**,
   Normal minimum (was "Rare minimum" earlier - replaced by this table).
-  Fixed values:
+  Ranges (given 2026-12-17, replacing the first fixed values):
 
   | Item level | N | R | E | L |
   |---|---|---|---|---|
-  | 1 | 1 | 1 | 1 | 1 |
+  | 1 | 1 | 1 | 1 | 1-2 |
   | 2 | 1 | 1 | 1 | 2 |
-  | 3 | 1 | 1 | 1 | 2 |
-  | 4 | 1 | 1 | 2 | 2 |
-  | 5 | 1 | 2 | 2 | 2 |
+  | 3 | 1 | 1 | 1-2 | 2 |
+  | 4 | 1 | 1-2 | 2 | 2-3 |
+  | 5 | 1-2 | 2 | 2-3 | 2-4 |
 
   **Improving: +1 every 10 improvements** (not growing gaps): mod levels
   11, 21, 31, 41. Separate from boots' own Movement from buff steps.
@@ -708,8 +706,9 @@ feeds Heavy Hitter.
   (confirmed).
 - **+MAX EVA** (Evasion Cap) - an **Exceptional Mod**, **Epic minimum**
   (the first mod with one: Normal items can't roll it, Rare items can, as
-  an Epic mod), same slots as EVA (helmet, boots, pants). **Improving: +1
-  every 5 improvements** (mod levels 6, 11, 16...).
+  an Epic mod), same slots as EVA (helmet, boots, pants). **Improving like
+  Initiative:** +1 after 5 improvements, then 10 more, then 15 more (mod
+  levels 6, 16, 31). In code: `growing_gap_improve(5)`.
 
   | Item level | E | L |
   |---|---|---|
@@ -719,9 +718,6 @@ feeds Heavy Hitter.
   | 4 | 2-4 | 3-5 |
   | 5 | 3-4 | 4-6 |
 
-- **Fixed-value mods (no range):** Initiative and Movement. The designer
-  thinks these may have been given without ranges by mistake (2026-12-17)
-  - waiting on whether they get ranges.
 - **The pool so far:** +PATK, +MATK, +HP, +PDEF, +MDEF, +EVA, +MAX EVA,
   +Initiative, +Movement and the 6 attributes. More mods come with the
   list per slot.

@@ -314,23 +314,34 @@ HP_RANGES = shifted_ranges([(10, 50), (40, 90), (80, 150), (120, 200), (180, 300
 # Initiative: an Exceptional Mod, accessories only. A fixed value per
 # rarity and item level (base cap 3 for now; better at higher item levels
 # later). Higher rarity starts higher; every rarity improves the same way.
-INITIATIVE_RANGES = dict(
-    (rarity, dict((level, (n, n)) for level, n in enumerate(row, 1)))
-    for rarity, row in (("normal", (1, 1, 1, 2, 2)), ("rare", (1, 1, 2, 2, 2)),
-                        ("epic", (1, 2, 2, 2, 3)), ("legendary", (2, 2, 2, 3, 3))))
-# +1 Initiative after 4 improvements, then 8 more, then 12 more (the gap
-# grows by 4 each time - assumed past the third).
-INITIATIVE_FIRST_GAP = 4
+def table(rows):
+    """{rarity: (range per item level 1-5)}; a range is (low, high) or one
+    number (fixed)."""
+    return dict((rarity, dict((level, r if isinstance(r, tuple) else (r, r))
+                              for level, r in enumerate(row, 1)))
+                for rarity, row in rows.items())
 
 
-def initiative_improve(new_level):
-    """What the improvement to `new_level` adds: 1 on a threshold, else 0."""
-    improvements = new_level - 1
-    gap, at = INITIATIVE_FIRST_GAP, INITIATIVE_FIRST_GAP
-    while at < improvements:
-        gap += INITIATIVE_FIRST_GAP
-        at += gap
-    return 1 if at == improvements else 0
+def growing_gap_improve(first_gap):
+    """+1 after `first_gap` improvements, then 2x that more, then 3x...
+    (Initiative 4: mod levels 5, 13, 25; MAX EVA 5: 6, 16, 31)."""
+    def improve(new_level):
+        improvements = new_level - 1
+        gap = at = first_gap
+        while at < improvements:
+            gap += first_gap
+            at += gap
+        return 1 if at == improvements else 0
+    return improve
+
+
+INITIATIVE_RANGES = table({
+    "normal": (1, 1, (1, 2), 2, (2, 3)),
+    "rare": ((1, 2), (1, 2), 2, (2, 3), (2, 3)),
+    "epic": ((1, 2), 2, (2, 3), (2, 4), (3, 4)),
+    "legendary": ((1, 2), (1, 3), (2, 3), 3, (3, 4)),
+})
+initiative_improve = growing_gap_improve(4)
 
 
 # PDEF / MDEF: the same table, each rarity +1 both ends. Armor (boots
@@ -351,28 +362,22 @@ EVA_RANGES = dict(
 
 
 # MAX EVA (evasion cap): an Exceptional Mod, Epic minimum, same slots as
-# EVA. Improving: +1 every 5 improvements (mod levels 6, 11, 16...).
+# EVA. Improving like Initiative, gaps of 5, 10, 15... (mod levels 6, 16, 31).
 MAX_EVA_RANGES = {
     "epic": {1: (1, 2), 2: (1, 2), 3: (2, 3), 4: (2, 4), 5: (3, 4)},
     "legendary": {1: (2, 3), 2: (2, 4), 3: (3, 4), 4: (3, 5), 5: (4, 6)},
 }
-MAX_EVA_EVERY = 5
-
-
-def max_eva_improve(new_level):
-    return 1 if (new_level - 1) % MAX_EVA_EVERY == 0 else 0
-
-
-def fixed_ranges(rows):
-    """{rarity: (value per item level 1-5)} -> a table of fixed values."""
-    return dict((rarity, dict((level, (n, n)) for level, n in enumerate(row, 1)))
-                for rarity, row in rows.items())
+max_eva_improve = growing_gap_improve(5)
 
 
 # Movement: an Exceptional Mod, boots and belts only. Fixed values.
 # Improving: +1 every 10 improvements (mod levels 11, 21, 31, 41).
-MOVEMENT_RANGES = fixed_ranges({"normal": (1, 1, 1, 1, 1), "rare": (1, 1, 1, 1, 2),
-                                "epic": (1, 1, 1, 2, 2), "legendary": (1, 2, 2, 2, 2)})
+MOVEMENT_RANGES = table({
+    "normal": (1, 1, 1, 1, (1, 2)),
+    "rare": (1, 1, 1, (1, 2), 2),
+    "epic": (1, 1, (1, 2), 2, (2, 3)),
+    "legendary": ((1, 2), 2, 2, (2, 3), (2, 4)),
+})
 MOVEMENT_EVERY = 10
 
 
