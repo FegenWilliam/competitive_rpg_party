@@ -41,7 +41,7 @@ game.
 | `rpg/battle.py` | the battle loop: units, Cycles and turns, every strategy, attacks, skills, effects, result |
 | `rpg/enemies.py` | enemy templates (speed, evasion, range classes), spawn tables by floor range, lineup size; the Goblin |
 | `rpg/trials.py` | Floor Trials: grades I-V, Trial Preference, enemy effects, reward bonuses, pools per 20 floors (difficulty 1 drafted) |
-| `rpg/classes.py` | classes, perks, ranks 1-5: beginner classes (Trainees, All-Rounder, Novice Duelist), intermediate X Adepts |
+| `rpg/classes.py` | classes, perks, ranks 1-5, inheritance (`effective_class`, `replaces`), class skills, perk choices; every beginner and intermediate class |
 | `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp held until the wipe |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
@@ -60,21 +60,23 @@ Stealth, Assassinate.
 First playtest goal: the first party to collect 10 Demon Lord's Tokens
 wins (temporary).
 
-**Right now (2026-12-16): designing classes.** The designer is sending the
-intermediate classes one at a time. Done: Axe, Sword, Spear Adept;
-**Duelist** (from Novice Duelist); **Blocker -> Defender**; **Thief ->
-Assassin**; **Bow, Mage, Cleric Adept**; **All-Rounder -> Generalist**.
-**Every beginner and intermediate class is done.** Next: advanced classes
-(later), or another topic from the priority list.
-Each Adept: 2x its Weapon Mastery EXP + a unique perk, rank 3 and rank 5
-perks, perks only work with the weapon equipped. Pattern in
-`rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
+**Right now (2026-12-17): classes are DONE** (every beginner and
+intermediate class, with inheritance; advanced classes come later).
+**NEXT TOPIC: Enchantment and modifiers** - one system (enhancement +
+mods). Start from the "Enhancement" rabbit hole below and the existing
+mods/enhancement code in `rpg/equipment.py`; wait for the designer to
+describe it before building.
+**The designer makes the PR after enchantment and modifiers is done**, then
+continues in a new chat (this one got too long). Don't open a PR yourself.
+Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 `tests/test_rpg_classes.py`.
 
-**Designer's priority list (2026-12-16):**
-1. Enchantment and modifiers (**one system**: enhancement + mods)
-2. Classes (in progress)
-3. Economy (rewards, gold, rank-up cost and test, exp curve)
+**Designer's priority list (updated 2026-12-17):**
+1. **Enchantment and modifiers - NEXT** (**one system**: enhancement + mods)
+2. Economy (rewards, gold, rank-up cost and test, Block choice swap cost,
+   exp curve, using the loot bonus)
+3. Advanced classes (later)
+(Classes: done.)
 **Save/load for a whole game comes LAST**, once every system is in place -
 don't keep bringing it up.
 
