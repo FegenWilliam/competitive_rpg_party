@@ -44,7 +44,8 @@ class Perk(object):
                  focused_slash_cap=0, relentless=None, skills=(), skill_mp_percent=None,
                  choices=None, replaces=(), gold_bonus=0, backstab_crit=0,
                  stealth_attacks=0, element=None, barrage_bonus=None, heal_bonus_percent=0,
-                 heal_more_percent=0, innate_damage_percent=0, proper_position=0):
+                 heal_more_percent=0, innate_damage_percent=0, proper_position=0,
+                 loot_bonus=0):
         """mastery_exp: {arts type (or ELEMENT_MAGIC): multiplier}.
         character_exp: % bonus to Character EXP.
         stat_percent: {stat: % change} (e.g. physical_damage +10).
@@ -92,6 +93,7 @@ class Perk(object):
         self.heal_more_percent = heal_more_percent       # healing x (100 + %)
         self.innate_damage_percent = innate_damage_percent  # innate spells' % up
         self.proper_position = proper_position  # +% PATK/MATK with no enemy beside
+        self.loot_bonus = loot_bonus          # % more loot (Lucky)
 
 
 class CharacterClass(object):
@@ -117,7 +119,8 @@ class CharacterClass(object):
         is_element_magic = arts_type.endswith(" magic") and arts_type != HEALING_MAGIC
         for perk in [p for p in self.perks if p.rank <= rank]:
             for kind, m in perk.mastery_exp.items():
-                if kind == arts_type or (kind == ELEMENT_MAGIC and is_element_magic):
+                if (kind == arts_type or kind == ALL_MASTERY
+                        or (kind == ELEMENT_MAGIC and is_element_magic)):
                     mult = max(mult, m)
         return mult
 
@@ -447,6 +450,26 @@ CLASSES["Cleric Adept"] = CharacterClass("Cleric Adept", INTERMEDIATE, [
     Perk("Powerful Heals", "Healing Magic heals +50% more", heal_more_percent=50, rank=5,
          weapon="staff"),
 ], prerequisite="Cleric Trainee")
+
+
+# --- Generalist (from All-Rounder) -------------------------------------------
+ALL_MASTERY = "all"             # mastery_exp key: every Weapon Mastery
+MIN_TOP_MASTERY = 2             # level 1 masteries never count as "highest"
+MULTI_WEAPON_BOOST = 20         # +% damage per highest-level mastery
+TRUE_GENERALIST = {"initiative": 1, "evasion": 4, "evasion_cap": 1}
+TRUE_GENERALIST_ATK = 5         # +% PATK (MATK with a staff) per highest mastery
+
+CLASSES["Generalist"] = CharacterClass("Generalist", INTERMEDIATE, [
+    Perk("Multi-Talented", "+50% all Weapon Mastery EXP, +50% Character EXP",
+         mastery_exp={ALL_MASTERY: 1.5}, character_exp=50),
+    Perk("Lucky", "+25% Loot Bonus", loot_bonus=25),
+    Perk("Multi-Weapon Boost", "The weapon with the highest mastery level deals +20% "
+         "damage for every weapon at the highest mastery level", rank=3,
+         flags=("multi_weapon_boost",)),
+    Perk("True Generalist", "For every weapon at the highest mastery level: +1 "
+         "Initiative, +4% EVA, +1% MAX EVA, +5% PATK or MATK (by weapon type)", rank=5,
+         flags=("true_generalist",)),
+], prerequisite="All-Rounder")
 
 
 def get_class(name):

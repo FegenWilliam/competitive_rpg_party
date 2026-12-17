@@ -1063,6 +1063,10 @@ class Battle(object):
             else:                             # ranged: -50%, the stance stays
                 amount = max(MIN_DAMAGE, amount * (100 - PARRY_RANGED_REDUCTION) // 100)
                 parry = None
+        if attacker.character is not None:
+            boost = attacker.character.multi_weapon_boost()
+            if boost:                         # Multi-Weapon Boost
+                amount = amount * (100 + boost) // 100
         amount = self.block(target, amount)
         if (skill is not None and skill.backstab_percent and attacker.character is not None
                 and attacker.character.class_info().has(

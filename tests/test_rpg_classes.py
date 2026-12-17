@@ -1243,5 +1243,68 @@ class ClericAdeptTest(unittest.TestCase):
         self.assertEqual(b.hit_amount(u, e, volcano), one)       # fire spell: no wind bonus
 
 
+class GeneralistTest(unittest.TestCase):
+    def gen(self, rank=1, levels=None, weapon=None):
+        c = adept("All-Rounder", "Generalist", rank, weapon)
+        c.arts_levels = dict(levels or {})
+        return c
+
+    def test_unlock_and_inherits_all_rounder(self):
+        names = sorted(p.name for p in self.gen(5).class_info().perks)
+        self.assertEqual(names, ["Great Initiator", "Jack of All Trades", "Lucky",
+                                 "Multi-Talented", "Multi-Weapon Boost", "Nimble",
+                                 "True Generalist"])
+
+    def test_multi_talented_and_lucky(self):
+        g = self.gen()
+        c = g.class_info()
+        self.assertEqual(g.mastery_exp_with_bonus("sword", 100), 150)
+        self.assertEqual(g.mastery_exp_with_bonus("fire magic", 100), 150)
+        self.assertEqual(g.character_exp_with_bonus(100), 150)
+        self.assertEqual(g.loot_bonus(), 25)
+
+    def test_highest_masteries(self):
+        g = self.gen(levels={"sword": 3, "axe": 2, "spear": 2})
+        self.assertEqual(g.top_masteries(), ["sword"])
+        g.arts_levels["axe"] = 3
+        self.assertEqual(g.top_masteries(), ["axe", "sword"])
+        g.arts_levels["spear"] = 3
+        self.assertEqual(len(g.top_masteries()), 3)
+        g.arts_levels["axe"] = 4
+        self.assertEqual(g.top_masteries(), ["axe"])
+        self.assertEqual(self.gen(levels={"sword": 1, "axe": 1}).top_masteries(), [])
+
+    def test_multi_weapon_boost(self):
+        from rpg.equipment import Weapon
+        levels = {"sword": 3, "axe": 3, "spear": 2}
+        g = self.gen(3, levels, Weapon("Sword", "sword", attack=20))
+        self.assertEqual(g.multi_weapon_boost(), 40)            # 2 at the top, sword is one
+        self.assertEqual(self.gen(1, levels, Weapon("Sword", "sword", attack=20))
+                         .multi_weapon_boost(), 0)              # rank 3 perk
+        spear = self.gen(3, levels, Weapon("Spear", "spear", attack=20))
+        self.assertEqual(spear.multi_weapon_boost(), 0)         # spear isn't at the top
+        st = self.gen(3, {"fire magic": 2}, staff("fire"))
+        self.assertEqual(st.multi_weapon_boost(), 20)           # a staff: its element's magic
+        b = dummy_battle(g, [({}, (2, 3))])
+        u, e = b.units
+        hit = b.hit_amount(u, e, None)
+        b.strike(u, e, None, "Basic Attack", dodgeable=False, amount=hit)
+        self.assertEqual(10 ** 6 - e.hp, hit * 140 // 100)
+
+    def test_true_generalist(self):
+        from rpg.equipment import Weapon
+        levels = {"sword": 3, "axe": 3}
+        four = self.gen(4, levels, Weapon("Sword", "sword", attack=20)).stats()
+        five = self.gen(5, levels, Weapon("Sword", "sword", attack=20)).stats()
+        self.assertEqual(five["initiative"], four["initiative"] + 2)   # 2 at the top
+        self.assertEqual(five["evasion_cap"], four["evasion_cap"] + 2)
+        self.assertEqual(five["evasion"], min(four["evasion"] + 8, five["evasion_cap"]))
+        self.assertEqual(five["physical_damage"], four["physical_damage"] * 110 // 100)
+        mage4 = self.gen(4, {"fire magic": 2}, staff("fire")).stats()
+        mage5 = self.gen(5, {"fire magic": 2}, staff("fire")).stats()
+        self.assertEqual(mage5["magical_damage"], mage4["magical_damage"] * 105 // 100)
+        self.assertEqual(mage5["physical_damage"], mage4["physical_damage"])
+
+
 if __name__ == "__main__":
     unittest.main()

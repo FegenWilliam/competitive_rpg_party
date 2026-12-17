@@ -156,6 +156,40 @@ class Character(object):
         healed += total_attack(stats, "magical", weapon) * self.perk_total("heal_bonus_percent") // 100
         return healed * (100 + self.perk_total("heal_more_percent")) // 100
 
+    def top_masteries(self):
+        """The Weapon Masteries tied at the highest level (level 2+), as a
+        list of arts types. Sword 3, axe 2, spear 2 -> [sword]; axe to 3 ->
+        [sword, axe]; any of them to 4 -> just that one."""
+        from .classes import MIN_TOP_MASTERY
+        levels = dict((k, v) for k, v in self.arts_levels.items() if v >= MIN_TOP_MASTERY)
+        if not levels:
+            return []
+        top = max(levels.values())
+        return sorted(k for k, v in levels.items() if v == top)
+
+    def equipped_mastery(self):
+        """The Weapon Mastery of the equipped weapon (a staff: its element's
+        magic)."""
+        from .skills import magic_type
+        wtype = self.weapon_type()
+        if wtype == "staff":
+            element = self.staff_element()
+            return magic_type(element) if element else None
+        return wtype
+
+    def multi_weapon_boost(self):
+        """Multi-Weapon Boost: +20% damage per highest mastery, if the
+        equipped weapon is one of them."""
+        from .classes import MULTI_WEAPON_BOOST
+        if not self.perk_flag("multi_weapon_boost"):
+            return 0
+        top = self.top_masteries()
+        return MULTI_WEAPON_BOOST * len(top) if self.equipped_mastery() in top else 0
+
+    def loot_bonus(self):
+        """% more loot from class perks (Lucky)."""
+        return self.perk_total("loot_bonus")
+
     def gold_bonus(self):
         """% more gold from class perks (Gold Finder)."""
         c = self.class_info()
@@ -421,6 +455,13 @@ class Character(object):
                 strength = int(attributes.get("STR", 0))
                 strength += int(attributes.get("DEX", 0)) * c.heavy_hitter_dex(rank, wtype) // 100
                 stats["heavy_hitter_damage"] = heavy_hitter_damage(stats["extra_attack"], strength)
+        if c is not None and self.perk_flag("true_generalist"):
+            from .classes import TRUE_GENERALIST, TRUE_GENERALIST_ATK
+            n = len(self.top_masteries())
+            for stat, per in TRUE_GENERALIST.items():
+                stats[stat] = stats.get(stat, 0) + per * n
+            atk = "magical_damage" if self.weapon_type() == "staff" else "physical_damage"
+            stats[atk] = stats[atk] * (100 + TRUE_GENERALIST_ATK * n) // 100
         if stats.get("block_chance"):      # Block (Blocker / Defender)
             from .classes import (BLOCK_REDUCTION_CAP, DOUBLE_BLOCK, BETTER_BLOCK,
                                   DOUBLE_BLOCK_REDUCTION)

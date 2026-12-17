@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 535 tests (with the old prototype's), all
+**Status (2026-12-17):** 540 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -52,7 +52,7 @@ spawns, Floor Trials (grades I-V, 3 offered, Trial Preference, rarity
 weights, Trial Difficulty), Demon Lord's Tokens (temporary playtest),
 classes (all beginner classes with rank perks, Blocker and Thief included;
 intermediate: Axe, Sword, Spear, Bow, Mage, Cleric Adept, Duelist,
-Defender, Assassin), Dual
+Defender, Assassin, Generalist - **every intermediate class**), Dual
 Wield skills, Parry, Aggro (Taunt, Provoking Cry), Block, Backstab,
 Stealth, Assassinate.
 
@@ -63,8 +63,9 @@ wins (temporary).
 **Right now (2026-12-16): designing classes.** The designer is sending the
 intermediate classes one at a time. Done: Axe, Sword, Spear Adept;
 **Duelist** (from Novice Duelist); **Blocker -> Defender**; **Thief ->
-Assassin**; **Bow, Mage, Cleric Adept**. **Still to come:** whatever
-**All-Rounder** leads into (the last intermediate class).
+Assassin**; **Bow, Mage, Cleric Adept**; **All-Rounder -> Generalist**.
+**Every beginner and intermediate class is done.** Next: advanced classes
+(later), or another topic from the priority list.
 Each Adept: 2x its Weapon Mastery EXP + a unique perk, rank 3 and rank 5
 perks, perks only work with the weapon equipped. Pattern in
 `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
@@ -89,7 +90,8 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); Generalist
+guesses (see Generalist); Demon Lord's Token thresholds (600/650 placeholders);
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -1246,6 +1248,37 @@ specializes in:
     touch it). **Support and Guardian** use it after healing Low HP
     allies: a **stunned** ally first, else one with **Poison or Burn**;
     Stagger or Armor Break alone isn't worth 50 MP ("about right").
+
+### Generalist (intermediate, from All-Rounder)
+- **Multi-Talented:** +50% all Weapon Mastery EXP, +50% Character EXP.
+- **Lucky:** +25% Loot Bonus.
+- Rank 3 - **Multi-Weapon Boost:** the weapon(s) with the **highest
+  mastery level** deal **+20% damage for every weapon at the highest
+  mastery level**.
+- Rank 5 - **True Generalist:** for every weapon at the highest mastery
+  level: **+1 Initiative, +4% EVA, +1% MAX EVA, +5% PATK or MATK** (by
+  weapon type).
+- **Highest mastery level** (`Character.top_masteries`): the masteries tied
+  at the top level. Sword 3, axe 2, spear 2, the rest 1 -> **1**. Axe to
+  3 -> **2**. Spear to 3 -> **3**. One of the three to 4 -> back to **1**.
+  **Level 1 never counts; the minimum is level 2.**
+- Inherits All-Rounder (Jack of All Trades, Nimble, Great Initiator).
+- *Guesses (to confirm):*
+  1. "Weapons" = **every Weapon Mastery**: each weapon type, each
+     element's Magic and Healing Magic (each has its own bar). A staff's
+     mastery is its element's Magic.
+  2. Multi-Weapon Boost: only while the **equipped** weapon's mastery is
+     one of the highest; then **every hit** it deals (Basic Attacks,
+     skills, Special Attacks) does +20% x the count, after defense. Not
+     Burn / Poison. (Battle estimates don't count it yet - it's the same
+     % on all its options.)
+  3. True Generalist counts whatever is equipped. +4% EVA = +4 points,
+     +1% MAX EVA = +1 point. PATK unless a staff is equipped (MATK).
+  4. Multi-Talented's +50% is 1.5x; Weapon Mastery multipliers don't
+     stack (the best one counts), so it never stacks with a 2x either.
+  5. Lucky: each Generalist alive adds +25% to the party's loot bonus
+     (with the Trial loot bonus). Loot % itself waits for the rewards
+     session (`BattleRecord.loot_bonus` keeps it).
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,

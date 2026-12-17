@@ -145,6 +145,7 @@ class BattleRecord(object):
         self.result = result
         self.reward_counting = result.reward_counting
         self.rewards = (0, 0, [])     # (exp, gold, loot) if it counted
+        self.loot_bonus = 0           # % more loot (Trials + Lucky), for the rewards session
 
 
 class DungeonRun(object):
@@ -226,6 +227,8 @@ class DungeonRun(object):
             exp = exp * (100 + bonus["exp"]) // 100
             finders = sum(c.gold_bonus() for c in self.alive())    # Gold Finder
             gold = gold * (100 + bonus["gold"] + finders) // 100
+            # Loot % waits for the rewards session; kept for it (Trials + Lucky).
+            record.loot_bonus = bonus.get("loot", 0) + sum(c.loot_bonus() for c in self.alive())
             record.rewards = (exp, gold, list(loot))
             self.add_exp(exp)
             self.add_rewards(gold, loot)
