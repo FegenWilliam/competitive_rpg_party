@@ -410,6 +410,26 @@ def crit_improve(new_level):
 CRIT_DMG_RANGES = max_shifted_ranges([(5, 15), (10, 20), (15, 30), (20, 35), (20, 40)],
                                      start="rare", step=5)
 
+# MP: each rarity +10 both ends, in blocks of 10. Accessories, staffs, orbs.
+MP_RANGES = shifted_ranges([(10, 30), (20, 40), (30, 50), (50, 80), (70, 100)], step=10)
+MP_KINDS = ACCESSORY_KINDS + ("weapon:staff", "subweapon:orb")
+
+
+def every_n_improve(n):
+    """+1 every n improvements, the same gap each time (Movement 10: mod
+    levels 11, 21, 31; Extra Attack 5: 6, 11, 16)."""
+    return lambda new_level: 1 if (new_level - 1) % n == 0 else 0
+
+
+# Extra Attack: an Exceptional Mod, Rare minimum. +1 every 5 improvements.
+# Gloves, rings, spears, quivers.
+EXTRA_ATTACK_RANGES = table({
+    "rare": ((1, 2), 2, (2, 3), 3, (3, 4)),
+    "epic": (2, (2, 3), (2, 4), (3, 4), (3, 4)),
+    "legendary": (2, 3, (3, 4), (3, 5), (4, 5)),
+})
+EXTRA_ATTACK_KINDS = ("gloves", "ring", "weapon:spear", "subweapon:quiver")
+
 MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS),
              PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=MATK_KINDS),
              PoolMod({"stat": "hp"}, HP_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS,
@@ -426,7 +446,10 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
                      kinds=("helmet", "boots", "pants"), improve=max_eva_improve),
              PoolMod({"stat": "crit_rate"}, CRIT_RANGES,
                      kinds=WEAPON_KINDS + ("gloves", "amulet"), improve=crit_improve),
-             PoolMod({"stat": "crit_damage"}, CRIT_DMG_RANGES, kinds=WEAPON_KINDS + ("ring",))] +
+             PoolMod({"stat": "crit_damage"}, CRIT_DMG_RANGES, kinds=WEAPON_KINDS + ("ring",)),
+             PoolMod({"stat": "mp"}, MP_RANGES, kinds=MP_KINDS, roll_step=10),
+             PoolMod({"stat": "extra_attack"}, EXTRA_ATTACK_RANGES, kinds=EXTRA_ATTACK_KINDS,
+                     improve=every_n_improve(5))] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 

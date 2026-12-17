@@ -530,6 +530,21 @@ class ModRarityTest(unittest.TestCase):
         self.assertEqual(crit.kinds, ("weapon", "subweapon", "gloves", "amulet"))
         self.assertEqual(cdmg.kinds, ("weapon", "subweapon", "ring"))
 
+    def test_mp_and_extra_attack(self):
+        from rpg.enhancement import EXTRA_ATTACK_RANGES, MP_RANGES
+        mp = [p for p in MOD_POOL if p.mod == {"stat": "mp"}][0]
+        ea = [p for p in MOD_POOL if p.mod == {"stat": "extra_attack"}][0]
+        self.assertEqual(MP_RANGES["normal"][4], (50, 80))
+        self.assertEqual(MP_RANGES["legendary"][5], (100, 130))
+        self.assertEqual(mp.roll_step, 10)
+        self.assertEqual(mp.kinds, ("belt", "ring", "amulet", "weapon:staff", "subweapon:orb"))
+        self.assertTrue(ea.is_exceptional)
+        self.assertEqual(ea.min_rarity, "rare")
+        self.assertEqual(EXTRA_ATTACK_RANGES["legendary"][4], (3, 5))
+        self.assertEqual(EXTRA_ATTACK_RANGES["epic"][1], (2, 2))
+        self.assertEqual([lvl for lvl in range(2, 20) if ea.improve(lvl)], [6, 11, 16])
+        self.assertEqual(ea.kinds, ("gloves", "ring", "weapon:spear", "subweapon:quiver"))
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

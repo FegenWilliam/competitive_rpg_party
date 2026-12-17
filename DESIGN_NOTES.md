@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 606 tests (with the old prototype's), all
+**Status (2026-12-17):** 607 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -745,8 +745,32 @@ feeds Heavy Hitter.
   | 4 | 20-35 | 20-40 | 20-45 |
   | 5 | 20-40 | 20-45 | 20-50 |
 
-- **The pool so far:** +PATK, +MATK, +HP, +PDEF, +MDEF, +EVA, +MAX EVA,
-  +Initiative, +Movement, +CRIT, +CRIT DMG and the 6 attributes. More mods come with the
+- **+MP** - Normal minimum; **accessories, staffs and orbs**. Each rarity
+  **+10** both ends; rolls in **blocks of 10** (like HP).
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 10-30 | 20-40 | 30-50 | 40-60 |
+  | 2 | 20-40 | 30-50 | 40-60 | 50-70 |
+  | 3 | 30-50 | 40-60 | 50-70 | 60-80 |
+  | 4 | 50-80 | 60-90 | 70-100 | 80-110 |
+  | 5 | 70-100 | 80-110 | 90-120 | 100-130 |
+
+- **+Extra Attack** - an **Exceptional Mod**, **Rare minimum**; **gloves,
+  rings, spears and quivers**. **Improving: +1 every 5 improvements**
+  (same gap each time, like Movement: mod levels 6, 11, 16... - assumed).
+
+  | Item level | R | E | L |
+  |---|---|---|---|
+  | 1 | 1-2 | 2 | 2 |
+  | 2 | 2 | 2-3 | 3 |
+  | 3 | 2-3 | 2-4 | 3-4 |
+  | 4 | 3 | 3-4 | 3-5 |
+  | 5 | 3-4 | 3-4 | 4-5 |
+
+- **The pool so far:** +PATK, +MATK, +HP, +MP, +PDEF, +MDEF, +EVA, +MAX EVA,
+  +Initiative, +Movement, +CRIT, +CRIT DMG, +Extra Attack and the 6
+  attributes. More mods come with the
   list per slot.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)
