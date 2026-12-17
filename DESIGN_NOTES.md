@@ -758,7 +758,7 @@ feeds Heavy Hitter.
 
 - **+Extra Attack** - an **Exceptional Mod**, **Rare minimum**; **gloves,
   rings, spears and quivers**. **Improving: +1 every 5 improvements**
-  (same gap each time, like Movement: mod levels 6, 11, 16... - assumed).
+  (same gap each time, like Movement: mod levels 6, 11, 16... - confirmed).
 
   | Item level | R | E | L |
   |---|---|---|---|
