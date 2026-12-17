@@ -680,7 +680,8 @@ feeds Heavy Hitter.
   **Improving: +1 every 10 improvements** (not growing gaps): mod levels
   11, 21, 31, 41. Separate from boots' own Movement from buff steps.
 - **+PDEF / +MDEF** - the same table, each rarity +1 both ends (Normal
-  minimum; item kinds: armor and accessories - assumed, like HP):
+  minimum; **armor (boots included) and marks only** - not accessories,
+  weapons or other subweapons):
 
   | Item level | N | R | E | L |
   |---|---|---|---|---|

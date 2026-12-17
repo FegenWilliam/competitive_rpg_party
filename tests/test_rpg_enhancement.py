@@ -472,6 +472,13 @@ class ModRarityTest(unittest.TestCase):
         for stat in ("physical_defense", "magical_defense"):
             p = [m for m in MOD_POOL if m.mod == {"stat": stat}][0]
             self.assertIs(p.ranges, DEFENSE_RANGES)
+            for kind in ("helmet", "body_armor", "gloves", "pants", "boots"):
+                self.assertTrue(p.fits(Equipment("A", kind)))
+            for kind in ("belt", "ring", "amulet"):
+                self.assertFalse(p.fits(Equipment("A", kind)))
+            self.assertTrue(p.fits_kind(Subweapon("M", "mark", mark_type="nimble")))
+            self.assertFalse(p.fits_kind(Subweapon("D", "dagger", attack=5)))
+            self.assertFalse(p.fits_kind(Weapon("S", "sword", attack=10)))
 
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace

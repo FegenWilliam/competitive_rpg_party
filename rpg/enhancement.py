@@ -333,8 +333,9 @@ def initiative_improve(new_level):
     return 1 if at == improvements else 0
 
 
-# PDEF / MDEF: the same table, each rarity +1 both ends. Item kinds:
-# armor and accessories (assumed, like HP).
+# PDEF / MDEF: the same table, each rarity +1 both ends. Armor (boots
+# included) and marks only.
+DEFENSE_KINDS = ARMOR_KINDS + ("boots", "subweapon:mark")
 DEFENSE_RANGES = shifted_ranges([(2, 4), (3, 6), (5, 10), (9, 14), (12, 16)])
 
 
@@ -364,10 +365,8 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
                      improve=initiative_improve),
              PoolMod({"stat": "movement"}, MOVEMENT_RANGES, kinds=("boots", "belt"),
                      improve=movement_improve),
-             PoolMod({"stat": "physical_defense"}, DEFENSE_RANGES,
-                     kinds=ARMOR_AND_ACCESSORY_KINDS),
-             PoolMod({"stat": "magical_defense"}, DEFENSE_RANGES,
-                     kinds=ARMOR_AND_ACCESSORY_KINDS)] +
+             PoolMod({"stat": "physical_defense"}, DEFENSE_RANGES, kinds=DEFENSE_KINDS),
+             PoolMod({"stat": "magical_defense"}, DEFENSE_RANGES, kinds=DEFENSE_KINDS)] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 
