@@ -1436,6 +1436,8 @@ specializes in:
   **Changed 2026-12-17: everyone can Block** - 90% Block Damage Reduction
   is everyone's base (`BASE_STATS`), Block Chance starts at 0. Blocker's
   Block perk now gives the 25% chance only. Gear: Block mods (see Mods).
+  Designer's intent: **Blockers block super greatly - their identity.**
+  Everyone else can, but needs heavy investment before it's worth anything.
 - Confirmed: Blocker is a beginner class. "Double Block Chance" doubles the
   whole Block Chance (gear included later). With everything (Blocker 25
   + 15, Defender + 10 = 50) and that pick, it's **100%**; its **Block
