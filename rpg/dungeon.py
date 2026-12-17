@@ -223,11 +223,11 @@ class DungeonRun(object):
         self.battles.append(record)
         if record.reward_counting:
             exp, gold, loot = self.dungeon.rewards(enemies, floor, boss_room)
-            bonus = dict(self.trials.reward_bonus())
-            for c in self.alive():          # accessory implicits, like Trials
+            bonus = dict(self.trials.reward_bonus())   # Trials: exp for the party
+            for c in self.alive():          # gold / loot gear, like Trials
                 for key, n in c.party_bonus().items():
                     bonus[key] = bonus.get(key, 0) + n
-            exp = exp * (100 + bonus["exp"]) // 100
+            exp = exp * (100 + bonus["exp"]) // 100    # personal exp: at finish()
             finders = sum(c.gold_bonus() for c in self.alive())    # Gold Finder
             gold = gold * (100 + bonus["gold"] + finders) // 100
             # Loot % waits for the rewards session; kept for it (Trials,

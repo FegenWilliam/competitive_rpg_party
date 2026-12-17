@@ -66,7 +66,9 @@ ACCESSORY_KINDS = ("belt", "ring", "amulet")
 # the whole party); "attribute" is +one of any attribute; the rest are %.
 ACCESSORY_IMPLICITS = ("exp", "gold", "loot", "hp_percent", "mp_percent",
                        "damage_percent")
-PARTY_IMPLICITS = ("exp", "gold", "loot")
+# Gold and loot implicits count for the whole party; exp is personal (only
+# Floor Trials give the party exp).
+PARTY_IMPLICITS = ("gold", "loot")
 
 
 def check_accessory_implicits(implicits):

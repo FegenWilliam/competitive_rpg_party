@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 610 tests (with the old prototype's), all
+**Status (2026-12-17):** 611 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -790,8 +790,8 @@ feeds Heavy Hitter.
 - **+EXP % / +Gold %** - two separate **Exceptional Mods**, the same
   table; **Epic minimum**, **amulet only**. Legendary +10 both ends.
   **Improving: +2 a level** (no new roll). Stats `exp_gain` / `gold_gain`
-  (LUK's `exp_gold_gain` gives both). Who they count for (wearer or whole
-  party) waits for the economy - the rewards are 0 until then.
+  (LUK's `exp_gold_gain` gives both). **Gold: the whole party. EXP: the
+  wearer only** (see Rewards & economy). Rewards are 0 until the economy.
 
   | Item level | E | L |
   |---|---|---|
@@ -1722,9 +1722,9 @@ specializes in:
   downside, and **can go positive** (designer may cap it later). Mark
   amounts are DRAFT (1-2 x item level).
 - **Accessory implicits (confirmed 2026-12-17):** an accessory has
-  **exactly one** implicit, one of: **+% EXP, +% Gold, +% Loot** (like
-  Floor Trial rewards: **the whole party**, alive members only, like Gold
-  Finder), **+Attribute** (one of the 6; counts toward requirements),
+  **exactly one** implicit, one of: **+% EXP, +% Gold, +% Loot** (Gold and
+  Loot like Floor Trial rewards: **the whole party**, alive members only,
+  like Gold Finder; **EXP is personal** - changed 2026-12-17, see below), **+Attribute** (one of the 6; counts toward requirements),
   **+% HP, +% MP, +% Damage**. Which one to wear is the party leader's
   choice. Buffing an accessory buffs its implicit.
   - **% Damage** = a multiplier in the damage calculation, basically an
@@ -1735,8 +1735,14 @@ specializes in:
 
 ### Rewards & economy (deep system - needs its own full session, like enhancement)
 - How much exp, gold and loot per enemy and boss; loot tables and rarity
-  rolls; does exp & gold gain (LUK) count per character or for the party;
-  the exp curve.
+  rolls; the exp curve.
+- **Answered 2026-12-17: gold is the party's** (there's no personal gold),
+  so every gold bonus counts for the whole party (alive members' gear,
+  LUK's exp & gold gain, Gold mods, Gold Finder, Trials). **Every EXP bonus
+  that isn't a Floor Trial's is personal** (class perks like Studious, the
+  EXP implicit, EXP mods, LUK): they add up into one % for that character
+  only (`Character.personal_exp_bonus`), applied when the run's exp is
+  handed out. Trial EXP % still goes to the whole party.
 
 ### Others
 - **Floor Trials - numbers:** every Trial and pool for difficulty 1 is a

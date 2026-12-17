@@ -241,7 +241,19 @@ class AccessoryImplicitTest(unittest.TestCase):
     def test_party_bonus_like_trials(self):
         c = Character("A")
         c.equip(Equipment("Ring", "ring", implicits={"gold": 10}))
-        self.assertEqual(c.party_bonus(), {"exp": 0, "gold": 10, "loot": 0})
+        self.assertEqual(c.party_bonus(), {"gold": 10, "loot": 0})
+
+    def test_gold_is_party_exp_is_personal(self):
+        c = Character("A")
+        base_gold = c.party_bonus()["gold"]
+        base_exp = c.personal_exp_bonus()
+        c.equip(Equipment("Amulet", "amulet", rarity="epic", implicits={"exp": 5},
+                          mods=[{"stat": "gold_gain", "value": 20, "rarity": "epic"},
+                                {"stat": "exp_gain", "value": 30, "rarity": "epic"}]))
+        self.assertEqual(c.party_bonus()["gold"], base_gold + 20)
+        self.assertNotIn("exp", c.party_bonus())
+        self.assertEqual(c.personal_exp_bonus(), base_exp + 35)
+        self.assertEqual(c.character_exp_with_bonus(100), 100 + base_exp + 35)
 
     def test_buffing_buffs_the_implicit(self):
         ring = Equipment("Ring", "ring", implicits={"DEX": 4}, item_level=2)

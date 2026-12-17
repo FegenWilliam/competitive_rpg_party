@@ -200,10 +200,23 @@ class Character(object):
                    for item in self.equipment.values() if item is not None)
 
     def party_bonus(self):
-        """{"exp", "gold", "loot"}: % more for the whole party from this
-        character's accessories (they work like Floor Trial rewards)."""
+        """{"gold", "loot"}: % more for the whole party from this character's
+        accessories and gear (gold is the party's: there is no personal
+        gold). Gold mods and LUK's exp & gold gain count here."""
         from .equipment import PARTY_IMPLICITS
-        return dict((k, self.implicit_total(k)) for k in PARTY_IMPLICITS)
+        bonus = dict((k, self.implicit_total(k)) for k in PARTY_IMPLICITS)
+        stats = self.stats()
+        bonus["gold"] += stats.get("gold_gain", 0) + stats.get("exp_gold_gain", 0)
+        return bonus
+
+    def personal_exp_bonus(self):
+        """% more Character EXP for this character only: every exp bonus but
+        Floor Trials' (class perks, the EXP implicit, EXP mods, LUK)."""
+        c = self.class_info()
+        stats = self.stats()
+        return ((c.character_exp_bonus(self.class_rank()) if c else 0)
+                + self.implicit_total("exp") + stats.get("exp_gain", 0)
+                + stats.get("exp_gold_gain", 0))
 
     def gold_bonus(self):
         """% more gold from class perks (Gold Finder)."""
@@ -226,9 +239,9 @@ class Character(object):
         return cost
 
     def character_exp_with_bonus(self, amount):
-        """Character EXP after class perks (e.g. Studious +25%)."""
-        c = self.class_info()
-        return amount * (100 + c.character_exp_bonus(self.class_rank())) // 100 if c else amount
+        """Character EXP after the personal bonuses (class perks like Studious
+        +25%, the EXP implicit, EXP mods, LUK), all added up."""
+        return amount * (100 + self.personal_exp_bonus()) // 100
 
     def mastery_exp_with_bonus(self, arts_type, amount):
         """Weapon Mastery EXP for an arts type after class perks (e.g.
