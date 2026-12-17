@@ -82,7 +82,7 @@ class ModifierTest(unittest.TestCase):
         self.assertEqual(spear.requirements, {"STR": 45, "INT": 15})
         self.assertEqual(spear.attack, 34)
         self.assertEqual(spear.rarity, "normal")
-        self.assertEqual(spear.mods[0].to_dict(), {"stat": "extra_attack", "value": 2})
+        self.assertEqual(spear.mods[0].to_dict(), {"stat": "extra_attack", "value": 2, "level": 2})
         self.assertEqual(spear.mods[1:], [None, None])
 
     def test_stat_mod_feeds_stats(self):

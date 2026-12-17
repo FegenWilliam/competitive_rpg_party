@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 540 tests (with the old prototype's), all
+**Status (2026-12-17):** 562 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -42,6 +42,7 @@ game.
 | `rpg/enemies.py` | enemy templates (speed, evasion, range classes), spawn tables by floor range, lineup size; the Goblin |
 | `rpg/trials.py` | Floor Trials: grades I-V, Trial Preference, enemy effects, reward bonuses, pools per 20 floors (difficulty 1 drafted) |
 | `rpg/classes.py` | classes, perks, ranks 1-5, inheritance (`effective_class`, `replaces`), class skills, perk choices; every beginner and intermediate class |
+| `rpg/enhancement.py` | enhancement: item level, cost (gold + Enhancement Crystals), buff and mod steps, mod pool, Reforging, Purse |
 | `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp held until the wipe |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
@@ -62,10 +63,10 @@ wins (temporary).
 
 **Right now (2026-12-17): classes are DONE** (every beginner and
 intermediate class, with inheritance; advanced classes come later).
-**NEXT TOPIC: Enchantment and modifiers** - one system (enhancement +
-mods). Start from the "Enhancement" rabbit hole below and the existing
-mods/enhancement code in `rpg/equipment.py`; wait for the designer to
-describe it before building.
+**NOW: Enchantment and modifiers** - one system (enhancement +
+mods). **Enhancement is built** (`rpg/enhancement.py`, see "Enhancement"
+under rabbit holes); guesses there wait for confirmation. **Next: the mod
+list** (what can roll on equipment, helmet and accessory special mods).
 **The designer makes the PR after enchantment and modifiers is done**, then
 continues in a new chat (this one got too long). Don't open a PR yourself.
 Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
@@ -218,6 +219,15 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Mod = Modifier** (same thing). **Keyword** - a named mod: "Attack
   reduces the target's PDEF by x" = **Armor Break x**. (Details:
   modifiers session.)
+- **Enhancement** - improving an item one step at a time; the **+N** in
+  its name is its enhancement level (max +50). ("Enchantment" = the same
+  thing.) A step is a **Buff** (the item's own base stat) or a **Mod**
+  step (a random mod).
+- **Item Level** - hidden item stat: floor section (1-20 = 1 ... 81-100 =
+  5) x dungeon difficulty. Sets buff ranges and the mod pool.
+- **Mod Level** - internal level of one mod (new = 1, +1 per improvement).
+- **Enhancement Crystal** - loot; paid with gold for every step.
+  **Reforging Crystal** - rare; swaps one mod for another random one.
 - **Rarity** - Normal, Rare, Epic, Legendary, Unique. **Unique** - no
   duplicates, **only rare loot, never starting gear** ("Rare Special" is
   merged into Unique).
@@ -1315,16 +1325,37 @@ specializes in:
 - In code: `enhance_with_mod()` / `enhance_attack()` do one step each;
   every item has an `enhancement` level (`display_name` adds the
   "+N"); weapons have `base_attack` + `enhancement_attack` = `attack`.
-- **Answered 2026-12-17 (not built yet):**
-  - **Cost:** gold **and Enhancement Crystals**. Crystals are part of loot.
-  - **ATK buff size:** a range based on the item's **level** and rarity.
-  - **Which mod:** from a pool based on the item's level and rarity.
-  - **Max enhancement: +50** (may be lowered later).
-  - **Armor's buff instead of ATK:** Defense; Movement on boots;
-    something else on accessories (to decide).
-  - The mod list (what can roll on equipment) comes after enhancement
-    works. Helmet and accessory special mods are part of the mod list.
-- Still to decide: see the numbered questions in the handover.
+- **Confirmed 2026-12-17, built in `rpg/enhancement.py`:**
+  - **Cost:** gold **and Enhancement Crystals** (part of loot). No failure
+    ("not a Korean MMO"): the cost just goes up. **+N and rarity set the
+    cost; item level doesn't.**
+  - **Item level** (hidden): floor section 1-20 = 1, 21-40 = 2, 41-60 = 3,
+    61-80 = 4, 81-100 = 5, **times the dungeon's difficulty**. "Going to
+    change a lot." Items keep it (`item_level`, default 1).
+  - **The player picks the step:** **buff** the item, or **add a mod**.
+    Both add 1 to +N.
+  - **Buff:** a range from the item's level and rarity; every step rolls
+    that same range again ("if the first is 20-30, each step is that
+    repeated"). Weapons: ATK. Armor: **the defense the item itself gives**
+    (PDEF, MDEF or even just EVA). Boots: Movement. Accessories:
+    something else (not decided).
+  - **Mod step is random:** 1 random mod from a pool for the item's level
+    and rarity. It fills an empty slot, or improves the same mod if the
+    item has it. **All slots full: a random existing mod is improved.**
+  - **Mod level** (internal): new mod = 1, +1 per improvement. So +N = mod
+    levels + buff steps (Bone Spear+2: one level-2 mod).
+  - **Reforging Crystal** (rare, planned): swaps a mod for another random
+    one, back to level 1, and **+N drops by** the old mod's level - 1.
+  - **Max +50** (may be lowered). **Unique items can't be enhanced** -
+    fixed as they are.
+- **Guesses in the code (to confirm):** buff ranges, cost numbers and the
+  mod pool are DRAFTS (the pool is just +STR/INT/... until the mod list
+  session). An armor piece with two defenses buffs both in one step;
+  boots buff only Movement (+1 a step); an improvement adds a new roll of
+  that mod; a reforge costs 1 Reforging Crystal, the player picks the
+  slot, and the new mod isn't one the item already has. Subweapons have
+  no buff yet. `Purse` holds gold and crystals until the economy says
+  whose they are.
 
 ### Rewards & economy (deep system - needs its own full session, like enhancement)
 - How much exp, gold and loot per enemy and boss; loot tables and rarity

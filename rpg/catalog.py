@@ -16,7 +16,8 @@ Entry fields:
                    can still ask for another one
     mods:          filled modifier slots, e.g. [{"stat": "extra_attack", "value": 2}],
                    skill mods {"stat", "value", "applies_to"} or effect
-                   mods {"effect", "value"} (see equipment.EFFECTS)
+                   mods {"effect", "value"} (see equipment.EFFECTS); "level"
+                   when a mod was improved (Bone Spear's +2 = level 2)
                    (the rest of the rarity's slots stay empty)
     element:       e.g. "wind" (elements not designed yet)
     mimics:        tomes: the weapon type it acts as ("staff")
@@ -43,7 +44,7 @@ ITEMS = {
         "requirements": {"STR": 45, "INT": 15},
         "attack": 34,
         "enhancement": 2,
-        "mods": [{"stat": "extra_attack", "value": 2}],
+        "mods": [{"stat": "extra_attack", "value": 2, "level": 2}],
     },
     # Enhanced three times: 2 mods + 1 ATK buff. "ATK: 75+15".
     "Butcher's Axe+3": {
@@ -116,7 +117,7 @@ ITEMS = {
         "requirements": {"STR/DEX": 45},   # "45 STR or DEX"
         "attack": 35,
         "enhancement": 3,
-        "mods": [{"effect": "armor_break", "value": 20},
+        "mods": [{"effect": "armor_break", "value": 20, "level": 2},
                  {"effect": "poison", "value": 20}],
     },
     "Leather Quiver+1": {
