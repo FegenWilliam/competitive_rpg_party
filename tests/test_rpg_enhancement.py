@@ -514,6 +514,22 @@ class ModRarityTest(unittest.TestCase):
             self.assertEqual(m.rarity, "epic")
             self.assertTrue(3 <= m.value <= 4)
 
+    def test_crit_and_crit_dmg(self):
+        from rpg.enhancement import CRIT_DMG_RANGES, CRIT_RANGES, crit_improve
+        crit = [p for p in MOD_POOL if p.mod == {"stat": "crit_rate"}][0]
+        cdmg = [p for p in MOD_POOL if p.mod == {"stat": "crit_damage"}][0]
+        self.assertTrue(crit.is_exceptional)
+        self.assertFalse(cdmg.is_exceptional)
+        self.assertEqual(CRIT_RANGES["normal"][3], (4, 8))
+        self.assertEqual(CRIT_RANGES["legendary"][3], (4, 11))
+        self.assertEqual([lvl for lvl in range(2, 10) if crit_improve(lvl)], [3, 5, 7, 9])
+        self.assertEqual(cdmg.min_rarity, "rare")
+        self.assertEqual(CRIT_DMG_RANGES["rare"][5], (20, 40))
+        self.assertEqual(CRIT_DMG_RANGES["legendary"][1], (5, 25))
+        self.assertNotIn("normal", CRIT_DMG_RANGES)
+        self.assertEqual(crit.kinds, ("weapon", "subweapon", "gloves", "amulet"))
+        self.assertEqual(cdmg.kinds, ("weapon", "subweapon", "ring"))
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

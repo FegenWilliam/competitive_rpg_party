@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 605 tests (with the old prototype's), all
+**Status (2026-12-17):** 606 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -77,8 +77,8 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   mod (`effect`, names in `EFFECTS`). Each has an internal **mod level**
   (`level`, new = 1). **+N = sum of mod levels + buff steps.**
 - **The mod pool** is in `rpg/enhancement.py`: `MOD_POOL` = +PATK, +MATK,
-  +HP, +PDEF, +MDEF, +EVA, +MAX EVA, +Initiative and +Movement (the last
-  four Exceptional) and +STR/INT/DEX/VIT/AGI/LUK. `PoolMod(mod,
+  +HP, +PDEF, +MDEF, +EVA, +MAX EVA, +Initiative, +Movement, +CRIT
+  (Exceptional: EVA, MAX EVA, Initiative, Movement, CRIT), +CRIT DMG and +STR/INT/DEX/VIT/AGI/LUK. `PoolMod(mod,
   ranges, kinds)`: ranges = {Mod Rarity: {item level: (low, high)}}; a
   missing rarity = minimum rarity. `roll_mod` rolls Mod Rarity
   (`MOD_RARITY_WEIGHTS`), then the mod, then the value. `Modifier.rarity`.
@@ -656,6 +656,9 @@ feeds Heavy Hitter.
   | 4 | 2 | 2-3 | 2-4 | 3 |
   | 5 | 2-3 | 2-3 | 3-4 | 3-4 |
 
+  Legendary level 4 = a flat 3 and level 2 = 1-3 are on purpose:
+  "guarantee rather than needing to roll".
+
   **Improving:** +1 Initiative after **4** improvements, then **8** more,
   then **12** more (mod levels 5, 13, 25); the other improvements add
   nothing. Same for every rarity. Confirmed: the gaps add up (counted in
@@ -718,8 +721,32 @@ feeds Heavy Hitter.
   | 4 | 2-4 | 3-5 |
   | 5 | 3-4 | 4-6 |
 
+- **+CRIT** - an **Exceptional Mod**, Normal minimum; **all weapons,
+  subweapons, gloves and amulets**. Each rarity raises **only the max, by
+  1**. **Improving: +1 every 2 improvements** (mod levels 3, 5, 7...).
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 2-4 | 2-5 | 2-6 | 2-7 |
+  | 2 | 3-5 | 3-6 | 3-7 | 3-8 |
+  | 3 | 4-8 | 4-9 | 4-10 | 4-11 |
+  | 4 | 6-10 | 6-11 | 6-12 | 6-13 |
+  | 5 | 8-12 | 8-13 | 8-14 | 8-15 |
+
+- **+CRIT DMG** - a normal mod (improvements roll again), **Rare
+  minimum**; **weapons, subweapons and rings only**. Each rarity raises
+  **only the max, by 5** ("good luck rolling this"):
+
+  | Item level | R | E | L |
+  |---|---|---|---|
+  | 1 | 5-15 | 5-20 | 5-25 |
+  | 2 | 10-20 | 10-25 | 10-30 |
+  | 3 | 15-30 | 15-35 | 15-40 |
+  | 4 | 20-35 | 20-40 | 20-45 |
+  | 5 | 20-40 | 20-45 | 20-50 |
+
 - **The pool so far:** +PATK, +MATK, +HP, +PDEF, +MDEF, +EVA, +MAX EVA,
-  +Initiative, +Movement and the 6 attributes. More mods come with the
+  +Initiative, +Movement, +CRIT, +CRIT DMG and the 6 attributes. More mods come with the
   list per slot.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)
