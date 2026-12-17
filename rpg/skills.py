@@ -31,7 +31,7 @@ attack.
 """
 
 from .battlefield import COLUMNS, ROWS
-from .damage import hit_damage, total_attack
+from .damage import hit_ticks, total_attack
 
 # Spells need one of these (Character.weapon_type(): a tome gives the type
 # it mimics).
@@ -364,28 +364,35 @@ def skill_mp_cost(skill, weapon=None):
     return cost
 
 
-def skill_damage(skill, attacker_stats, defender_stats, weapon=None,
-                 attack_bonus=0, crit_damage_percent=None, percent=None, bonus_damage=0):
-    """One hit of a damaging skill: damage_percent% of ATK/MATK (weapon ATK
-    included) - defense (min 1). Uses damage.hit_damage, so weapon effects
-    (defense bypass...) and Heavy Hitter apply. Innate-skill mods on the
-    granting weapon apply too: "deals double damage" multiplies the %,
-    "ignores enemy defense" drops defense to 0."""
+def skill_ticks(skill, attacker_stats, defender_stats, weapon=None,
+                attack_bonus=0, crit_damage_percent=None, percent=None, bonus_damage=0,
+                skill_boost=0, damage_boost=0):
+    """One hit of a damaging skill, as ticks (damage.hit_ticks): Base Damage
+    x the skill's % x (100 + skill boosts)% ... - defense. Innate-skill mods
+    on the granting weapon apply too: "deals double damage" multiplies the
+    whole hit, "ignores enemy defense" drops defense to 0."""
     if skill.damage_type is None:
         raise ValueError("{} deals no damage.".format(skill.name))
     if skill.damage_percent is None:
         raise ValueError("{}'s damage isn't decided yet.".format(skill.name))
     percent = skill.damage_percent if percent is None else percent
+    multiplier = 100
     for extra in _innate_effects(skill, weapon, "innate_spell_damage"):
-        percent = percent * extra // 100
+        multiplier = multiplier * extra // 100
     if any(_innate_effects(skill, weapon, "innate_spell_ignores_defense")):
         defender_stats = dict(defender_stats)
         defender_stats[skill.damage_type + "_defense"] = 0
-    return hit_damage(attacker_stats, defender_stats, skill.damage_type, weapon,
-                      heavy_hitter_multiplier=skill.heavy_hitter_multiplier,
-                      attack_bonus=attack_bonus, stat_percent=percent,
-                      crit_damage_percent=crit_damage_percent,
-                      bonus_damage=bonus_damage if skill.damage_type == "physical" else 0)
+    return hit_ticks(attacker_stats, defender_stats, skill.damage_type, weapon,
+                     heavy_hitter_multiplier=skill.heavy_hitter_multiplier,
+                     stat_percent=percent, crit_damage_percent=crit_damage_percent,
+                     bonus_damage=bonus_damage if skill.damage_type == "physical" else 0,
+                     skill_boost=skill_boost, damage_boost=damage_boost,
+                     damage_multiplier=multiplier)
+
+
+def skill_damage(*args, **kwargs):
+    """Total damage of one skill hit (every tick)."""
+    return sum(skill_ticks(*args, **kwargs))
 
 
 def heal_amount(skill, caster_stats, weapon=None):

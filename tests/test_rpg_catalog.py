@@ -2,7 +2,7 @@ import unittest
 
 from rpg.catalog import ITEMS, create_item
 from rpg.character import Character
-from rpg.damage import hit_damage
+from rpg.damage import hit_damage, hit_ticks
 from rpg.equipment import RARITIES, Equipment, Subweapon, Weapon, can_be_starting_gear, mod_slots_for
 
 
@@ -34,8 +34,8 @@ class RarityTest(unittest.TestCase):
     def test_tome_damage_type(self):
         tome = Weapon("Codex", "tome", mimics="staff", innate_spell="X", damage_type="physical", attack=10)
         self.assertEqual(tome.damage_type, "physical")
-        self.assertEqual(hit_damage({"physical_damage": 5}, {"physical_defense": 0},
-                                    "physical", tome), 15)
+        self.assertEqual(hit_damage({"physical_damage": 5 + 10}, {"physical_defense": 0},
+                                    "physical", tome), 15)      # PATK holds the tome's ATK
         with self.assertRaises(ValueError):
             Weapon("Sword", "sword", damage_type="magical")
 
@@ -143,11 +143,14 @@ class DamageTest(unittest.TestCase):
 
     def test_axe_adds_heavy_hitter(self):
         axe = Weapon("Hatchet", "axe", attack=20)
-        attacker = {"physical_damage": 40, "heavy_hitter_damage": 30}
+        attacker = {"physical_damage": 40 + 20, "heavy_hitter_damage": 30}
         defender = {"physical_defense": 10}
-        self.assertEqual(hit_damage(attacker, defender, "physical", axe), 80)
+        # Heavy Hitter is its own tick and loses defense on its own:
+        # (60 - 10) + (30 - 10)
+        self.assertEqual(hit_damage(attacker, defender, "physical", axe), 70)
+        self.assertEqual(hit_ticks(attacker, defender, "physical", axe), [50, 20])
         self.assertEqual(hit_damage(attacker, defender, "physical", axe,
-                                    heavy_hitter_multiplier=2.0), 110)
+                                    heavy_hitter_multiplier=2.0), 100)
 
 
 if __name__ == "__main__":
@@ -326,14 +329,16 @@ class ElfQueensBowTest(unittest.TestCase):
         plain = Character("B")
         plain.allocate("DEX", 100)
         plain.equip(Weapon("Plain Bow", "bow"))
-        # 100 DEX with a bow = 200 phys damage, +25 from the mod
-        self.assertEqual(c.stats()["physical_damage"], 225)
+        # 100 DEX with a bow = 200 phys damage, +25 from the mod, + the bow's
+        # ATK (45 + half of MATK)
+        stats = c.stats()
+        self.assertEqual(stats["physical_damage"], 225 + 45 + stats["magical_damage"] // 2)
         self.assertEqual(plain.stats()["physical_damage"], 200)
 
     def test_defense_bypass_and_magic_to_attack(self):
         bow = create_item("Elf Queen's Bow")
-        attacker = {"physical_damage": 100, "magical_damage": 30}
-        # ATK 45 + 30 // 2 = 60; +100 phys; defense 50 - 20 bypass = 30
+        # PATK 100 + bow ATK (45 + 30 // 2 = 60) = 160; defense 50 - 20 bypass = 30
+        attacker = {"physical_damage": 160, "magical_damage": 30}
         self.assertEqual(hit_damage(attacker, {"physical_defense": 50}, "physical", bow), 130)
         # bypass never makes defense negative: 10 defense -> 0
         self.assertEqual(hit_damage(attacker, {"physical_defense": 10}, "physical", bow), 160)
@@ -350,7 +355,7 @@ class ElvenBonusTest(unittest.TestCase):
     def test_bonus(self):
         from rpg.damage import elven_bonus_damage
         bow = create_item("Elf Queen's Bow")
-        attacker = {"physical_damage": 225, "magical_damage": 0}
+        attacker = {"physical_damage": 225 + 45, "magical_damage": 0}
         # 100% of ATK = 45 bow ATK + 225; MDEF 50 - 20 bypass = 30
         self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 50}, bow, "elven"), 240)
         self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 10}, bow, "elven"), 270)
@@ -465,7 +470,12 @@ class MythrilDaggerTest(unittest.TestCase):
 
     def test_follow_up_hit_uses_dagger_atk(self):
         dagger = create_item("Mythril Dagger+3")
-        self.assertEqual(hit_damage({"physical_damage": 50}, {"physical_defense": 10},
+        c = Character("T")
+        c.allocate("STR", 25)
+        own = c.stats()["physical_damage"]
+        # the Follow Up hit counts the dagger's ATK instead of the main weapon's
+        self.assertEqual(c.stats(attack_weapon=dagger)["physical_damage"], own + 35)
+        self.assertEqual(hit_damage({"physical_damage": 50 + 35}, {"physical_defense": 10},
                                     "physical", dagger), 75)
 
     def test_poison_is_true_damage(self):
@@ -498,10 +508,8 @@ class LeatherQuiverTest(unittest.TestCase):
         c.equip(create_item("Leather Quiver+1"))
         self.assertEqual(c.barrage(), (1, 3, 0))        # +1 max barrage stack
         self.assertEqual(c.weapon_attack_bonus(), 12)
-        stats = {"physical_damage": 0}
-        self.assertEqual(hit_damage(stats, {"physical_defense": 0}, "physical",
-                                    c.equipment["weapon"],
-                                    attack_bonus=c.weapon_attack_bonus()), 32)
+        # bow 20 + quiver 12, in PATK
+        self.assertEqual(c.stats()["physical_damage"], Character("B").stats()["physical_damage"] + 32)
 
     def test_saved(self):
         for name in ("Leather Quiver+1", "Mythril Dagger+3"):

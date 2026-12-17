@@ -225,7 +225,7 @@ class AccessoryImplicitTest(unittest.TestCase):
         plain = hit_damage(c.stats(), target, "physical", sword)
         c.equip(Equipment("Amulet", "amulet", implicits={"damage_percent": 50}))
         stats = c.stats()
-        attack = 40 + stats["physical_damage"]
+        attack = stats["physical_damage"]           # holds the sword's 40
         self.assertEqual(hit_damage(stats, target, "physical", sword),
                          attack * 150 // 100 - 10)
         self.assertEqual(plain, attack - 10)
@@ -249,13 +249,27 @@ class AccessoryImplicitTest(unittest.TestCase):
 
 
 class StatOrderTest(unittest.TestCase):
-    def test_class_perks_before_gear_stats(self):
-        """Attribute bonuses -> class perks -> gear stats: Duelling's +15%
-        PATK doesn't multiply a +20 PATK mod."""
+    def test_flats_first_then_percent(self):
+        """Every flat source adds up first, then +% multiplies the total:
+        (40 from STR + 20 mod) x 115% (Duelling)."""
+        flat = Character("D", attributes={"STR": 40}).stats()["physical_damage"]
         c = Character("D", attributes={"STR": 40}, character_class="Duelist")
-        base = c.stats()["physical_damage"]
         c.equip(Equipment("Gloves", "gloves", mods=[{"stat": "physical_damage", "value": 20}]))
-        self.assertEqual(c.stats()["physical_damage"], base + 20)
+        self.assertEqual(c.stats()["physical_damage"], (flat + 20) * 115 // 100)
+
+    def test_percents_add_up(self):
+        """+15% Duelling and +5% True... any two % on one stat add: one
+        multiply. Two classes' % perks add too."""
+        c = Character("D", attributes={"STR": 40}, character_class="Duelist")
+        flat = Character("D", attributes={"STR": 40}).stats()["physical_damage"]
+        stats = c.stats(extra_percent={"physical_damage": 20})
+        self.assertEqual(stats["physical_damage"], flat * 135 // 100)
+
+    def test_weapon_atk_is_flat_and_gets_the_percent(self):
+        c = Character("D", attributes={"STR": 40}, character_class="Duelist")
+        flat = Character("D", attributes={"STR": 40}).stats()["physical_damage"]
+        c.equip(Weapon("Sword", "sword", attack=40))
+        self.assertEqual(c.stats()["physical_damage"], (flat + 40) * 115 // 100)
 
     def test_gear_attributes_go_through_class_perks(self):
         c = Character("D", attributes={"STR": 40}, character_class="Duelist")

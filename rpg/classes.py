@@ -137,8 +137,7 @@ class CharacterClass(object):
 
     def stat_percent_by_class(self, rank=MAX_RANK, weapon_type=None, element=None):
         """stat_percent, one dict per class (own first, then each
-        prerequisite): % perks add up within a class, and each class's
-        total applies on its own, one after another."""
+        prerequisite). Character.stats adds every one into one % pool."""
         groups = {}
         order = []
         for p in self.active_perks(rank, weapon_type, element):

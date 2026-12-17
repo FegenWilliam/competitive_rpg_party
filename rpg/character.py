@@ -18,6 +18,9 @@ def exp_to_next(level):
     return 100 * level
 
 
+EQUIPPED = object()   # Character.stats: use the equipped weapon
+
+
 class Character(object):
     def __init__(self, name, level=1, exp=0, attributes=None,
                  ability_points=STARTING_ABILITY_POINTS, equipment=None, strategy=None,
@@ -429,38 +432,50 @@ class Character(object):
         """Effects every attack and skill gets from the quiver."""
         return list(getattr(self.equipment.get("subweapon"), "arrow_effects", []) or [])
 
-    def stats(self, mark_stacks=0, extra_attributes=None):
+    def stats(self, mark_stacks=0, extra_attributes=None, attack_weapon=EQUIPPED,
+              extra_percent=None):
         """Stats with gear. mark_stacks: current Aggression/Turtle stacks in
         battle (from a MarkTracker). extra_attributes: battle-only attribute
-        gains (e.g. +100 INT after Volcano).
+        gains (e.g. +100 INT after Volcano). attack_weapon: the weapon whose
+        ATK counts (default: the equipped one; a dagger for its Follow Up).
+        extra_percent: battle-only +% stat bonuses (Proper Position).
 
-        Order (designer, 2026-12-17): attribute bonuses (gear attributes
-        included) -> class perks -> gear stats (implicits and mods: flat,
-        then the % implicits)."""
+        Order (designer, 2026-12-17):
+        1. Every flat source adds up: attributes, class flat perks, gear
+           implicits and mods, marks, and the weapon's ATK (+ quiver ATK /
+           the second weapon's half ATK) into PATK or MATK.
+        2. Every +% of the same stat adds up (class perks, True Generalist,
+           % HP / % MP implicits, ...) and multiplies that total once:
+           +20% PATK and +15% PATK = +35% PATK.
+        PATK / MATK shown here is the real number: weapon included.
+        % Damage (damage_bonus) is not a stat %: it multiplies damage."""
         attributes = self.total_attributes()
         for attr, n in (extra_attributes or {}).items():
             attributes[attr] = attributes.get(attr, 0) + n
         wtype = self.weapon_type()
         stats = derive_stats(attributes, wtype)
+        percent = dict(extra_percent or {})
+
+        def add_percent(stat, value):
+            percent[stat] = percent.get(stat, 0) + value
+
         c = self.class_info()
-        if c is not None:                  # class perks, before gear stats
+        if c is not None:
             rank = self.class_rank()
             element = self.staff_element()
             for group in c.stat_percent_by_class(rank, wtype, element):
                 for stat, pct in group.items():
-                    if stat in stats:
-                        stats[stat] = max(0, stats[stat] * (100 + pct) // 100)
+                    add_percent(stat, pct)
             for stat, value in c.stat_flat(rank, wtype, element).items():
-                stats[stat] = max(0, stats.get(stat, 0) + value)
+                stats[stat] = stats.get(stat, 0) + value
         if c is not None and self.perk_flag("true_generalist"):
             from .classes import TRUE_GENERALIST, TRUE_GENERALIST_ATK
             n = len(self.top_masteries())
             for stat, per in TRUE_GENERALIST.items():
                 stats[stat] = stats.get(stat, 0) + per * n
             atk = "magical_damage" if self.weapon_type() == "staff" else "physical_damage"
-            stats[atk] = stats[atk] * (100 + TRUE_GENERALIST_ATK * n) // 100
-        # Gear stats: implicits and mods, then marks, then % implicits.
-        for item in self.equipment.values():
+            add_percent(atk, TRUE_GENERALIST_ATK * n)
+        for item in self.equipment.values():     # gear implicits and mods
             if item is not None:
                 for stat, value in item.total_stat_bonuses().items():
                     stats[stat] = stats.get(stat, 0) + value
@@ -473,11 +488,25 @@ class Character(object):
             stacks = min(mark_stacks, sub.mark_cap)
             for stat, per_stack in sub.mark_bonus.items():
                 stats[stat] += mark_stack_bonus(per_stack, stacks)
+        weapon = self.equipment.get("weapon") if attack_weapon is EQUIPPED else attack_weapon
+        if weapon is not None:                   # weapon ATK is a flat source
+            dtype = getattr(weapon, "damage_type", None) or "physical"
+            atk = weapon.attack
+            if weapon is self.equipment.get("weapon"):
+                atk += self.weapon_attack_bonus()
+            for pct in weapon.effects("magical_damage_to_attack"):
+                atk += stats["magical_damage"] * pct // 100
+            stats[dtype + "_damage"] += atk
         for key, stat in (("hp_percent", "hp"), ("mp_percent", "mp")):
             pct = self.implicit_total(key)
             if pct:
+                add_percent(stat, pct)
+        for stat, pct in percent.items():
+            if pct and stat in stats:
                 stats[stat] = max(0, stats[stat] * (100 + pct) // 100)
-        stats["damage_bonus"] = stats.get("damage_bonus", 0) + self.implicit_total("damage_percent")
+        # % Damage: the accessory implicit and Multi-Weapon Boost.
+        stats["damage_bonus"] = (stats.get("damage_bonus", 0) + self.implicit_total("damage_percent")
+                                 + self.multi_weapon_boost())
         if wtype == "axe":
             # Axe rules last: attacks over the cap become Extra Attack, then
             # Heavy Hitter from the final Extra Attack (Complex Hits: a % of

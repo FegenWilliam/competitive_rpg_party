@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 580 tests (with the old prototype's), all
+**Status (2026-12-17):** 583 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -109,8 +109,14 @@ a few hundred times and assert the invariants.
   chained forever). One attack can fill it several times (20 = 2).
 - Unit tests that need a staff must give it `innate_spell` and `element`.
 - Heavy Hitter is recounted after class perks in `Character.stats`.
-- Class % perks add up per class before applying (Novice -20% + Not a
-  Novice +20% = 0); flat perks (EVA, MAX EVA, Movement) are points.
+- PATK / MATK in `Character.stats` already hold the weapon's ATK. Tests
+  that pass raw stat dicts to `hit_damage` must put the weapon ATK in
+  them; `weapon` there only brings its effects. A Follow Up hit uses
+  `Unit.stats(dagger)` (the dagger's ATK instead of the main weapon's).
+- A hit is ticks: `hit_ticks` -> [main, Bonus Damage...]; `hit_damage` /
+  `hit_amount` give the total.
+- Class % perks: every +% of a stat adds up into one pool (all classes,
+  gear, battle effects), then multiplies once; flat perks are points.
 - When editing files with scripted replacements, assert each target text
   occurs exactly once (an empty match once mangled a test file).
 
@@ -225,6 +231,12 @@ Confirmed 2026-12-16. Code names follow these where it matters
   step (a random mod).
 - **Item Level** - hidden item stat: floor section (1-20 = 1 ... 81-100 =
   5) x dungeon difficulty. Sets buff ranges and the mod pool.
+- **Base Damage** - PATK or MATK after flats and the % pool (weapon ATK
+  included); what a Basic Attack deals before boosts and defense.
+- **% Damage pool** - every "+% damage" adds up into one multiplier
+  (separate from % PATK). **Skill damage boost** - "+% skill/spell damage",
+  adds up, skills only. **Bonus Damage tick** - Heavy Hitter, Backstab,
+  Elven: a separate number in the same hit.
 - **Implicit** - the stat line on the top of an item (its base stats, as
   opposed to mods). Buff steps raise implicits.
 - **Mod Level** - internal level of one mod (new = 1, +1 per improvement).
@@ -313,14 +325,12 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   or the enemy acts first. (How a party's number is formed is not decided.)
 - **Defense never goes below 0.** 0 defense = full damage taken.
 
-**Stat order (confirmed 2026-12-17):** **attribute bonuses** (allocated
-+ gear attributes) -> **class perks** (% then flat, True Generalist) ->
-**gear stats** (implicits and mods, flat; then marks; then % HP / % MP
-implicits). Axe rules (attacks over the cap -> Extra Attack, Heavy
-Hitter) are counted last, so gear Extra Attack feeds Heavy Hitter. A
-class % perk doesn't multiply a gear stat (Duelling +15% PATK leaves a
-+20 PATK mod at +20). This changed 2026-12-17: gear flats used to come
-before class perks.
+**Stat order (confirmed 2026-12-17, replaced the same day):** every flat
+source first (attributes, gear attributes -> stats, class flat perks,
+gear implicits and mods, marks, weapon ATK), then every +% of a stat
+added up and applied once (see Damage). Axe rules (attacks over the cap
+-> Extra Attack, Heavy Hitter) are counted last, so gear Extra Attack
+feeds Heavy Hitter.
 
 ### Requirements (`rpg/equipment.py`)
 - Each item can require **STR, INT and/or DEX** as **raw values**, checked
@@ -1299,26 +1309,49 @@ specializes in:
   4. Multi-Talented's +50% is 1.5x; mastery multipliers don't stack.
   5. Lucky: each Generalist alive adds +25% to the party's loot bonus.
 
-### Damage (`rpg/damage.py`)
-- **Names (standard): PATK = Physical Damage, MATK = Magical Damage,
-  PDEF / MDEF reduce them.** (See Glossary.)
-- **The weapon's ATK is added to the character's PATK** (MATK for a
-  magical weapon like a staff). **Skills deal X% of that total**; a
-  Basic Attack is 100% PATK (Bolt: 110% MATK - the only MATK Basic
-  Attack).
-  - **Physical = X% of (weapon ATK + PATK) - enemy PDEF.**
-  - **Magical = X% of (weapon ATK + MATK) - enemy MDEF.**
-- A weapon's ATK only counts for its own damage type.
-- **Bonus Damage** (Elven, Heavy Hitter) is **added after everything,
-  before defense**: whatever the hit deals, then the bonus is added.
-- **Order of one hit: X% of PATK/MATK -> x crit multiplier (CRIT DMG) ->
-  + Bonus Damage -> - defense -> at least 1.** Bonus Damage isn't
-  multiplied by the crit. (`damage.hit_damage(crit_damage_percent=...)`)
-- **Minimum damage 1.**
-- **True Damage** deals exact damage and can't be reduced.
-- **Damage over Time (DoT):** **Poison** (true damage, not pooled, one
-  tick per hit) and **Burn** (20% of pooled fire damage, magical - MDEF
-  reduces it).
+### Damage (`rpg/damage.py`) - rebuilt 2026-12-17 (base game; Uniques set aside)
+- **Names: PATK = Physical Damage, MATK = Magical Damage, PDEF / MDEF.**
+- **1. Stats (flat, then %):** every flat source adds up first - attributes,
+  class flat perks, gear implicits and mods, marks, **the weapon's ATK**
+  (+ quiver ATK, the second weapon's half ATK). Then every +% of that stat
+  adds up (+20% and +15% = +35%) and multiplies the total once. Same for
+  PDEF / MDEF / HP / MP. **PATK / MATK on the character sheet is that real
+  number** (weapon included). That number is the **Base Damage**.
+- **2. Skill:** a Basic Attack uses Base Damage; a skill x its %.
+- **3. Skill damage boosts** (skills only) add up and multiply after the
+  skill %: Magic User +30% (innate spells), "+20% Fire Spell damage",
+  "+20% Skill damage"... 100 x 150% = 150, +30% = 195.
+- **4. % Damage pool** - adds up, one multiplier: accessory % Damage,
+  Multi-Weapon Boost, Wind affinity, Rapid Fire, Floor Trial damage %
+  (enemies). **Multiplicative with % PATK:** 50 PATK + 50 flat = 100,
+  +50% PATK = 150, +50% Damage = 225, another +50% Damage = 300 (adds to
+  the first). Applies to **every damage type except true damage** (Bonus
+  Damage ticks too). **Doesn't improve healing** (healers want % MATK and
+  % healing bonuses).
+- **5. "Deals Double Damage" mods:** x2 on the hit (multiplicative with
+  everything; wording matters - a +100 PATK mod isn't the same).
+- **6. Crit:** Stagger, then x (100 + CRIT DMG)% on the whole number.
+- **7. Debuffs on the target:** Earth affinity's mark: x (100 + 10)%.
+  Multiplicative: the step-4 example (300) on a marked enemy = 330.
+- **Bonus Damage** (Heavy Hitter, Backstab, Elven) is **its own tick of
+  the same hit**: its own number and mods, % Damage and debuffs apply, its
+  own defense, can be 0. **Doesn't crit** unless its rule says so
+  (`heavy_hitter_crits` keeps the option). Backstab: the main hit crits,
+  the bonus doesn't.
+- **8. Evasion** is rolled before defense: an evaded hit deals nothing
+  (bonus ticks included - they're part of the hit).
+- **9. Defense:** flat, on every tick. The main tick deals at least 1.
+- **10. % reductions** after defense, **multiplicative, always**: Parry,
+  then Block, on every tick (bonus ticks too).
+- **11. Deep Wounds:** its own tick of true damage, 10% of the main tick
+  after defense and reductions.
+- **True Damage** deals exact damage; nothing buffs it.
+- **Damage over Time:** **Poison** (true damage) and **Burn** (20% of
+  pooled fire damage, magical - MDEF reduces it).
+- **Gone with the rebuild:** class % perks of each class applying one
+  after another (now all one pool); gear flats coming after class %;
+  Bonus Damage being added to the main hit before defense; Earth applying
+  after defense (and to Burn / Poison).
 
 ---
 
