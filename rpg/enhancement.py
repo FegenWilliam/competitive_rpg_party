@@ -225,7 +225,8 @@ class PoolMod(object):
     a value rolls evenly in its range, both ends included. A rarity missing
     from the table can't roll (Movement: Rare minimum), nor can an item
     level missing from it. kinds: item kinds it can roll on (None = any;
-    some mods are slot exclusive).
+    some mods are slot exclusive). A kind can name a weapon or subweapon
+    type: "weapon:staff", "subweapon:orb" ("weapon" = every main weapon).
 
     improve: only for **Exceptional Mods** - mods that grow their own way
     when improved: improve(new_level) -> what that improvement adds (e.g.
@@ -256,9 +257,15 @@ class PoolMod(object):
         """(low, high), or None when it can't roll at this rarity/level."""
         return self.ranges.get(rarity, {}).get(item_level)
 
+    def fits_kind(self, item):
+        if self.kinds is None or item.kind in self.kinds:
+            return True
+        sub_type = getattr(item, "weapon_type", None) or getattr(item, "subweapon_type", None)
+        return "{}:{}".format(item.kind, sub_type) in self.kinds
+
     def fits(self, item):
         """Can roll on this item at some rarity the item allows."""
-        return ((self.kinds is None or item.kind in self.kinds)
+        return (self.fits_kind(item)
                 and any(self.range_for(r, item.item_level) for r in allowed_mod_rarities(item)))
 
     def roll_value(self, rarity, item_level, rng):
@@ -283,26 +290,31 @@ def allowed_mod_rarities(item):
     return MOD_RARITIES[:top + 1]
 
 
-NON_ARMOR_KINDS = ("weapon", "subweapon") + ACCESSORY_KINDS
 ARMOR_AND_ACCESSORY_KINDS = ARMOR_KINDS + ("boots",) + ACCESSORY_KINDS
+# Which weapons roll PATK / MATK (tomes are always Unique, so never roll).
+# Bows roll both. Accessories roll both (kept from before - to confirm).
+PATK_KINDS = ("weapon:sword", "weapon:spear", "weapon:axe", "weapon:bow",
+              "subweapon:dagger") + ACCESSORY_KINDS
+MATK_KINDS = ("weapon:staff", "weapon:bow", "subweapon:quiver", "subweapon:mark",
+              "subweapon:orb") + ACCESSORY_KINDS
 
 # Normal row per item level 1-5 (confirmed). Each rarity +1 both ends.
-# Weapons, subweapons and accessories only (no armor).
 PATK_RANGES = shifted_ranges([(5, 10), (7, 12), (10, 15), (14, 18), (20, 25)])
 # Every attribute mod (+STR ... +LUK) rolls these (confirmed). Normal row,
 # each rarity +1 both ends. Armor and accessories only (not weapons or
 # subweapons).
 ATTRIBUTE_RANGES = shifted_ranges([(3, 5), (4, 8), (6, 10), (9, 15), (12, 18)])
 
-# MATK rolls exactly like PATK (same table, same item kinds).
+# MATK rolls the same table as PATK (its own item kinds).
 MATK_RANGES = PATK_RANGES
-# HP: Normal row, each rarity +20 both ends, in blocks of 10. Item kinds:
-# any (assumed).
+# HP: Normal row, each rarity +20 both ends, in blocks of 10. Armor and
+# accessories (not weapons or subweapons), like attributes.
 HP_RANGES = shifted_ranges([(10, 50), (40, 90), (80, 150), (120, 200), (180, 300)], step=20)
 
-MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=NON_ARMOR_KINDS),
-             PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=NON_ARMOR_KINDS),
-             PoolMod({"stat": "hp"}, HP_RANGES, roll_step=10)] +
+MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS),
+             PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=MATK_KINDS),
+             PoolMod({"stat": "hp"}, HP_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS,
+                     roll_step=10)] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 

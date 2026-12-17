@@ -583,8 +583,8 @@ feeds Heavy Hitter.
   range is equally likely (both ends included). Higher item level = better
   range; higher Mod Rarity = a bit better ("marginal, but 6 high mods add
   up"). An item that skews rolls higher will exist (lower: maybe).
-- **+PATK** (Normal minimum, basic; **weapons, subweapons and accessories
-  only** - no armor):
+- **+PATK** (Normal minimum, basic). Rolls on **swords, spears, axes and
+  bows** (main), **daggers** (sub), and accessories (to confirm). Never armor:
 
   | Item level | N | R | E | L |
   |---|---|---|---|---|
@@ -625,8 +625,12 @@ feeds Heavy Hitter.
   | 4 | 9-15 | 10-16 | 11-17 | 12-18 |
   | 5 | 12-18 | 13-19 | 14-20 | 15-21 |
 
-- **+MATK** rolls **exactly like +PATK** (same table, same item kinds).
-- **+HP** (Normal minimum; item kinds: any - assumed). Each rarity **+20**
+- **+MATK** rolls **the same table as +PATK**. Rolls on **staffs and bows**
+  (main), **every subweapon but daggers** (quiver, mark, orb), and
+  accessories (to confirm). **Bows roll both PATK and MATK.** Tomes never
+  roll mods (always Unique). In code: kinds like `"weapon:staff"`.
+- **+HP** (Normal minimum; **armor and accessories**, not weapons or
+  subweapons - same as attributes). Each rarity **+20**
   both ends; rolls in **blocks of 10** (Normal level 1: 10, 20, 30, 40 or
   50; improvements too). In code: `PoolMod(roll_step=10)`.
 

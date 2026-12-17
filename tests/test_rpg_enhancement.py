@@ -415,10 +415,10 @@ class ModRarityTest(unittest.TestCase):
         self.assertFalse(attrs[0].fits(Weapon("S", "sword", attack=10)))
         self.assertFalse(attrs[0].fits(Subweapon("D", "dagger", attack=5)))
 
-    def test_matk_rolls_like_patk(self):
+    def test_matk_same_table_as_patk(self):
         matk = [p for p in MOD_POOL if p.mod == {"stat": "magical_damage"}][0]
         patk = [p for p in MOD_POOL if p.mod == {"stat": "physical_damage"}][0]
-        self.assertEqual((matk.ranges, matk.kinds), (patk.ranges, patk.kinds))
+        self.assertEqual(matk.ranges, patk.ranges)
 
     def test_hp_table_in_blocks_of_10(self):
         from rpg.enhancement import HP_RANGES
@@ -431,13 +431,30 @@ class ModRarityTest(unittest.TestCase):
         seen = {hp.roll_value("normal", 1, rng) for _ in range(300)}
         self.assertEqual(seen, {10, 20, 30, 40, 50})
 
-    def test_patk_only_on_non_armor(self):
-        patk = [p for p in MOD_POOL if p.mod == {"stat": "physical_damage"}][0]
-        for kind in ("helmet", "body_armor", "gloves", "pants", "boots"):
-            self.assertFalse(patk.fits(Equipment("A", kind)))
-        for kind in ("belt", "ring", "amulet"):
-            self.assertTrue(patk.fits(Equipment("A", kind)))
-        self.assertTrue(patk.fits(Weapon("S", "sword", attack=10)))
+    def test_which_items_roll_patk_matk_hp(self):
+        from types import SimpleNamespace
+        def item(kind, weapon_type=None, subweapon_type=None):
+            return SimpleNamespace(kind=kind, weapon_type=weapon_type,
+                                   subweapon_type=subweapon_type, rarity="normal",
+                                   item_level=1)
+        def mod(stat):
+            return [p for p in MOD_POOL if p.mod == {"stat": stat}][0]
+        mains = dict((t, item("weapon", weapon_type=t)) for t in ("sword", "spear", "axe",
+                                                                   "staff", "bow"))
+        subs = dict((t, item("subweapon", subweapon_type=t)) for t in ("dagger", "quiver",
+                                                                        "mark", "orb"))
+        armor = [item(k) for k in ("helmet", "body_armor", "gloves", "pants", "boots")]
+        accessories = [item(k) for k in ("belt", "ring", "amulet")]
+        rolls = lambda stat, items: [t for t, i in items.items() if mod(stat).fits(i)]
+        self.assertEqual(sorted(rolls("physical_damage", mains)), ["axe", "bow", "spear", "sword"])
+        self.assertEqual(rolls("physical_damage", subs), ["dagger"])
+        self.assertEqual(sorted(rolls("magical_damage", mains)), ["bow", "staff"])
+        self.assertEqual(sorted(rolls("magical_damage", subs)), ["mark", "orb", "quiver"])
+        for stat in ("physical_damage", "magical_damage"):
+            self.assertFalse(any(mod(stat).fits(i) for i in armor))
+            self.assertTrue(all(mod(stat).fits(i) for i in accessories))
+        self.assertTrue(all(mod("hp").fits(i) for i in armor + accessories))
+        self.assertFalse(any(mod("hp").fits(i) for i in list(mains.values()) + list(subs.values())))
 
     def test_improve_rolls_its_own_rarity_range(self):
         helm = Equipment("Helm", "helmet", rarity="epic", item_level=2,
