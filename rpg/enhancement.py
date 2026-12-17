@@ -311,10 +311,34 @@ MATK_RANGES = PATK_RANGES
 # accessories (not weapons or subweapons), like attributes.
 HP_RANGES = shifted_ranges([(10, 50), (40, 90), (80, 150), (120, 200), (180, 300)], step=20)
 
+# Initiative: an Exceptional Mod, accessories only. A fixed value per
+# rarity and item level (base cap 3 for now; better at higher item levels
+# later). Higher rarity starts higher; every rarity improves the same way.
+INITIATIVE_RANGES = dict(
+    (rarity, dict((level, (n, n)) for level, n in enumerate(row, 1)))
+    for rarity, row in (("normal", (1, 1, 1, 2, 2)), ("rare", (1, 1, 2, 2, 2)),
+                        ("epic", (1, 2, 2, 2, 3)), ("legendary", (2, 2, 2, 3, 3))))
+# +1 Initiative after 4 improvements, then 8 more, then 12 more (the gap
+# grows by 4 each time - assumed past the third).
+INITIATIVE_FIRST_GAP = 4
+
+
+def initiative_improve(new_level):
+    """What the improvement to `new_level` adds: 1 on a threshold, else 0."""
+    improvements = new_level - 1
+    gap, at = INITIATIVE_FIRST_GAP, INITIATIVE_FIRST_GAP
+    while at < improvements:
+        gap += INITIATIVE_FIRST_GAP
+        at += gap
+    return 1 if at == improvements else 0
+
+
 MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS),
              PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=MATK_KINDS),
              PoolMod({"stat": "hp"}, HP_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS,
-                     roll_step=10)] +
+                     roll_step=10),
+             PoolMod({"stat": "initiative"}, INITIATIVE_RANGES, kinds=ACCESSORY_KINDS,
+                     improve=initiative_improve)] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 

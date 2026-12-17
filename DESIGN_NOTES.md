@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 600 tests (with the old prototype's), all
+**Status (2026-12-17):** 601 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -77,7 +77,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   mod (`effect`, names in `EFFECTS`). Each has an internal **mod level**
   (`level`, new = 1). **+N = sum of mod levels + buff steps.**
 - **The mod pool** is in `rpg/enhancement.py`: `MOD_POOL` = +PATK, +MATK,
-  +HP and +STR/INT/DEX/VIT/AGI/LUK (confirmed tables). `PoolMod(mod,
+  +HP, +Initiative (Exceptional) and +STR/INT/DEX/VIT/AGI/LUK. `PoolMod(mod,
   ranges, kinds)`: ranges = {Mod Rarity: {item level: (low, high)}}; a
   missing rarity = minimum rarity. `roll_mod` rolls Mod Rarity
   (`MOD_RARITY_WEIGHTS`), then the mod, then the value. `Modifier.rarity`.
@@ -302,7 +302,8 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Unit** - anything on the battlefield. **Character** - a specific
   unit. **Enemy** - the other side. **Ally** - the party's side.
 - **Movement** - the stat (not "movement speed").
-- **Initiative** - pooled per side (not "party initiative").
+- **Initiative** - pooled per side. "Party Initiative" is the old word:
+  just **Initiative** now.
 - **Rows** (1-5, top to bottom): **Top, Top Middle, Middle, Bottom
   Middle, Bottom.** Enemies start on Top Middle, allies on Bottom Middle.
 - **Dungeon** (the place) -> **Run** (one trip in, until a **Wipe**) ->
@@ -643,7 +644,24 @@ feeds Heavy Hitter.
   | 4 | 120-200 | 140-220 | 160-240 | 180-260 |
   | 5 | 180-300 | 200-320 | 220-340 | 240-360 |
 
-- **The pool so far:** +PATK, +MATK, +HP and the 6 attributes. More mods come with the
+- **+Initiative** - an **Exceptional Mod**, **accessories only**, Normal
+  minimum. A **fixed value** (no range): higher rarity starts higher.
+  **Base cap 3** for now (just the base; better at higher item levels
+  later).
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 1 | 1 | 1 | 2 |
+  | 2 | 1 | 1 | 2 | 2 |
+  | 3 | 1 | 2 | 2 | 2 |
+  | 4 | 2 | 2 | 2 | 3 |
+  | 5 | 2 | 2 | 3 | 3 |
+
+  **Improving:** +1 Initiative after **4** improvements, then **8** more,
+  then **12** more (mod levels 5, 13, 25); the other improvements add
+  nothing. Same for every rarity. Assumed: counted in improvements (a new
+  mod is level 1), and the gap keeps growing by 4 after the third.
+- **The pool so far:** +PATK, +MATK, +HP, +Initiative and the 6 attributes. More mods come with the
   list per slot.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)

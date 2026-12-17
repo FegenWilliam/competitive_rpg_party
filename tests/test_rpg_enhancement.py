@@ -431,6 +431,27 @@ class ModRarityTest(unittest.TestCase):
         seen = {hp.roll_value("normal", 1, rng) for _ in range(300)}
         self.assertEqual(seen, {10, 20, 30, 40, 50})
 
+    def test_initiative_exceptional_mod(self):
+        from rpg.enhancement import INITIATIVE_RANGES, initiative_improve
+        ini = [p for p in MOD_POOL if p.mod == {"stat": "initiative"}][0]
+        self.assertTrue(ini.is_exceptional)
+        self.assertEqual(ini.kinds, ("belt", "ring", "amulet"))
+        self.assertEqual([INITIATIVE_RANGES["legendary"][n] for n in range(1, 6)],
+                         [(2, 2), (2, 2), (2, 2), (3, 3), (3, 3)])
+        self.assertEqual(INITIATIVE_RANGES["epic"][5], (3, 3))
+        # +1 after 4 improvements (mod level 5), 8 more (13), 12 more (25).
+        gains = [lvl for lvl in range(2, 51) if initiative_improve(lvl)]
+        self.assertEqual(gains[:3], [5, 13, 25])
+        ring = Equipment("Ring", "ring", rarity="rare", item_level=3,
+                         mods=[{"stat": "initiative", "value": 2, "rarity": "rare"}, None, None,
+                               None])
+        rng = random.Random(1)
+        values = []
+        for _ in range(12):
+            enhance(ring, "mod", rich(), rng, [ini])
+            values.append(ring.mods[0].value)
+        self.assertEqual(values, [2, 2, 2, 3] + [3] * 7 + [4])
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):
