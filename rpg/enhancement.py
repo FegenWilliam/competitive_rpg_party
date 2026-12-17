@@ -333,12 +333,32 @@ def initiative_improve(new_level):
     return 1 if at == improvements else 0
 
 
+def fixed_ranges(rows):
+    """{rarity: (value per item level 1-5)} -> a table of fixed values."""
+    return dict((rarity, dict((level, (n, n)) for level, n in enumerate(row, 1)))
+                for rarity, row in rows.items())
+
+
+# Movement: an Exceptional Mod, boots and belts only. Fixed values.
+# Improving: +1 every 10 improvements (mod levels 11, 21, 31, 41).
+MOVEMENT_RANGES = fixed_ranges({"normal": (1, 1, 1, 1, 1), "rare": (1, 1, 1, 1, 2),
+                                "epic": (1, 1, 1, 2, 2), "legendary": (1, 2, 2, 2, 2)})
+MOVEMENT_EVERY = 10
+
+
+def movement_improve(new_level):
+    improvements = new_level - 1
+    return 1 if improvements % MOVEMENT_EVERY == 0 else 0
+
+
 MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS),
              PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=MATK_KINDS),
              PoolMod({"stat": "hp"}, HP_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS,
                      roll_step=10),
              PoolMod({"stat": "initiative"}, INITIATIVE_RANGES, kinds=ACCESSORY_KINDS,
-                     improve=initiative_improve)] +
+                     improve=initiative_improve),
+             PoolMod({"stat": "movement"}, MOVEMENT_RANGES, kinds=("boots", "belt"),
+                     improve=movement_improve)] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 

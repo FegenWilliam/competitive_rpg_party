@@ -452,6 +452,18 @@ class ModRarityTest(unittest.TestCase):
             values.append(ring.mods[0].value)
         self.assertEqual(values, [2, 2, 2, 3] + [3] * 7 + [4])
 
+    def test_movement_exceptional_mod(self):
+        from rpg.enhancement import MOVEMENT_RANGES, movement_improve
+        mv = [p for p in MOD_POOL if p.mod == {"stat": "movement"}][0]
+        self.assertTrue(mv.is_exceptional)
+        self.assertEqual(mv.kinds, ("boots", "belt"))
+        self.assertEqual(mv.min_rarity, "normal")
+        self.assertEqual([MOVEMENT_RANGES["rare"][n][0] for n in range(1, 6)], [1, 1, 1, 1, 2])
+        self.assertEqual([MOVEMENT_RANGES["legendary"][n][0] for n in range(1, 6)],
+                         [1, 2, 2, 2, 2])
+        self.assertEqual([lvl for lvl in range(2, 51) if movement_improve(lvl)],
+                         [11, 21, 31, 41])
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

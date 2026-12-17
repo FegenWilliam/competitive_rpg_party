@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 601 tests (with the old prototype's), all
+**Status (2026-12-17):** 602 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -77,7 +77,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   mod (`effect`, names in `EFFECTS`). Each has an internal **mod level**
   (`level`, new = 1). **+N = sum of mod levels + buff steps.**
 - **The mod pool** is in `rpg/enhancement.py`: `MOD_POOL` = +PATK, +MATK,
-  +HP, +Initiative (Exceptional) and +STR/INT/DEX/VIT/AGI/LUK. `PoolMod(mod,
+  +HP, +Initiative and +Movement (Exceptional) and +STR/INT/DEX/VIT/AGI/LUK. `PoolMod(mod,
   ranges, kinds)`: ranges = {Mod Rarity: {item level: (low, high)}}; a
   missing rarity = minimum rarity. `roll_mod` rolls Mod Rarity
   (`MOD_RARITY_WEIGHTS`), then the mod, then the value. `Modifier.rarity`.
@@ -665,7 +665,22 @@ feeds Heavy Hitter.
   that puts 41 steps into it; **allowed**, just a bad use of an item).
   Designer: "think if one of your members
   needs one or 2" - mod slots are limited.
-- **The pool so far:** +PATK, +MATK, +HP, +Initiative and the 6 attributes. More mods come with the
+- **+Movement** - an **Exceptional Mod**, **boots and belts only**,
+  Normal minimum (was "Rare minimum" earlier - replaced by this table).
+  Fixed values:
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 1 | 1 | 1 | 1 |
+  | 2 | 1 | 1 | 1 | 2 |
+  | 3 | 1 | 1 | 1 | 2 |
+  | 4 | 1 | 1 | 2 | 2 |
+  | 5 | 1 | 2 | 2 | 2 |
+
+  **Improving: +1 every 10 improvements** (not growing gaps): mod levels
+  11, 21, 31, 41. Separate from boots' own Movement from buff steps.
+- **The pool so far:** +PATK, +MATK, +HP, +Initiative, +Movement and the 6
+  attributes. More mods come with the
   list per slot.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)
