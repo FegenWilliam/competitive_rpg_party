@@ -131,14 +131,18 @@ class EnemyEffectTest(unittest.TestCase):
         apply_to_enemy(e, {"element": "fire"})
         self.assertEqual(e.element, "wind")
 
-    def test_more_damage_after_defense(self):
+    def test_more_damage_is_a_damage_boost(self):
+        """Floor Trial damage % goes in the enemy's % Damage pool (before
+        defense)."""
         def hit(effects):
             e = Enemy("Goblin", {"hp": 100, "physical_damage": 40})
             apply_to_enemy(e, effects)
             b = Battle([(hero(), (FRONT_ROW, 3), None, None)], [(e, (ENEMY_ROW, 3))], Dice())
             a, g = b.units
-            return b.hit_amount(g, a, None)
-        self.assertEqual(hit({"damage": 25}), hit({}) * 125 // 100)
+            return b.hit_amount(g, a, None), a.stats()["physical_defense"]
+        boosted, pdef = hit({"damage": 25})
+        self.assertEqual(boosted, max(1, 40 * 125 // 100 - pdef))
+        self.assertEqual(hit({})[0], max(1, 40 - pdef))
 
     def test_skill_more_often(self):
         e = Enemy("Goblin", {"hp": 100}, skill="Hard Stab")

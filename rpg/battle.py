@@ -26,10 +26,10 @@ from .battlefield import (COLUMNS, ENEMY_FACING, PARTY_FACING, ROWS, WEAPON_RANG
 from .combat import (CRIT_STAGGER, Movement, evaded_damage, evades, first_side,
                      is_crit, knockback)
 from .constants import ATTRIBUTES
-from .damage import MIN_DAMAGE, elven_bonus_damage, hit_damage, true_damage
+from .damage import MIN_DAMAGE, elven_bonus_damage, hit_ticks, true_damage
 from .elements import BurnTracker
 from .skills import (BASIC_ATTACK, SKILLS, SPELL, area_tiles, can_target,
-                     centered_area_tiles, get_skill, heal_amount, skill_damage,
+                     centered_area_tiles, get_skill, heal_amount, skill_ticks,
                      skill_mp_cost)
 from .strategies import (ENEMY_SKILL_EVERY, EnemySkillTimer, Option, aggressive_choice,
                          aggressive_moves_after, guardian_skill_priority, is_low_hp,
@@ -195,22 +195,30 @@ class Unit(object):
     def facing(self):
         return PARTY_FACING if self.side == ALLY else ENEMY_FACING
 
-    def stats(self):
+    def stats(self, weapon=None):
+        """Battle stats. weapon: attack with another weapon's ATK (a dagger's
+        Follow Up). Earth affinity's mark shows as damage_taken (%)."""
         if self.character is not None:
             stacks = self.mark.stacks if getattr(self, "mark", None) else 0
-            stats = self.character.stats(stacks, self.attr_buffs)
+            extra = {}
+            battle = getattr(self, "battle", None)
+            if battle is not None:
+                pct = self.character.perk_total("proper_position")
+                if pct and not any(is_beside(self.tile, o.tile) for o in battle.opponents(self)):
+                    extra = {"physical_damage": pct, "magical_damage": pct}  # Proper Position
+            if weapon is not None and weapon is not self.weapon:
+                stats = self.character.stats(stacks, self.attr_buffs, attack_weapon=weapon,
+                                             extra_percent=extra)
+            else:
+                stats = self.character.stats(stacks, self.attr_buffs, extra_percent=extra)
         else:
             stats = dict(self.enemy.stats)
         for stat, value in self.stat_mods.items():
             stats[stat] = stats.get(stat, 0) + value
         for stat in ("physical_defense", "magical_defense"):
             stats[stat] = max(0, stats.get(stat, 0))
-        battle = getattr(self, "battle", None)
-        if self.character is not None and battle is not None:
-            pct = self.character.perk_total("proper_position")
-            if pct and not any(is_beside(self.tile, o.tile) for o in battle.opponents(self)):
-                for stat in ("physical_damage", "magical_damage"):   # Proper Position
-                    stats[stat] = stats.get(stat, 0) * (100 + pct) // 100
+        if getattr(self, "earth_marked", 0):
+            stats["damage_taken"] = stats.get("damage_taken", 0) + self.earth_marked
         return stats
 
     # --- range ----------------------------------------------------------
@@ -404,51 +412,54 @@ class Battle(object):
         return min(abs(tile[0] - o.tile[0]) + abs(tile[1] - o.tile[1]) for o in opp)
 
     # --- damage estimates and hits -----------------------------------
-    def hit_amount(self, attacker, defender, skill, crit_pct=None, weapon=None):
-        """Damage of one hit (before evasion). skill None = plain Basic
-        Attack; weapon overrides the weapon (the dagger's Follow Up)."""
-        stats = attacker.stats()
+    def hit_amount(self, attacker, defender, skill, crit_pct=None, weapon=None,
+                   damage_boost=0):
+        """Total damage of one hit (every tick, before evasion)."""
+        return sum(self.hit_ticks(attacker, defender, skill, crit_pct, weapon, damage_boost))
+
+    def hit_ticks(self, attacker, defender, skill, crit_pct=None, weapon=None,
+                  damage_boost=0):
+        """The ticks of one hit after defense: [main, Bonus Damage...].
+        skill None = plain Basic Attack; weapon overrides the weapon (the
+        dagger's Follow Up)."""
         dstats = defender.stats()
         if attacker.enemy is not None:
             enemy = attacker.enemy
-            bonus_pct = getattr(enemy, "damage_bonus", 0)
+            stats = attacker.stats()
+            damage_boost += getattr(enemy, "damage_bonus", 0)   # Floor Trials
             if skill is not None and skill.damage_type is not None:
-                damage = skill_damage(skill, stats, dstats, None, crit_damage_percent=crit_pct)
-                bonus_pct += getattr(enemy, "skill_damage_bonus", 0)
-            else:
-                damage = hit_damage(stats, dstats, enemy.damage_type,
-                                    crit_damage_percent=crit_pct)
-            # Floor Trials: % more damage, after defense.
-            return damage * (100 + bonus_pct) // 100 if bonus_pct else damage
+                return skill_ticks(skill, stats, dstats, None, crit_damage_percent=crit_pct,
+                                   skill_boost=getattr(enemy, "skill_damage_bonus", 0),
+                                   damage_boost=damage_boost)
+            return hit_ticks(stats, dstats, enemy.damage_type, crit_damage_percent=crit_pct,
+                             damage_boost=damage_boost)
         weapon = weapon or attacker.weapon
-        bonus = attacker.character.weapon_attack_bonus() if weapon is attacker.weapon else 0
+        stats = attacker.stats(weapon)
         # Backstab: Basic Attacks only (Assassinate checks it itself).
-        backstab = self.backstab_bonus(attacker, defender, stats, weapon, bonus) \
-            if skill is None else 0
-        if skill is not None and skill.backstab_percent:
-            backstab_hit = self.is_backstab(attacker, defender)
-        else:
-            backstab_hit = False
+        backstab = self.backstab_bonus(attacker, defender, stats) if skill is None else 0
         if skill is not None:
+            backstab_hit = bool(skill.backstab_percent) and self.is_backstab(attacker, defender)
             percent = skill.backstab_percent if backstab_hit else None
-            innate = attacker.character.perk_total("innate_damage_percent") if skill.innate else 0
-            if innate:                        # Magic User: innate spells +30%
-                percent = (percent or skill.damage_percent) * (100 + innate) // 100
-            damage = skill_damage(skill, stats, dstats, weapon, bonus, crit_pct,
-                                  percent=percent, bonus_damage=backstab)
+            skill_boost = attacker.character.perk_total("innate_damage_percent") \
+                if skill.innate else 0               # Magic User: innate spells +30%
             if (skill.category == SPELL and skill.element == "wind" and self.aoe_targets > 1
                     and attacker.character.perk_flag("wind_affinity")):
                 from .classes import WIND_AFFINITY_PERCENT       # per target hit
-                damage = damage * (100 + WIND_AFFINITY_PERCENT * self.aoe_targets) // 100
+                damage_boost += WIND_AFFINITY_PERCENT * self.aoe_targets
+            ticks = skill_ticks(skill, stats, dstats, weapon, crit_damage_percent=crit_pct,
+                                percent=percent, bonus_damage=backstab,
+                                skill_boost=skill_boost, damage_boost=damage_boost)
         else:
             dtype = getattr(weapon, "damage_type", None) or "physical"
-            damage = hit_damage(stats, dstats, dtype, weapon, attack_bonus=bonus,
-                                crit_damage_percent=crit_pct,
-                                bonus_damage=backstab if dtype == "physical" else 0)
+            ticks = hit_ticks(stats, dstats, dtype, weapon, crit_damage_percent=crit_pct,
+                              bonus_damage=backstab if dtype == "physical" else 0,
+                              damage_boost=damage_boost)
         element = attacker.character.attack_element(skill)
         if weapon is attacker.weapon:
-            damage += elven_bonus_damage(stats, dstats, weapon, element, bonus)
-        return damage
+            elven = elven_bonus_damage(stats, dstats, weapon, element)
+            if elven:
+                ticks.append(elven)
+        return ticks
 
     # --- Backstab and Stealth ---------------------------------------------
     def is_backstab(self, attacker, target):
@@ -463,13 +474,13 @@ class Battle(object):
             return True
         return attacker.tile[0] == target.tile[0] - target.facing
 
-    def backstab_bonus(self, attacker, target, stats, weapon, attack_bonus):
-        """Backstab's Bonus Damage: 300% PATK (weapon ATK included)."""
+    def backstab_bonus(self, attacker, target, stats):
+        """Backstab's Bonus Damage: 300% PATK (weapon ATK included). Its own
+        tick; it doesn't crit (the main hit does)."""
         if not self.is_backstab(attacker, target):
             return 0
         from .classes import BACKSTAB_PERCENT
-        from .damage import total_attack
-        return total_attack(stats, "physical", weapon, attack_bonus) * BACKSTAB_PERCENT // 100
+        return stats.get("physical_damage", 0) * BACKSTAB_PERCENT // 100
 
     def roll_crit(self, attacker, target, skill=None):
         """CRIT DMG if the hit crits, else None. Hidden Blade: +50% CRIT on
@@ -543,10 +554,9 @@ class Battle(object):
         unit.relentless_used = getattr(unit, "relentless_used", 0) + 1
         stats = unit.stats()
         crit = is_crit(stats.get("crit_rate", 0), self.rng)
-        amount = hit_damage(stats, target.stats(), "physical", unit.weapon,
-                            attack_bonus=unit.character.weapon_attack_bonus(),
-                            stat_percent=percent,
-                            crit_damage_percent=stats.get("crit_damage", 0) if crit else None)
+        amount = hit_ticks(stats, target.stats(), "physical", unit.weapon,
+                           stat_percent=percent,
+                           crit_damage_percent=stats.get("crit_damage", 0) if crit else None)
         self.strike(unit, target, None, "Relentless Stabbing", amount=amount, crit=crit)
 
     # --- Dual Wield skills ----------------------------------------------
@@ -561,17 +571,15 @@ class Battle(object):
             dstats["physical_defense"] = d - d * skill.defense_ignore_percent // 100
         if crit_pct is not None:
             crit_pct += skill.crit_damage_bonus
-        bonus = unit.character.weapon_attack_bonus()
-        amount = hit_damage(stats, dstats, "physical", unit.weapon,
-                            heavy_hitter_multiplier=skill.heavy_hitter_multiplier,
-                            attack_bonus=bonus, stat_percent=percent,
-                            crit_damage_percent=crit_pct)
-        amount += elven_bonus_damage(stats, dstats, unit.weapon,
-                                     unit.character.attack_element(skill), bonus)
-        return amount
+        ticks = hit_ticks(stats, dstats, "physical", unit.weapon,
+                          heavy_hitter_multiplier=skill.heavy_hitter_multiplier,
+                          stat_percent=percent, crit_damage_percent=crit_pct)
+        elven = elven_bonus_damage(stats, dstats, unit.weapon,
+                                   unit.character.attack_element(skill))
+        return ticks + [elven] if elven else ticks
 
     def multi_strike_estimate(self, unit, target, skill):
-        return sum(self.strike_amount(unit, target, skill, p) for p in skill.strikes)
+        return sum(sum(self.strike_amount(unit, target, skill, p)) for p in skill.strikes)
 
     def cross_extra_targets(self, unit, target, skill):
         """Cross Slash: an extra enemy for every 2 Cleave (up to 2), picked
@@ -696,20 +704,20 @@ class Battle(object):
                                           p.target.stats().get("magical_damage", 0),
                                           -p.target.hp))
 
-    def block(self, target, amount):
+    def block(self, target):
         """Block: a hit that lands is Blocked on a Block Chance roll and
-        loses Block Damage Reduction % of its damage."""
+        loses Block Damage Reduction % of its damage (every tick). Returns
+        that %, or 0."""
         if target.character is None:
-            return amount
+            return 0
         stats = target.stats()
         chance = stats.get("block_chance", 0)
         if chance <= 0:
-            return amount
+            return 0
         if chance >= 100 or self.rng.random() * 100 < chance:
             self.blocks[target.uid] = self.blocks.get(target.uid, 0) + 1
-            # Not an evade: a Blocked hit still deals at least 1.
-            return max(MIN_DAMAGE, amount * (100 - stats.get("block_reduction", 0)) // 100)
-        return amount
+            return stats.get("block_reduction", 0)
+        return 0
 
     def evades(self, target):
         """Evasion roll. No evading while in Parry Stance."""
@@ -725,10 +733,9 @@ class Battle(object):
             return
         stats = unit.stats()
         crit = is_crit(stats.get("crit_rate", 0), self.rng)
-        amount = hit_damage(stats, attacker.stats(), "physical", unit.weapon,
-                            attack_bonus=unit.character.weapon_attack_bonus(),
-                            stat_percent=percent,
-                            crit_damage_percent=stats.get("crit_damage", 0) if crit else None)
+        amount = hit_ticks(stats, attacker.stats(), "physical", unit.weapon,
+                           stat_percent=percent,
+                           crit_damage_percent=stats.get("crit_damage", 0) if crit else None)
         self.strike(unit, attacker, None, "Parry", amount=amount, crit=crit)
 
     def focused_slash(self, unit, victims, amount):
@@ -775,7 +782,9 @@ class Battle(object):
                 victims = self.cleave_victims(unit, t)
                 slash = self.focused_slash(unit, victims, dmg)
                 hits = [(t, dmg * n + slash)]
-                hits += [(v, dmg + slash) for v in victims]
+                for v in victims:                 # each its own calculation
+                    own = self.hit_amount(unit, v, None)
+                    hits.append((v, own + self.focused_slash(unit, victims, own)))
             plans.append(Plan(basic, tile, path, t, hits=hits))
             for s in skills:
                 if s.all_enemies or s.centered_area:
@@ -1028,8 +1037,6 @@ class Battle(object):
     def damage(self, attacker, target, amount, source):
         if not target.alive:
             return
-        if target.earth_marked and source != STALL_SOURCE:
-            amount = amount * (100 + target.earth_marked) // 100   # Earth affinity
         target.hp = max(0, target.hp - amount)
         if source != STALL_SOURCE:
             self.real_hits += 1
@@ -1043,40 +1050,49 @@ class Battle(object):
     def strike(self, attacker, target, skill, source, weapon=None, dodgeable=True,
                amount=None, crit=False):
         """One real hit: evasion, crit (Stagger 1), damage, on-hit effects.
-        Returns the damage dealt."""
+        amount: the hit's ticks ([main, Bonus Damage...]) or one number.
+        Evasion takes the whole hit. % reductions (Parry, then Block)
+        multiply every tick; the main tick keeps at least 1. Deep Wounds
+        adds its own tick of true damage. Returns the damage dealt."""
         if not target.alive:
             return 0
         crit_pct = None
         if amount is None:
             crit_pct = self.roll_crit(attacker, target, skill)
-            amount = self.hit_amount(attacker, target, skill, crit_pct, weapon)
+            amount = self.hit_ticks(attacker, target, skill, crit_pct, weapon)
+        ticks = list(amount) if isinstance(amount, (list, tuple)) else [amount]
         if dodgeable and self.evades(target):
-            amount = evaded_damage(amount)
-            if amount:
-                self.damage(attacker, target, amount, source)
-            return amount
+            lost = evaded_damage(sum(ticks))
+            if lost:
+                self.damage(attacker, target, lost, source)
+            return lost
+        reductions = []
         parry = getattr(target, "parry", None)
         if parry and attacker is not None and target.character is not None:
             if is_melee(attacker):
                 target.parry = None           # only the next melee attack taken
-                amount = max(MIN_DAMAGE, amount * (100 - parry[0]) // 100)
+                reductions.append(parry[0])
             else:                             # ranged: -50%, the stance stays
-                amount = max(MIN_DAMAGE, amount * (100 - PARRY_RANGED_REDUCTION) // 100)
+                reductions.append(PARRY_RANGED_REDUCTION)
                 parry = None
-        if attacker.character is not None:
-            boost = attacker.character.multi_weapon_boost()
-            if boost:                         # Multi-Weapon Boost
-                amount = amount * (100 + boost) // 100
-        amount = self.block(target, amount)
+        blocked = self.block(target)
+        if blocked:
+            reductions.append(blocked)
+        for pct in reductions:                # multiplicative, always
+            ticks = [t * (100 - pct) // 100 for t in ticks]
+        ticks[0] = max(MIN_DAMAGE, ticks[0])  # a reduced hit still deals 1
         if (skill is not None and skill.backstab_percent and attacker.character is not None
                 and attacker.character.class_info().has(
                     "deep_wounds", attacker.character.class_rank())
                 and self.is_backstab(attacker, target)):
-            from .classes import DEEP_WOUNDS_PERCENT     # Bonus True Damage
-            amount += amount * DEEP_WOUNDS_PERCENT // 100
+            from .classes import DEEP_WOUNDS_PERCENT     # its own true damage tick
+            ticks.append(true_damage(ticks[0] * DEEP_WOUNDS_PERCENT // 100))
+        amount = sum(ticks)
         if crit_pct is not None or crit:
             target.movement.stagger(CRIT_STAGGER)
-        self.damage(attacker, target, amount, source)
+        for tick in ticks:
+            if tick > 0:
+                self.damage(attacker, target, tick, source)
         if parry and attacker is not None and target.character is not None:
             self.counterattack(target, attacker, parry[1])
         if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):
@@ -1145,12 +1161,12 @@ class Battle(object):
                         break                     # remaining hits are lost
                     if rapid and shot:            # Rapid Fire: 2nd +5%, 3rd +10%...
                         crit_pct = self.roll_crit(unit, target)
-                        amount = self.hit_amount(unit, target, None, crit_pct)
-                        amount = amount * (100 + RAPID_FIRE_PERCENT * shot) // 100
+                        amount = self.hit_ticks(unit, target, None, crit_pct,
+                                                damage_boost=RAPID_FIRE_PERCENT * shot)
                         if self.evades(target):
-                            amount = evaded_damage(amount)
-                            if amount:
-                                self.damage(unit, target, amount, name)
+                            lost = evaded_damage(sum(amount))
+                            if lost:
+                                self.damage(unit, target, lost, name)
                             continue
                         self.strike(unit, target, None, name, dodgeable=False,
                                     amount=amount, crit=crit_pct is not None)
@@ -1158,20 +1174,28 @@ class Battle(object):
                         self.strike(unit, target, None, name)
             else:
                 crit_pct = self.roll_crit(unit, target, skill)
-                amount = self.hit_amount(unit, target, skill, crit_pct)
+                ticks = self.hit_ticks(unit, target, skill, crit_pct)
                 victims = self.cleave_victims(unit, target) if skill is None else []
-                slash = self.focused_slash(unit, victims, amount) if skill is None else 0
+                slash = self.focused_slash(unit, victims, ticks[0]) if skill is None else 0
+                ticks = [ticks[0] + slash] + ticks[1:]
                 evaded = self.evades(target)
                 if evaded:
-                    if evaded_damage(amount):
-                        self.damage(unit, target, evaded_damage(amount), name)
+                    if evaded_damage(sum(ticks)):
+                        self.damage(unit, target, evaded_damage(sum(ticks)), name)
                 elif crit_pct is not None:
                     target.movement.stagger(CRIT_STAGGER)
                 if not evaded:
-                    self.strike(unit, target, skill, name, dodgeable=False,
-                                amount=amount + slash)
-                for v in victims:                 # cleave can't be evaded
-                    self.strike(unit, v, None, "Cleave", dodgeable=False, amount=amount + slash)
+                    self.strike(unit, target, skill, name, dodgeable=False, amount=ticks)
+                for v in victims:
+                    # Cleave is an AOE: each target gets its own calculation
+                    # (its own crit roll, defense, debuffs). It can't be evaded.
+                    if not v.alive:
+                        continue
+                    v_crit = self.roll_crit(unit, v)
+                    v_ticks = self.hit_ticks(unit, v, None, v_crit)
+                    v_ticks[0] += self.focused_slash(unit, victims, v_ticks[0])
+                    self.strike(unit, v, None, "Cleave", dodgeable=False, amount=v_ticks,
+                                crit=v_crit is not None)
             if (unit.character is not None and uses_extra_attack_meter(unit.weapon_type)
                     and not extra_attack):
                 if skill is None or skill.fills_extra_attack_meter:

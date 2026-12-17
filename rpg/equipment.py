@@ -61,6 +61,22 @@ SLOT_ROLES = {
 }
 ACCESSORY_KINDS = ("belt", "ring", "amulet")
 
+# Implicits: the stat line on the top of an item. Accessories have their
+# own 7 kinds. exp / gold / loot work like Floor Trial rewards (% more for
+# the whole party); "attribute" is +one of any attribute; the rest are %.
+ACCESSORY_IMPLICITS = ("exp", "gold", "loot", "hp_percent", "mp_percent",
+                       "damage_percent")
+PARTY_IMPLICITS = ("exp", "gold", "loot")
+
+
+def check_accessory_implicits(implicits):
+    for key in implicits:
+        if key not in ACCESSORY_IMPLICITS and key not in ATTRIBUTES:
+            raise ValueError("Unknown accessory implicit: {}".format(key))
+    if len(implicits) > 1:
+        raise ValueError("An accessory has one implicit.")
+
+
 # Unique items (rarity "unique") are also what used to be called Rare
 # Special: they only drop as rare loot and can never be starting gear.
 
@@ -105,9 +121,13 @@ class Modifier(object):
     Skill mods (applies_to="innate_spell"): change what a skill does to its
     target. Modifier("magical_defense", -10, applies_to="innate_spell") =
     "Innate Spell reduces Magical Defense of the target by 10". They don't
-    change the character's own stats."""
+    change the character's own stats.
 
-    def __init__(self, stat, value, applies_to=None, effect=None):
+    level: the mod's internal level. A new mod is level 1; each enhancement
+    step that improves it adds 1. Every level is one step of the item's +N,
+    so reforging it back to level 1 lowers +N by level - 1."""
+
+    def __init__(self, stat, value, applies_to=None, effect=None, level=1):
         if effect is not None:
             if effect not in EFFECTS:
                 raise ValueError("Unknown effect: {}".format(effect))
@@ -118,9 +138,12 @@ class Modifier(object):
         self.effect = effect
         if applies_to is not None and applies_to not in SKILL_MOD_TARGETS:
             raise ValueError("Unknown skill mod target: {}".format(applies_to))
+        if level < 1:
+            raise ValueError("A mod's level starts at 1.")
         self.stat = stat
         self.value = value
         self.applies_to = applies_to
+        self.level = level
 
     @property
     def is_skill_mod(self):
@@ -141,15 +164,19 @@ class Modifier(object):
 
     def to_dict(self):
         if self.effect:
-            return {"effect": self.effect, "value": self.value}
-        d = {"stat": self.stat, "value": self.value}
-        if self.applies_to:
-            d["applies_to"] = self.applies_to
+            d = {"effect": self.effect, "value": self.value}
+        else:
+            d = {"stat": self.stat, "value": self.value}
+            if self.applies_to:
+                d["applies_to"] = self.applies_to
+        if self.level != 1:
+            d["level"] = self.level
         return d
 
     @classmethod
     def from_dict(cls, d):
-        return cls(d.get("stat"), d["value"], d.get("applies_to"), d.get("effect"))
+        return cls(d.get("stat"), d["value"], d.get("applies_to"), d.get("effect"),
+                   d.get("level", 1))
 
     def __repr__(self):
         if self.effect:
@@ -186,7 +213,9 @@ def can_be_starting_gear(item):
 
 class Equipment(object):
     def __init__(self, name, kind, requirements=None, attribute_bonuses=None,
-                 stat_bonuses=None, rarity="normal", mods=None, enhancement=0):
+                 stat_bonuses=None, rarity="normal", mods=None, enhancement=0,
+                 item_level=1, enhancement_stats=None, implicits=None,
+                 enhancement_implicits=None):
         if rarity not in RARITIES:
             raise ValueError("Unknown rarity: {}".format(rarity))
         slots = mod_slots_for(rarity)
@@ -215,11 +244,33 @@ class Equipment(object):
         self.stat_bonuses = stat_bonuses             # flat stats, e.g. {"mp": 200}
         self.rarity = rarity
         self.mods = mods          # one Modifier per slot, None = empty
-        # Times enhanced: "Butcher's Axe+3" has enhancement 3. Each step adds a
-        # mod or (weapons) an ATK buff. The rest isn't designed yet.
+        # Times enhanced: "Butcher's Axe+3" has enhancement 3. Each step adds
+        # or improves a mod, or buffs the item (see rpg/enhancement.py).
         if enhancement < 0:
             raise ValueError("Enhancement can't be negative.")
         self.enhancement = enhancement
+        # Hidden: floor section (1-20 = 1 ... 81-100 = 5) x dungeon difficulty.
+        if item_level < 1:
+            raise ValueError("Item level starts at 1.")
+        self.item_level = item_level
+        # Stats added by buff steps on armor, e.g. {"physical_defense": 12}.
+        enhancement_stats = dict(enhancement_stats or {})
+        for stat in enhancement_stats:
+            if stat not in STATS:
+                raise ValueError("Unknown stat: {}".format(stat))
+        self.enhancement_stats = enhancement_stats
+        # Accessories: {"exp": 5, "STR": 10, "hp_percent": 3, ...} and what
+        # enhancement buffs added to them.
+        implicits = dict(implicits or {})
+        enhancement_implicits = dict(enhancement_implicits or {})
+        if (implicits or enhancement_implicits) and kind not in ACCESSORY_KINDS:
+            raise ValueError("Only accessories have these implicits.")
+        check_accessory_implicits(implicits)
+        for key in enhancement_implicits:
+            if key not in implicits:
+                raise ValueError("Enhancement can only buff an implicit the item has.")
+        self.implicits = implicits
+        self.enhancement_implicits = enhancement_implicits
 
     def enhance_with_mod(self, mod):
         """One enhancement step that adds a mod. If the item already has a mod
@@ -228,13 +279,44 @@ class Equipment(object):
         mod = _to_mod(mod)
         for i, existing in enumerate(self.mods):
             if existing is not None and existing.same_kind(mod):
-                self.mods[i] = Modifier(mod.stat, existing.value + mod.value,
-                                        mod.applies_to, mod.effect)
-                break
-        else:
-            if None not in self.mods:
-                raise ValueError("No empty modifier slot left.")
-            self.mods[self.mods.index(None)] = mod
+                self.improve_mod(i, mod.value)
+                return
+        if None not in self.mods:
+            raise ValueError("No empty modifier slot left.")
+        self.mods[self.mods.index(None)] = mod
+        self.enhancement += 1
+
+    def improve_mod(self, index, amount):
+        """One enhancement step that improves the mod in slot `index` by
+        `amount` and raises its level by 1."""
+        m = self.mods[index]
+        if m is None:
+            raise ValueError("That modifier slot is empty.")
+        self.mods[index] = Modifier(m.stat, m.value + amount, m.applies_to,
+                                    m.effect, m.level + 1)
+        self.enhancement += 1
+
+    def total_implicits(self):
+        """Accessory implicits with enhancement buffs."""
+        total = dict(self.implicits)
+        for key, n in self.enhancement_implicits.items():
+            total[key] = total.get(key, 0) + n
+        return total
+
+    def enhance_implicits(self, amounts):
+        """One enhancement step that buffs an accessory's implicits."""
+        for key, n in amounts.items():
+            if key not in self.implicits:
+                raise ValueError("{} has no {} implicit.".format(self.name, key))
+            self.enhancement_implicits[key] = self.enhancement_implicits.get(key, 0) + n
+        self.enhancement += 1
+
+    def enhance_stats(self, amounts):
+        """One enhancement step that buffs stats, e.g. {"physical_defense": 12}."""
+        for stat, n in amounts.items():
+            if stat not in STATS:
+                raise ValueError("Unknown stat: {}".format(stat))
+            self.enhancement_stats[stat] = self.enhancement_stats.get(stat, 0) + n
         self.enhancement += 1
 
     @property
@@ -250,16 +332,22 @@ class Equipment(object):
         return self.rarity == "unique"
 
     def total_attribute_bonuses(self):
-        """attribute_bonuses plus attribute modifiers."""
+        """attribute_bonuses plus attribute modifiers (and an accessory's
+        attribute implicit)."""
         total = dict(self.attribute_bonuses)
+        for key, n in self.total_implicits().items():
+            if key in ATTRIBUTES:
+                total[key] = total.get(key, 0) + n
         for m in self.mods:
             if m is not None and m.is_attribute:
                 total[m.stat] = total.get(m.stat, 0) + m.value
         return total
 
     def total_stat_bonuses(self):
-        """stat_bonuses plus stat modifiers."""
+        """stat_bonuses plus enhancement buffs plus stat modifiers."""
         total = dict(self.stat_bonuses)
+        for stat, n in self.enhancement_stats.items():
+            total[stat] = total.get(stat, 0) + n
         for m in self.mods:
             if m is not None and m.is_stat:
                 total[m.stat] = total.get(m.stat, 0) + m.value
@@ -292,7 +380,11 @@ class Equipment(object):
                 "stat_bonuses": dict(self.stat_bonuses),
                 "rarity": self.rarity,
                 "mods": [m.to_dict() if m else None for m in self.mods],
-                "enhancement": self.enhancement}
+                "enhancement": self.enhancement,
+                "item_level": self.item_level,
+                "enhancement_stats": dict(self.enhancement_stats),
+                "implicits": dict(self.implicits),
+                "enhancement_implicits": dict(self.enhancement_implicits)}
 
 
 # Which damage a weapon's ATK counts toward.
@@ -337,7 +429,7 @@ class Weapon(Equipment):
                  innate_spell=None, attack_range=None, unique_skills=None,
                  stat_bonuses=None, attack=0, rarity="normal",
                  mods=None, damage_type=None, enhancement=0, enhancement_attack=0,
-                 element=None, mimics=None):
+                 element=None, mimics=None, item_level=1, enhancement_stats=None):
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("Unknown weapon type: {}".format(weapon_type))
         allowed = WEAPON_REQUIREMENTS[weapon_type]
@@ -387,7 +479,7 @@ class Weapon(Equipment):
             raise ValueError("Only staffs, tomes and quivers can have an element.")
         super(Weapon, self).__init__(name, "weapon", requirements, attribute_bonuses,
                                      stat_bonuses, rarity, mods,
-                                     enhancement)
+                                     enhancement, item_level, enhancement_stats)
         self.base_attack = attack                     # ATK before enhancement
         self.enhancement_attack = enhancement_attack  # ATK added by enhancement
         self.weapon_type = weapon_type
@@ -468,7 +560,9 @@ def item_from_dict(d):
                       damage_type=d.get("damage_type"),
                       enhancement=d.get("enhancement", 0),
                       enhancement_attack=d.get("enhancement_attack", 0),
-                      element=d.get("element"), mimics=d.get("mimics"))
+                      element=d.get("element"), mimics=d.get("mimics"),
+                      item_level=d.get("item_level", 1),
+                      enhancement_stats=d.get("enhancement_stats"))
     if d["type"] == "subweapon":
         return Subweapon(d["name"], d["subweapon_type"], d["requirements"], bonuses,
                          d.get("arrow_effects"),
@@ -477,11 +571,15 @@ def item_from_dict(d):
                          d.get("rarity", "normal"), d.get("mods"),
                          d.get("enhancement", 0), d.get("element"),
                          d.get("tome", False), d.get("unique_skills"),
-                         d.get("attack", 0), d.get("bow_attack", 0))
+                         d.get("attack", 0), d.get("bow_attack", 0),
+                         d.get("item_level", 1), d.get("enhancement_stats"),
+                         d.get("enhancement_attack", 0))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
                      d.get("stat_bonuses"),
                      d.get("rarity", "normal"), d.get("mods"),
-                     d.get("enhancement", 0))
+                     d.get("enhancement", 0), d.get("item_level", 1),
+                     d.get("enhancement_stats"), d.get("implicits"),
+                     d.get("enhancement_implicits"))
 
 
 # Which requirements each subweapon type may have (None = not decided yet).
@@ -539,7 +637,8 @@ class Subweapon(Equipment):
                  arrow_effects=None, barrage_bonus=None,
                  mark_type=None, mark_bonus=None, mark_cap=None, stat_bonuses=None,
                  rarity="normal", mods=None, enhancement=0, element=None,
-                 tome=False, unique_skills=None, attack=0, bow_attack=0):
+                 tome=False, unique_skills=None, attack=0, bow_attack=0,
+                 item_level=1, enhancement_stats=None, enhancement_attack=0):
         if subweapon_type not in SUBWEAPON_TYPES:
             raise ValueError("Unknown subweapon type: {}".format(subweapon_type))
         if attack and subweapon_type != "dagger":
@@ -584,10 +683,13 @@ class Subweapon(Equipment):
                         subweapon_type, " and ".join(allowed_stats)))
         super(Subweapon, self).__init__(name, "subweapon", requirements,
                                         attribute_bonuses, stat_bonuses,
-                                        rarity, mods, enhancement)
+                                        rarity, mods, enhancement, item_level,
+                                        enhancement_stats)
         self.subweapon_type = subweapon_type   # a tome: the type it mimics
-        self.attack = attack           # daggers: the dagger's own ATK (Follow Up)
-        self.bow_attack = bow_attack   # quivers: "+12 ATK to Bow"
+        self.base_attack = attack           # daggers: own ATK (Follow Up)
+        self.base_bow_attack = bow_attack   # quivers: "+12 ATK to Bow"
+        # Daggers and quivers: ATK added by enhancement buffs.
+        self.enhancement_attack = enhancement_attack
         self.tome = tome
         self.unique_skills = list(unique_skills or [])
         self.element = element.lower() if element else None   # quivers only
@@ -602,6 +704,27 @@ class Subweapon(Equipment):
     cleave = 0
     innate_spell = None
     barrage_gain = barrage_cap = barrage_save = None
+
+    @property
+    def attack(self):
+        """A dagger's ATK: base + enhancement."""
+        if self.subweapon_type == "dagger":
+            return self.base_attack + self.enhancement_attack
+        return self.base_attack
+
+    @property
+    def bow_attack(self):
+        """ATK a quiver adds to the bow: base + enhancement."""
+        if self.subweapon_type == "quiver":
+            return self.base_bow_attack + self.enhancement_attack
+        return self.base_bow_attack
+
+    def enhance_attack(self, amount):
+        """One enhancement step that buffs a dagger's or quiver's ATK."""
+        if self.subweapon_type not in ("dagger", "quiver"):
+            raise ValueError("Only daggers and quivers have ATK to buff.")
+        self.enhancement_attack += amount
+        self.enhancement += 1
 
     @property
     def weapon_type(self):
@@ -642,8 +765,9 @@ class Subweapon(Equipment):
         d["mark_cap"] = self.mark_cap
         d["element"] = self.element
         d["tome"] = self.tome
-        d["attack"] = self.attack
-        d["bow_attack"] = self.bow_attack
+        d["attack"] = self.base_attack
+        d["bow_attack"] = self.base_bow_attack
+        d["enhancement_attack"] = self.enhancement_attack
         d["unique_skills"] = list(self.unique_skills)
         return d
 

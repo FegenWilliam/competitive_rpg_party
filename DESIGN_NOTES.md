@@ -13,10 +13,10 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 ## Handover: where we are (read this first in a new chat)
 
 **Starting a new chat:** read this whole file first, then run the tests.
-Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
+Work on the branch the session gives you (last: `claude/sweet-bohr-r92wb0`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 540 tests (with the old prototype's), all
+**Status (2026-12-17):** 583 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -42,6 +42,7 @@ game.
 | `rpg/enemies.py` | enemy templates (speed, evasion, range classes), spawn tables by floor range, lineup size; the Goblin |
 | `rpg/trials.py` | Floor Trials: grades I-V, Trial Preference, enemy effects, reward bonuses, pools per 20 floors (difficulty 1 drafted) |
 | `rpg/classes.py` | classes, perks, ranks 1-5, inheritance (`effective_class`, `replaces`), class skills, perk choices; every beginner and intermediate class |
+| `rpg/enhancement.py` | enhancement: item level, cost (gold + Enhancement Crystals), buff and mod steps, mod pool, Reforging, Purse |
 | `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp held until the wipe |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
@@ -60,19 +61,59 @@ Stealth, Assassinate.
 First playtest goal: the first party to collect 10 Demon Lord's Tokens
 wins (temporary).
 
-**Right now (2026-12-17): classes are DONE** (every beginner and
-intermediate class, with inheritance; advanced classes come later).
-**NEXT TOPIC: Enchantment and modifiers** - one system (enhancement +
-mods). Start from the "Enhancement" rabbit hole below and the existing
-mods/enhancement code in `rpg/equipment.py`; wait for the designer to
-describe it before building.
-**The designer makes the PR after enchantment and modifiers is done**, then
-continues in a new chat (this one got too long). Don't open a PR yourself.
+**Right now (end of chat 2026-12-17): enhancement and the damage rebuild
+are DONE.** Classes were done before that.
+**NEXT CHAT: the mod list** - the second half of "Enchantment and
+modifiers". Wait for the designer to describe it. Then the designer makes
+the PR; don't open one yourself.
 Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 `tests/test_rpg_classes.py`.
 
+**Pointers for the mod list chat (things that are easy to forget):**
+- **Where mods live:** `Modifier` in `rpg/equipment.py` - three kinds:
+  stat/attribute (`stat`), skill mod (`applies_to="innate_spell"`), effect
+  mod (`effect`, names in `EFFECTS`). Each has an internal **mod level**
+  (`level`, new = 1). **+N = sum of mod levels + buff steps.**
+- **The mod pool** is a DRAFT stand-in in `rpg/enhancement.py`
+  (`MOD_POOL` = just +STR/INT/DEX/VIT/AGI/LUK; `PoolMod` has value per item
+  level, `min_item_level`, `min_rarity`, `kinds`). The real pool replaces
+  it: what can roll on which item kind, by item level and rarity.
+- **How much an improvement adds is a mods topic.** Designer's example:
+  Movement +1 per level, then +2 from mod level 5. Right now an
+  improvement adds a fresh roll of that mod (`_improve_amount`).
+- **Decide with mods:** Armor Break's **duration** (now: whole battle,
+  stacking, lowers final PDEF); keyword wording ("Armor Break 20");
+  **helmet special mods** and **accessory-only mods** (accessory implicits
+  are NOT mods - they're the 7 kinds on top, one per accessory).
+- **Mods vs damage pools - put each new mod in the right place** (see
+  Damage): flat stat (+PATK) -> flat sum; +% stat (+% PATK) -> stat %
+  pool; "+% damage" -> % Damage pool; "+% skill / spell damage" -> skill
+  damage boost; "Deals Double Damage" -> its own multiplier; new damage
+  numbers -> a Bonus Damage tick (own defense, no crit unless it says);
+  enemy debuffs like Earth -> `damage_taken` (multiplies separately);
+  "% reduction" -> after defense, multiplicative. **Wording matters**
+  (designer): "+100 PATK" isn't "deals double damage".
+- **True damage is never buffed.** % Damage doesn't help healing (healers
+  use % MATK and % healing bonuses).
+- **Unique items are fixed** (no enhancement, no reforge) and their mods
+  are special cases set aside for now ("ignore Uniques, base game first").
+  Their effect mods still work in code (bypass, Elven, Magical Damage ->
+  weapon ATK, Volcano's).
+- **Reforging Crystal:** player picks the slot; new random mod not already
+  on the item; level back to 1; +N drops by old level - 1; costs 1 crystal
+  + lots of gold (10x next step, DRAFT).
+- **All enhancement numbers are placeholders** (buff ranges, costs, boots
+  steps per Movement, mark/implicit buffs): the designer sets them **per
+  stat, later**. Don't treat them as decided.
+- **Inventory, crystal limits and whose Purse it is** come later (gold has
+  no limit). Crystals as loot wait for the economy.
+- **Stat order replaced twice on 2026-12-17** - the final rule is in
+  Damage: flats first (weapon ATK included), then one additive % pool per
+  stat. If an old note says "class perks before gear", it's outdated.
+
 **Designer's priority list (updated 2026-12-17):**
-1. **Enchantment and modifiers - NEXT** (**one system**: enhancement + mods)
+1. **Enchantment and modifiers** (**one system**): enhancement DONE, **mod
+   list NEXT**
 2. Economy (rewards, gold, rank-up cost and test, Block choice swap cost,
    exp curve, using the loot bonus)
 3. Advanced classes (later)
@@ -108,8 +149,14 @@ a few hundred times and assert the invariants.
   chained forever). One attack can fill it several times (20 = 2).
 - Unit tests that need a staff must give it `innate_spell` and `element`.
 - Heavy Hitter is recounted after class perks in `Character.stats`.
-- Class % perks add up per class before applying (Novice -20% + Not a
-  Novice +20% = 0); flat perks (EVA, MAX EVA, Movement) are points.
+- PATK / MATK in `Character.stats` already hold the weapon's ATK. Tests
+  that pass raw stat dicts to `hit_damage` must put the weapon ATK in
+  them; `weapon` there only brings its effects. A Follow Up hit uses
+  `Unit.stats(dagger)` (the dagger's ATK instead of the main weapon's).
+- A hit is ticks: `hit_ticks` -> [main, Bonus Damage...]; `hit_damage` /
+  `hit_amount` give the total.
+- Class % perks: every +% of a stat adds up into one pool (all classes,
+  gear, battle effects), then multiplies once; flat perks are points.
 - When editing files with scripted replacements, assert each target text
   occurs exactly once (an empty match once mangled a test file).
 
@@ -218,6 +265,23 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Mod = Modifier** (same thing). **Keyword** - a named mod: "Attack
   reduces the target's PDEF by x" = **Armor Break x**. (Details:
   modifiers session.)
+- **Enhancement** - improving an item one step at a time; the **+N** in
+  its name is its enhancement level (max +50). ("Enchantment" = the same
+  thing.) A step is a **Buff** (the item's own base stat) or a **Mod**
+  step (a random mod).
+- **Item Level** - hidden item stat: floor section (1-20 = 1 ... 81-100 =
+  5) x dungeon difficulty. Sets buff ranges and the mod pool.
+- **Base Damage** - PATK or MATK after flats and the % pool (weapon ATK
+  included); what a Basic Attack deals before boosts and defense.
+- **% Damage pool** - every "+% damage" adds up into one multiplier
+  (separate from % PATK). **Skill damage boost** - "+% skill/spell damage",
+  adds up, skills only. **Bonus Damage tick** - Heavy Hitter, Backstab,
+  Elven: a separate number in the same hit.
+- **Implicit** - the stat line on the top of an item (its base stats, as
+  opposed to mods). Buff steps raise implicits.
+- **Mod Level** - internal level of one mod (new = 1, +1 per improvement).
+- **Enhancement Crystal** - loot; paid with gold for every step.
+  **Reforging Crystal** - rare; swaps one mod for another random one.
 - **Rarity** - Normal, Rare, Epic, Legendary, Unique. **Unique** - no
   duplicates, **only rare loot, never starting gear** ("Rare Special" is
   merged into Unique).
@@ -301,6 +365,13 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   or the enemy acts first. (How a party's number is formed is not decided.)
 - **Defense never goes below 0.** 0 defense = full damage taken.
 
+**Stat order (confirmed 2026-12-17, replaced the same day):** every flat
+source first (attributes, gear attributes -> stats, class flat perks,
+gear implicits and mods, marks, weapon ATK), then every +% of a stat
+added up and applied once (see Damage). Axe rules (attacks over the cap
+-> Extra Attack, Heavy Hitter) are counted last, so gear Extra Attack
+feeds Heavy Hitter.
+
 ### Requirements (`rpg/equipment.py`)
 - Each item can require **STR, INT and/or DEX** as **raw values**, checked
   **per item** (requirement 40 = you need 40).
@@ -346,8 +417,11 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   Hitting 5: cleave 1 = lower-HP of 4/6; cleave 2 = 4 and 6;
   cleave 3 = 4, 6 + lower-HP of 3/7; cleave 4 = 3, 4, 6, 7. No hard cap
   (no plans past 4). Dead/empty tiles aren't hit and cleave doesn't skip
-  past them; at the edge the missing side is lost; HP ties pick the left;
-  cleaved enemies take the same damage.
+  past them; at the edge the missing side is lost; HP ties pick the left.
+  **Cleave is an AOE** (a ring-shaped one): **each target gets its own
+  damage calculation** like AOE spells (own crit roll, defense, debuffs) -
+  changed 2026-12-17, it used to copy the main target's damage. Side
+  targets still can't evade it.
 - **Spear - Long Range.** Also hits diagonally. "Not that good on paper,
   but very funny once built" - the weapon with the most planned extra
   attack. Diagonal-block spear spam is expected to be fun.
@@ -1278,26 +1352,54 @@ specializes in:
   4. Multi-Talented's +50% is 1.5x; mastery multipliers don't stack.
   5. Lucky: each Generalist alive adds +25% to the party's loot bonus.
 
-### Damage (`rpg/damage.py`)
-- **Names (standard): PATK = Physical Damage, MATK = Magical Damage,
-  PDEF / MDEF reduce them.** (See Glossary.)
-- **The weapon's ATK is added to the character's PATK** (MATK for a
-  magical weapon like a staff). **Skills deal X% of that total**; a
-  Basic Attack is 100% PATK (Bolt: 110% MATK - the only MATK Basic
-  Attack).
-  - **Physical = X% of (weapon ATK + PATK) - enemy PDEF.**
-  - **Magical = X% of (weapon ATK + MATK) - enemy MDEF.**
-- A weapon's ATK only counts for its own damage type.
-- **Bonus Damage** (Elven, Heavy Hitter) is **added after everything,
-  before defense**: whatever the hit deals, then the bonus is added.
-- **Order of one hit: X% of PATK/MATK -> x crit multiplier (CRIT DMG) ->
-  + Bonus Damage -> - defense -> at least 1.** Bonus Damage isn't
-  multiplied by the crit. (`damage.hit_damage(crit_damage_percent=...)`)
-- **Minimum damage 1.**
-- **True Damage** deals exact damage and can't be reduced.
-- **Damage over Time (DoT):** **Poison** (true damage, not pooled, one
-  tick per hit) and **Burn** (20% of pooled fire damage, magical - MDEF
-  reduces it).
+### Damage (`rpg/damage.py`) - rebuilt 2026-12-17 (base game; Uniques set aside)
+- **Names: PATK = Physical Damage, MATK = Magical Damage, PDEF / MDEF.**
+- **1. Stats (flat, then %):** every flat source adds up first - attributes,
+  class flat perks, gear implicits and mods, marks, **the weapon's ATK**
+  (+ quiver ATK, the second weapon's half ATK). Then every +% of that stat
+  adds up (+20% and +15% = +35%) and multiplies the total once. Same for
+  PDEF / MDEF / HP / MP. **PATK / MATK on the character sheet is that real
+  number** (weapon included). That number is the **Base Damage**.
+- **2. Skill:** a Basic Attack uses Base Damage; a skill x its %.
+- **3. Skill damage boosts** (skills only) add up and multiply after the
+  skill %: Magic User +30% (innate spells), "+20% Fire Spell damage",
+  "+20% Skill damage"... 100 x 150% = 150, +30% = 195.
+- **4. % Damage pool** - adds up, one multiplier: accessory % Damage,
+  Multi-Weapon Boost, Wind affinity, Rapid Fire, Floor Trial damage %
+  (enemies). **Multiplicative with % PATK:** 50 PATK + 50 flat = 100,
+  +50% PATK = 150, +50% Damage = 225, another +50% Damage = 300 (adds to
+  the first). Applies to **every damage type except true damage** (Bonus
+  Damage ticks too). **Doesn't improve healing** (healers want % MATK and
+  % healing bonuses).
+- **5. "Deals Double Damage" mods:** x2 on the hit (multiplicative with
+  everything; wording matters - a +100 PATK mod isn't the same).
+- **6. Crit:** Stagger, then x (100 + CRIT DMG)% on the whole number.
+- **7. Debuffs on the target:** Earth affinity's mark: x (100 + 10)%.
+  Multiplicative: the step-4 example (300) on a marked enemy = 330.
+- **Bonus Damage** (Heavy Hitter, Backstab, Elven) is **its own tick of
+  the same hit**: its own number and mods, % Damage and debuffs apply, its
+  own defense, can be 0. **Doesn't crit** unless its rule says so
+  (`heavy_hitter_crits` keeps the option). Backstab: the main hit crits,
+  the bonus doesn't.
+- **8. Evasion** is rolled before defense: an evaded hit deals nothing
+  (bonus ticks included - they're part of the hit).
+- **9. Defense:** flat, on every tick. The main tick deals at least 1.
+- **10. % reductions** after defense, **multiplicative, always**: Parry,
+  then Block, on every tick (bonus ticks too).
+- **11. Deep Wounds:** its own tick of true damage, 10% of the main tick
+  after defense and reductions.
+- **True Damage** deals exact damage; nothing buffs it.
+- **Confirmed 2026-12-17:** Earth's mark doesn't touch Burn (the fire
+  hit making the Burn was already boosted) or Poison. **Armor Break**
+  lowers the target's final PDEF (100 PDEF - Armor Break 20 = 80); its
+  duration is decided with modifiers. **Rapid Fire** is in the % Damage
+  pool; **Proper Position** is a +% PATK/MATK stat bonus.
+- **Damage over Time:** **Poison** (true damage) and **Burn** (20% of
+  pooled fire damage, magical - MDEF reduces it).
+- **Gone with the rebuild:** class % perks of each class applying one
+  after another (now all one pool); gear flats coming after class %;
+  Bonus Damage being added to the main hit before defense; Earth applying
+  after defense (and to Burn / Poison).
 
 ---
 
@@ -1315,9 +1417,61 @@ specializes in:
 - In code: `enhance_with_mod()` / `enhance_attack()` do one step each;
   every item has an `enhancement` level (`display_name` adds the
   "+N"); weapons have `base_attack` + `enhancement_attack` = `attack`.
-- To decide: cost, size of an ATK buff (fixed? % of base?), how mods are
-  chosen, max level, failure chance (if any), whether armor gets a
-  non-ATK buff.
+- **Confirmed 2026-12-17, built in `rpg/enhancement.py`:**
+  - **Cost:** gold **and Enhancement Crystals** (part of loot). No failure
+    ("not a Korean MMO"): the cost just goes up. **+N and rarity set the
+    cost; item level doesn't.**
+  - **Item level** (hidden): floor section 1-20 = 1, 21-40 = 2, 41-60 = 3,
+    61-80 = 4, 81-100 = 5, **times the dungeon's difficulty**. "Going to
+    change a lot." Items keep it (`item_level`, default 1).
+  - **The player picks the step:** **buff** the item, or **add a mod**.
+    Both add 1 to +N.
+  - **Buff:** a range from the item's level and rarity; every step rolls
+    that same range again ("if the first is 20-30, each step is that
+    repeated"). Weapons: ATK. Armor: **the defense the item itself gives**
+    (PDEF, MDEF or even just EVA). Boots: Movement. Accessories:
+    something else (not decided).
+  - **Mod step is random:** 1 random mod from a pool for the item's level
+    and rarity. It fills an empty slot, or improves the same mod if the
+    item has it. **All slots full: a random existing mod is improved.**
+  - **Mod level** (internal): new mod = 1, +1 per improvement. So +N = mod
+    levels + buff steps (Bone Spear+2: one level-2 mod).
+  - **Reforging Crystal** (rare, planned): swaps a mod for another random
+    one, back to level 1, and **+N drops by** the old mod's level - 1.
+  - **Max +50** (may be lowered). **Unique items can't be enhanced** -
+    fixed as they are.
+- **Confirmed 2026-12-17 (round 2):**
+  - Armor with two defenses buffs **both** in one step.
+  - **Boots:** +1 Movement only **after a number of buff steps**, that
+    number set by item level and rarity (designer decides). No more than
+    +5 from enhancement, and +5 only on the best boots. (Mod steps don't
+    count toward it.)
+  - **Reforge:** 1 Reforging Crystal **and a lot of gold**. The player
+    picks the slot; the new mod isn't one the item already has.
+  - **How much an improvement adds** is a mods topic: it can depend on
+    the mod's level (e.g. Movement +1 a level, +2 from level 5).
+  - **Gold has no limit.** Inventory and its limits come later.
+- **Drafts in the code:** buff ranges, step cost, reforge gold (10x the
+  next step's gold), boots steps per Movement (25/20/15/12 by rarity, -1
+  per item level above 1, at least 10), the mod pool (just +STR/INT/...
+  until the mod list). An improvement adds a new roll of that mod for now.
+- **Subweapon buffs (confirmed 2026-12-17):** dagger: its ATK. Quiver:
+  its ATK to the bow. Orb: its MP. **Aggression / Turtle marks:** their
+  stack bonus as a small **passive** (Aggression +PATK and +PDEF, Turtle
+  +PDEF and +MDEF), on top of the stacks. **Nimble:** slowly loses its
+  downside, and **can go positive** (designer may cap it later). Mark
+  amounts are DRAFT (1-2 x item level).
+- **Accessory implicits (confirmed 2026-12-17):** an accessory has
+  **exactly one** implicit, one of: **+% EXP, +% Gold, +% Loot** (like
+  Floor Trial rewards: **the whole party**, alive members only, like Gold
+  Finder), **+Attribute** (one of the 6; counts toward requirements),
+  **+% HP, +% MP, +% Damage**. Which one to wear is the party leader's
+  choice. Buffing an accessory buffs its implicit.
+  - **% Damage** = a multiplier in the damage calculation, basically an
+    ATK buff: (weapon ATK + PATK/MATK) x skill % x (100 + % Damage), before
+    crit and defense (`damage_bonus` stat). Heals don't get it.
+- **Buff and implicit numbers: discussed later, per stat.**
+- `Purse` holds gold and crystals for now.
 
 ### Rewards & economy (deep system - needs its own full session, like enhancement)
 - How much exp, gold and loot per enemy and boss; loot tables and rarity

@@ -226,18 +226,19 @@ class RowNamesTest(unittest.TestCase):
 
 
 class CritOrderTest(unittest.TestCase):
-    """Crit multiplies the hit, then Bonus Damage is added, then defense."""
+    """Crit multiplies the main hit; Bonus Damage is its own tick (no crit);
+    each tick loses defense."""
 
     def test_crit_before_bonus_and_defense(self):
         from rpg.damage import hit_damage
         from rpg.equipment import Weapon
         axe = Weapon("Axe", "axe", attack=50)
-        attacker = {"physical_damage": 50, "heavy_hitter_damage": 30}
-        enemy = {"physical_defense": 40}
-        # (50 + 50) x 150% = 150, + 30 Heavy Hitter = 180, - 40 PDEF = 140
+        attacker = {"physical_damage": 50 + 50, "heavy_hitter_damage": 30}
+        enemy = {"physical_defense": 20}
+        # (50 + 50) x 150% = 150 - 20 PDEF = 130, + Heavy Hitter tick 30 - 20 = 10
         self.assertEqual(hit_damage(attacker, enemy, "physical", axe,
                                     crit_damage_percent=50), 140)
-        # no crit: 100 + 30 - 40
+        # no crit: (100 - 20) + (30 - 20)
         self.assertEqual(hit_damage(attacker, enemy, "physical", axe), 90)
 
     def test_base_crit_deals_normal_damage(self):
@@ -252,6 +253,6 @@ class CritOrderTest(unittest.TestCase):
         from rpg.skills import get_skill, skill_damage
         staff = Weapon("Staff", "staff", attack=50, innate_spell="Gale", element="earth")
         # 120% of 100 = 120, x 200% = 240, - 40
-        self.assertEqual(skill_damage(get_skill("Shake"), {"magical_damage": 50},
+        self.assertEqual(skill_damage(get_skill("Shake"), {"magical_damage": 50 + 50},
                                       {"magical_defense": 40}, staff,
                                       crit_damage_percent=100), 200)

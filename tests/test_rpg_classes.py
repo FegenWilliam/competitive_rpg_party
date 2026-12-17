@@ -121,10 +121,9 @@ class DuelistTest(unittest.TestCase):
         b = Battle([(d, (FRONT_ROW, 3), None, 0)], [(Enemy("Dummy", {"hp": 5000,
                     "physical_defense": 0}), (ENEMY_ROW, 3))], Dice())
         u, e = b.units
-        patk = u.stats()["physical_damage"]
+        main_hit = u.stats()["physical_damage"]          # holds 40 + half of 30
+        off_hit = u.stats(u.subweapon)["physical_damage"]  # the Follow Up: its full 30
         b.take_turn(u)
-        main_hit = 40 + 15 + patk     # + half the second weapon's ATK as a bonus
-        off_hit = 30 + patk           # the Follow Up uses its full ATK
         self.assertEqual(5000 - e.hp, main_hit + off_hit)
 
 
@@ -337,7 +336,7 @@ class DualWieldSkillTest(unittest.TestCase):
         self.assertEqual(d.stats()["initiative"], single.stats()["initiative"] - 1)
 
     def strikes(self, b, u, e, skill):
-        return [b.strike_amount(u, e, skill, p) for p in skill.strikes]
+        return [sum(b.strike_amount(u, e, skill, p)) for p in skill.strikes]
 
     def test_double_strike_is_two_hits(self):
         from rpg.battlefield import ENEMY_ROW
@@ -346,12 +345,12 @@ class DualWieldSkillTest(unittest.TestCase):
                                                  (ENEMY_ROW, 3))])
         u, e = b.units
         s = get_skill("Double Strike")
-        total = u.stats()["physical_damage"] + 40 + 15
+        total = u.stats()["physical_damage"]          # holds 40 + 15 weapon ATK
         self.assertEqual(self.strikes(b, u, e, s),
                          [total * 110 // 100 - 10, total * 40 // 100 - 10])  # defense on each
         from rpg.battle import Plan
         b.execute(u, Plan(s, u.tile, [], e, hits=[(e, 0)]))
-        follow_up = u.stats()["physical_damage"] + 30 - 10    # off-hand Follow Up after it
+        follow_up = u.stats(u.subweapon)["physical_damage"] - 10   # off-hand Follow Up after it
         self.assertEqual(10 ** 6 - e.hp, sum(self.strikes(b, u, e, s)) + follow_up)
         self.assertEqual(u.mp, u.max_mp - 15)
 
@@ -404,7 +403,7 @@ class DualWieldSkillTest(unittest.TestCase):
                                                  (ENEMY_ROW, 3))])
         u, e = b.units
         s = get_skill("Cross Swipe")
-        total = u.stats()["physical_damage"] + 40 + 15
+        total = u.stats()["physical_damage"]          # holds 40 + 15 weapon ATK
         self.assertEqual(self.strikes(b, u, e, s)[0], total * 125 // 100 - 26)  # 51 - 25
         u.meter.fill = 3
         self.assertEqual(b.execute(u, Plan(s, u.tile, [], e, hits=[(e, 0)])), 1)
@@ -420,13 +419,13 @@ class DualWieldSkillTest(unittest.TestCase):
         u, e = b.units
         s = get_skill("Cross Strike")
         st = u.stats()
-        self.assertEqual(b.strike_amount(u, e, s, 125),
+        self.assertEqual(sum(b.strike_amount(u, e, s, 125)),
                          hit_damage(st, e.stats(), "physical", u.weapon,
-                                    heavy_hitter_multiplier=2.0, attack_bonus=15,
+                                    heavy_hitter_multiplier=2.0,
                                     stat_percent=125))
-        self.assertEqual(b.strike_amount(u, e, s, 125, crit_pct=50),
+        self.assertEqual(sum(b.strike_amount(u, e, s, 125, crit_pct=50)),
                          hit_damage(st, e.stats(), "physical", u.weapon,
-                                    heavy_hitter_multiplier=2.0, attack_bonus=15,
+                                    heavy_hitter_multiplier=2.0,
                                     stat_percent=125, crit_damage_percent=100))
 
     def test_aggressive_uses_it_in_a_battle(self):
@@ -923,7 +922,7 @@ class ThiefTest(unittest.TestCase):
         self.assertEqual(b.hit_amount(u, e, None, crit_pct=100),
                          hit_damage(st, e.stats(), "physical", u.weapon,
                                     crit_damage_percent=100) + bonus)
-        self.assertEqual(b.backstab_bonus(u, e, st, u.weapon, 0), bonus)
+        self.assertEqual(b.backstab_bonus(u, e, st), bonus)
         self.assertEqual(b.hit_amount(u, e, get_skill("Assassinate")),
                          hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=1000))
 
@@ -1088,8 +1087,8 @@ class BowAdeptTest(unittest.TestCase):
         a = adept("Bow Trainee", "Bow Adept", 1, self.bow())
         b = dummy_battle(a, [({}, (1, 3))])
         u, e = b.units
-        alone = u.stats()["physical_damage"]
-        self.assertEqual(alone, a.stats()["physical_damage"] * 120 // 100)
+        alone = u.stats()["physical_damage"]           # +20% joins the % pool
+        self.assertEqual(alone, a.stats(extra_percent={"physical_damage": 20})["physical_damage"])
         e.tile = (3, 4)                                   # right beside
         self.assertEqual(u.stats()["physical_damage"], a.stats()["physical_damage"])
         e.tile = (2, 4)                                   # diagonal: still fine
@@ -1102,8 +1101,10 @@ class BowAdeptTest(unittest.TestCase):
         u, e = b.units
         u.barrage.last_target, u.barrage.stacks = e.uid, 2      # this attack: 3 shots
         one = b.hit_amount(u, e, None)
+        second = b.hit_amount(u, e, None, damage_boost=5)     # % Damage pool
+        third = b.hit_amount(u, e, None, damage_boost=10)
         b.execute(u, Plan(None, u.tile, [], e, hits=[(e, 0)]))
-        self.assertEqual(10 ** 6 - e.hp, one + one * 105 // 100 + one * 110 // 100)
+        self.assertEqual(10 ** 6 - e.hp, one + second + third)
 
 
 class MageAdeptTest(unittest.TestCase):
@@ -1114,7 +1115,8 @@ class MageAdeptTest(unittest.TestCase):
             plain.rank_up()
         plain.equip(staff("water"))
         m = adept("Mage Trainee", "Mage Adept", 1, staff("water"))
-        self.assertEqual(m.stats()["magical_damage"], plain.stats()["magical_damage"] * 120 // 100)
+        self.assertEqual(m.stats()["magical_damage"],
+                         plain.stats(extra_percent={"magical_damage": 20})["magical_damage"])
         b = dummy_battle(m, [({}, (1, 3))])
         u, e = b.units
         from rpg.skills import skill_damage
@@ -1148,13 +1150,13 @@ class MageAdeptTest(unittest.TestCase):
         b = dummy_battle(m, [({}, (2, 2)), ({}, (2, 3)), ({}, (2, 4))])
         u, e = b.units[0], b.units[1]
         gust = get_skill("Gust")
-        one = b.hit_amount(u, e, gust)
+        one = b.hit_amount(u, e, gust, damage_boost=15)
         b.aoe_targets = 3
-        self.assertEqual(b.hit_amount(u, e, gust), one * 115 // 100)
+        self.assertEqual(b.hit_amount(u, e, gust), one)       # +5% x 3 in the % Damage pool
         b.aoe_targets = 1
         plans = [p for p in b.plans(u) if p.skill is gust and len(p.hits) == 3]
         self.assertTrue(plans)
-        self.assertEqual(plans[0].hits[0][1], one * 115 // 100)
+        self.assertEqual(plans[0].hits[0][1], one)
 
     def test_water_affinity_staggers(self):
         from rpg.battle import Plan
@@ -1173,11 +1175,13 @@ class MageAdeptTest(unittest.TestCase):
         m = adept("Mage Trainee", "Mage Adept", 5, staff("earth"))
         b = dummy_battle(m, [({}, (2, 3))])
         u, e = b.units
+        before = b.hit_amount(u, e, None)
         b.execute(u, Plan(get_skill("Shake"), u.tile, [], e, hits=[(e, 0)]))
         self.assertEqual(e.earth_marked, 10)
-        hp = e.hp
-        b.damage(u, e, 100, "Bolt")
-        self.assertEqual(hp - e.hp, 110)
+        # a debuff on the target: x 110% on hits against it, before defense
+        patk, pdef = u.stats()["magical_damage"], e.stats()["magical_defense"]
+        self.assertEqual(before, patk - pdef)
+        self.assertEqual(b.hit_amount(u, e, None), patk * 110 // 100 - pdef)
         b.take_turn(e)                                    # its Staggered turn ends
         self.assertEqual(e.earth_marked, 0)
 
@@ -1292,9 +1296,12 @@ class GeneralistTest(unittest.TestCase):
         self.assertEqual(st.multi_weapon_boost(), 20)           # a staff: its element's magic
         b = dummy_battle(g, [({}, (2, 3))])
         u, e = b.units
+        self.assertEqual(u.stats()["damage_bonus"], 40)      # in the % Damage pool
         hit = b.hit_amount(u, e, None)
+        pdef = e.stats()["physical_defense"]
+        self.assertEqual(hit, u.stats()["physical_damage"] * 140 // 100 - pdef)
         b.strike(u, e, None, "Basic Attack", dodgeable=False, amount=hit)
-        self.assertEqual(10 ** 6 - e.hp, hit * 140 // 100)
+        self.assertEqual(10 ** 6 - e.hp, hit)
 
     def test_true_generalist(self):
         from rpg.equipment import Weapon

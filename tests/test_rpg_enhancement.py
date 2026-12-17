@@ -1,0 +1,360 @@
+import random
+import unittest
+
+from rpg.catalog import create_item
+from rpg.character import Character
+from rpg.enhancement import (MAX_ENHANCEMENT, PoolMod, Purse, boots_steps_per_movement,
+                             buff_range, buff_stats, buff_steps_taken, enhance,
+                             enhancement_cost, item_level_for, reforge, reforge_cost)
+from rpg.equipment import Equipment, Modifier, Subweapon, Weapon, item_from_dict
+
+
+def rich():
+    return Purse(gold=10 ** 9, enhancement_crystals=10 ** 6, reforging_crystals=100)
+
+
+class ItemLevelTest(unittest.TestCase):
+    def test_floor_sections_times_difficulty(self):
+        self.assertEqual([item_level_for(f, 1) for f in (1, 20, 21, 40, 41, 81, 100)],
+                         [1, 1, 2, 2, 3, 5, 5])
+        self.assertEqual(item_level_for(55, 2), 6)
+
+    def test_saved_and_hidden_default(self):
+        helm = Equipment("Helm", "helmet", item_level=3)
+        self.assertEqual(item_from_dict(helm.to_dict()).item_level, 3)
+        self.assertEqual(Equipment("Cap", "helmet").item_level, 1)
+
+
+class ModLevelTest(unittest.TestCase):
+    def test_new_mod_is_level_1_and_improving_adds_1(self):
+        spear = Weapon("Bone Spear", "spear", {"STR": 45, "INT": 15}, attack=34)
+        spear.enhance_with_mod({"stat": "extra_attack", "value": 1})
+        self.assertEqual(spear.mods[0].level, 1)
+        spear.enhance_with_mod({"stat": "extra_attack", "value": 1})
+        self.assertEqual((spear.mods[0].value, spear.mods[0].level), (2, 2))
+
+    def test_reference_items(self):
+        self.assertEqual(create_item("Bone Spear+2").mods[0].level, 2)
+        dagger = create_item("Mythril Dagger+3")
+        self.assertEqual([m.level for m in dagger.mods if m], [2, 1])
+
+    def test_saved(self):
+        m = Modifier("STR", 5, level=3)
+        self.assertEqual(Modifier.from_dict(m.to_dict()).level, 3)
+
+
+class CostTest(unittest.TestCase):
+    def test_goes_up_with_plus_n_and_rarity_not_item_level(self):
+        a = Weapon("A", "sword", attack=10)
+        b = Weapon("B", "sword", attack=10, item_level=5)
+        self.assertEqual(enhancement_cost(a), enhancement_cost(b))
+        before = enhancement_cost(a)
+        a.enhance_attack(1)
+        self.assertGreater(enhancement_cost(a)[0], before[0])
+        rare = Weapon("C", "sword", attack=10, rarity="rare")
+        self.assertGreater(enhancement_cost(rare), before)
+
+    def test_paid_from_purse(self):
+        sword = Weapon("A", "sword", attack=10)
+        gold, crystals = enhancement_cost(sword)
+        purse = Purse(gold=gold, enhancement_crystals=crystals)
+        enhance(sword, "buff", purse, random.Random(1))
+        self.assertEqual((purse.gold, purse.enhancement_crystals), (0, 0))
+
+    def test_cant_pay_changes_nothing(self):
+        sword = Weapon("A", "sword", attack=10)
+        with self.assertRaises(ValueError):
+            enhance(sword, "buff", Purse(gold=10 ** 6), random.Random(1))
+        self.assertEqual((sword.enhancement, sword.attack), (0, 10))
+
+
+class BuffTest(unittest.TestCase):
+    def test_weapon_attack_rolls_the_same_range_each_step(self):
+        sword = Weapon("A", "sword", attack=10, item_level=3, rarity="rare")
+        low, high = buff_range(sword, "attack")
+        rng, purse = random.Random(2), rich()
+        for _ in range(10):
+            before = sword.attack
+            enhance(sword, "buff", purse, rng)
+            self.assertTrue(low <= sword.attack - before <= high)
+        self.assertEqual(sword.enhancement, 10)
+        self.assertEqual(sword.display_name, "A+10")
+
+    def test_range_grows_with_item_level_and_rarity(self):
+        lo = buff_range(Weapon("A", "sword", attack=1), "attack")
+        hi_level = buff_range(Weapon("A", "sword", attack=1, item_level=4), "attack")
+        hi_rarity = buff_range(Weapon("A", "sword", attack=1, rarity="epic"), "attack")
+        self.assertGreater(hi_level, lo)
+        self.assertGreater(hi_rarity, lo)
+
+    def test_armor_buffs_its_own_defense(self):
+        robe = Equipment("Robe", "body_armor", stat_bonuses={"magical_defense": 20})
+        cloak = Equipment("Cloak", "body_armor", stat_bonuses={"evasion": 3})
+        self.assertEqual(buff_stats(robe), ("magical_defense",))
+        self.assertEqual(buff_stats(cloak), ("evasion",))
+        amounts = enhance(robe, "buff", rich(), random.Random(3))
+        self.assertEqual(list(amounts), ["magical_defense"])
+        self.assertEqual(robe.total_stat_bonuses()["magical_defense"],
+                         20 + amounts["magical_defense"])
+
+    def test_boots_gain_1_movement_every_few_steps(self):
+        boots = Equipment("Boots", "boots", stat_bonuses={"movement": 1})
+        every = boots_steps_per_movement(boots)
+        purse = rich()
+        for _ in range(every - 1):
+            self.assertEqual(enhance(boots, "buff", purse), {})
+        self.assertEqual(enhance(boots, "buff", purse), {"movement": 1})
+        c = Character("A")
+        base = c.stats()["movement"]
+        c.equip(boots)
+        self.assertEqual(c.stats()["movement"], base + 2)
+
+    def test_boots_mod_steps_dont_count(self):
+        boots = Equipment("Boots", "boots", stat_bonuses={"movement": 1},
+                          mods=[{"stat": "STR", "value": 2, "level": 3}], enhancement=3)
+        self.assertEqual(buff_steps_taken(boots), 0)
+
+    def test_boots_at_most_5_movement(self):
+        for rarity in ("normal", "rare", "epic", "legendary"):
+            for level in (1, 5, 25):
+                boots = Equipment("Boots", "boots", rarity=rarity, item_level=level)
+                self.assertLessEqual(50 // boots_steps_per_movement(boots), 5)
+
+    def test_armor_with_two_defenses_buffs_both(self):
+        plate = Equipment("Plate", "body_armor",
+                          stat_bonuses={"physical_defense": 20, "magical_defense": 10})
+        amounts = enhance(plate, "buff", rich(), random.Random(3))
+        self.assertEqual(sorted(amounts), ["magical_defense", "physical_defense"])
+        self.assertEqual(plate.enhancement, 1)
+
+    def test_saved(self):
+        robe = Equipment("Robe", "body_armor", stat_bonuses={"magical_defense": 20})
+        enhance(robe, "buff", rich(), random.Random(3))
+        again = item_from_dict(robe.to_dict())
+        self.assertEqual(again.total_stat_bonuses(), robe.total_stat_bonuses())
+        self.assertEqual(again.enhancement, 1)
+
+
+class SubweaponBuffTest(unittest.TestCase):
+    def test_dagger_atk(self):
+        dagger = create_item("Mythril Dagger+3")
+        amounts = enhance(dagger, "buff", rich(), random.Random(1))
+        self.assertEqual(dagger.attack, 35 + amounts["attack"])
+        self.assertEqual(dagger.display_name, "Mythril Dagger+4")
+        again = item_from_dict(dagger.to_dict())
+        self.assertEqual((again.attack, again.base_attack), (dagger.attack, 35))
+
+    def test_quiver_atk_goes_to_the_bow(self):
+        quiver = create_item("Leather Quiver+1")
+        amounts = enhance(quiver, "buff", rich(), random.Random(1))
+        self.assertEqual(quiver.bow_attack, 12 + amounts["attack"])
+        c = Character("A")
+        c.equip(create_item("Iron Sword"))
+        c.equipment["weapon"] = Weapon("Bow", "bow", attack=10)
+        c.equipment["subweapon"] = quiver
+        self.assertEqual(c.weapon_attack_bonus(), quiver.bow_attack)
+        self.assertEqual(item_from_dict(quiver.to_dict()).bow_attack, quiver.bow_attack)
+
+    def test_orb_mp(self):
+        orb = create_item("Glowing Orb+1")
+        amounts = enhance(orb, "buff", rich(), random.Random(1))
+        self.assertEqual(list(amounts), ["mp"])
+        self.assertEqual(orb.total_stat_bonuses()["mp"], 250 + amounts["mp"])
+
+    def test_aggression_and_turtle_get_a_little_passive(self):
+        for mark_type, stats in (("aggression", ["physical_damage", "physical_defense"]),
+                                 ("turtle", ["magical_defense", "physical_defense"])):
+            mark = Subweapon("Mark", "mark", mark_type=mark_type,
+                             mark_bonus={"physical_defense": 5})
+            amounts = enhance(mark, "buff", rich(), random.Random(1))
+            self.assertEqual(sorted(amounts), stats)
+            c = Character("A")
+            before = c.stats()
+            c.equipment["subweapon"] = mark          # 0 stacks: passive only
+            after = c.stats()
+            for stat in stats:
+                self.assertEqual(after[stat] - before[stat], amounts[stat])
+
+    def test_nimble_slowly_loses_its_downside(self):
+        mark = create_item("Mark of The Nimble III")     # +3 Move, -50 PDEF, -50 MDEF
+        rng, purse = random.Random(1), rich()
+        enhance(mark, "buff", purse, rng)
+        self.assertTrue(0 < mark.enhancement_stats["physical_defense"] < 50)
+        while mark.enhancement < 50:
+            enhance(mark, "buff", purse, rng)
+        self.assertGreater(mark.enhancement_stats["physical_defense"], 50)  # can go positive
+        c = Character("A")
+        before = c.stats()
+        c.equipment["subweapon"] = mark
+        gain = mark.enhancement_stats["physical_defense"] - 50
+        self.assertEqual(c.stats()["physical_defense"], before["physical_defense"] + gain)
+        self.assertEqual(c.stats()["movement"], before["movement"] + 3)
+
+
+class AccessoryImplicitTest(unittest.TestCase):
+    def test_one_implicit_of_the_7_kinds(self):
+        for key in ("exp", "gold", "loot", "STR", "LUK", "hp_percent", "mp_percent",
+                    "damage_percent"):
+            Equipment("Ring", "ring", implicits={key: 5})
+        with self.assertRaises(ValueError):
+            Equipment("Ring", "ring", implicits={"crit_rate": 5})
+        with self.assertRaises(ValueError):
+            Equipment("Ring", "ring", implicits={"exp": 5, "gold": 5})
+        with self.assertRaises(ValueError):
+            Equipment("Helm", "helmet", implicits={"exp": 5})
+
+    def test_attribute_counts_like_gear_attributes(self):
+        c = Character("A")
+        before = c.total_attributes().get("STR", 0)
+        c.equip(Equipment("Belt", "belt", implicits={"STR": 10}))
+        self.assertEqual(c.total_attributes()["STR"], before + 10)
+
+    def test_hp_mp_percent(self):
+        for key, stat in (("hp_percent", "hp"), ("mp_percent", "mp")):
+            c = Character("A", attributes={"VIT": 20, "INT": 20})
+            before = c.stats()[stat]
+            c.equip(Equipment("Amulet", "amulet", implicits={key: 10}))
+            self.assertEqual(c.stats()[stat], before * 110 // 100)
+
+    def test_damage_percent_multiplies_the_attack_side(self):
+        from rpg.damage import hit_damage
+        c = Character("A", attributes={"STR": 20})
+        sword = Weapon("Sword", "sword", attack=40)
+        c.equip(sword)
+        target = {"physical_defense": 10, "magical_defense": 0}
+        plain = hit_damage(c.stats(), target, "physical", sword)
+        c.equip(Equipment("Amulet", "amulet", implicits={"damage_percent": 50}))
+        stats = c.stats()
+        attack = stats["physical_damage"]           # holds the sword's 40
+        self.assertEqual(hit_damage(stats, target, "physical", sword),
+                         attack * 150 // 100 - 10)
+        self.assertEqual(plain, attack - 10)
+
+    def test_party_bonus_like_trials(self):
+        c = Character("A")
+        c.equip(Equipment("Ring", "ring", implicits={"gold": 10}))
+        self.assertEqual(c.party_bonus(), {"exp": 0, "gold": 10, "loot": 0})
+
+    def test_buffing_buffs_the_implicit(self):
+        ring = Equipment("Ring", "ring", implicits={"DEX": 4}, item_level=2)
+        amounts = enhance(ring, "buff", rich(), random.Random(1))
+        self.assertEqual(list(amounts), ["DEX"])
+        self.assertEqual(ring.total_implicits(), {"DEX": 4 + amounts["DEX"]})
+        self.assertEqual(item_from_dict(ring.to_dict()).total_implicits(),
+                         ring.total_implicits())
+
+    def test_no_implicit_nothing_to_buff(self):
+        with self.assertRaises(ValueError):
+            enhance(Equipment("Ring", "ring"), "buff", rich())
+
+
+class StatOrderTest(unittest.TestCase):
+    def test_flats_first_then_percent(self):
+        """Every flat source adds up first, then +% multiplies the total:
+        (40 from STR + 20 mod) x 115% (Duelling)."""
+        flat = Character("D", attributes={"STR": 40}).stats()["physical_damage"]
+        c = Character("D", attributes={"STR": 40}, character_class="Duelist")
+        c.equip(Equipment("Gloves", "gloves", mods=[{"stat": "physical_damage", "value": 20}]))
+        self.assertEqual(c.stats()["physical_damage"], (flat + 20) * 115 // 100)
+
+    def test_percents_add_up(self):
+        """+15% Duelling and +5% True... any two % on one stat add: one
+        multiply. Two classes' % perks add too."""
+        c = Character("D", attributes={"STR": 40}, character_class="Duelist")
+        flat = Character("D", attributes={"STR": 40}).stats()["physical_damage"]
+        stats = c.stats(extra_percent={"physical_damage": 20})
+        self.assertEqual(stats["physical_damage"], flat * 135 // 100)
+
+    def test_weapon_atk_is_flat_and_gets_the_percent(self):
+        c = Character("D", attributes={"STR": 40}, character_class="Duelist")
+        flat = Character("D", attributes={"STR": 40}).stats()["physical_damage"]
+        c.equip(Weapon("Sword", "sword", attack=40))
+        self.assertEqual(c.stats()["physical_damage"], (flat + 40) * 115 // 100)
+
+    def test_gear_attributes_go_through_class_perks(self):
+        c = Character("D", attributes={"STR": 40}, character_class="Duelist")
+        c.equip(Equipment("Gloves", "gloves", attribute_bonuses={"STR": 40}))
+        same = Character("D", attributes={"STR": 80}, character_class="Duelist")
+        self.assertEqual(c.stats()["physical_damage"], same.stats()["physical_damage"])
+
+
+class ModStepTest(unittest.TestCase):
+    POOL = [PoolMod({"stat": "STR"}, (2, 4)), PoolMod({"stat": "hp"}, (10, 20))]
+
+    def test_fills_or_improves(self):
+        helm = Equipment("Helm", "helmet", item_level=2)
+        rng, purse = random.Random(4), rich()
+        for _ in range(6):
+            enhance(helm, "mod", purse, rng, self.POOL)
+        mods = [m for m in helm.mods if m]
+        self.assertTrue(1 <= len(mods) <= 2)        # only 2 kinds in the pool
+        self.assertEqual(sum(m.level for m in mods), 6)
+        self.assertEqual(helm.enhancement, 6)
+
+    def test_value_rolls_by_item_level(self):
+        helm = Equipment("Helm", "helmet", item_level=3)
+        m = enhance(helm, "mod", rich(), random.Random(5), [PoolMod({"stat": "STR"}, (2, 4))])
+        self.assertTrue(6 <= m.value <= 12)
+
+    def test_full_slots_improve_a_random_mod(self):
+        helm = Equipment("Helm", "helmet", mods=[{"stat": "hp", "value": 1},
+                                                 {"stat": "mp", "value": 1},
+                                                 {"stat": "VIT", "value": 1}])
+        enhance(helm, "mod", rich(), random.Random(6), [PoolMod({"stat": "STR"}, (2, 4))])
+        self.assertEqual(sorted(m.level for m in helm.mods), [1, 1, 2])
+        self.assertFalse(any(m.stat == "STR" for m in helm.mods))
+        self.assertEqual(helm.enhancement, 1)
+
+    def test_pool_by_item_level_and_rarity(self):
+        pool = [PoolMod({"stat": "STR"}, (1, 1)),
+                PoolMod({"stat": "LUK"}, (1, 1), min_item_level=3),
+                PoolMod({"stat": "AGI"}, (1, 1), min_rarity="epic")]
+        rng = random.Random(7)
+        low = Equipment("Helm", "helmet")
+        for _ in range(3):
+            enhance(low, "mod", rich(), rng, pool)
+        self.assertEqual({m.stat for m in low.mods if m}, {"STR"})
+
+
+class LimitsTest(unittest.TestCase):
+    def test_max_plus_50(self):
+        sword = Weapon("A", "sword", attack=10, enhancement=MAX_ENHANCEMENT)
+        with self.assertRaises(ValueError):
+            enhance(sword, "buff", rich())
+
+    def test_unique_is_fixed(self):
+        bow = create_item("Elf Queen's Bow")
+        with self.assertRaises(ValueError):
+            enhance(bow, "buff", rich())
+        with self.assertRaises(ValueError):
+            reforge(bow, 0, rich())
+
+
+class ReforgeTest(unittest.TestCase):
+    def test_swaps_mod_resets_level_lowers_plus_n(self):
+        spear = create_item("Bone Spear+2")      # +2 Extra Attack, level 2
+        purse = rich()
+        new = reforge(spear, 0, purse, random.Random(8), [PoolMod({"stat": "STR"}, (2, 4))])
+        self.assertEqual((new.stat, new.level), ("STR", 1))
+        self.assertEqual(spear.display_name, "Bone Spear+1")
+        self.assertEqual(purse.reforging_crystals, 99)
+
+    def test_costs_a_lot_of_gold(self):
+        spear = create_item("Bone Spear+2")
+        gold, crystals = reforge_cost(spear)
+        self.assertEqual(crystals, 1)
+        self.assertGreater(gold, enhancement_cost(spear)[0])
+        purse = Purse(gold=gold - 1, reforging_crystals=1)
+        with self.assertRaises(ValueError):
+            reforge(spear, 0, purse, random.Random(8))
+        self.assertEqual(spear.mods[0].stat, "extra_attack")
+
+    def test_needs_a_reforging_crystal(self):
+        spear = create_item("Bone Spear+2")
+        with self.assertRaises(ValueError):
+            reforge(spear, 0, Purse(), random.Random(8))
+        self.assertEqual(spear.mods[0].stat, "extra_attack")
+
+
+if __name__ == "__main__":
+    unittest.main()

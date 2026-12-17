@@ -1,23 +1,29 @@
-"""Damage calculation.
+"""Damage calculation (designer, 2026-12-17).
 
-Names: ATK = Physical Damage, MATK = Magical Damage, PDEF / MDEF = the
-defenses. The weapon's ATK is added to the character's ATK (or MATK for
-a magical weapon), and skills deal a % of that total:
+Names: ATK = Physical Damage (PATK), MATK = Magical Damage, PDEF / MDEF =
+the defenses. A character's PATK / MATK already holds the weapon's ATK
+and every +% stat bonus (Character.stats). That number is the
+**Base Damage**. One hit:
 
-    physical hit = X% of (weapon ATK + ATK)  - enemy PDEF
-    magical hit  = X% of (weapon ATK + MATK) - enemy MDEF
+    main tick = Base Damage
+                x skill %                 (Basic Attack = 100%)
+                x (100 + skill boosts)%   (Magic User, "+20% Fire Spell
+                                           damage"... - they add up)
+                x (100 + % Damage)%       (accessory % Damage, Multi-Weapon
+                                           Boost, Wind affinity, Floor
+                                           Trial damage... - they add up)
+                x "Deals Double Damage" mods
+                x crit (100 + CRIT DMG)%
+                x (100 + damage taken)%   (debuffs on the target: Earth)
+                - defense                 (at least 1)
 
-A basic attack is 100%.
-
-A weapon's ATK only counts toward its own damage type (a staff's ATK is
-magical, a sword's is physical). Axes add their Heavy Hitter bonus to
-physical hits (always physical, before defense).
+Bonus Damage (Heavy Hitter, Backstab, Elven) is its own tick of the same
+hit: its own number, % Damage and the target's debuffs apply, then its
+own defense (it can be 0). It doesn't crit unless its rule says so.
+True damage ignores all of it: nothing buffs true damage.
 
 Weapon effect mods: "defense_bypass" ignores that much defense (not below
-0); "magical_damage_to_attack" adds that % of Magical Damage to the
-weapon's ATK (rounded down).
-
-Every hit does at least MIN_DAMAGE. Crits aren't applied here yet.
+0).
 """
 
 MIN_DAMAGE = 1
@@ -30,15 +36,9 @@ def true_damage(amount):
 
 
 def total_attack(attacker_stats, damage_type, weapon=None, attack_bonus=0):
-    """ATK (physical) or MATK (magical) with the equipped weapon: the
-    character's stat + the weapon's ATK if the weapon deals that damage
-    type (with its ATK effects and attack_bonus)."""
-    attack = 0
-    if weapon is not None and weapon.damage_type == damage_type:
-        attack = weapon.attack + attack_bonus
-        for percent in weapon.effects("magical_damage_to_attack"):
-            attack += attacker_stats.get("magical_damage", 0) * percent // 100
-    return attack + attacker_stats.get(damage_type + "_damage", 0)
+    """Base Damage: the attacker's PATK or MATK. Weapon ATK is already in
+    it (Character.stats); weapon and attack_bonus are kept for old callers."""
+    return attacker_stats.get(damage_type + "_damage", 0)
 
 
 def crit_multiply(damage, crit_damage_percent):
@@ -47,31 +47,67 @@ def crit_multiply(damage, crit_damage_percent):
     return damage * (100 + crit_damage_percent) // 100
 
 
-def hit_damage(attacker_stats, defender_stats, damage_type, weapon=None,
-               heavy_hitter_multiplier=1.0, attack_bonus=0, stat_percent=100,
-               crit_damage_percent=None, bonus_damage=0):
-    """Damage of one hit. Order: X% of PATK/MATK -> crit multiplier ->
-    + Bonus Damage (Heavy Hitter) -> - defense -> at least 1.
-    (Elven Bonus Damage is its own magical part: elven_bonus_damage.)
-    attacker_stats/defender_stats: dicts from Character.stats().
-    weapon: the attacker's Weapon (None = unarmed, ATK 0).
-    heavy_hitter_multiplier: the skill's multiplier (1.0 = basic attack).
-    attack_bonus: ATK added to the weapon's (Character.weapon_attack_bonus).
-    stat_percent: the skill's % of ATK/MATK, weapon ATK included
-    ("110% MATK" = 110; rounded down). Basic attack = 100.
-    crit_damage_percent: None = not a crit; else the attacker's CRIT DMG.
-    A dagger can be passed as the weapon for its Follow Up hit."""
+def defense_of(defender_stats, damage_type, weapon=None):
+    """The defense a hit of this type meets (after the weapon's bypass)."""
+    bypass = sum(weapon.effects("defense_bypass")) if weapon is not None else 0
+    return max(0, defender_stats.get(damage_type + "_defense", 0) - bypass)
+
+
+def boost(amount, attacker_stats, defender_stats, damage_boost=0):
+    """% Damage, then the target's damage-taken debuffs (Earth)."""
+    amount = amount * (100 + attacker_stats.get("damage_bonus", 0) + damage_boost) // 100
+    taken = defender_stats.get("damage_taken", 0)
+    return amount * (100 + taken) // 100 if taken else amount
+
+
+def bonus_tick(amount, attacker_stats, defender_stats, damage_type, weapon=None,
+               damage_boost=0, crit_damage_percent=None):
+    """One Bonus Damage tick: % Damage, debuffs, (crit if its rule says),
+    its own defense. Can be 0."""
+    if amount <= 0:
+        return 0
+    amount = boost(amount, attacker_stats, defender_stats, damage_boost)
+    if crit_damage_percent is not None:
+        amount = crit_multiply(amount, crit_damage_percent)
+    return max(0, int(amount - defense_of(defender_stats, damage_type, weapon)))
+
+
+def hit_ticks(attacker_stats, defender_stats, damage_type, weapon=None,
+              heavy_hitter_multiplier=1.0, attack_bonus=0, stat_percent=100,
+              crit_damage_percent=None, bonus_damage=0, skill_boost=0,
+              damage_boost=0, damage_multiplier=100, heavy_hitter_crits=False):
+    """The ticks of one hit, after defense: [main, Bonus Damage ticks...].
+    stat_percent: the skill's % (Basic Attack = 100). skill_boost: added-up
+    skill damage boosts (skills only). damage_boost: % Damage on top of
+    the attacker's own (Wind affinity, Rapid Fire, Floor Trials).
+    damage_multiplier: % - "Deals Double Damage" = 200. crit_damage_percent: None
+    = not a crit. bonus_damage: Backstab's Bonus Damage (before boosts).
+    weapon: only for its effects (defense bypass); its ATK is in the stats."""
     if damage_type not in ("physical", "magical"):
         raise ValueError("Unknown damage type: {}".format(damage_type))
-    bypass = sum(weapon.effects("defense_bypass")) if weapon is not None else 0
-    damage = total_attack(attacker_stats, damage_type, weapon, attack_bonus) * stat_percent // 100
+    damage = total_attack(attacker_stats, damage_type) * stat_percent // 100
+    if skill_boost:
+        damage = damage * (100 + skill_boost) // 100
+    damage = boost(damage, attacker_stats, defender_stats, damage_boost)
+    damage = damage * damage_multiplier // 100
     if crit_damage_percent is not None:
         damage = crit_multiply(damage, crit_damage_percent)
+    ticks = [max(MIN_DAMAGE, int(damage - defense_of(defender_stats, damage_type, weapon)))]
     if damage_type == "physical":
-        damage += int(attacker_stats.get("heavy_hitter_damage", 0) * heavy_hitter_multiplier)
-    damage += bonus_damage     # other Bonus Damage (Backstab): after crit, before defense
-    damage -= max(0, defender_stats[damage_type + "_defense"] - bypass)
-    return max(MIN_DAMAGE, int(damage))
+        heavy = int(attacker_stats.get("heavy_hitter_damage", 0) * heavy_hitter_multiplier)
+        if heavy > 0:                       # Heavy Hitter: its own tick
+            ticks.append(bonus_tick(heavy, attacker_stats, defender_stats, "physical",
+                                    weapon, damage_boost,
+                                    crit_damage_percent if heavy_hitter_crits else None))
+    if bonus_damage > 0:                    # Backstab: its own tick, no crit
+        ticks.append(bonus_tick(bonus_damage, attacker_stats, defender_stats, damage_type,
+                                weapon, damage_boost))
+    return ticks
+
+
+def hit_damage(*args, **kwargs):
+    """Total damage of one hit (every tick), after defense."""
+    return sum(hit_ticks(*args, **kwargs))
 
 
 def elven_bonus_damage(attacker_stats, defender_stats, weapon, element, attack_bonus=0):
@@ -88,7 +124,5 @@ def elven_bonus_damage(attacker_stats, defender_stats, weapon, element, attack_b
     percents = weapon.effects("elven_bonus_damage")
     if not percents:
         return 0
-    bonus = total_attack(attacker_stats, "physical", weapon, attack_bonus) * sum(percents) // 100
-    bypass = sum(weapon.effects("defense_bypass"))
-    bonus -= max(0, defender_stats.get("magical_defense", 0) - bypass)
-    return max(0, bonus)
+    bonus = total_attack(attacker_stats, "physical") * sum(percents) // 100
+    return bonus_tick(bonus, attacker_stats, defender_stats, "magical", weapon)
