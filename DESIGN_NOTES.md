@@ -13,7 +13,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 ## Handover: where we are (read this first in a new chat)
 
 **Starting a new chat:** read this whole file first, then run the tests.
-Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
+Work on the branch the session gives you (last: `claude/sweet-bohr-r92wb0`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
 **Status (2026-12-17):** 583 tests (with the old prototype's), all
@@ -61,19 +61,59 @@ Stealth, Assassinate.
 First playtest goal: the first party to collect 10 Demon Lord's Tokens
 wins (temporary).
 
-**Right now (2026-12-17): classes are DONE** (every beginner and
-intermediate class, with inheritance; advanced classes come later).
-**NOW: Enchantment and modifiers** - one system (enhancement +
-mods). **Enhancement is built** (`rpg/enhancement.py`, see "Enhancement"
-under rabbit holes); guesses there wait for confirmation. **Next: the mod
-list** (what can roll on equipment, helmet and accessory special mods).
-**The designer makes the PR after enchantment and modifiers is done**, then
-continues in a new chat (this one got too long). Don't open a PR yourself.
+**Right now (end of chat 2026-12-17): enhancement and the damage rebuild
+are DONE.** Classes were done before that.
+**NEXT CHAT: the mod list** - the second half of "Enchantment and
+modifiers". Wait for the designer to describe it. Then the designer makes
+the PR; don't open one yourself.
 Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 `tests/test_rpg_classes.py`.
 
+**Pointers for the mod list chat (things that are easy to forget):**
+- **Where mods live:** `Modifier` in `rpg/equipment.py` - three kinds:
+  stat/attribute (`stat`), skill mod (`applies_to="innate_spell"`), effect
+  mod (`effect`, names in `EFFECTS`). Each has an internal **mod level**
+  (`level`, new = 1). **+N = sum of mod levels + buff steps.**
+- **The mod pool** is a DRAFT stand-in in `rpg/enhancement.py`
+  (`MOD_POOL` = just +STR/INT/DEX/VIT/AGI/LUK; `PoolMod` has value per item
+  level, `min_item_level`, `min_rarity`, `kinds`). The real pool replaces
+  it: what can roll on which item kind, by item level and rarity.
+- **How much an improvement adds is a mods topic.** Designer's example:
+  Movement +1 per level, then +2 from mod level 5. Right now an
+  improvement adds a fresh roll of that mod (`_improve_amount`).
+- **Decide with mods:** Armor Break's **duration** (now: whole battle,
+  stacking, lowers final PDEF); keyword wording ("Armor Break 20");
+  **helmet special mods** and **accessory-only mods** (accessory implicits
+  are NOT mods - they're the 7 kinds on top, one per accessory).
+- **Mods vs damage pools - put each new mod in the right place** (see
+  Damage): flat stat (+PATK) -> flat sum; +% stat (+% PATK) -> stat %
+  pool; "+% damage" -> % Damage pool; "+% skill / spell damage" -> skill
+  damage boost; "Deals Double Damage" -> its own multiplier; new damage
+  numbers -> a Bonus Damage tick (own defense, no crit unless it says);
+  enemy debuffs like Earth -> `damage_taken` (multiplies separately);
+  "% reduction" -> after defense, multiplicative. **Wording matters**
+  (designer): "+100 PATK" isn't "deals double damage".
+- **True damage is never buffed.** % Damage doesn't help healing (healers
+  use % MATK and % healing bonuses).
+- **Unique items are fixed** (no enhancement, no reforge) and their mods
+  are special cases set aside for now ("ignore Uniques, base game first").
+  Their effect mods still work in code (bypass, Elven, Magical Damage ->
+  weapon ATK, Volcano's).
+- **Reforging Crystal:** player picks the slot; new random mod not already
+  on the item; level back to 1; +N drops by old level - 1; costs 1 crystal
+  + lots of gold (10x next step, DRAFT).
+- **All enhancement numbers are placeholders** (buff ranges, costs, boots
+  steps per Movement, mark/implicit buffs): the designer sets them **per
+  stat, later**. Don't treat them as decided.
+- **Inventory, crystal limits and whose Purse it is** come later (gold has
+  no limit). Crystals as loot wait for the economy.
+- **Stat order replaced twice on 2026-12-17** - the final rule is in
+  Damage: flats first (weapon ATK included), then one additive % pool per
+  stat. If an old note says "class perks before gear", it's outdated.
+
 **Designer's priority list (updated 2026-12-17):**
-1. **Enchantment and modifiers - NEXT** (**one system**: enhancement + mods)
+1. **Enchantment and modifiers** (**one system**): enhancement DONE, **mod
+   list NEXT**
 2. Economy (rewards, gold, rank-up cost and test, Block choice swap cost,
    exp curve, using the loot bonus)
 3. Advanced classes (later)
