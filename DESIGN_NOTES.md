@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 607 tests (with the old prototype's), all
+**Status (2026-12-17):** 609 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -213,7 +213,9 @@ Confirmed 2026-12-16. Code names follow these where it matters
   **Aggro skill** - a skill that applies Aggro (Taunt, Provoking Cry).
 - **Block** - a hit that lands can be **Blocked** on a **Block Chance**
   roll (no hard cap); a Block takes **Block Damage Reduction** % off the
-  damage (base 90%, hard cap 95%). Blocker / Defender.
+  damage (base 90%, hard cap 95%). **Everyone can Block** (2026-12-17):
+  everyone has the 90% base, Block Chance starts at 0; Blocker / Defender
+  get a massive chance. Block mods add to both.
 - **Attack** - the action of attacking something. Three kinds:
   - **Basic Attack** - costs nothing, deals 100% PATK to the target,
     range from the weapon. **Bolt is a Basic Attack** (the staff's;
@@ -768,9 +770,26 @@ feeds Heavy Hitter.
   | 4 | 3 | 3-4 | 3-5 |
   | 5 | 3-4 | 3-4 | 4-5 |
 
+- **+Block Chance** - an **Exceptional Mod**, **Legendary only** (Epic
+  and Legendary items), **gloves only**. **Improving: +1 every 3
+  improvements** (mod levels 4, 7, 10...).
+
+  | Item level | L |
+  |---|---|
+  | 1 | 2-5 |
+  | 2 | 4-8 |
+  | 3 | 6-10 |
+  | 4 | 9-15 |
+  | 5 | 10-18 |
+
+- **+Block Damage Reduction** - an **Exceptional Mod**, **Legendary
+  only**, **helmet only**. Item levels 1-4: 1; level 5: 1-2. **Improving:
+  +1 every 15 improvements** (mod levels 16, 31, 46). The way to the 95%
+  cap today: a level-46 mod that rolled 2 on an item level 5 helmet
+  (2 + 3 = 5; 90 -> 95) - "46 out of 50".
 - **The pool so far:** +PATK, +MATK, +HP, +MP, +PDEF, +MDEF, +EVA, +MAX EVA,
-  +Initiative, +Movement, +CRIT, +CRIT DMG, +Extra Attack and the 6
-  attributes. More mods come with the
+  +Initiative, +Movement, +CRIT, +CRIT DMG, +Extra Attack, +Block Chance,
+  +Block Damage Reduction and the 6 attributes. More mods come with the
   list per slot.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)
@@ -1414,6 +1433,9 @@ specializes in:
     **Double Block Chance, but Block Damage Reduction is set to 60%**, or
     **+5% Block Damage Reduction**. Nothing until one is picked.
 - Stats `block_chance` and `block_reduction` (only characters Block).
+  **Changed 2026-12-17: everyone can Block** - 90% Block Damage Reduction
+  is everyone's base (`BASE_STATS`), Block Chance starts at 0. Blocker's
+  Block perk now gives the 25% chance only. Gear: Block mods (see Mods).
 - Confirmed: Blocker is a beginner class. "Double Block Chance" doubles the
   whole Block Chance (gear included later). With everything (Blocker 25
   + 15, Defender + 10 = 50) and that pick, it's **100%**; its **Block

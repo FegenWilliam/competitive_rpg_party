@@ -545,6 +545,29 @@ class ModRarityTest(unittest.TestCase):
         self.assertEqual([lvl for lvl in range(2, 20) if ea.improve(lvl)], [6, 11, 16])
         self.assertEqual(ea.kinds, ("gloves", "ring", "weapon:spear", "subweapon:quiver"))
 
+    def test_block_mods(self):
+        bc = [p for p in MOD_POOL if p.mod == {"stat": "block_chance"}][0]
+        br = [p for p in MOD_POOL if p.mod == {"stat": "block_reduction"}][0]
+        for p in (bc, br):
+            self.assertTrue(p.is_exceptional)
+            self.assertEqual(p.min_rarity, "legendary")
+        self.assertEqual((bc.kinds, br.kinds), (("gloves",), ("helmet",)))
+        self.assertEqual([lvl for lvl in range(2, 12) if bc.improve(lvl)], [4, 7, 10])
+        self.assertEqual([lvl for lvl in range(2, 51) if br.improve(lvl)], [16, 31, 46])
+        # Rare items top out at Epic mods: no Block mods.
+        self.assertFalse(bc.fits(Equipment("G", "gloves", rarity="rare")))
+        self.assertTrue(bc.fits(Equipment("G", "gloves", rarity="epic")))
+
+    def test_everyone_can_block_and_the_cap_holds(self):
+        c = Character("A")
+        self.assertEqual((c.stats()["block_chance"], c.stats()["block_reduction"]), (0, 90))
+        helm = Equipment("Helm", "helmet", rarity="legendary", item_level=5,
+                         mods=[{"stat": "block_reduction", "value": 5, "rarity": "legendary"}])
+        c.equip(helm)
+        self.assertEqual(c.stats()["block_reduction"], 95)
+        helm.mods[0].value = 9
+        self.assertEqual(c.stats()["block_reduction"], 95)
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

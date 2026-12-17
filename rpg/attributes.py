@@ -26,6 +26,8 @@ STATS = (
     "movement",            # tiles per move on the battlefield
     "heavy_hitter_damage", # axe only: bonus damage from extra attack x STR
     "damage_bonus",        # % multiplier on PATK/MATK in damage (accessory % Damage)
+    "block_chance",        # % chance a hit that lands is Blocked (no hard cap)
+    "block_reduction",     # % a Block takes off (base 90, hard cap 95)
 )
 
 # Every character starts with these before attributes. Anything not listed is 0.
@@ -37,6 +39,7 @@ BASE_STATS = {
     "attacks_per_turn": 1,
     "evasion_cap": 50,
     "movement": 4,         # changed by gear and weapon later
+    "block_reduction": 90, # everyone can Block; Blockers get the chance
 }
 
 # Evasion cap can never go above this, by any means.

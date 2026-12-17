@@ -430,6 +430,16 @@ EXTRA_ATTACK_RANGES = table({
 })
 EXTRA_ATTACK_KINDS = ("gloves", "ring", "weapon:spear", "subweapon:quiver")
 
+# Block Chance: Exceptional, Legendary only, gloves only. +1 every 3
+# improvements (mod levels 4, 7, 10...).
+BLOCK_CHANCE_RANGES = {"legendary": {1: (2, 5), 2: (4, 8), 3: (6, 10), 4: (9, 15),
+                                     5: (10, 18)}}
+# Block Damage Reduction: Exceptional, Legendary only, helmet only. +1 every
+# 15 improvements (mod levels 16, 31, 46): a level-46 2% roll on an item
+# level 5 helmet = +5, 90 -> the 95 cap.
+BLOCK_REDUCTION_RANGES = {"legendary": {1: (1, 1), 2: (1, 1), 3: (1, 1), 4: (1, 1),
+                                        5: (1, 2)}}
+
 MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS),
              PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=MATK_KINDS),
              PoolMod({"stat": "hp"}, HP_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS,
@@ -449,7 +459,11 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
              PoolMod({"stat": "crit_damage"}, CRIT_DMG_RANGES, kinds=WEAPON_KINDS + ("ring",)),
              PoolMod({"stat": "mp"}, MP_RANGES, kinds=MP_KINDS, roll_step=10),
              PoolMod({"stat": "extra_attack"}, EXTRA_ATTACK_RANGES, kinds=EXTRA_ATTACK_KINDS,
-                     improve=every_n_improve(5))] +
+                     improve=every_n_improve(5)),
+             PoolMod({"stat": "block_chance"}, BLOCK_CHANCE_RANGES, kinds=("gloves",),
+                     improve=every_n_improve(3)),
+             PoolMod({"stat": "block_reduction"}, BLOCK_REDUCTION_RANGES, kinds=("helmet",),
+                     improve=every_n_improve(15))] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 

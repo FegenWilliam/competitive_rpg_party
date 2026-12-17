@@ -520,17 +520,18 @@ class Character(object):
                 strength += int(attributes.get("DEX", 0)) * c.heavy_hitter_dex(
                     self.class_rank(), wtype) // 100
             stats["heavy_hitter_damage"] = heavy_hitter_damage(stats["extra_attack"], strength)
-        if stats.get("block_chance"):      # Block (Blocker / Defender)
-            from .classes import (BLOCK_REDUCTION_CAP, DOUBLE_BLOCK, BETTER_BLOCK,
-                                  DOUBLE_BLOCK_REDUCTION)
-            choice = self.class_choice() if c is not None and self.class_rank() >= 5 else None
-            cap = BLOCK_REDUCTION_CAP
-            if choice == DOUBLE_BLOCK:
-                stats["block_chance"] *= 2
-                stats["block_reduction"] = cap = DOUBLE_BLOCK_REDUCTION
-            elif choice == BETTER_BLOCK:
-                stats["block_reduction"] = stats.get("block_reduction", 0) + 5
-            stats["block_reduction"] = min(stats.get("block_reduction", 0), cap)
+        # Block: everyone can (base 90% reduction); Blocker / Defender give
+        # the chance and the rank 5 choice. Hard cap 95% (60% with Double).
+        from .classes import (BLOCK_REDUCTION_CAP, DOUBLE_BLOCK, BETTER_BLOCK,
+                              DOUBLE_BLOCK_REDUCTION)
+        choice = self.class_choice() if c is not None and self.class_rank() >= 5 else None
+        cap = BLOCK_REDUCTION_CAP
+        if choice == DOUBLE_BLOCK:
+            stats["block_chance"] *= 2
+            stats["block_reduction"] = cap = DOUBLE_BLOCK_REDUCTION
+        elif choice == BETTER_BLOCK:
+            stats["block_reduction"] = stats.get("block_reduction", 0) + 5
+        stats["block_reduction"] = min(stats.get("block_reduction", 0), cap)
         if self.dual_wielding():           # Dual Wielding: -1 Movement, -1 Initiative
             for stat in DUAL_WIELD_PENALTY:
                 stats[stat] = stats.get(stat, 0) - DUAL_WIELD_PENALTY[stat]
