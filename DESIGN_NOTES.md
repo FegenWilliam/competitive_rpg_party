@@ -1315,9 +1315,16 @@ specializes in:
 - In code: `enhance_with_mod()` / `enhance_attack()` do one step each;
   every item has an `enhancement` level (`display_name` adds the
   "+N"); weapons have `base_attack` + `enhancement_attack` = `attack`.
-- To decide: cost, size of an ATK buff (fixed? % of base?), how mods are
-  chosen, max level, failure chance (if any), whether armor gets a
-  non-ATK buff.
+- **Answered 2026-12-17 (not built yet):**
+  - **Cost:** gold **and Enhancement Crystals**. Crystals are part of loot.
+  - **ATK buff size:** a range based on the item's **level** and rarity.
+  - **Which mod:** from a pool based on the item's level and rarity.
+  - **Max enhancement: +50** (may be lowered later).
+  - **Armor's buff instead of ATK:** Defense; Movement on boots;
+    something else on accessories (to decide).
+  - The mod list (what can roll on equipment) comes after enhancement
+    works. Helmet and accessory special mods are part of the mod list.
+- Still to decide: see the numbered questions in the handover.
 
 ### Rewards & economy (deep system - needs its own full session, like enhancement)
 - How much exp, gold and loot per enemy and boss; loot tables and rarity
