@@ -447,7 +447,7 @@ class ModRarityTest(unittest.TestCase):
         accessories = [item(k) for k in ("belt", "ring", "amulet")]
         rolls = lambda stat, items: [t for t, i in items.items() if mod(stat).fits(i)]
         self.assertEqual(sorted(rolls("physical_damage", mains)), ["axe", "bow", "spear", "sword"])
-        self.assertEqual(rolls("physical_damage", subs), ["dagger"])
+        self.assertEqual(sorted(rolls("physical_damage", subs)), ["dagger", "mark", "quiver"])
         self.assertEqual(sorted(rolls("magical_damage", mains)), ["bow", "staff"])
         self.assertEqual(sorted(rolls("magical_damage", subs)), ["mark", "orb", "quiver"])
         for stat in ("physical_damage", "magical_damage"):

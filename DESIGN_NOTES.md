@@ -584,7 +584,8 @@ feeds Heavy Hitter.
   range; higher Mod Rarity = a bit better ("marginal, but 6 high mods add
   up"). An item that skews rolls higher will exist (lower: maybe).
 - **+PATK** (Normal minimum, basic). Rolls on **swords, spears, axes and
-  bows** (main), **daggers** (sub), and accessories (to confirm). Never armor:
+  bows** (main), **daggers, quivers and marks** (sub), and **accessories**.
+  Never armor:
 
   | Item level | N | R | E | L |
   |---|---|---|---|---|
@@ -627,7 +628,7 @@ feeds Heavy Hitter.
 
 - **+MATK** rolls **the same table as +PATK**. Rolls on **staffs and bows**
   (main), **every subweapon but daggers** (quiver, mark, orb), and
-  accessories (to confirm). **Bows roll both PATK and MATK.** Tomes never
+  **accessories**. **Bows, quivers, marks and accessories roll both.** Tomes never
   roll mods (always Unique). In code: kinds like `"weapon:staff"`.
 - **+HP** (Normal minimum; **armor and accessories**, not weapons or
   subweapons - same as attributes). Each rarity **+20**

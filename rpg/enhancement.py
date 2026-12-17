@@ -292,9 +292,9 @@ def allowed_mod_rarities(item):
 
 ARMOR_AND_ACCESSORY_KINDS = ARMOR_KINDS + ("boots",) + ACCESSORY_KINDS
 # Which weapons roll PATK / MATK (tomes are always Unique, so never roll).
-# Bows roll both. Accessories roll both (kept from before - to confirm).
+# Bows, quivers and marks roll both. Accessories roll both.
 PATK_KINDS = ("weapon:sword", "weapon:spear", "weapon:axe", "weapon:bow",
-              "subweapon:dagger") + ACCESSORY_KINDS
+              "subweapon:dagger", "subweapon:quiver", "subweapon:mark") + ACCESSORY_KINDS
 MATK_KINDS = ("weapon:staff", "weapon:bow", "subweapon:quiver", "subweapon:mark",
               "subweapon:orb") + ACCESSORY_KINDS
 
