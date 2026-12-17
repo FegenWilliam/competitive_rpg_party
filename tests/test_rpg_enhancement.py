@@ -614,8 +614,12 @@ class ModRarityTest(unittest.TestCase):
                          {"normal": 50, "rare": 40, "epic": 10})
         self.assertEqual(drop_rarity_weights(90, 20),
                          {"normal": 0, "rare": 50, "epic": 35, "legendary": 15})
-        self.assertEqual(drop_rarity_weights(90, 30), drop_rarity_weights(90, 20))
-        for floor, luck in ((10, 7), (50, 13), (90, 4)):
+        # Past Normal, the rest moves up from Rare (then Epic).
+        self.assertEqual(drop_rarity_weights(90, 28),
+                         {"normal": 0, "rare": 42, "epic": 39, "legendary": 19})
+        self.assertEqual(drop_rarity_weights(90, 1000),
+                         {"normal": 0, "rare": 0, "epic": 0, "legendary": 100})
+        for floor, luck in ((10, 7), (50, 13), (90, 4), (90, 61), (10, 77)):
             self.assertAlmostEqual(sum(drop_rarity_weights(floor, luck).values()), 100)
 
     def test_which_items_roll_patk_matk_hp(self):

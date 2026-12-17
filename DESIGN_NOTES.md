@@ -1773,11 +1773,13 @@ specializes in:
 - **Lucky Roll = a flat rarity increase for equipment drops** (the
   party's total: gear, LUK). Designer: take from Normal and scale it
   slowly into Rare and Epic, fairly, not straight to Legendary. Built as a
-  **cascade** (proposed, to confirm): Lucky Roll X% moves X% from Normal to
+  **cascade** (confirmed): Lucky Roll X% moves X% from Normal to
   Rare, half of that on from Rare to Epic, half again from Epic to
   Legendary (where the floor drops it). Net: Rare +X/2, Epic +X/4,
-  Legendary +X/4 (floors 1-40: Epic +X/2). It takes at most all of Normal
-  (DRAFT: more is wasted). `drop_rarity_weights(floor, lucky_roll)`.
+  Legendary +X/4 (floors 1-40: Epic +X/2). **Past Normal it keeps moving
+  up:** once Normal is empty, the rest takes from the lowest rarity left
+  (Rare, then Epic) the same way (floors 81+, 28%: N 0, R 42, E 39, L 19).
+  `drop_rarity_weights(floor, lucky_roll)`.
 
   | Floors, Lucky Roll | N | R | E | L |
   |---|---|---|---|---|

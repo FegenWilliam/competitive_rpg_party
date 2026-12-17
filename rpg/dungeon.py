@@ -57,7 +57,8 @@ def drop_rarity_weights(floor, lucky_roll=0):
     X% moves from Normal to Rare, half of that moves on from Rare to Epic,
     and half again from Epic to Legendary (where the floor drops it). Net:
     Rare +X/2, Epic +X/4, Legendary +X/4 (Epic +X/2 with no Legendary).
-    It can take at most all of Normal (DRAFT - more is wasted)."""
+    Once Normal is empty, the rest keeps moving up: it takes from the
+    lowest rarity left (Rare, then Epic) the same way."""
     weights = None
     for last_floor, w in DROP_RARITY_WEIGHTS:
         if floor <= last_floor:
@@ -65,10 +66,14 @@ def drop_rarity_weights(floor, lucky_roll=0):
             break
     if weights is None:
         weights = dict(DROP_RARITY_WEIGHTS[-1][1])
-    moved = min(lucky_roll, weights.get("normal", 0))
-    if moved > 0:
-        order = [r for r in ("normal", "rare", "epic", "legendary") if r in weights]
-        for i in range(len(order) - 1):
+    order = [r for r in ("normal", "rare", "epic", "legendary") if r in weights]
+    left = lucky_roll
+    for start in range(len(order) - 1):
+        if left <= 0:
+            break
+        moved = min(left, weights[order[start]])
+        left -= moved
+        for i in range(start, len(order) - 1):
             weights[order[i]] -= moved
             weights[order[i + 1]] += moved
             moved = moved / 2.0
