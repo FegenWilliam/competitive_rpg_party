@@ -1039,5 +1039,168 @@ class ThiefTest(unittest.TestCase):
         self.assertLess(plan.tile[0], 1)                          # attacks from behind
 
 
+def adept(trainee, cls, rank=1, weapon=None, strategy="aggressive", **attrs):
+    c = Character("A", level=35, attributes=dict(ATTRS, INT=60, **attrs),
+                  character_class=trainee, strategy=strategy)
+    for _ in range(4):
+        c.rank_up()
+    c.change_class(cls)
+    for _ in range(rank - 1):
+        c.rank_up()
+    if weapon is not None:
+        c.equip(weapon)
+    return c
+
+
+def dummy_battle(c, enemies, tile=(3, 3), dice=0.99):
+    from rpg.battle import Battle
+    from rpg.combat import Enemy
+    return Battle([(c, tile, None, None)],
+                  [(Enemy("E{}".format(i), dict({"hp": 10 ** 6, "physical_damage": 1}, **st)), t)
+                   for i, (st, t) in enumerate(enemies)],
+                  type("D", (), {"random": lambda self: dice})())
+
+
+def staff(element, spell="Gale"):
+    from rpg.equipment import Weapon
+    return Weapon("Staff", "staff", attack=10, innate_spell=spell, element=element)
+
+
+class BowAdeptTest(unittest.TestCase):
+    def bow(self):
+        from rpg.equipment import Weapon
+        return Weapon("Bow", "bow", attack=20)
+
+    def test_barrage_cap_and_save(self):
+        from rpg.equipment import Weapon
+        base = Character("P", attributes=dict(ATTRS))
+        base.equip(self.bow())
+        gain, cap, save = base.barrage()
+        self.assertEqual(adept("Bow Trainee", "Bow Adept", 1, self.bow()).barrage(),
+                         (gain, cap + 1, save))
+        self.assertEqual(adept("Bow Trainee", "Bow Adept", 3, self.bow()).barrage(),
+                         (gain, cap + 1, save + 1))
+        a = adept("Bow Trainee", "Bow Adept", 1)
+        a.equip(Weapon("Sword", "sword", attack=20))
+        self.assertIsNone(a.barrage())
+
+    def test_proper_position(self):
+        a = adept("Bow Trainee", "Bow Adept", 1, self.bow())
+        b = dummy_battle(a, [({}, (1, 3))])
+        u, e = b.units
+        alone = u.stats()["physical_damage"]
+        self.assertEqual(alone, a.stats()["physical_damage"] * 120 // 100)
+        e.tile = (3, 4)                                   # right beside
+        self.assertEqual(u.stats()["physical_damage"], a.stats()["physical_damage"])
+        e.tile = (2, 4)                                   # diagonal: still fine
+        self.assertEqual(u.stats()["physical_damage"], alone)
+
+    def test_rapid_fire(self):
+        from rpg.battle import Plan
+        a = adept("Bow Trainee", "Bow Adept", 5, self.bow())
+        b = dummy_battle(a, [({}, (1, 3))])
+        u, e = b.units
+        u.barrage.last_target, u.barrage.stacks = e.uid, 2      # this attack: 3 shots
+        one = b.hit_amount(u, e, None)
+        b.execute(u, Plan(None, u.tile, [], e, hits=[(e, 0)]))
+        self.assertEqual(10 ** 6 - e.hp, one + one * 105 // 100 + one * 110 // 100)
+
+
+class MageAdeptTest(unittest.TestCase):
+    def test_magic_user_and_affinity(self):
+        from rpg.skills import get_skill
+        plain = Character("P", attributes=dict(ATTRS, INT=60), character_class="Mage Trainee")
+        for _ in range(4):
+            plain.rank_up()
+        plain.equip(staff("water"))
+        m = adept("Mage Trainee", "Mage Adept", 1, staff("water"))
+        self.assertEqual(m.stats()["magical_damage"], plain.stats()["magical_damage"] * 120 // 100)
+        b = dummy_battle(m, [({}, (1, 3))])
+        u, e = b.units
+        from rpg.skills import skill_damage
+        gale = get_skill("Gale")
+        self.assertEqual(b.hit_amount(u, e, gale),
+                         skill_damage(gale, u.stats(), e.stats(), u.weapon, 0,
+                                      percent=gale.damage_percent * 130 // 100))
+
+    def test_elemental_bonus_by_staff(self):
+        plain = adept("Mage Trainee", "Mage Adept", 1, staff("fire"))
+        fire = adept("Mage Trainee", "Mage Adept", 3, staff("fire"))
+        wind = adept("Mage Trainee", "Mage Adept", 3, staff("wind"))
+        wind1 = adept("Mage Trainee", "Mage Adept", 1, staff("wind"))
+        self.assertEqual(wind.stats()["evasion"], wind1.stats()["evasion"] + 5)
+        earth = adept("Mage Trainee", "Mage Adept", 3, staff("earth"))
+        earth1 = adept("Mage Trainee", "Mage Adept", 1, staff("earth"))
+        self.assertGreater(earth.stats()["physical_defense"], earth1.stats()["physical_defense"])
+        self.assertEqual(earth.stats()["magical_damage"], earth1.stats()["magical_damage"])
+        self.assertGreater(fire.stats()["magical_damage"], plain.stats()["magical_damage"])
+
+    def test_fire_affinity_burn(self):
+        from rpg.elements import BurnTracker
+        burn = BurnTracker()
+        burn.fire_hit("e", 100)
+        burn.fire_hit("e", 100, 25)
+        self.assertEqual(burn.start_turn("e"), 20 + 25)
+
+    def test_wind_affinity(self):
+        from rpg.skills import get_skill
+        m = adept("Mage Trainee", "Mage Adept", 5, staff("wind"))
+        b = dummy_battle(m, [({}, (2, 2)), ({}, (2, 3)), ({}, (2, 4))])
+        u, e = b.units[0], b.units[1]
+        gust = get_skill("Gust")
+        one = b.hit_amount(u, e, gust)
+        b.aoe_targets = 3
+        self.assertEqual(b.hit_amount(u, e, gust), one * 115 // 100)
+        b.aoe_targets = 1
+        plans = [p for p in b.plans(u) if p.skill is gust and len(p.hits) == 3]
+        self.assertTrue(plans)
+        self.assertEqual(plans[0].hits[0][1], one * 115 // 100)
+
+    def test_water_affinity_staggers(self):
+        from rpg.battle import Plan
+        from rpg.skills import get_skill
+        m = adept("Mage Trainee", "Mage Adept", 5, staff("water", "Gale"))
+        m.skills = lambda: ["Push"]
+        b = dummy_battle(m, [({}, (2, 3))])
+        u, e = b.units
+        b.execute(u, Plan(get_skill("Push"), u.tile, [], e, hits=[(e, 0)]))
+        self.assertEqual(e.tile, (1, 3))
+        self.assertEqual(e.movement.staggered, 1)
+
+    def test_earth_affinity(self):
+        from rpg.battle import Plan
+        from rpg.skills import get_skill
+        m = adept("Mage Trainee", "Mage Adept", 5, staff("earth"))
+        b = dummy_battle(m, [({}, (2, 3))])
+        u, e = b.units
+        b.execute(u, Plan(get_skill("Shake"), u.tile, [], e, hits=[(e, 0)]))
+        self.assertEqual(e.earth_marked, 10)
+        hp = e.hp
+        b.damage(u, e, 100, "Bolt")
+        self.assertEqual(hp - e.hp, 110)
+        b.take_turn(e)                                    # its Staggered turn ends
+        self.assertEqual(e.earth_marked, 0)
+
+
+class ClericAdeptTest(unittest.TestCase):
+    def test_healing_perks(self):
+        from rpg.damage import total_attack
+        from rpg.skills import get_skill, heal_amount
+        heal = get_skill("Mini-Heal")
+        c1 = adept("Cleric Trainee", "Cleric Adept", 1, staff("water"))
+        st = c1.stats()
+        matk = total_attack(st, "magical", c1.equipment["weapon"])
+        self.assertEqual(c1.heal_amount(heal, st),
+                         heal_amount(heal, st, c1.equipment["weapon"]) + matk * 5 // 100)
+        self.assertEqual(c1.skill_mp_cost(heal), 14)              # 20 x 70%
+        c5 = adept("Cleric Trainee", "Cleric Adept", 5, staff("water"))
+        st5 = c5.stats()
+        self.assertEqual(c5.heal_amount(heal, st5), c1.heal_amount(heal, st5) * 150 // 100)
+
+    def test_purify_not_designed_yet(self):
+        c = adept("Cleric Trainee", "Cleric Adept", 3, staff("water"))
+        self.assertNotIn("Purify", c.skills())
+
+
 if __name__ == "__main__":
     unittest.main()

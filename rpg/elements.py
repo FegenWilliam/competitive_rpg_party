@@ -34,10 +34,15 @@ class BurnTracker(object):
 
     def __init__(self):
         self.pooled = {}   # unit id -> fire damage taken
+        self.boosted = {}  # unit id -> {burn %: part of the pool} (Fire affinity)
 
-    def fire_hit(self, unit, damage):
-        """Record fire damage dealt to unit; returns its pool so far."""
+    def fire_hit(self, unit, damage, percent=BURN_PERCENT):
+        """Record fire damage dealt to unit; returns its pool so far.
+        percent: the Burn % for this damage (Mage Adept's Fire affinity: 25)."""
         self.pooled[unit] = self.pooled.get(unit, 0) + damage
+        if percent != BURN_PERCENT:
+            parts = self.boosted.setdefault(unit, {})
+            parts[percent] = parts.get(percent, 0) + damage
         return self.pooled[unit]
 
     def start_turn(self, unit, magical_defense=0):
@@ -45,6 +50,10 @@ class BurnTracker(object):
         (20% of the pool, minus its MDEF, at least 1) and empties the pool.
         0 if it took no fire damage."""
         pooled = self.pooled.pop(unit, 0)
+        parts = self.boosted.pop(unit, {})
         if pooled <= 0:
             return 0
-        return max(MIN_DAMAGE, pooled * BURN_PERCENT // 100 - max(0, magical_defense))
+        normal = pooled - sum(parts.values())
+        burn = normal * BURN_PERCENT // 100
+        burn += sum(amount * pct // 100 for pct, amount in parts.items())
+        return max(MIN_DAMAGE, burn - max(0, magical_defense))

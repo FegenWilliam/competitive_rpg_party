@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/sweet-franklin-d483go`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 521 tests (with the old prototype's), all
+**Status (2026-12-17):** 533 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -51,7 +51,8 @@ loop, dungeon runs (100 floors, clear reward, secret reward), enemies and
 spawns, Floor Trials (grades I-V, 3 offered, Trial Preference, rarity
 weights, Trial Difficulty), Demon Lord's Tokens (temporary playtest),
 classes (all beginner classes with rank perks, Blocker and Thief included;
-intermediate: Axe, Sword, Spear Adept, Duelist, Defender, Assassin), Dual
+intermediate: Axe, Sword, Spear, Bow, Mage, Cleric Adept, Duelist,
+Defender, Assassin), Dual
 Wield skills, Parry, Aggro (Taunt, Provoking Cry), Block, Backstab,
 Stealth, Assassinate.
 
@@ -62,9 +63,8 @@ wins (temporary).
 **Right now (2026-12-16): designing classes.** The designer is sending the
 intermediate classes one at a time. Done: Axe, Sword, Spear Adept;
 **Duelist** (from Novice Duelist); **Blocker -> Defender**; **Thief ->
-Assassin**. **Still to come:** Bow Adept, Mage
-Adept, Cleric Adept (Cleric Trainee was a "maybe"), and whatever
-**All-Rounder** leads into.
+Assassin**; **Bow, Mage, Cleric Adept**. **Still to come:** whatever
+**All-Rounder** leads into (the last intermediate class).
 Each Adept: 2x its Weapon Mastery EXP + a unique perk, rank 3 and rank 5
 perks, perks only work with the weapon equipped. Pattern in
 `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
@@ -89,7 +89,9 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); **Purify** (Cleric
+Adept rank 3 - not designed) and the Bow / Mage / Cleric Adept guesses;
+Demon Lord's Token thresholds (600/650 placeholders);
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -1185,6 +1187,60 @@ specializes in:
       for now.
 - Confirmed: Hidden Blade's +50% CRIT applies to Basic Attack Backstabs
   **and** to an Assassinate in Backstab position (or in Stealth).
+
+### Bow Adept, Mage Adept, Cleric Adept (intermediate)
+- **Bow Adept** (from Bow Trainee):
+  - **Bow User:** +1 Max Barrage.
+  - **Proper Position:** +20% PATK and MATK while **no enemy is Nearby**
+    (the tiles beside you - no diagonals).
+  - Rank 3 - **Deep Focus:** +1 Barrage Save.
+  - Rank 5 - **Rapid Fire:** Barrage shots deal **+(5 x shot number)%**
+    more damage, worked out every hit. Barrage 3 = the main shot + 2 extra
+    shots (confirmed by how Barrage works: stacks = hits); the extra
+    shots get +5%, +10%, then +15%, +20%, +25%...
+- **Mage Adept** (from Mage Trainee):
+  - **Magic User:** Innate Spells deal +30% more damage.
+  - **Magical Affinity:** +20% MATK and MDEF.
+  - Rank 3 - **Elemental Bonus**, by the staff's element: Fire +15% MATK;
+    Wind +5% EVA; Water +15% MDEF; Earth +15% PDEF.
+  - Rank 5 - **Elemental Affinity**, by the staff's element:
+    - Fire: Burn from the fire damage you pooled deals **25%** of it
+      instead of 20%.
+    - Wind: spells deal **5% more damage per target hit** by the AOE.
+    - Water: Knockback also applies **Stagger 1**.
+    - Earth: enemies Staggered by your spells take **10% more damage from
+      all sources**.
+- **Cleric Adept** (from Cleric Trainee):
+  - **Healing Magic User:** healing spells also heal **5% of MATK** as
+    Bonus Healing (Mini-Heal: 40 + 10% MATK).
+  - **Efficient Healing:** healing spells cost **30% less MP** (rounded
+    down: Mini-Heal 20 -> 14).
+  - Rank 3 - **Cleansing Magic:** gain the skill **Purify** (not designed
+    yet - nothing is unlocked until it is).
+  - Rank 5 - **Powerful Heals:** Healing Magic heals **+50% more**.
+- Built: element perks (`Perk(element=...)`, checked against the staff's
+  element), `Character.heal_amount`, Burn pools per % (`BurnTracker`),
+  `Battle.aoe_targets`, `Unit.earth_marked`.
+- *Guesses (to confirm):*
+  1. **Bow User, Magic User and Healing Magic User don't replace X
+     Learner** (they have no 2x line), so the Trainee's 2x stays.
+  2. Bow Adept perks need a bow; Mage and Cleric Adept perks need a
+     staff.
+  3. Proper Position is checked live, whenever the stats are read, and
+     multiplies the final PATK / MATK.
+  4. Rapid Fire's % is on the shot's damage after defense; the first
+     shot gets nothing.
+  5. Magic User: the innate spell's % x1.3 (like the "deals double
+     damage" innate mods), before defense.
+  6. Fire: only the part of the pool that came from you burns at 25%;
+     other attackers' part stays 20% (still one pooled tick).
+  7. Wind: +5% per target hit, the main one included (3 targets: +15%
+     on each). AOE spells only (Gust, Gale, Volcano).
+  8. Water: any Knockback from your skills (Push).
+  9. Earth: the +10% lasts until the end of the Staggered enemy's next
+     turn, and counts Burn and Poison too (not stall damage).
+  10. Bonus Healing's 5% MATK includes the staff's ATK; Powerful Heals
+      x1.5 comes after it. Efficient Healing covers every healing spell.
 
 ### Damage (`rpg/damage.py`)
 - **Names (standard): PATK = Physical Damage, MATK = Magical Damage,

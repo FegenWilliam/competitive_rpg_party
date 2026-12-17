@@ -153,6 +153,7 @@ class Unit(object):
         self.stealth_attacks = 0    # attacks left before Stealth is lost
         self.stealth_eva = 0
         self.stealth_cast = False   # cast this turn (that turn doesn't count)
+        self.earth_marked = 0       # Earth affinity: +% damage taken while Staggered
         self.moved_by_choice = False
         self.killed_next_to = False
 
@@ -203,6 +204,12 @@ class Unit(object):
             stats[stat] = stats.get(stat, 0) + value
         for stat in ("physical_defense", "magical_defense"):
             stats[stat] = max(0, stats.get(stat, 0))
+        battle = getattr(self, "battle", None)
+        if self.character is not None and battle is not None:
+            pct = self.character.perk_total("proper_position")
+            if pct and not any(is_beside(self.tile, o.tile) for o in battle.opponents(self)):
+                for stat in ("physical_damage", "magical_damage"):   # Proper Position
+                    stats[stat] = stats.get(stat, 0) * (100 + pct) // 100
         return stats
 
     # --- range ----------------------------------------------------------
@@ -326,6 +333,9 @@ class Battle(object):
             names[enemy.name] = names.get(enemy.name, 0) + 1
             uid = "{} {}".format(enemy.name, names[enemy.name])
             self.units.append(Unit(uid, ENEMY, tile, enemy=enemy))
+        for u in self.units:
+            u.battle = self
+        self.aoe_targets = 1          # targets of the AOE spell being worked out
         self.burn = BurnTracker()
         self.burner = {}              # unit uid -> who last dealt fire to it
         self.summary = BattleSummary()
@@ -420,8 +430,15 @@ class Battle(object):
             backstab_hit = False
         if skill is not None:
             percent = skill.backstab_percent if backstab_hit else None
+            innate = attacker.character.perk_total("innate_damage_percent") if skill.innate else 0
+            if innate:                        # Magic User: innate spells +30%
+                percent = (percent or skill.damage_percent) * (100 + innate) // 100
             damage = skill_damage(skill, stats, dstats, weapon, bonus, crit_pct,
                                   percent=percent, bonus_damage=backstab)
+            if (skill.category == SPELL and self.aoe_targets > 1
+                    and attacker.character.perk_flag("wind_affinity")):
+                from .classes import WIND_AFFINITY_PERCENT       # per target hit
+                damage = damage * (100 + WIND_AFFINITY_PERCENT * self.aoe_targets) // 100
         else:
             dtype = getattr(weapon, "damage_type", None) or "physical"
             damage = hit_damage(stats, dstats, dtype, weapon, attack_bonus=bonus,
@@ -728,8 +745,12 @@ class Battle(object):
                     continue
                 else:
                     hit = [t]
-                plans.append(Plan(s, tile, path, t,
-                                  hits=[(o, self.hit_amount(unit, o, s)) for o in hit]))
+                self.aoe_targets = len(hit) if s.area else 1
+                try:
+                    plans.append(Plan(s, tile, path, t,
+                                      hits=[(o, self.hit_amount(unit, o, s)) for o in hit]))
+                finally:
+                    self.aoe_targets = 1
         for s in skills:
             if s.centered_area:
                 for center in in_range:
@@ -738,11 +759,21 @@ class Battle(object):
                     if hit:
                         main = self.unit_at(center) if self.unit_at(center) in hit else \
                             min(hit, key=lambda o: o.hp)
-                        plans.append(Plan(s, tile, path, main, center=center,
-                                          hits=[(o, self.hit_amount(unit, o, s)) for o in hit]))
+                        self.aoe_targets = len(hit)
+                        try:
+                            plans.append(Plan(s, tile, path, main, center=center,
+                                              hits=[(o, self.hit_amount(unit, o, s))
+                                                    for o in hit]))
+                        finally:
+                            self.aoe_targets = 1
             elif s.all_enemies and tile == home:
-                plans.append(Plan(s, tile, path, min(opponents, key=lambda o: o.hp),
-                                  hits=[(o, self.hit_amount(unit, o, s)) for o in opponents]))
+                self.aoe_targets = len(opponents)
+                try:
+                    plans.append(Plan(s, tile, path, min(opponents, key=lambda o: o.hp),
+                                      hits=[(o, self.hit_amount(unit, o, s))
+                                            for o in opponents]))
+                finally:
+                    self.aoe_targets = 1
         return plans
 
     def heal_plans(self, unit, patient):
@@ -944,6 +975,8 @@ class Battle(object):
     def damage(self, attacker, target, amount, source):
         if not target.alive:
             return
+        if target.earth_marked and source != STALL_SOURCE:
+            amount = amount * (100 + target.earth_marked) // 100   # Earth affinity
         target.hp = max(0, target.hp - amount)
         if source != STALL_SOURCE:
             self.real_hits += 1
@@ -1006,7 +1039,11 @@ class Battle(object):
         else:
             element = getattr(skill, "element", None)
         if element == "fire" and amount > 0:
-            self.burn.fire_hit(target.uid, amount)
+            from .classes import BURN_AFFINITY_PERCENT
+            from .elements import BURN_PERCENT
+            pct = (BURN_AFFINITY_PERCENT if attacker.character is not None
+                   and attacker.character.perk_flag("fire_affinity") else BURN_PERCENT)
+            self.burn.fire_hit(target.uid, amount, pct)
             self.burner[target.uid] = attacker.uid
         return amount
 
@@ -1031,7 +1068,7 @@ class Battle(object):
             return 0
         if plan.heal_target is not None:
             patient = plan.heal_target
-            healed = heal_amount(skill, unit.stats(), unit.weapon)
+            healed = unit.character.heal_amount(skill, unit.stats())
             patient.hp = min(patient.max_hp, patient.hp + healed)
             return 0
         name = skill.name if skill is not None else "Basic Attack"
@@ -1039,10 +1076,24 @@ class Battle(object):
             if skill is None and unit.character is not None and unit.weapon_type == "bow":
                 gain, cap, save = unit.character.barrage()
                 hits = unit.barrage.attack(target.uid, gain, cap, save)
-                for _ in range(hits):
+                rapid = unit.character.perk_flag("rapid_fire")
+                from .classes import RAPID_FIRE_PERCENT
+                for shot in range(hits):
                     if not target.alive:
                         break                     # remaining hits are lost
-                    self.strike(unit, target, None, name)
+                    if rapid and shot:            # Rapid Fire: 2nd +5%, 3rd +10%...
+                        crit_pct = self.roll_crit(unit, target)
+                        amount = self.hit_amount(unit, target, None, crit_pct)
+                        amount = amount * (100 + RAPID_FIRE_PERCENT * shot) // 100
+                        if self.evades(target):
+                            amount = evaded_damage(amount)
+                            if amount:
+                                self.damage(unit, target, amount, name)
+                            continue
+                        self.strike(unit, target, None, name, dodgeable=False,
+                                    amount=amount, crit=crit_pct is not None)
+                    else:
+                        self.strike(unit, target, None, name)
             else:
                 crit_pct = self.roll_crit(unit, target, skill)
                 amount = self.hit_amount(unit, target, skill, crit_pct)
@@ -1079,14 +1130,23 @@ class Battle(object):
                 gain, cap, save = unit.character.barrage()
                 unit.barrage.skill(target.uid, save, cap=cap)
             landed = set()
-            for victim, _ in plan.hits:
-                if victim.alive and self.strike(unit, victim, skill, name) > 0:
-                    landed.add(victim.uid)
+            aoe = skill.area or skill.centered_area or skill.all_enemies
+            self.aoe_targets = len(plan.hits) if aoe else 1
+            try:
+                for victim, _ in plan.hits:
+                    if victim.alive and self.strike(unit, victim, skill, name) > 0:
+                        landed.add(victim.uid)
+            finally:
+                self.aoe_targets = 1
             for victim, _ in plan.hits:
                 if not victim.alive:
                     continue
                 if skill.stagger:
                     victim.movement.stagger(skill.stagger)
+                    if (skill.category == SPELL and unit.character is not None
+                            and unit.character.perk_flag("earth_affinity")):
+                        from .classes import EARTH_AFFINITY_PERCENT
+                        victim.earth_marked = EARTH_AFFINITY_PERCENT
                 if (unit.enemy is not None and getattr(unit.enemy, "skill_stagger", 0)
                         and victim.uid in landed):
                     victim.movement.stagger(unit.enemy.skill_stagger)   # Trial: Earthen
@@ -1099,6 +1159,8 @@ class Battle(object):
                 if skill.knockback:
                     victim.tile = knockback(unit.tile, victim.tile, skill.knockback,
                                             self.occupied(exclude=victim))
+                    if unit.character is not None and unit.character.perk_flag("water_affinity"):
+                        victim.movement.stagger(1)    # Water affinity
             if skill.innate and unit.weapon is not None:
                 for gain in unit.weapon.effects("after_innate_spell_gain"):
                     key = repr(sorted(gain.items()))
@@ -1174,6 +1236,7 @@ class Battle(object):
             unit.forced = self._unit(unit.aggro_on)
         if unit.stunned:
             unit.stunned -= 1
+            unit.earth_marked = 0             # its Staggered turn is over
             return
         unit.follow_up.new_turn()
         unit.relentless_used = 0
@@ -1202,6 +1265,7 @@ class Battle(object):
         if self.winner() is None:
             self.leftover(unit)
         # Turn End
+        unit.earth_marked = 0                 # the Staggered turn is over
         if unit.stealth_turns > 0:
             if unit.stealth_cast:
                 unit.stealth_cast = False     # the turn it was cast doesn't count

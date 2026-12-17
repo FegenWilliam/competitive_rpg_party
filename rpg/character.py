@@ -126,6 +126,36 @@ class Character(object):
         return (main is not None and main.kind == "subweapon"
                 and getattr(sub, "subweapon_type", None) == "dagger")
 
+    def staff_element(self):
+        """The staff's element (element perks), or None."""
+        weapon = self.equipment.get("weapon")
+        if weapon is None or self.weapon_type() != "staff":
+            return None
+        return getattr(weapon, "element", None)
+
+    def active_perks(self):
+        """The class perks working right now (rank, weapon, staff element)."""
+        c = self.class_info()
+        if c is None:
+            return []
+        return c.active_perks(self.class_rank(), self.weapon_type(), self.staff_element())
+
+    def perk_flag(self, flag):
+        return any(flag in p.flags for p in self.active_perks())
+
+    def perk_total(self, attr):
+        return sum(getattr(p, attr, 0) for p in self.active_perks())
+
+    def heal_amount(self, skill, stats):
+        """HP a healing spell restores with class perks: + Bonus Healing (%
+        of MATK, staff ATK included), then x Powerful Heals."""
+        from .skills import heal_amount
+        from .damage import total_attack
+        weapon = self.equipment.get("weapon")
+        healed = heal_amount(skill, stats, weapon)
+        healed += total_attack(stats, "magical", weapon) * self.perk_total("heal_bonus_percent") // 100
+        return healed * (100 + self.perk_total("heal_more_percent")) // 100
+
     def gold_bonus(self):
         """% more gold from class perks (Gold Finder)."""
         c = self.class_info()
@@ -135,11 +165,15 @@ class Character(object):
         """MP a skill costs this character: the weapon's rules (innate
         spells) and class perks (Parry Enthusiast)."""
         from .skills import skill_mp_cost
+        from .skills import HEALING_MAGIC
         cost = skill_mp_cost(skill, self.equipment.get("weapon"))
         c = self.class_info()
         if c is not None:
             cost = cost * c.skill_mp_percent(skill.name, self.class_rank(),
                                              self.weapon_type()) // 100
+            if skill.heal:                 # Efficient Healing: all healing spells
+                cost = cost * c.skill_mp_percent(HEALING_MAGIC, self.class_rank(),
+                                                 self.weapon_type()) // 100
         return cost
 
     def character_exp_with_bonus(self, amount):
@@ -303,11 +337,16 @@ class Character(object):
         gain = weapon.barrage_gain + bonus.get("gain", 0)
         for limit in weapon.effects("max_barrage_gain"):
             gain = min(gain, limit)
-        cap = weapon.barrage_cap + bonus.get("cap", 0)
+        perks = {}
+        for p in self.active_perks():      # Bow Adept: Bow User, Deep Focus
+            for k, v in p.barrage_bonus.items():
+                perks[k] = perks.get(k, 0) + v
+        gain += perks.get("gain", 0)
+        cap = weapon.barrage_cap + bonus.get("cap", 0) + perks.get("cap", 0)
         for item in (weapon, self.equipment.get("subweapon")):
             if item is not None:
                 cap += sum(item.effects("barrage_cap_bonus"))
-        return (gain, cap, weapon.barrage_save + bonus.get("save", 0))
+        return (gain, cap, weapon.barrage_save + bonus.get("save", 0) + perks.get("save", 0))
 
     def weapon_attack_bonus(self):
         """ATK the subweapon adds to the main weapon ("+12 ATK to Bow")."""
@@ -369,11 +408,12 @@ class Character(object):
         c = self.class_info()
         if c is not None:                  # class perks, after gear
             rank, wtype = self.class_rank(), self.weapon_type()
-            for group in c.stat_percent_by_class(rank, wtype):
+            element = self.staff_element()
+            for group in c.stat_percent_by_class(rank, wtype, element):
                 for stat, pct in group.items():
                     if stat in stats:
                         stats[stat] = max(0, stats[stat] * (100 + pct) // 100)
-            for stat, value in c.stat_flat(rank, wtype).items():
+            for stat, value in c.stat_flat(rank, wtype, element).items():
                 stats[stat] = max(0, stats.get(stat, 0) + value)
             if wtype == "axe":
                 # Recount Heavy Hitter after class perks (Extra Attack gains,

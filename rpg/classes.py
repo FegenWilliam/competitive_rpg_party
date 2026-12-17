@@ -43,7 +43,8 @@ class Perk(object):
                  heavy_hitter_dex=0, cleave_bonus=0, cleave_below=None,
                  focused_slash_cap=0, relentless=None, skills=(), skill_mp_percent=None,
                  choices=None, replaces=(), gold_bonus=0, backstab_crit=0,
-                 stealth_attacks=0):
+                 stealth_attacks=0, element=None, barrage_bonus=None, heal_bonus_percent=0,
+                 heal_more_percent=0, innate_damage_percent=0, proper_position=0):
         """mastery_exp: {arts type (or ELEMENT_MAGIC): multiplier}.
         character_exp: % bonus to Character EXP.
         stat_percent: {stat: % change} (e.g. physical_damage +10).
@@ -85,6 +86,12 @@ class Perk(object):
         self.gold_bonus = gold_bonus          # % more gold (Gold Finder)
         self.backstab_crit = backstab_crit    # +CRIT on a Backstab (Hidden Blade)
         self.stealth_attacks = stealth_attacks  # attacks before Stealth is lost
+        self.element = element                # only with a staff of this element
+        self.barrage_bonus = dict(barrage_bonus or {})   # {"cap": +1, "save": +1}
+        self.heal_bonus_percent = heal_bonus_percent     # + % of MATK healed
+        self.heal_more_percent = heal_more_percent       # healing x (100 + %)
+        self.innate_damage_percent = innate_damage_percent  # innate spells' % up
+        self.proper_position = proper_position  # +% PATK/MATK with no enemy beside
 
 
 class CharacterClass(object):
@@ -95,10 +102,12 @@ class CharacterClass(object):
         self.perks = list(perks)
         self.prerequisite = prerequisite
 
-    def active_perks(self, rank=MAX_RANK, weapon_type=None):
-        """Perks working at this rank with this weapon equipped."""
+    def active_perks(self, rank=MAX_RANK, weapon_type=None, element=None):
+        """Perks working at this rank with this weapon equipped (and, for
+        element perks, this staff element)."""
         return [p for p in self.perks if p.rank <= rank
-                and (p.weapon is None or p.weapon == weapon_type)]
+                and (p.weapon is None or p.weapon == weapon_type)
+                and (p.element is None or p.element == element)]
 
     def mastery_exp_multiplier(self, arts_type, rank=MAX_RANK):
         """Multiplier on Weapon Mastery EXP for an arts type."""
@@ -123,13 +132,13 @@ class CharacterClass(object):
                 total[stat] = total.get(stat, 0) + v
         return total
 
-    def stat_percent_by_class(self, rank=MAX_RANK, weapon_type=None):
+    def stat_percent_by_class(self, rank=MAX_RANK, weapon_type=None, element=None):
         """stat_percent, one dict per class (own first, then each
         prerequisite): % perks add up within a class, and each class's
         total applies on its own, one after another."""
         groups = {}
         order = []
-        for p in self.active_perks(rank, weapon_type):
+        for p in self.active_perks(rank, weapon_type, element):
             src = getattr(p, "inherited_from", None) or self.name
             if src not in groups:
                 groups[src] = {}
@@ -138,9 +147,9 @@ class CharacterClass(object):
                 groups[src][stat] = groups[src].get(stat, 0) + v
         return [groups[s] for s in order]
 
-    def stat_flat(self, rank=MAX_RANK, weapon_type=None):
+    def stat_flat(self, rank=MAX_RANK, weapon_type=None, element=None):
         total = {}
-        for p in self.active_perks(rank, weapon_type):
+        for p in self.active_perks(rank, weapon_type, element):
             for stat, v in p.stat_flat.items():
                 total[stat] = total.get(stat, 0) + v
         return total
@@ -387,6 +396,57 @@ def effective_class(name, class_ranks=None):
                 perks.append(inherited)
         pre = older.prerequisite
     return CharacterClass(cls.name, cls.tier, perks, cls.prerequisite)
+
+
+# --- Bow, Mage and Cleric Adept --------------------------------------------
+RAPID_FIRE_PERCENT = 5          # per barrage shot after the first
+BURN_AFFINITY_PERCENT = 25      # Fire affinity: your pooled fire's Burn %
+WIND_AFFINITY_PERCENT = 5       # Wind affinity: +% per target an AOE spell hits
+EARTH_AFFINITY_PERCENT = 10     # Earth affinity: +% damage taken while Staggered
+
+CLASSES["Bow Adept"] = CharacterClass("Bow Adept", INTERMEDIATE, [
+    Perk("Bow User", "+1 Max Barrage", barrage_bonus={"cap": 1}, weapon="bow"),
+    Perk("Proper Position", "+20% PATK and MATK while no enemy is Nearby (the tiles "
+         "beside you, no diagonals)", proper_position=20, weapon="bow"),
+    Perk("Deep Focus", "+1 Barrage Save", barrage_bonus={"save": 1}, rank=3, weapon="bow"),
+    Perk("Rapid Fire", "Barrage shots deal +(5 x shot number)% more damage, every hit "
+         "(2nd shot +5%, 3rd +10%, ...)", flags=("rapid_fire",), rank=5, weapon="bow"),
+], prerequisite="Bow Trainee")
+
+CLASSES["Mage Adept"] = CharacterClass("Mage Adept", INTERMEDIATE, [
+    Perk("Magic User", "Innate Spells deal +30% more damage", innate_damage_percent=30,
+         weapon="staff"),
+    Perk("Magical Affinity", "+20% MATK and MDEF",
+         stat_percent={"magical_damage": 20, "magical_defense": 20}, weapon="staff"),
+    Perk("Elemental Bonus (Fire)", "+15% MATK with a Fire staff",
+         stat_percent={"magical_damage": 15}, rank=3, weapon="staff", element="fire"),
+    Perk("Elemental Bonus (Wind)", "+5% EVA with a Wind staff",
+         stat_flat={"evasion": 5}, rank=3, weapon="staff", element="wind"),
+    Perk("Elemental Bonus (Water)", "+15% MDEF with a Water staff",
+         stat_percent={"magical_defense": 15}, rank=3, weapon="staff", element="water"),
+    Perk("Elemental Bonus (Earth)", "+15% PDEF with an Earth staff",
+         stat_percent={"physical_defense": 15}, rank=3, weapon="staff", element="earth"),
+    Perk("Elemental Affinity (Fire)", "Burn from your pooled fire damage deals 25% "
+         "instead of 20%", flags=("fire_affinity",), rank=5, weapon="staff",
+         element="fire"),
+    Perk("Elemental Affinity (Wind)", "Spells deal 5% more damage per target hit by "
+         "the AOE", flags=("wind_affinity",), rank=5, weapon="staff", element="wind"),
+    Perk("Elemental Affinity (Water)", "Knockback also applies Stagger 1",
+         flags=("water_affinity",), rank=5, weapon="staff", element="water"),
+    Perk("Elemental Affinity (Earth)", "Enemies Staggered by your spells take 10% more "
+         "damage from all sources", flags=("earth_affinity",), rank=5, weapon="staff",
+         element="earth"),
+], prerequisite="Mage Trainee")
+
+CLASSES["Cleric Adept"] = CharacterClass("Cleric Adept", INTERMEDIATE, [
+    Perk("Healing Magic User", "Healing spells also heal 5% of MATK as Bonus Healing",
+         heal_bonus_percent=5, weapon="staff"),
+    Perk("Efficient Healing", "Healing spells cost 30% less MP (rounded down)",
+         skill_mp_percent={HEALING_MAGIC: 70}, weapon="staff"),
+    Perk("Cleansing Magic", "Gain the skill Purify", skills=("Purify",), rank=3),
+    Perk("Powerful Heals", "Healing Magic heals +50% more", heal_more_percent=50, rank=5,
+         weapon="staff"),
+], prerequisite="Cleric Trainee")
 
 
 def get_class(name):
