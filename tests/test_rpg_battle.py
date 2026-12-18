@@ -137,6 +137,92 @@ class AttackTest(unittest.TestCase):
         self.assertEqual(g.poison, [])
         self.assertLessEqual(g.hp, hp - 20)
 
+    def test_armor_break_lasts_one_cycle(self):
+        sword = Weapon("Sword", "sword", attack=10, mods=[{"effect": "armor_break", "value": 5}])
+        ann = hero("Ann", "aggressive", sword)
+        b = fight([(ann, (FRONT_ROW, 3), None, None)],
+                  [(goblin(hp=1000, physical_defense=100), (ENEMY_ROW, 3))])
+        a, g = b.units
+        b.cycles = 1
+        b.take_turn(a)
+        self.assertEqual(g.stats()["physical_defense"], 95)
+        b.take_turn(a)                                     # same Cycle: stacks
+        self.assertEqual(g.stats()["physical_defense"], 90)
+        b.expire_breaks(lambda e: True)                    # Cycle End: all off
+        self.assertEqual(g.stats()["physical_defense"], 100)
+        b.take_turn(a)
+        self.assertEqual(g.stats()["physical_defense"], 95)
+        b.purify(g)
+        self.assertEqual((g.stats()["physical_defense"], g.breaks), (100, []))
+
+    def test_breaks_come_off_at_cycle_end_in_a_real_cycle(self):
+        sword = Weapon("Sword", "sword", attack=1, mods=[{"effect": "armor_break", "value": 5}])
+        ann = hero("Ann", "aggressive", sword)
+        b = fight([(ann, (FRONT_ROW, 3), None, None)],
+                  [(goblin(hp=10 ** 6, physical_defense=100, dmg=0), (ENEMY_ROW, 3))])
+        battle_module.MAX_CYCLES, old = 1, battle_module.MAX_CYCLES
+        try:
+            b.run()
+        finally:
+            battle_module.MAX_CYCLES = old
+        self.assertEqual((b.units[1].breaks, b.units[1].stats()["physical_defense"]), ([], 100))
+
+    def test_hp_and_mp_regen_at_turn_start(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "aggressive", Weapon("Sword", "sword", attack=1))
+        ann.equip(Equipment("Plate", "body_armor", rarity="rare",
+                            mods=[{"stat": "hp_regen", "value": 10, "rarity": "rare"},
+                                  {"stat": "mp_regen", "value": 3, "rarity": "epic"}]))
+        b = fight([(ann, (FRONT_ROW, 3), 10, 0)], [(goblin(hp=1000, dmg=0), (ENEMY_ROW, 3))])
+        a = b.units[0]
+        a.max_mp = 50
+        b.take_turn(a)
+        self.assertEqual((a.hp, a.mp), (10 + a.max_hp // 10, 3))
+
+    def test_gloves_and_marks_give_the_weapon_their_debuffs(self):
+        from rpg.equipment import Equipment
+        sword = Weapon("Sword", "sword", attack=10)
+        ann = hero("Ann", "aggressive", sword)
+        ann.equip(Equipment("Gloves", "gloves", mods=[{"effect": "shatter", "value": 4},
+                                                      {"effect": "poison", "value": 3}]))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)],
+                  [(goblin(hp=1000, magical_defense=50), (ENEMY_ROW, 3))])
+        a, g = b.units
+        b.cycles = 1
+        b.take_turn(a)
+        self.assertEqual(g.stats()["magical_defense"], 46)            # Shatter 4
+        self.assertEqual(g.poison, [(3, "Ann")])
+        self.assertIn("shatter", b.debuffs(g))
+
+    def test_extra_attack_extra_attack_and_the_chain_cap(self):
+        spear = Weapon("Spear", "spear", attack=1,
+                       mods=[{"stat": "extra_attack_extra_attack", "value": 10}])
+        ann = hero("Ann", "aggressive", spear)
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=10 ** 7), (ENEMY_ROW, 3))])
+        a, g = b.units
+        a.meter.fill = 10                       # the first attack earns an Extra Attack
+        hits = []
+        orig = b.execute
+        b.execute = lambda u, p, extra_attack=False: hits.append(extra_attack) or orig(
+            u, p, extra_attack)
+        b.take_turn(a)
+        # 10 per Extra Attack refills the meter every time: capped at 25 in a row.
+        self.assertEqual(hits.count(True), battle_module.MAX_EXTRA_ATTACKS_IN_A_ROW)
+
+    def test_extra_attacks_without_the_mod_add_nothing(self):
+        spear = Weapon("Spear", "spear", attack=1)
+        ann = hero("Ann", "aggressive", spear, AGI=50)       # 10 Extra Attack
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=10 ** 7), (ENEMY_ROW, 3))])
+        a = b.units[0]
+        hits = []
+        orig = b.execute
+        b.execute = lambda u, p, extra_attack=False: hits.append(extra_attack) or orig(
+            u, p, extra_attack)
+        b.take_turn(a)
+        # The Basic Attack fills the meter once (10): one Extra Attack, which
+        # adds nothing (only Extra Attack Extra Attack would).
+        self.assertEqual(hits, [False, True])
+
     def test_extra_attack_meter_gives_a_bonus_action(self):
         sword = Weapon("Sword", "sword", attack=10)
         quick = hero("Quick", "aggressive", sword, AGI=25)   # 5 Extra Attack per attack

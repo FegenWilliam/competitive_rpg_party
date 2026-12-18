@@ -13,10 +13,10 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 ## Handover: where we are (read this first in a new chat)
 
 **Starting a new chat:** read this whole file first, then run the tests.
-Work on the branch the session gives you (last: `claude/sweet-bohr-r92wb0`). Only commit when all tests
+Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 583 tests (with the old prototype's), all
+**Status (2026-12-18):** 639 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -61,59 +61,70 @@ Stealth, Assassinate.
 First playtest goal: the first party to collect 10 Demon Lord's Tokens
 wins (temporary).
 
-**Right now (end of chat 2026-12-17): enhancement and the damage rebuild
-are DONE.** Classes were done before that.
-**NEXT CHAT: the mod list** - the second half of "Enchantment and
-modifiers". Wait for the designer to describe it. Then the designer makes
-the PR; don't open one yourself.
+**Right now (end of chat 2026-12-18): "Enchantment and modifiers" is DONE
+for now** - enhancement (2026-12-17) and **the mod list: 55 mods**
+(2026-12-17/18; see Mods in the Decisions log). Classes were done before.
+**NEXT CHAT: a new system** - the designer picks (priority list below:
+economy is next). Wait for them to describe it. The designer makes the
+PR; don't open one yourself.
+**Playtest plan:** once every system is in, Claude runs a few full runs
+(simulated); the designer hoped for Sunday 2026-12-20 (Monday if limits
+run out). ~55% of the systems were there on 2026-12-18. Expect a big
+balance patch after it (mod numbers, % Damage half rolls, Extra Attack
+Extra Attack may be deleted...).
 Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 `tests/test_rpg_classes.py`.
 
-**Pointers for the mod list chat (things that are easy to forget):**
-- **Where mods live:** `Modifier` in `rpg/equipment.py` - three kinds:
-  stat/attribute (`stat`), skill mod (`applies_to="innate_spell"`), effect
-  mod (`effect`, names in `EFFECTS`). Each has an internal **mod level**
-  (`level`, new = 1). **+N = sum of mod levels + buff steps.**
-- **The mod pool** is a DRAFT stand-in in `rpg/enhancement.py`
-  (`MOD_POOL` = just +STR/INT/DEX/VIT/AGI/LUK; `PoolMod` has value per item
-  level, `min_item_level`, `min_rarity`, `kinds`). The real pool replaces
-  it: what can roll on which item kind, by item level and rarity.
-- **How much an improvement adds is a mods topic.** Designer's example:
-  Movement +1 per level, then +2 from mod level 5. Right now an
-  improvement adds a fresh roll of that mod (`_improve_amount`).
-- **Decide with mods:** Armor Break's **duration** (now: whole battle,
-  stacking, lowers final PDEF); keyword wording ("Armor Break 20");
-  **helmet special mods** and **accessory-only mods** (accessory implicits
-  are NOT mods - they're the 7 kinds on top, one per accessory).
-- **Mods vs damage pools - put each new mod in the right place** (see
-  Damage): flat stat (+PATK) -> flat sum; +% stat (+% PATK) -> stat %
-  pool; "+% damage" -> % Damage pool; "+% skill / spell damage" -> skill
-  damage boost; "Deals Double Damage" -> its own multiplier; new damage
-  numbers -> a Bonus Damage tick (own defense, no crit unless it says);
-  enemy debuffs like Earth -> `damage_taken` (multiplies separately);
-  "% reduction" -> after defense, multiplicative. **Wording matters**
-  (designer): "+100 PATK" isn't "deals double damage".
-- **True damage is never buffed.** % Damage doesn't help healing (healers
-  use % MATK and % healing bonuses).
-- **Unique items are fixed** (no enhancement, no reforge) and their mods
-  are special cases set aside for now ("ignore Uniques, base game first").
-  Their effect mods still work in code (bypass, Elven, Magical Damage ->
-  weapon ATK, Volcano's).
-- **Reforging Crystal:** player picks the slot; new random mod not already
-  on the item; level back to 1; +N drops by old level - 1; costs 1 crystal
-  + lots of gold (10x next step, DRAFT).
+**Pointers - the mod system (things that are easy to forget):**
+- **Where mods live:** `Modifier` in `rpg/equipment.py` - stat/attribute
+  (`stat`), skill mod (`applies_to="innate_spell"`), effect mod (`effect`,
+  names in `EFFECTS`). Each has a **mod level** (new = 1) and a **Mod
+  Rarity** (N/R/E/L, U on Uniques; at most item rarity + 1). **+N = sum of
+  mod levels + buff steps.** No duplicate mod on one item.
+- **The pool:** `MOD_POOL` in `rpg/enhancement.py`. `PoolMod(mod, ranges,
+  kinds, ...)`: ranges = {Mod Rarity: {item level: (low, high)}} (a missing
+  rarity / level = can't roll there); kinds like `"weapon:staff"`,
+  `"subweapon:orb"`, `"ring"`. Options: `roll_step` (HP/MP in 10s),
+  `requires_stat` (+% PDEF needs a PDEF implicit), `requires_element`
+  (element spell mods), and the **Exceptional** improve rules: `improve`
+  (fixed amounts at levels: `every_n_improve`, `growing_gap_improve`,
+  `at_levels`), `improve_roll` + `improve_every` (half rolls), `fixed`
+  (never improved; mod steps skip it). Helpers: `shifted_ranges`,
+  `max_shifted_ranges`, `table`.
+- **Rolling:** `roll_mod` = Mod Rarity first (`MOD_RARITY_WEIGHTS` by item
+  rarity, DRAFT), then a mod that can have it, then the value (even odds).
+  A normal mod's improvement = a new roll at its own rarity and item level.
+- **Pool check:** every item kind can fill 6 different mods at every
+  rarity and item level (fewest: orb 8, dagger 9, body armor 9).
+- **Changed with mods (2026-12-17/18):** everyone can Block (90% base);
+  gold bonuses are the party's, EXP bonuses personal (except Trials);
+  Lucky Roll = drop rarity cascade; Armor Break / Shatter stacks come off
+  at Cycle End (applying hit doesn't benefit; per hit); MP cost: flat then
+  %, the cost left rounds up; heals: Healing Efficiency on the spell's %;
+  Extra Attacks in a row capped at 25; Challenger raises rare Trial
+  weights.
+- **Mods vs damage pools** (see Damage): flat stat -> flat sum; +% stat ->
+  stat % pool; "+% damage" -> % Damage pool; "+% skill / spell damage" ->
+  skill damage boost; "Deals Double Damage" -> its own multiplier; new
+  damage numbers -> a Bonus Damage tick; "% reduction" -> after defense,
+  multiplicative. **Wording matters.** True damage is never buffed.
+- **Still open in mods:** helmet / accessory special mods beyond what's in
+  (designer: "for now" the list is done); keyword wording ("Armor Break
+  20"); multiple implicits per item; items that guarantee or skew Mod
+  Rarity; the Reforging rework idea (keep the mod, reroll its value).
+- **Unique items are fixed** (no enhancement, no reforge); their mods are
+  special cases set aside ("base game first").
 - **All enhancement numbers are placeholders** (buff ranges, costs, boots
-  steps per Movement, mark/implicit buffs): the designer sets them **per
-  stat, later**. Don't treat them as decided.
-- **Inventory, crystal limits and whose Purse it is** come later (gold has
-  no limit). Crystals as loot wait for the economy.
-- **Stat order replaced twice on 2026-12-17** - the final rule is in
-  Damage: flats first (weapon ATK included), then one additive % pool per
-  stat. If an old note says "class perks before gear", it's outdated.
+  steps per Movement, mark/implicit buffs, reforge gold).
+- **Loot doesn't drop yet:** `dungeon.DROP_RARITY_WEIGHTS` (draft) and
+  `drop_rarity_weights(floor, lucky_roll)` wait for the economy; rewards
+  are 0. Inventory, crystal limits and whose Purse it is come later.
+- **Stat order:** flats first (weapon ATK included), then one additive %
+  pool per stat. Old notes saying "class perks before gear" are outdated.
 
 **Designer's priority list (updated 2026-12-17):**
-1. **Enchantment and modifiers** (**one system**): enhancement DONE, **mod
-   list NEXT**
+1. **Enchantment and modifiers** (**one system**): **DONE for now**
+   (enhancement + 55 mods)
 2. Economy (rewards, gold, rank-up cost and test, Block choice swap cost,
    exp curve, using the loot bonus)
 3. Advanced classes (later)
@@ -161,8 +172,8 @@ a few hundred times and assert the invariants.
   occurs exactly once (an empty match once mangled a test file).
 
 **Other topics:**
-- **Modifiers** - the mod list and keywords (e.g. "Armor Break 20"),
-  helmet and accessory-only mods; tied to enhancement (one system).
+- **Modifiers** - 55 mods done; still open: keyword wording ("Armor
+  Break 20"), more helmet / accessory specials later.
 - Later: the main game loop (4 parties, turns, dungeon list, leaderboard,
   the token race), then JSON save/load for a whole game.
 
@@ -208,7 +219,9 @@ Confirmed 2026-12-16. Code names follow these where it matters
   **Aggro skill** - a skill that applies Aggro (Taunt, Provoking Cry).
 - **Block** - a hit that lands can be **Blocked** on a **Block Chance**
   roll (no hard cap); a Block takes **Block Damage Reduction** % off the
-  damage (base 90%, hard cap 95%). Blocker / Defender.
+  damage (base 90%, hard cap 95%). **Everyone can Block** (2026-12-17):
+  everyone has the 90% base, Block Chance starts at 0; Blocker / Defender
+  get a massive chance. Block mods add to both.
 - **Attack** - the action of attacking something. Three kinds:
   - **Basic Attack** - costs nothing, deals 100% PATK to the target,
     range from the weapon. **Bolt is a Basic Attack** (the staff's;
@@ -279,6 +292,12 @@ Confirmed 2026-12-16. Code names follow these where it matters
   Elven: a separate number in the same hit.
 - **Implicit** - the stat line on the top of an item (its base stats, as
   opposed to mods). Buff steps raise implicits.
+- **Mod Rarity** - a mod's own rarity (N, R, E, L), at most one step above
+  the item's rarity. Sets the mod's roll range. Unique items' mods are U.
+- **Exceptional Mod** - a mod that improves its own way when upgraded
+  (every other mod adds a new roll of its range).
+- **Mod Pool** - the mods that can roll on an item, set by its Item Level,
+  rarity and kind.
 - **Mod Level** - internal level of one mod (new = 1, +1 per improvement).
 - **Enhancement Crystal** - loot; paid with gold for every step.
   **Reforging Crystal** - rare; swaps one mod for another random one.
@@ -292,7 +311,8 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Unit** - anything on the battlefield. **Character** - a specific
   unit. **Enemy** - the other side. **Ally** - the party's side.
 - **Movement** - the stat (not "movement speed").
-- **Initiative** - pooled per side (not "party initiative").
+- **Initiative** - pooled per side. "Party Initiative" is the old word:
+  just **Initiative** now.
 - **Rows** (1-5, top to bottom): **Top, Top Middle, Middle, Bottom
   Middle, Bottom.** Enemies start on Top Middle, allies on Bottom Middle.
 - **Dungeon** (the place) -> **Run** (one trip in, until a **Wipe**) ->
@@ -536,7 +556,8 @@ feeds Heavy Hitter.
 - **Armor Break** (Mythril Dagger's "reduce enemy defense by 20"):
   applies on **every hit** and stacks on that enemy. "Going for the same
   enemy over and over is a commitment with a dagger." It lowers
-  **physical defense** only and lasts the **whole battle**.
+  **physical defense** only. **Changed 2026-12-18: every stack comes
+  off at Cycle End** (see Mods - debuff mods).
 - **Mark of The Nimble III** (+3 Movement, -50 PDEF, -50 MDEF, Normal, no
   requirements). **Marks come in Grades:** "III" is a Grade; I and II are weaker
   versions.
@@ -550,6 +571,516 @@ feeds Heavy Hitter.
 - **Elements: staffs (and staff-tomes) and quivers only** (Swirling Staff = Wind). **No
   elemental damage or resistance:** each element has its own specialty
   (see Elements).
+
+### Mods (`rpg/enhancement.py`, `Modifier` in `rpg/equipment.py`) - started 2026-12-17
+- **Pools:** what can roll comes from a pool set by the item's **Item
+  Level** (hidden) and **rarity** (and kind: some mods are slot
+  exclusive). Playtest 1 has **5 item levels** (difficulty 1 only), so each
+  mod has 5 ranges per Mod Rarity. The final game has 25 item levels.
+- **Mod Rarity:** mods have rarity, same names as items. **A mod can be
+  at most one rarity above its item:** Normal items -> up to Rare mods,
+  Rare -> Epic, Epic -> Legendary, Legendary -> still Legendary. Lower is
+  fine (a Legendary item can roll Normal mods).
+- **Rarity odds:** higher rarity items skew to higher rarity mods.
+  Legendary items roll mostly Rare-Epic; Normal mods are rare on them;
+  Legendary mods are about 10%. **LUK doesn't change the odds** (no LUK
+  cheese builds) - tentative; an item will guarantee or skew Mod Rarity
+  later. Weights in `MOD_RARITY_WEIGHTS` are DRAFT (Legendary item:
+  N 10 / R 40 / E 40 / L 10).
+- **Roll order** (confirmed): Mod Rarity first (rarity dictates what you
+  can get), then a random mod that can have that rarity on this item, then
+  its value (each mod has its own ranges).
+- **Values:** a range per Mod Rarity per item level; every number in the
+  range is equally likely (both ends included). Higher item level = better
+  range; higher Mod Rarity = a bit better ("marginal, but 6 high mods add
+  up"). An item that skews rolls higher will exist (lower: maybe).
+- **+PATK** (Normal minimum, basic). Rolls on **swords, spears, axes and
+  bows** (main), **daggers, quivers and marks** (sub), and **accessories**.
+  Never armor:
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 5-10 | 6-11 | 7-12 | 8-13 |
+  | 2 | 7-12 | 8-13 | 9-14 | 10-15 |
+  | 3 | 10-15 | 11-16 | 12-17 | 13-18 |
+  | 4 | 14-18 | 15-19 | 16-20 | 17-21 |
+  | 5 | 20-25 | 21-26 | 22-27 | 23-28 |
+
+  In code: `shifted_ranges(normal row, step)` writes a table like this
+  (each rarity + step); any mod can also have a hand-written table
+  (dicts: {rarity: {item level: (low, high)}}).
+- **Minimum rarity:** some mods only roll from a Mod Rarity up (none so
+  far). Movement barely grows (final game: a level-25 max-roll Legendary
+  Movement mod = +5; maxed by mod levels about +10, a massive investment).
+- **Mod steps on a mod the item has** just improve it; **no new rarity
+  roll**, the mod keeps its rarity.
+- **Improving a mod** (confirmed, may change later): adds **a new roll in
+  its own range** (its Mod Rarity, the item's level). **Exceptional Mods**
+  are the only exceptions: they improve their own way (e.g. Movement +1 a
+  level, +2 from mod level 5). In code: `PoolMod(..., improve=rule)`.
+- **Example items' mods** (Bone Spear, Butcher's Axe...) count as Normal
+  for now - they're examples from before the mod system. Only the Uniques
+  are final-ish.
+- **Reforging and other crafting currency** roll from the same pool and
+  rarity rules unless stated otherwise.
+- **Display:** one letter after the mod: "+12 physical_damage (R)".
+  **Unique items' mods are all Unique (U)** (they're fixed, never rolled).
+- **Attribute mods** (+STR, +INT, +DEX, +VIT, +AGI, +LUK): **all six roll
+  the same ranges** (Normal minimum; **every item except main weapons and
+  subweapons**):
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 3-5 | 4-6 | 5-7 | 6-8 |
+  | 2 | 4-8 | 5-9 | 6-10 | 7-11 |
+  | 3 | 6-10 | 7-11 | 8-12 | 9-13 |
+  | 4 | 9-15 | 10-16 | 11-17 | 12-18 |
+  | 5 | 12-18 | 13-19 | 14-20 | 15-21 |
+
+- **+MATK** rolls **the same table as +PATK**. Rolls on **staffs and bows**
+  (main), **every subweapon but daggers** (quiver, mark, orb), and
+  **accessories**. **Bows, quivers, marks and accessories roll both.** Tomes never
+  roll mods (always Unique). In code: kinds like `"weapon:staff"`.
+- **+HP** (Normal minimum; **armor and accessories**, not weapons or
+  subweapons - same as attributes). Each rarity **+20**
+  both ends; rolls in **blocks of 10** (Normal level 1: 10, 20, 30, 40 or
+  50; improvements too). In code: `PoolMod(roll_step=10)`.
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 10-50 | 30-70 | 50-90 | 70-110 |
+  | 2 | 40-90 | 60-110 | 80-130 | 100-150 |
+  | 3 | 80-150 | 100-170 | 120-190 | 140-210 |
+  | 4 | 120-200 | 140-220 | 160-240 | 180-260 |
+  | 5 | 180-300 | 200-320 | 220-340 | 240-360 |
+
+- **+Initiative** - an **Exceptional Mod**, **accessories only**, Normal
+  minimum. Ranges (given 2026-12-17, replacing the first fixed values):
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 1 | 1-2 | 1-2 | 1-2 |
+  | 2 | 1 | 1-2 | 2 | 1-3 |
+  | 3 | 1-2 | 2 | 2-3 | 2-3 |
+  | 4 | 2 | 2-3 | 2-4 | 3 |
+  | 5 | 2-3 | 2-3 | 3-4 | 3-4 |
+
+  Legendary level 4 = a flat 3 and level 2 = 1-3 are on purpose:
+  "guarantee rather than needing to roll".
+
+  **Improving:** +1 Initiative after **4** improvements, then **8** more,
+  then **12** more (mod levels 5, 13, 25); the other improvements add
+  nothing. Same for every rarity. Confirmed: the gaps add up (counted in
+  improvements; a new mod is level 1), and the gap keeps growing by 4 (16
+  more for a 4th, at mod level 41 - reachable under the +50 cap on an item
+  that puts 41 steps into it; **allowed**, just a bad use of an item).
+  Designer: "think if one of your members
+  needs one or 2" - mod slots are limited.
+- **+Movement** - an **Exceptional Mod**, **boots and belts only**,
+  Normal minimum (was "Rare minimum" earlier - replaced by this table).
+  Ranges (given 2026-12-17, replacing the first fixed values):
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 1 | 1 | 1 | 1-2 |
+  | 2 | 1 | 1 | 1 | 2 |
+  | 3 | 1 | 1 | 1-2 | 2 |
+  | 4 | 1 | 1-2 | 2 | 2-3 |
+  | 5 | 1-2 | 2 | 2-3 | 2-4 |
+
+  **Improving: +1 every 10 improvements** (not growing gaps): mod levels
+  11, 21, 31, 41. Separate from boots' own Movement from buff steps.
+- **+PDEF / +MDEF** - the same table, each rarity +1 both ends (Normal
+  minimum; **armor (boots included) and marks only** - not accessories,
+  weapons or other subweapons):
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 2-4 | 3-5 | 4-6 | 5-7 |
+  | 2 | 3-6 | 4-7 | 5-8 | 6-9 |
+  | 3 | 5-10 | 6-11 | 7-12 | 8-13 |
+  | 4 | 9-14 | 10-15 | 11-16 | 12-17 |
+  | 5 | 12-16 | 13-17 | 14-18 | 15-19 |
+
+- **+EVA** - an **Exceptional Mod**, **helmet, boots and pants only**,
+  Normal minimum. Rare: **min +1**; Epic: **min +1 again**; Legendary:
+  **max +1**. **Improving: +1 EVA a level** (no new roll).
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 2-3 | 3-3 | 3-3 | 4-4 |
+  | 2 | 3-6 | 4-6 | 5-6 | 5-7 |
+  | 3 | 5-8 | 6-8 | 7-8 | 7-9 |
+  | 4 | 7-9 | 8-9 | 9-9 | 9-10 |
+  | 5 | 8-10 | 9-10 | 10-10 | 10-11 |
+
+  Epic item level 1 would be 4-3 (min above max): **held at 3-3**
+  (confirmed).
+- **+MAX EVA** (Evasion Cap) - an **Exceptional Mod**, **Epic minimum**
+  (the first mod with one: Normal items can't roll it, Rare items can, as
+  an Epic mod), same slots as EVA (helmet, boots, pants). **Improving like
+  Initiative:** +1 after 5 improvements, then 10 more, then 15 more (mod
+  levels 6, 16, 31). In code: `growing_gap_improve(5)`.
+
+  | Item level | E | L |
+  |---|---|---|
+  | 1 | 1-2 | 2-3 |
+  | 2 | 1-2 | 2-4 |
+  | 3 | 2-3 | 3-4 |
+  | 4 | 2-4 | 3-5 |
+  | 5 | 3-4 | 4-6 |
+
+- **+CRIT** - an **Exceptional Mod**, Normal minimum; **all weapons,
+  subweapons, gloves and amulets**. Each rarity raises **only the max, by
+  1**. **Improving: +1 every 2 improvements** (mod levels 3, 5, 7...).
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 2-4 | 2-5 | 2-6 | 2-7 |
+  | 2 | 3-5 | 3-6 | 3-7 | 3-8 |
+  | 3 | 4-8 | 4-9 | 4-10 | 4-11 |
+  | 4 | 6-10 | 6-11 | 6-12 | 6-13 |
+  | 5 | 8-12 | 8-13 | 8-14 | 8-15 |
+
+- **+CRIT DMG** - a normal mod (improvements roll again), **Rare
+  minimum**; **weapons, subweapons and rings only**. Each rarity raises
+  **only the max, by 5** ("good luck rolling this"):
+
+  | Item level | R | E | L |
+  |---|---|---|---|
+  | 1 | 5-15 | 5-20 | 5-25 |
+  | 2 | 10-20 | 10-25 | 10-30 |
+  | 3 | 15-30 | 15-35 | 15-40 |
+  | 4 | 20-35 | 20-40 | 20-45 |
+  | 5 | 20-40 | 20-45 | 20-50 |
+
+- **+MP** - Normal minimum; **accessories, staffs and orbs**. Each rarity
+  **+10** both ends; rolls in **blocks of 10** (like HP).
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 10-30 | 20-40 | 30-50 | 40-60 |
+  | 2 | 20-40 | 30-50 | 40-60 | 50-70 |
+  | 3 | 30-50 | 40-60 | 50-70 | 60-80 |
+  | 4 | 50-80 | 60-90 | 70-100 | 80-110 |
+  | 5 | 70-100 | 80-110 | 90-120 | 100-130 |
+
+- **+Extra Attack** - an **Exceptional Mod**, **Rare minimum**; **gloves,
+  rings, spears and quivers**. **Improving: +1 every 5 improvements**
+  (same gap each time, like Movement: mod levels 6, 11, 16... - confirmed).
+
+  | Item level | R | E | L |
+  |---|---|---|---|
+  | 1 | 1-2 | 2 | 2 |
+  | 2 | 2 | 2-3 | 3 |
+  | 3 | 2-3 | 2-4 | 3-4 |
+  | 4 | 3 | 3-4 | 3-5 |
+  | 5 | 3-4 | 3-4 | 4-5 |
+
+- **+Block Chance** - an **Exceptional Mod**, **Legendary only** (Epic
+  and Legendary items), **gloves only**. **Improving: +1 every 3
+  improvements** (mod levels 4, 7, 10...).
+
+  | Item level | L |
+  |---|---|
+  | 1 | 2-5 |
+  | 2 | 4-8 |
+  | 3 | 6-10 |
+  | 4 | 9-15 |
+  | 5 | 10-18 |
+
+- **+Block Damage Reduction** - an **Exceptional Mod**, **Legendary
+  only**, **helmet only**. Item levels 1-4: 1; level 5: 1-2. **Improving:
+  +1 every 15 improvements** (mod levels 16, 31, 46). The way to the 95%
+  cap today: a level-46 mod that rolled 2 on an item level 5 helmet
+  (2 + 3 = 5; 90 -> 95) - "46 out of 50".
+- **+EXP % / +Gold %** - two separate **Exceptional Mods**, the same
+  table; **Epic minimum**, **amulet only**. Legendary +10 both ends.
+  **Improving: +2 a level** (no new roll). Stats `exp_gain` / `gold_gain`
+  (LUK's `exp_gold_gain` gives both). **Gold: the whole party. EXP: the
+  wearer only** (see Rewards & economy). Rewards are 0 until the economy.
+
+  | Item level | E | L |
+  |---|---|---|
+  | 1 | 10-20 | 20-30 |
+  | 2 | 20-30 | 30-40 |
+  | 3 | 30-40 | 40-50 |
+  | 4 | 40-50 | 50-60 |
+  | 5 | 50-60 | 60-70 |
+
+- **+Lucky Roll** - an **Exceptional Mod**, **Legendary only**, **amulet
+  only**. **Improving: +1 at mod level 25 and at mod level 50**, nothing
+  else (mod level, not improvements). **Counts for the whole party** (like
+  gold; LUK's Lucky Roll too - assumed). "The rare item grinder mod": some
+  parties will aim for 4 maxed copies.
+
+  | Item level | L |
+  |---|---|
+  | 1 | 1-2 |
+  | 2 | 1-2 |
+  | 3 | 2-3 |
+  | 4 | 2-4 |
+  | 5 | 3-5 |
+
+  **What it does (2026-12-17): a flat increase to equipment drop rarity**
+  - see "Lucky Roll" under Rewards & economy.
+- **New stats (2026-12-18): MP cost reduction, flat and %.** Flat takes
+  exactly that much MP off a skill's cost; % takes off that % of the cost
+  and **the cost left always rounds up** (10 MP, 25% -> 7.5 -> 8), so **%
+  can never take a skill to 0 - a 1 MP cost needs flat.** **% is hard
+  capped at 80%.** Order (confirmed): class perks and innate spell rules
+  first, then flat, then % (the other way, 0 would be easy). A cost **can
+  hit 0** (through flat), never below. Every skill, Innate Spells
+  included; Bolt is a Basic Attack and costs nothing. Stats
+  `mp_cost_reduction` / `mp_cost_percent`.
+- **-MP Cost** (flat) - an **Exceptional Mod**, **Epic minimum**, **ring
+  only**. **Improving: +1 every 10 improvements** (mod levels 11, 21, 31).
+
+  | Item level | E | L |
+  |---|---|---|
+  | 1 | 1 | 1-2 |
+  | 2 | 1-2 | 1-3 |
+  | 3 | 1-3 | 2-3 |
+  | 4 | 2-3 | 2-4 |
+  | 5 | 2-3 | 3-4 |
+
+- **-% MP Cost** - a normal mod (improvements roll again), **Rare
+  minimum**; **orbs, rings, helmets and staffs**.
+
+  | Item level | R | E | L |
+  |---|---|---|---|
+  | 1 | 1 | 1-2 | 1-2 |
+  | 2 | 1-2 | 1-2 | 1-2 |
+  | 3 | 1-2 | 2-3 | 2-3 |
+  | 4 | 2-3 | 2-3 | 2-4 |
+  | 5 | 2-3 | 3 | 3-4 |
+
+- **+% PATK / +% MATK** - the same table, normal mods (improvements roll
+  again), Normal minimum; **the same items as the flat versions** (PATK:
+  swords, spears, axes, bows, daggers, quivers, marks, accessories; MATK:
+  staffs, bows, quivers, marks, orbs, accessories). Rare: max +1; Epic: max
+  +1 again; Legendary: **min +1** on top of Epic (confirmed: up to Epic
+  only the potential goes higher; Legendary raises the minimum itself). They join the
+  stat's **% pool** (one additive pool with class perks, then x once).
+  Stats `physical_damage_percent` / `magical_damage_percent`.
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 1-3 | 1-4 | 1-5 | 2-5 |
+  | 2 | 2-4 | 2-5 | 2-6 | 3-6 |
+  | 3 | 3-7 | 3-8 | 3-9 | 4-9 |
+  | 4 | 5-10 | 5-11 | 5-12 | 6-12 |
+  | 5 | 8-12 | 8-13 | 8-14 | 9-14 |
+
+- **+% Damage** - an **Exceptional Mod**, Normal minimum; **main weapons
+  (all), daggers, quivers, belts and gloves**. Adds to **the % Damage
+  pool** (the same number as the accessory implicit, Multi-Weapon Boost
+  ...; `damage_bonus`). Each rarity: **max +1**. **Improving: a roll of its
+  range, halved, rounded down** (item level 5 Normal: 8-10 -> +4 or +5;
+  level 1: 1-2 -> +0 or +1). In code: `PoolMod(improve_roll=...)`.
+  Confirmed. A precaution: full-range improvements could be too strong; it
+  may be weak instead and get buffed - **review after playtest 1** (planned
+  for Sunday 2026-12-20).
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 1-2 | 1-3 | 1-4 | 1-5 |
+  | 2 | 2-5 | 2-6 | 2-7 | 2-8 |
+  | 3 | 4-7 | 4-8 | 4-9 | 4-10 |
+  | 4 | 6-9 | 6-10 | 6-11 | 6-12 |
+  | 5 | 8-10 | 8-11 | 8-12 | 8-13 |
+
+- **+% HP / +% MP** - **Exceptional Mods**, the same table, **Rare
+  minimum**; +% HP: **accessories**; +% MP: **accessories and orbs**. Join
+  the stat's % pool. Epic: **min +1** (no range left); Legendary: **max
+  +1**. **Improving: every 2 improvements, a roll of the range halved**
+  (rounded down; mod levels 3, 5, 7...; the others add nothing).
+  `PoolMod(improve_roll=..., improve_every=2)`.
+
+  | Item level | R | E | L |
+  |---|---|---|---|
+  | 1 | 1-2 | 2 | 2-3 |
+  | 2 | 2-3 | 3 | 3-4 |
+  | 3 | 3-4 | 4 | 4-5 |
+  | 4 | 4-5 | 5 | 5-6 |
+  | 5 | 5-6 | 6 | 6-7 |
+
+- **+% PDEF / +% MDEF** - normal mods, the same table, Normal minimum, each
+  rarity +1 both ends; **all armor** (boots included). **They raise that
+  armor's own implicit**, not the character's stat: (base + buff steps) x
+  (100 + %), rounded down; flat mods on the item aren't boosted. **Only
+  rolls on armor whose implicit has that defense** ("if it's valid, it can
+  roll"; `requires_stat`). Multiple implicits per item: not decided yet. Stats
+  `item_physical_defense_percent` / `item_magical_defense_percent`.
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 2-3 | 3-4 | 4-5 | 5-6 |
+  | 2 | 3-5 | 4-6 | 5-7 | 6-8 |
+  | 3 | 4-6 | 5-7 | 6-8 | 7-9 |
+  | 4 | 5-7 | 6-8 | 7-9 | 8-10 |
+  | 5 | 6-8 | 7-9 | 8-10 | 9-11 |
+
+- **Skill damage mods** (skill damage boosts - add up with Magic User etc.,
+  skills only, after the skill %; `skills.gear_skill_boost`). All
+  **Exceptional** only because **improving adds a roll halved, rounded
+  down**.
+  - **+% Weapon Arts damage** - Normal minimum, each rarity +1 both ends;
+    **main weapons except staffs** (they can't use Weapon Arts) **and
+    daggers**. Daggers: only Assassinate deals damage
+    so far (Stealth is a dagger Weapon Art too, no damage).
+  - **+% Spell damage** - the same table; **every spell** (innate spells
+    included); **staffs and orbs**.
+
+    | Item level | N | R | E | L |
+    |---|---|---|---|---|
+    | 1 | 1-3 | 2-4 | 3-5 | 4-6 |
+    | 2 | 2-5 | 3-6 | 4-7 | 5-8 |
+    | 3 | 4-7 | 5-8 | 6-9 | 7-10 |
+    | 4 | 6-8 | 7-9 | 8-10 | 9-11 |
+    | 5 | 7-10 | 8-11 | 9-12 | 10-13 |
+
+  - **+% Fire / Wind / Water / Earth Spell damage** - 4 mods, **Rare
+    minimum**, each rarity +1 both ends; **staffs only**, and only the
+    mod of **the staff's own element** can roll (`requires_element`).
+
+    | Item level | R | E | L |
+    |---|---|---|---|
+    | 1 | 4-8 | 5-9 | 6-10 |
+    | 2 | 6-12 | 7-13 | 8-14 |
+    | 3 | 8-16 | 9-17 | 10-18 |
+    | 4 | 10-20 | 11-21 | 12-22 |
+    | 5 | 15-30 | 16-31 | 17-32 |
+
+- **Healing mods** (normal mods, improvements roll again; **staffs and
+  amulets only**):
+  - **+% Healing** - Rare minimum, each rarity max +1. Heals x (100 + %),
+    adding up with Powerful Heals.
+
+    | Item level | R | E | L |
+    |---|---|---|---|
+    | 1 | 1-2 | 1-3 | 1-4 |
+    | 2 | 2-4 | 2-5 | 2-6 |
+    | 3 | 3-5 | 3-6 | 3-7 |
+    | 4 | 4-5 | 4-6 | 4-7 |
+    | 5 | 5-6 | 5-7 | 5-8 |
+
+  - **+% Healing Efficiency** - **a new stat**: boosts the "% of MATK"
+    part of **a healing spell itself** by that % (Mini-Heal's 5% MATK with
+    +100% = 10%). Only the spell's own % - not Bonus Healing, not the flat
+    part (confirmed). Epic minimum.
+
+    | Item level | E | L |
+    |---|---|---|
+    | 1 | 1 | 1-2 |
+    | 2 | 1-2 | 2 |
+    | 3 | 2-3 | 2-3 |
+    | 4 | 3 | 3-4 |
+    | 5 | 3-4 | 3-5 |
+
+  - **Heal formula now:** flat + MATK x spell % x (100 + Efficiency)% +
+    MATK x Bonus Healing %, then x (100 + Powerful Heals + % Healing)%
+    (% Healing and Powerful Heals: the same effect, additive - confirmed).
+- **Debuff mods (2026-12-18):** **Armor Break** (PDEF), **Shatter** (new:
+  Armor Break for MDEF) and **Poison** - the same table, Normal minimum,
+  each rarity +1 both ends. Armor Break and Shatter are normal mods;
+  **Poison is Exceptional: +1 a level** (no new roll). **Rolls on main
+  weapons, daggers, quivers, marks and gloves.**
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 1-2 | 2-3 | 3-4 | 4-5 |
+  | 2 | 3-4 | 4-5 | 5-6 | 6-7 |
+  | 3 | 4-5 | 5-6 | 6-7 | 7-8 |
+  | 4 | 5-7 | 6-8 | 7-9 | 8-10 |
+  | 5 | 6-8 | 7-9 | 8-10 | 9-11 |
+
+  - **Armor Break and Shatter last until the end of the Cycle** they're
+    applied in (confirmed): every hit adds a stack (they still stack);
+    **at Cycle End every stack comes off.** In a 4v4, if the 2nd member
+    applies it, the 3rd and 4th benefit, then it's gone - so they're best
+    on whoever attacks first. Purify removes them too. **Every kind of
+    Armor Break works the same** (balance) - the Floor Trial Armor Breaker
+    (enemies) included. **The hit that applies it doesn't benefit - it's
+    for the next hits** (confirmed **per hit**: a Barrage's later hits, a
+    Dual Wield skill's 2nd strike and a Follow Up after the main hit do).
+  - **Where they apply:** a main weapon's hits (Basic Attacks, **Bolt and
+    every spell** for staffs, skills) also use the **quiver's or mark's
+    and the gloves'** debuff mods - **main weapon hits only** (confirmed).
+    A **dagger's** mods apply on its own Follow Up hits (like Mythril
+    Dagger), without the gloves'. `Battle.on_hit_items`.
+  - Poison works as before: true damage at the target's Turn Start, one
+    tick per hit.
+- **% Ignore PDEF / % Ignore MDEF** - **Exceptional Mods**, **Legendary
+  only**, **item level 4+ only** (doesn't roll below 4): item level 4 = 5%,
+  5 = 10%. **Improving: +1 every 5 improvements** (mod levels 6, 11,
+  16...). **Main weapons only:** PDEF one on swords, spears, axes and bows;
+  MDEF one on staffs and bows. Your hits ignore that % of the target's
+  defense (what's left after Armor Break / Shatter and defense bypass;
+  rounded down - confirmed: after Armor Break / Shatter), on every tick. Stats `physical_defense_ignore`
+  / `magical_defense_ignore`.
+- **HP Regen** - **% of max HP healed at Turn Start** (confirmed; after Poison
+  and Burn tick; rounded down). **Exceptional**, **Rare
+  minimum**, each rarity max +1; **body armor and pants only**.
+  **Improving: +1 every 4 improvements** (mod levels 5, 9, 13).
+
+  | Item level | R | E | L |
+  |---|---|---|---|
+  | 1 | 1-2 | 1-3 | 1-4 |
+  | 2 | 2-3 | 2-4 | 2-5 |
+  | 3 | 4-5 | 4-6 | 4-7 |
+  | 4 | 4-6 | 4-7 | 4-8 |
+  | 5 | 5-6 | 5-7 | 5-8 |
+
+- **MP Regen** - **flat MP regained at Turn Start** (confirmed; both trigger when the
+  character's turn starts); a
+  normal mod (improvements roll again), **Epic minimum**, Legendary max +1;
+  **all armor, staffs, orbs and quivers**. E: 1, 1-2, 2-3, 2-4, 3-4; L: 1-2,
+  1-3, 2-4, 2-5, 3-5 (item levels 1-5).
+- **Pool check (2026-12-18):** every item kind can fill all 6 slots with
+  different mods at every rarity and item level (fewest: orb 8, dagger 9,
+  body armor 9). 50 mods is a goal, not the finish line.
+- **Weapon-specific mods (2026-12-18), all Exceptional:**
+
+  | Mod | Rolls on | Ranges (item level: value) | Improving |
+  |---|---|---|---|
+  | **Barrage Gain** | bows | E: 4: 1, 5: 2 · L: 4: 2, 5: 2 | +1 at mod level 20 only (60 if +100 ever exists) |
+  | **Barrage Cap** | bows, quivers | E: 1, 1-2, 1-2, 2-3, 2-3 · L: 1, 1-2, 1-2, 2-3, 2-4 | +1 at mod levels 10, 25, 30 |
+  | **Barrage Save** | bows | L: 5: 1 | +1 at mod level 20 |
+  | **Cleave** | swords | E: 3: 1, 4: 1-2, 5: 2-3 · L: 3: 1-2, 4: 1-3, 5: 2-3 | +1 at mod levels 15, 30 |
+  | **Heavy Hitter Bonus** | axes | E: 2: 10-15, 3: 20-25, 4: 30-35, 5: 40-45 · L: max +5 (10-20 ... 40-50) | +5 every 10 improvements (11, 21...) |
+  | **Extra Attack Extra Attack** | spears | L: 4: 1, 5: 2 | **never** (can't be improved: mod steps skip it) |
+
+  - Ranges start at the item level shown (none below). Barrage Gain is
+    capped by "Max Barrage Gain" effects like any gain.
+  - **Heavy Hitter Bonus** is a %: added to the skill's own Heavy Hitter %
+    (Basic Attack 100% + 20% = 120%; a 150% skill + 20% = 170%).
+  - **Extra Attack Extra Attack** (spears; may be deleted after playtest
+    1): an **Extra Attack** (the bonus action) adds this much to the Extra
+    Attack Meter - normally they add nothing; still 10 per Extra Attack.
+    **Only an Extra Attack's Basic Attack** (not a skill used as one). The
+    normal Extra Attack stat still only fills the meter on Basic Attacks
+    (Bolt counts as one), never on Extra Attacks.
+    Could be overtly broken, so only this mod or Unique weapons. **Extra
+    Attacks in a row are capped at 25** (`MAX_EXTRA_ATTACKS_IN_A_ROW`).
+- **Challenger** - **helmets only**, **can't be improved** (`fixed`):
+  E: 3: 1, 4: 1-2, 5: 2 · L: 3: 1-2, 4: 1-2, 5: 2. **The party's total
+  Challenger** (alive members) is added to the weight of **every Floor
+  Trial rarer than the most common** (weight below 10, never above 10), so
+  hard Trials show up more. Trial Difficulty still counts the real weight.
+  Risk vs reward: 4 helmets of it = mostly the hardest Trials.
+  (`trials.challenger_weights`; confirmed 2026-12-18.)
+- **The pool so far (55):** Challenger, Barrage Gain, Barrage Cap, Barrage Save,
+  Cleave, Heavy Hitter Bonus, Extra Attack Extra Attack, HP Regen, MP Regen, % Ignore PDEF, % Ignore MDEF, Armor Break,
+  Shatter, Poison, +PATK, +MATK, +% PATK, +% MATK, +% Damage,
+  +% Weapon Arts, +% Spell, +% Fire/Wind/Water/Earth Spell, +% Healing,
+  +% Healing Efficiency, +% HP, +% MP,
+  +% PDEF, +% MDEF, +HP, +MP,
+  +PDEF, +MDEF, +EVA, +MAX EVA, +Initiative, +Movement, +CRIT, +CRIT DMG,
+  +Extra Attack, +Block Chance, +Block Damage Reduction, +EXP %, +Gold %,
+  +Lucky Roll, -MP Cost, -% MP Cost and the 6 attributes. **Goal: at least 50 mods for
+  playtest 1.** More mods come with the
+  list per slot.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)
 Armor is mostly a defense stat stick and a mod container. What each slot
@@ -1192,6 +1723,11 @@ specializes in:
     **Double Block Chance, but Block Damage Reduction is set to 60%**, or
     **+5% Block Damage Reduction**. Nothing until one is picked.
 - Stats `block_chance` and `block_reduction` (only characters Block).
+  **Changed 2026-12-17: everyone can Block** - 90% Block Damage Reduction
+  is everyone's base (`BASE_STATS`), Block Chance starts at 0. Blocker's
+  Block perk now gives the 25% chance only. Gear: Block mods (see Mods).
+  Designer's intent: **Blockers block super greatly - their identity.**
+  Everyone else can, but needs heavy investment before it's worth anything.
 - Confirmed: Blocker is a beginner class. "Double Block Chance" doubles the
   whole Block Chance (gear included later). With everything (Blocker 25
   + 15, Defender + 10 = 50) and that pick, it's **100%**; its **Block
@@ -1391,8 +1927,8 @@ specializes in:
 - **True Damage** deals exact damage; nothing buffs it.
 - **Confirmed 2026-12-17:** Earth's mark doesn't touch Burn (the fire
   hit making the Burn was already boosted) or Poison. **Armor Break**
-  lowers the target's final PDEF (100 PDEF - Armor Break 20 = 80); its
-  duration is decided with modifiers. **Rapid Fire** is in the % Damage
+  lowers the target's final PDEF (100 PDEF - Armor Break 20 = 80); every
+  stack comes off at Cycle End (2026-12-18). **Rapid Fire** is in the % Damage
   pool; **Proper Position** is a +% PATK/MATK stat bonus.
 - **Damage over Time:** **Poison** (true damage) and **Burn** (20% of
   pooled fire damage, magical - MDEF reduces it).
@@ -1462,9 +1998,9 @@ specializes in:
   downside, and **can go positive** (designer may cap it later). Mark
   amounts are DRAFT (1-2 x item level).
 - **Accessory implicits (confirmed 2026-12-17):** an accessory has
-  **exactly one** implicit, one of: **+% EXP, +% Gold, +% Loot** (like
-  Floor Trial rewards: **the whole party**, alive members only, like Gold
-  Finder), **+Attribute** (one of the 6; counts toward requirements),
+  **exactly one** implicit, one of: **+% EXP, +% Gold, +% Loot** (Gold and
+  Loot like Floor Trial rewards: **the whole party**, alive members only,
+  like Gold Finder; **EXP is personal** - changed 2026-12-17, see below), **+Attribute** (one of the 6; counts toward requirements),
   **+% HP, +% MP, +% Damage**. Which one to wear is the party leader's
   choice. Buffing an accessory buffs its implicit.
   - **% Damage** = a multiplier in the damage calculation, basically an
@@ -1475,8 +2011,40 @@ specializes in:
 
 ### Rewards & economy (deep system - needs its own full session, like enhancement)
 - How much exp, gold and loot per enemy and boss; loot tables and rarity
-  rolls; does exp & gold gain (LUK) count per character or for the party;
-  the exp curve.
+  rolls; the exp curve.
+- **Answered 2026-12-17: gold is the party's** (there's no personal gold),
+  so every gold bonus counts for the whole party (alive members' gear,
+  LUK's exp & gold gain, Gold mods, Gold Finder, Trials). **Every EXP bonus
+  that isn't a Floor Trial's is personal** (class perks like Studious, the
+  EXP implicit, EXP mods, LUK): they add up into one % for that character
+  only (`Character.personal_exp_bonus`), applied when the run's exp is
+  handed out. Trial EXP % still goes to the whole party.
+- **Equipment drop rarity by floor** (given 2026-12-17, "about something
+  like this"; `dungeon.DROP_RARITY_WEIGHTS`, not used until loot exists):
+
+  | Floors | N | R | E | L |
+  |---|---|---|---|---|
+  | 1-40 | 60% | 35% | 5% | - |
+  | 41-80 | 40% | 40% | 15% | 5% |
+  | 81-100 | 20% | 40% | 30% | 10% |
+
+  Unique items are separate (rare loot only).
+- **Lucky Roll = a flat rarity increase for equipment drops** (the
+  party's total: gear, LUK). Designer: take from Normal and scale it
+  slowly into Rare and Epic, fairly, not straight to Legendary. Built as a
+  **cascade** (confirmed): Lucky Roll X% moves X% from Normal to
+  Rare, half of that on from Rare to Epic, half again from Epic to
+  Legendary (where the floor drops it). Net: Rare +X/2, Epic +X/4,
+  Legendary +X/4 (floors 1-40: Epic +X/2). **Past Normal it keeps moving
+  up:** once Normal is empty, the rest takes from the lowest rarity left
+  (Rare, then Epic) the same way (floors 81+, 28%: N 0, R 42, E 39, L 19).
+  `drop_rarity_weights(floor, lucky_roll)`.
+
+  | Floors, Lucky Roll | N | R | E | L |
+  |---|---|---|---|---|
+  | 1-40, 10% | 50 | 40 | 10 | - |
+  | 41-80, 10% | 30 | 45 | 17.5 | 7.5 |
+  | 81+, 20% | 0 | 50 | 35 | 15 |
 
 ### Others
 - **Floor Trials - numbers:** every Trial and pool for difficulty 1 is a
@@ -1503,9 +2071,8 @@ specializes in:
   unique skills, Heavy Hitter multiplier per Axe Art (default 1).
 - **Save/load for a whole game: LAST**, once every system is in place
   (designer: don't keep coming back to it).
-- **Gear that changes Trial odds:** equipment will lower the weight of
-  rare Trials (make them show up more), so a party can build for better
-  Trials.
+- **Gear that changes Trial odds:** done as the **Challenger** mod
+  (2026-12-18, helmets) - see Mods.
 - **Demon Lord's Token thresholds:** 2 tokens at 600 Trial Difficulty, 3
   at 650 are placeholders (simulated: taking the easiest Trial every time
   gives about 540, a random pick about 570, the hardest about 670).

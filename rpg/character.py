@@ -105,7 +105,7 @@ class Character(object):
         c = self.class_info()
         if c is not None:
             base += c.cleave_bonus(weapon.cleave, self.class_rank(), "sword")
-        return base
+        return base + sum(weapon.effects("cleave_bonus"))        # Cleave mods
 
     def relentless(self):
         """Relentless Stabbing (% of PATK, times per turn), or None."""
@@ -151,14 +151,20 @@ class Character(object):
         return sum(getattr(p, attr, 0) for p in self.active_perks())
 
     def heal_amount(self, skill, stats):
-        """HP a healing spell restores with class perks: + Bonus Healing (%
-        of MATK, staff ATK included), then x Powerful Heals."""
-        from .skills import heal_amount
+        """HP a healing spell restores: the flat heal + the spell's % of MATK
+        (staff ATK included) boosted by Healing Efficiency (5% with +100% =
+        10%) + Bonus Healing's % of MATK (not boosted), then x (100 +
+        Powerful Heals + % Healing)."""
+        if not skill.heal:
+            raise ValueError("{} doesn't heal.".format(skill.name))
         from .damage import total_attack
         weapon = self.equipment.get("weapon")
-        healed = heal_amount(skill, stats, weapon)
-        healed += total_attack(stats, "magical", weapon) * self.perk_total("heal_bonus_percent") // 100
-        return healed * (100 + self.perk_total("heal_more_percent")) // 100
+        matk = total_attack(stats, "magical", weapon)
+        efficiency = stats.get("healing_efficiency", 0)
+        healed = (skill.heal + matk * skill.heal_percent * (100 + efficiency) // 10000
+                  + matk * self.perk_total("heal_bonus_percent") // 100)
+        more = self.perk_total("heal_more_percent") + stats.get("healing_percent", 0)
+        return healed * (100 + more) // 100
 
     def top_masteries(self):
         """The Weapon Masteries tied at the highest level (level 2+), as a
@@ -200,10 +206,24 @@ class Character(object):
                    for item in self.equipment.values() if item is not None)
 
     def party_bonus(self):
-        """{"exp", "gold", "loot"}: % more for the whole party from this
-        character's accessories (they work like Floor Trial rewards)."""
+        """{"gold", "loot"}: % more for the whole party from this character's
+        accessories and gear (gold is the party's: there is no personal
+        gold). Gold mods and LUK's exp & gold gain count here."""
         from .equipment import PARTY_IMPLICITS
-        return dict((k, self.implicit_total(k)) for k in PARTY_IMPLICITS)
+        bonus = dict((k, self.implicit_total(k)) for k in PARTY_IMPLICITS)
+        stats = self.stats()
+        bonus["gold"] += stats.get("gold_gain", 0) + stats.get("exp_gold_gain", 0)
+        bonus["lucky_roll"] = stats.get("lucky_roll", 0)
+        return bonus
+
+    def personal_exp_bonus(self):
+        """% more Character EXP for this character only: every exp bonus but
+        Floor Trials' (class perks, the EXP implicit, EXP mods, LUK)."""
+        c = self.class_info()
+        stats = self.stats()
+        return ((c.character_exp_bonus(self.class_rank()) if c else 0)
+                + self.implicit_total("exp") + stats.get("exp_gain", 0)
+                + stats.get("exp_gold_gain", 0))
 
     def gold_bonus(self):
         """% more gold from class perks (Gold Finder)."""
@@ -223,12 +243,19 @@ class Character(object):
             if skill.heal:                 # Efficient Healing: all healing spells
                 cost = cost * c.skill_mp_percent(HEALING_MAGIC, self.class_rank(),
                                                  self.weapon_type()) // 100
+        # Gear: flat -MP Cost first, then -% MP Cost (the cost left rounds
+        # up, so % can't take a skill to 0 - only flat can; hard cap 80%).
+        stats = self.stats()
+        cost = max(0, cost - stats.get("mp_cost_reduction", 0))
+        pct = stats.get("mp_cost_percent", 0)
+        if pct > 0:
+            cost = -(-cost * (100 - pct) // 100)
         return cost
 
     def character_exp_with_bonus(self, amount):
-        """Character EXP after class perks (e.g. Studious +25%)."""
-        c = self.class_info()
-        return amount * (100 + c.character_exp_bonus(self.class_rank())) // 100 if c else amount
+        """Character EXP after the personal bonuses (class perks like Studious
+        +25%, the EXP implicit, EXP mods, LUK), all added up."""
+        return amount * (100 + self.personal_exp_bonus()) // 100
 
     def mastery_exp_with_bonus(self, arts_type, amount):
         """Weapon Mastery EXP for an arts type after class perks (e.g.
@@ -383,7 +410,7 @@ class Character(object):
         if weapon is None or weapon.acts_as != "bow":
             return None
         bonus = getattr(self.equipment.get("subweapon"), "barrage_bonus", {}) or {}
-        gain = weapon.barrage_gain + bonus.get("gain", 0)
+        gain = weapon.barrage_gain + bonus.get("gain", 0) + sum(weapon.effects("barrage_gain_bonus"))
         for limit in weapon.effects("max_barrage_gain"):
             gain = min(gain, limit)
         perks = {}
@@ -395,7 +422,8 @@ class Character(object):
         for item in (weapon, self.equipment.get("subweapon")):
             if item is not None:
                 cap += sum(item.effects("barrage_cap_bonus"))
-        return (gain, cap, weapon.barrage_save + bonus.get("save", 0) + perks.get("save", 0))
+        return (gain, cap, weapon.barrage_save + bonus.get("save", 0) + perks.get("save", 0)
+                + sum(weapon.effects("barrage_save_bonus")))
 
     def weapon_attack_bonus(self):
         """ATK the subweapon adds to the main weapon ("+12 ATK to Bow")."""
@@ -501,6 +529,10 @@ class Character(object):
             pct = self.implicit_total(key)
             if pct:
                 add_percent(stat, pct)
+        from .attributes import PERCENT_STATS
+        for key, stat in PERCENT_STATS.items():   # +% PATK / MATK mods
+            if stats.get(key):
+                add_percent(stat, stats[key])
         for stat, pct in percent.items():
             if pct and stat in stats:
                 stats[stat] = max(0, stats[stat] * (100 + pct) // 100)
@@ -520,21 +552,24 @@ class Character(object):
                 strength += int(attributes.get("DEX", 0)) * c.heavy_hitter_dex(
                     self.class_rank(), wtype) // 100
             stats["heavy_hitter_damage"] = heavy_hitter_damage(stats["extra_attack"], strength)
-        if stats.get("block_chance"):      # Block (Blocker / Defender)
-            from .classes import (BLOCK_REDUCTION_CAP, DOUBLE_BLOCK, BETTER_BLOCK,
-                                  DOUBLE_BLOCK_REDUCTION)
-            choice = self.class_choice() if c is not None and self.class_rank() >= 5 else None
-            cap = BLOCK_REDUCTION_CAP
-            if choice == DOUBLE_BLOCK:
-                stats["block_chance"] *= 2
-                stats["block_reduction"] = cap = DOUBLE_BLOCK_REDUCTION
-            elif choice == BETTER_BLOCK:
-                stats["block_reduction"] = stats.get("block_reduction", 0) + 5
-            stats["block_reduction"] = min(stats.get("block_reduction", 0), cap)
+        # Block: everyone can (base 90% reduction); Blocker / Defender give
+        # the chance and the rank 5 choice. Hard cap 95% (60% with Double).
+        from .classes import (BLOCK_REDUCTION_CAP, DOUBLE_BLOCK, BETTER_BLOCK,
+                              DOUBLE_BLOCK_REDUCTION)
+        choice = self.class_choice() if c is not None and self.class_rank() >= 5 else None
+        cap = BLOCK_REDUCTION_CAP
+        if choice == DOUBLE_BLOCK:
+            stats["block_chance"] *= 2
+            stats["block_reduction"] = cap = DOUBLE_BLOCK_REDUCTION
+        elif choice == BETTER_BLOCK:
+            stats["block_reduction"] = stats.get("block_reduction", 0) + 5
+        stats["block_reduction"] = min(stats.get("block_reduction", 0), cap)
         if self.dual_wielding():           # Dual Wielding: -1 Movement, -1 Initiative
             for stat in DUAL_WIELD_PENALTY:
                 stats[stat] = stats.get(stat, 0) - DUAL_WIELD_PENALTY[stat]
             stats["movement"] = max(0, stats["movement"])
+        from .attributes import MP_COST_PERCENT_CAP
+        stats["mp_cost_percent"] = min(stats.get("mp_cost_percent", 0), MP_COST_PERCENT_CAP)
         # Defense never goes below 0 (0 = no damage reduction at all).
         for stat in ("physical_defense", "magical_defense"):
             stats[stat] = max(0, stats[stat])

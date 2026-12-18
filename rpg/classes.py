@@ -313,7 +313,7 @@ CLASSES["Duelist"] = CharacterClass("Duelist", INTERMEDIATE, [
 
 
 BLOCK_CHANCE = 25               # base Block Chance (%), no hard cap
-BLOCK_REDUCTION = 90            # damage a Block takes off (%)
+BLOCK_REDUCTION = 90            # damage a Block takes off (%) - everyone's base
 BLOCK_REDUCTION_CAP = 95        # hard cap on Block Damage Reduction
 
 CLASSES["Blocker"] = CharacterClass("Blocker", BEGINNER, [
@@ -321,9 +321,8 @@ CLASSES["Blocker"] = CharacterClass("Blocker", BEGINNER, [
          stat_percent={"physical_damage": -70, "magical_damage": -70,
                        "physical_defense": 50, "magical_defense": 50}),
     Perk("Taunter", "Gains the Taunt skill", skills=("Taunt",)),
-    Perk("Block", "Gain the ability to Block: 25% Block Chance; a Block reduces "
-         "the damage by 90%", rank=3,
-         stat_flat={"block_chance": BLOCK_CHANCE, "block_reduction": BLOCK_REDUCTION}),
+    Perk("Block", "+25% Block Chance (everyone can Block; a Block reduces the "
+         "damage by 90%)", rank=3, stat_flat={"block_chance": BLOCK_CHANCE}),
     Perk("Adept Blocker", "+15% Block Chance", stat_flat={"block_chance": 15}, rank=5),
 ])
 

@@ -3,10 +3,18 @@ import unittest
 
 from rpg.catalog import create_item
 from rpg.character import Character
-from rpg.enhancement import (MAX_ENHANCEMENT, PoolMod, Purse, boots_steps_per_movement,
+from rpg.enhancement import (MAX_ENHANCEMENT, MOD_POOL, MOD_RARITY_WEIGHTS, PATK_RANGES,
+                             PoolMod, Purse, boots_steps_per_movement, roll_mod,
+                             shifted_ranges,
                              buff_range, buff_stats, buff_steps_taken, enhance,
                              enhancement_cost, item_level_for, reforge, reforge_cost)
-from rpg.equipment import Equipment, Modifier, Subweapon, Weapon, item_from_dict
+from rpg.equipment import (Equipment, Modifier, Subweapon, Weapon, item_from_dict,
+                           max_mod_rarity)
+
+
+def per_level(low, high):
+    """Old-style draft table: (low, high) x item level, every rarity."""
+    return shifted_ranges([(low * n, high * n) for n in range(1, 6)], step=0)
 
 
 def rich():
@@ -233,7 +241,21 @@ class AccessoryImplicitTest(unittest.TestCase):
     def test_party_bonus_like_trials(self):
         c = Character("A")
         c.equip(Equipment("Ring", "ring", implicits={"gold": 10}))
-        self.assertEqual(c.party_bonus(), {"exp": 0, "gold": 10, "loot": 0})
+        bonus = c.party_bonus()
+        self.assertEqual((bonus["gold"], bonus["loot"]), (10, 0))
+        self.assertEqual(set(bonus), {"gold", "loot", "lucky_roll"})
+
+    def test_gold_is_party_exp_is_personal(self):
+        c = Character("A")
+        base_gold = c.party_bonus()["gold"]
+        base_exp = c.personal_exp_bonus()
+        c.equip(Equipment("Amulet", "amulet", rarity="epic", implicits={"exp": 5},
+                          mods=[{"stat": "gold_gain", "value": 20, "rarity": "epic"},
+                                {"stat": "exp_gain", "value": 30, "rarity": "epic"}]))
+        self.assertEqual(c.party_bonus()["gold"], base_gold + 20)
+        self.assertNotIn("exp", c.party_bonus())
+        self.assertEqual(c.personal_exp_bonus(), base_exp + 35)
+        self.assertEqual(c.character_exp_with_bonus(100), 100 + base_exp + 35)
 
     def test_buffing_buffs_the_implicit(self):
         ring = Equipment("Ring", "ring", implicits={"DEX": 4}, item_level=2)
@@ -279,7 +301,7 @@ class StatOrderTest(unittest.TestCase):
 
 
 class ModStepTest(unittest.TestCase):
-    POOL = [PoolMod({"stat": "STR"}, (2, 4)), PoolMod({"stat": "hp"}, (10, 20))]
+    POOL = [PoolMod({"stat": "STR"}, per_level(2, 4)), PoolMod({"stat": "hp"}, per_level(10, 20))]
 
     def test_fills_or_improves(self):
         helm = Equipment("Helm", "helmet", item_level=2)
@@ -293,27 +315,638 @@ class ModStepTest(unittest.TestCase):
 
     def test_value_rolls_by_item_level(self):
         helm = Equipment("Helm", "helmet", item_level=3)
-        m = enhance(helm, "mod", rich(), random.Random(5), [PoolMod({"stat": "STR"}, (2, 4))])
+        m = enhance(helm, "mod", rich(), random.Random(5), [PoolMod({"stat": "STR"}, per_level(2, 4))])
         self.assertTrue(6 <= m.value <= 12)
 
     def test_full_slots_improve_a_random_mod(self):
         helm = Equipment("Helm", "helmet", mods=[{"stat": "hp", "value": 1},
                                                  {"stat": "mp", "value": 1},
                                                  {"stat": "VIT", "value": 1}])
-        enhance(helm, "mod", rich(), random.Random(6), [PoolMod({"stat": "STR"}, (2, 4))])
+        enhance(helm, "mod", rich(), random.Random(6), [PoolMod({"stat": "STR"}, per_level(2, 4))])
         self.assertEqual(sorted(m.level for m in helm.mods), [1, 1, 2])
         self.assertFalse(any(m.stat == "STR" for m in helm.mods))
         self.assertEqual(helm.enhancement, 1)
 
     def test_pool_by_item_level_and_rarity(self):
-        pool = [PoolMod({"stat": "STR"}, (1, 1)),
-                PoolMod({"stat": "LUK"}, (1, 1), min_item_level=3),
-                PoolMod({"stat": "AGI"}, (1, 1), min_rarity="epic")]
+        late = dict((r, {3: (1, 1)}) for r in ("normal", "rare"))
+        pool = [PoolMod({"stat": "STR"}, per_level(1, 1)),
+                PoolMod({"stat": "LUK"}, late),                       # item level 3 only
+                PoolMod({"stat": "AGI"}, {"legendary": {1: (1, 1)}})]   # Legendary mods only
         rng = random.Random(7)
         low = Equipment("Helm", "helmet")
         for _ in range(3):
             enhance(low, "mod", rich(), rng, pool)
         self.assertEqual({m.stat for m in low.mods if m}, {"STR"})
+
+
+class ModRarityTest(unittest.TestCase):
+    def test_item_rarity_plus_one(self):
+        self.assertEqual([max_mod_rarity(r) for r in ("normal", "rare", "epic", "legendary")],
+                         ["rare", "epic", "legendary", "legendary"])
+
+    def test_item_cant_hold_a_mod_too_rare(self):
+        with self.assertRaises(ValueError):
+            Equipment("Helm", "helmet", mods=[{"stat": "STR", "value": 1, "rarity": "epic"}])
+        Equipment("Helm", "helmet", mods=[{"stat": "STR", "value": 1, "rarity": "rare"}])
+        helm = Equipment("Helm", "helmet")
+        with self.assertRaises(ValueError):
+            helm.enhance_with_mod(Modifier("STR", 1, rarity="legendary"))
+
+    def test_unique_items_have_unique_mods(self):
+        bow = create_item("Elf Queen's Bow")
+        self.assertTrue(all(m.rarity == "unique" for m in bow.mods if m))
+
+    def test_letter_and_save(self):
+        m = Modifier("physical_damage", 12, rarity="rare")
+        self.assertEqual(repr(m), "+12 physical_damage (R)")
+        self.assertEqual(Modifier.from_dict(m.to_dict()).rarity, "rare")
+        self.assertNotIn("rarity", Modifier("STR", 1).to_dict())
+
+    def test_patk_table(self):
+        self.assertEqual(PATK_RANGES["normal"], {1: (5, 10), 2: (7, 12), 3: (10, 15),
+                                                 4: (14, 18), 5: (20, 25)})
+        self.assertEqual(PATK_RANGES["rare"][1], (6, 11))
+        self.assertEqual(PATK_RANGES["epic"][3], (12, 17))
+        self.assertEqual(PATK_RANGES["legendary"][5], (23, 28))
+
+    def test_rolls_never_above_item_rarity_plus_one(self):
+        rng = random.Random(1)
+        for rarity in ("normal", "rare", "epic", "legendary"):
+            item = Equipment("Helm", "helmet", rarity=rarity, item_level=3)
+            seen = {roll_mod(item, rng).rarity for _ in range(400)}
+            self.assertEqual(seen, set(MOD_RARITY_WEIGHTS[rarity]))
+
+    def test_value_in_its_rarity_range(self):
+        rng = random.Random(2)
+        item = Equipment("Helm", "helmet", rarity="epic", item_level=4)
+        pool = [PoolMod({"stat": "physical_damage"}, PATK_RANGES)]
+        for _ in range(200):
+            m = roll_mod(item, rng, pool)
+            low, high = PATK_RANGES[m.rarity][4]
+            self.assertTrue(low <= m.value <= high)
+
+    def test_higher_rarity_items_skew_higher(self):
+        rng = random.Random(3)
+        def legendary_share(rarity):
+            item = Equipment("Helm", "helmet", rarity=rarity)
+            rolls = [roll_mod(item, rng).rarity for _ in range(2000)]
+            return rolls.count("normal") / 2000.0, rolls.count("legendary") / 2000.0
+        normal_on_leg, leg_on_leg = legendary_share("legendary")
+        self.assertLess(normal_on_leg, 0.2)
+        self.assertTrue(0.05 < leg_on_leg < 0.15)
+
+    def test_min_rarity_mod_needs_that_rarity(self):
+        movement = PoolMod({"stat": "movement"}, {"rare": {1: (1, 1)}}, kinds=["boots"])
+        self.assertEqual(movement.min_rarity, "rare")
+        pool = [PoolMod({"stat": "STR"}, per_level(1, 1)), movement]
+        rng = random.Random(4)
+        for _ in range(200):
+            m = roll_mod(Equipment("Boots", "boots"), rng, pool)
+            self.assertTrue(m.stat == "STR" or m.rarity == "rare")
+            self.assertEqual(roll_mod(Equipment("Helm", "helmet"), rng, pool).stat, "STR")
+
+    def test_repeat_improves_without_new_rarity(self):
+        helm = Equipment("Helm", "helmet", rarity="rare",
+                         mods=[{"stat": "STR", "value": 3, "rarity": "epic"}, None, None, None])
+        pool = [PoolMod({"stat": "STR"}, per_level(2, 4))]
+        m = enhance(helm, "mod", rich(), random.Random(5), pool)
+        self.assertEqual((m.level, m.rarity), (2, "epic"))
+        self.assertEqual(len([x for x in helm.mods if x]), 1)
+
+    def test_attribute_table(self):
+        from rpg.enhancement import ATTRIBUTE_RANGES
+        self.assertEqual(ATTRIBUTE_RANGES["normal"], {1: (3, 5), 2: (4, 8), 3: (6, 10),
+                                                      4: (9, 15), 5: (12, 18)})
+        self.assertEqual(ATTRIBUTE_RANGES["rare"][1], (4, 6))
+        self.assertEqual(ATTRIBUTE_RANGES["legendary"][5], (15, 21))
+        attrs = [p for p in MOD_POOL if p.mod.get("stat") in ("STR", "INT", "DEX", "VIT",
+                                                               "AGI", "LUK")]
+        self.assertEqual(len(attrs), 6)
+        self.assertTrue(all(p.ranges is ATTRIBUTE_RANGES for p in attrs))
+        for kind in ("helmet", "body_armor", "gloves", "pants", "boots", "belt", "ring",
+                     "amulet"):
+            self.assertTrue(attrs[0].fits(Equipment("A", kind)))
+        self.assertFalse(attrs[0].fits(Weapon("S", "sword", attack=10)))
+        self.assertFalse(attrs[0].fits(Subweapon("D", "dagger", attack=5)))
+
+    def test_matk_same_table_as_patk(self):
+        matk = [p for p in MOD_POOL if p.mod == {"stat": "magical_damage"}][0]
+        patk = [p for p in MOD_POOL if p.mod == {"stat": "physical_damage"}][0]
+        self.assertEqual(matk.ranges, patk.ranges)
+
+    def test_hp_table_in_blocks_of_10(self):
+        from rpg.enhancement import HP_RANGES
+        self.assertEqual(HP_RANGES["normal"], {1: (10, 50), 2: (40, 90), 3: (80, 150),
+                                               4: (120, 200), 5: (180, 300)})
+        self.assertEqual(HP_RANGES["rare"][1], (30, 70))
+        self.assertEqual(HP_RANGES["legendary"][5], (240, 360))
+        hp = [p for p in MOD_POOL if p.mod == {"stat": "hp"}][0]
+        rng = random.Random(3)
+        seen = {hp.roll_value("normal", 1, rng) for _ in range(300)}
+        self.assertEqual(seen, {10, 20, 30, 40, 50})
+
+    def test_initiative_exceptional_mod(self):
+        from rpg.enhancement import INITIATIVE_RANGES, initiative_improve
+        ini = [p for p in MOD_POOL if p.mod == {"stat": "initiative"}][0]
+        self.assertTrue(ini.is_exceptional)
+        self.assertEqual(ini.kinds, ("belt", "ring", "amulet"))
+        self.assertEqual([INITIATIVE_RANGES["legendary"][n] for n in range(1, 6)],
+                         [(1, 2), (1, 3), (2, 3), (3, 3), (3, 4)])
+        self.assertEqual(INITIATIVE_RANGES["normal"][3], (1, 2))
+        self.assertEqual(INITIATIVE_RANGES["epic"][4], (2, 4))
+        # +1 after 4 improvements (mod level 5), 8 more (13), 12 more (25).
+        gains = [lvl for lvl in range(2, 51) if initiative_improve(lvl)]
+        self.assertEqual(gains[:3], [5, 13, 25])
+        ring = Equipment("Ring", "ring", rarity="rare", item_level=3,
+                         mods=[{"stat": "initiative", "value": 2, "rarity": "rare"}, None, None,
+                               None])
+        rng = random.Random(1)
+        values = []
+        for _ in range(12):
+            enhance(ring, "mod", rich(), rng, [ini])
+            values.append(ring.mods[0].value)
+        self.assertEqual(values, [2, 2, 2, 3] + [3] * 7 + [4])
+
+    def test_movement_exceptional_mod(self):
+        from rpg.enhancement import MOVEMENT_RANGES, movement_improve
+        mv = [p for p in MOD_POOL if p.mod == {"stat": "movement"}][0]
+        self.assertTrue(mv.is_exceptional)
+        self.assertEqual(mv.kinds, ("boots", "belt"))
+        self.assertEqual(mv.min_rarity, "normal")
+        self.assertEqual([MOVEMENT_RANGES["rare"][n] for n in range(1, 6)],
+                         [(1, 1), (1, 1), (1, 1), (1, 2), (2, 2)])
+        self.assertEqual([MOVEMENT_RANGES["legendary"][n] for n in range(1, 6)],
+                         [(1, 2), (2, 2), (2, 2), (2, 3), (2, 4)])
+        self.assertEqual([lvl for lvl in range(2, 51) if movement_improve(lvl)],
+                         [11, 21, 31, 41])
+
+    def test_defense_tables(self):
+        from rpg.enhancement import DEFENSE_RANGES
+        self.assertEqual(DEFENSE_RANGES["normal"], {1: (2, 4), 2: (3, 6), 3: (5, 10),
+                                                    4: (9, 14), 5: (12, 16)})
+        self.assertEqual(DEFENSE_RANGES["legendary"][5], (15, 19))
+        for stat in ("physical_defense", "magical_defense"):
+            p = [m for m in MOD_POOL if m.mod == {"stat": stat}][0]
+            self.assertIs(p.ranges, DEFENSE_RANGES)
+            for kind in ("helmet", "body_armor", "gloves", "pants", "boots"):
+                self.assertTrue(p.fits(Equipment("A", kind)))
+            for kind in ("belt", "ring", "amulet"):
+                self.assertFalse(p.fits(Equipment("A", kind)))
+            self.assertTrue(p.fits_kind(Subweapon("M", "mark", mark_type="nimble")))
+            self.assertFalse(p.fits_kind(Subweapon("D", "dagger", attack=5)))
+            self.assertFalse(p.fits_kind(Weapon("S", "sword", attack=10)))
+
+    def test_eva_exceptional_mod(self):
+        from rpg.enhancement import EVA_RANGES
+        eva = [p for p in MOD_POOL if p.mod == {"stat": "evasion"}][0]
+        self.assertTrue(eva.is_exceptional)
+        self.assertEqual(eva.kinds, ("helmet", "boots", "pants"))
+        self.assertEqual(EVA_RANGES["normal"][2], (3, 6))
+        self.assertEqual(EVA_RANGES["rare"][2], (4, 6))
+        self.assertEqual(EVA_RANGES["epic"][2], (5, 6))
+        self.assertEqual(EVA_RANGES["legendary"][5], (10, 11))
+        self.assertEqual(EVA_RANGES["epic"][1], (3, 3))     # 4-3 held at the max
+        boots = Equipment("Boots", "boots", mods=[{"stat": "evasion", "value": 5}])
+        rng = random.Random(1)
+        for _ in range(3):
+            enhance(boots, "mod", rich(), rng, [eva])
+        self.assertEqual((boots.mods[0].value, boots.mods[0].level), (8, 4))
+
+    def test_max_eva_epic_minimum(self):
+        from rpg.enhancement import max_eva_improve
+        cap = [p for p in MOD_POOL if p.mod == {"stat": "evasion_cap"}][0]
+        self.assertTrue(cap.is_exceptional)
+        self.assertEqual(cap.min_rarity, "epic")
+        self.assertEqual(cap.kinds, ("helmet", "boots", "pants"))
+        self.assertEqual([lvl for lvl in range(2, 51) if max_eva_improve(lvl)], [6, 16, 31])
+        # Normal items (up to Rare mods) can't roll it; Rare items (up to Epic) can.
+        self.assertFalse(cap.fits(Equipment("H", "helmet")))
+        self.assertTrue(cap.fits(Equipment("H", "helmet", rarity="rare")))
+        rng = random.Random(4)
+        for _ in range(100):
+            m = roll_mod(Equipment("H", "helmet", rarity="rare", item_level=5), rng, [cap])
+            self.assertEqual(m.rarity, "epic")
+            self.assertTrue(3 <= m.value <= 4)
+
+    def test_crit_and_crit_dmg(self):
+        from rpg.enhancement import CRIT_DMG_RANGES, CRIT_RANGES, crit_improve
+        crit = [p for p in MOD_POOL if p.mod == {"stat": "crit_rate"}][0]
+        cdmg = [p for p in MOD_POOL if p.mod == {"stat": "crit_damage"}][0]
+        self.assertTrue(crit.is_exceptional)
+        self.assertFalse(cdmg.is_exceptional)
+        self.assertEqual(CRIT_RANGES["normal"][3], (4, 8))
+        self.assertEqual(CRIT_RANGES["legendary"][3], (4, 11))
+        self.assertEqual([lvl for lvl in range(2, 10) if crit_improve(lvl)], [3, 5, 7, 9])
+        self.assertEqual(cdmg.min_rarity, "rare")
+        self.assertEqual(CRIT_DMG_RANGES["rare"][5], (20, 40))
+        self.assertEqual(CRIT_DMG_RANGES["legendary"][1], (5, 25))
+        self.assertNotIn("normal", CRIT_DMG_RANGES)
+        self.assertEqual(crit.kinds, ("weapon", "subweapon", "gloves", "amulet"))
+        self.assertEqual(cdmg.kinds, ("weapon", "subweapon", "ring"))
+
+    def test_mp_and_extra_attack(self):
+        from rpg.enhancement import EXTRA_ATTACK_RANGES, MP_RANGES
+        mp = [p for p in MOD_POOL if p.mod == {"stat": "mp"}][0]
+        ea = [p for p in MOD_POOL if p.mod == {"stat": "extra_attack"}][0]
+        self.assertEqual(MP_RANGES["normal"][4], (50, 80))
+        self.assertEqual(MP_RANGES["legendary"][5], (100, 130))
+        self.assertEqual(mp.roll_step, 10)
+        self.assertEqual(mp.kinds, ("belt", "ring", "amulet", "weapon:staff", "subweapon:orb"))
+        self.assertTrue(ea.is_exceptional)
+        self.assertEqual(ea.min_rarity, "rare")
+        self.assertEqual(EXTRA_ATTACK_RANGES["legendary"][4], (3, 5))
+        self.assertEqual(EXTRA_ATTACK_RANGES["epic"][1], (2, 2))
+        self.assertEqual([lvl for lvl in range(2, 20) if ea.improve(lvl)], [6, 11, 16])
+        self.assertEqual(ea.kinds, ("gloves", "ring", "weapon:spear", "subweapon:quiver"))
+
+    def test_block_mods(self):
+        bc = [p for p in MOD_POOL if p.mod == {"stat": "block_chance"}][0]
+        br = [p for p in MOD_POOL if p.mod == {"stat": "block_reduction"}][0]
+        for p in (bc, br):
+            self.assertTrue(p.is_exceptional)
+            self.assertEqual(p.min_rarity, "legendary")
+        self.assertEqual((bc.kinds, br.kinds), (("gloves",), ("helmet",)))
+        self.assertEqual([lvl for lvl in range(2, 12) if bc.improve(lvl)], [4, 7, 10])
+        self.assertEqual([lvl for lvl in range(2, 51) if br.improve(lvl)], [16, 31, 46])
+        # Rare items top out at Epic mods: no Block mods.
+        self.assertFalse(bc.fits(Equipment("G", "gloves", rarity="rare")))
+        self.assertTrue(bc.fits(Equipment("G", "gloves", rarity="epic")))
+
+    def test_everyone_can_block_and_the_cap_holds(self):
+        c = Character("A")
+        self.assertEqual((c.stats()["block_chance"], c.stats()["block_reduction"]), (0, 90))
+        helm = Equipment("Helm", "helmet", rarity="legendary", item_level=5,
+                         mods=[{"stat": "block_reduction", "value": 5, "rarity": "legendary"}])
+        c.equip(helm)
+        self.assertEqual(c.stats()["block_reduction"], 95)
+        helm.mods[0].value = 9
+        self.assertEqual(c.stats()["block_reduction"], 95)
+
+    def test_exp_and_gold_gain(self):
+        from rpg.enhancement import GAIN_RANGES
+        self.assertEqual(GAIN_RANGES["legendary"][1], (20, 30))
+        self.assertEqual(GAIN_RANGES["legendary"][5], (60, 70))
+        for stat in ("exp_gain", "gold_gain"):
+            p = [m for m in MOD_POOL if m.mod == {"stat": stat}][0]
+            self.assertTrue(p.is_exceptional)
+            self.assertEqual((p.min_rarity, p.kinds, p.improve(7)), ("epic", ("amulet",), 2))
+
+    def test_lucky_roll(self):
+        lr = [p for p in MOD_POOL if p.mod == {"stat": "lucky_roll"}][0]
+        self.assertTrue(lr.is_exceptional)
+        self.assertEqual((lr.min_rarity, lr.kinds), ("legendary", ("amulet",)))
+        self.assertEqual([lvl for lvl in range(2, 51) if lr.improve(lvl)], [25, 50])
+        c = Character("A")
+        base = c.party_bonus()["lucky_roll"]
+        c.equip(Equipment("Amulet", "amulet", rarity="legendary",
+                          mods=[{"stat": "lucky_roll", "value": 4, "rarity": "legendary"}]))
+        self.assertEqual(c.party_bonus()["lucky_roll"], base + 4)
+
+    def test_drop_rarity_by_floor(self):
+        from rpg.dungeon import drop_rarity_weights
+        self.assertEqual(drop_rarity_weights(40), {"normal": 60, "rare": 35, "epic": 5})
+        self.assertEqual(drop_rarity_weights(41)["legendary"], 5)
+        self.assertEqual(drop_rarity_weights(100)["epic"], 30)
+
+    def test_lucky_roll_cascades_up(self):
+        from rpg.dungeon import drop_rarity_weights
+        self.assertEqual(drop_rarity_weights(10, 10),
+                         {"normal": 50, "rare": 40, "epic": 10})
+        self.assertEqual(drop_rarity_weights(90, 20),
+                         {"normal": 0, "rare": 50, "epic": 35, "legendary": 15})
+        # Past Normal, the rest moves up from Rare (then Epic).
+        self.assertEqual(drop_rarity_weights(90, 28),
+                         {"normal": 0, "rare": 42, "epic": 39, "legendary": 19})
+        self.assertEqual(drop_rarity_weights(90, 1000),
+                         {"normal": 0, "rare": 0, "epic": 0, "legendary": 100})
+        for floor, luck in ((10, 7), (50, 13), (90, 4), (90, 61), (10, 77)):
+            self.assertAlmostEqual(sum(drop_rarity_weights(floor, luck).values()), 100)
+
+    def test_mp_cost_mods(self):
+        flat = [p for p in MOD_POOL if p.mod == {"stat": "mp_cost_reduction"}][0]
+        pct = [p for p in MOD_POOL if p.mod == {"stat": "mp_cost_percent"}][0]
+        self.assertTrue(flat.is_exceptional)
+        self.assertFalse(pct.is_exceptional)
+        self.assertEqual((flat.min_rarity, flat.kinds), ("epic", ("ring",)))
+        self.assertEqual([lvl for lvl in range(2, 40) if flat.improve(lvl)], [11, 21, 31])
+        self.assertEqual(pct.min_rarity, "rare")
+        self.assertEqual(pct.kinds, ("subweapon:orb", "ring", "helmet", "weapon:staff"))
+        self.assertEqual(pct.ranges["epic"][5], (3, 3))
+        self.assertEqual(flat.ranges["legendary"][4], (2, 4))
+
+    def test_mp_cost_reduction_applies(self):
+        from rpg.skills import SKILLS
+        skill = [s for s in SKILLS.values() if s.mp_cost >= 10][0]
+        c = Character("A")
+        base = c.skill_mp_cost(skill)
+        ring = Equipment("Ring", "ring", rarity="epic",
+                         mods=[{"stat": "mp_cost_reduction", "value": 3, "rarity": "epic"}])
+        c.equip(ring)
+        self.assertEqual(c.skill_mp_cost(skill), base - 3)
+        ring.mods[1] = Modifier("mp_cost_percent", 25, rarity="rare")
+        after_flat = base - 3
+        self.assertEqual(c.skill_mp_cost(skill), -(-after_flat * 75 // 100))   # rounds up
+        ring.mods[1] = Modifier("mp_cost_percent", 500, rarity="rare")
+        self.assertEqual(c.stats()["mp_cost_percent"], 80)
+
+    def test_percent_cant_reach_zero_flat_can(self):
+        from rpg.skills import SKILLS
+        skill = [s for s in SKILLS.values() if s.mp_cost >= 10][0]
+        c = Character("A")
+        base = c.skill_mp_cost(skill)
+        ring = Equipment("Ring", "ring", rarity="epic", mods=[
+            {"stat": "mp_cost_reduction", "value": base - 1, "rarity": "epic"},
+            {"stat": "mp_cost_percent", "value": 80, "rarity": "rare"}])
+        c.equip(ring)
+        self.assertEqual(c.skill_mp_cost(skill), 1)       # 1 MP: % can't touch it
+        ring.mods[0] = Modifier("mp_cost_reduction", base + 5, rarity="epic")
+        self.assertEqual(c.skill_mp_cost(skill), 0)       # flat can, never below 0
+
+    def test_atk_percent_mods(self):
+        from rpg.enhancement import ATK_PERCENT_RANGES, MATK_KINDS, PATK_KINDS
+        self.assertEqual(ATK_PERCENT_RANGES["normal"][3], (3, 7))
+        self.assertEqual(ATK_PERCENT_RANGES["rare"][3], (3, 8))
+        self.assertEqual(ATK_PERCENT_RANGES["epic"][3], (3, 9))
+        self.assertEqual(ATK_PERCENT_RANGES["legendary"][3], (4, 9))
+        p = [m for m in MOD_POOL if m.mod == {"stat": "physical_damage_percent"}][0]
+        m = [m for m in MOD_POOL if m.mod == {"stat": "magical_damage_percent"}][0]
+        self.assertEqual((p.kinds, m.kinds), (PATK_KINDS, MATK_KINDS))
+        self.assertFalse(p.is_exceptional)
+
+    def test_atk_percent_joins_the_pool(self):
+        c = Character("A")
+        ring = Equipment("Ring", "ring", stat_bonuses={"physical_damage": 50})
+        c.equip(ring)
+        flat = c.stats()["physical_damage"]
+        ring.mods[0] = Modifier("physical_damage_percent", 10)
+        self.assertEqual(c.stats()["physical_damage"], flat * 110 // 100)
+
+    def test_damage_percent_mod(self):
+        from rpg.enhancement import DAMAGE_PERCENT_RANGES
+        dmg = [p for p in MOD_POOL if p.mod == {"stat": "damage_bonus"}][0]
+        self.assertTrue(dmg.is_exceptional)
+        self.assertEqual(DAMAGE_PERCENT_RANGES["legendary"][2], (2, 8))
+        self.assertEqual(dmg.kinds, ("weapon", "subweapon:dagger", "subweapon:quiver", "belt",
+                                     "gloves"))
+        belt = Equipment("Belt", "belt", item_level=5,
+                         mods=[{"stat": "damage_bonus", "value": 9}])
+        rng = random.Random(3)
+        for _ in range(20):
+            before = belt.mods[0].value
+            enhance(belt, "mod", rich(), rng, [dmg])
+            self.assertIn(belt.mods[0].value - before, (4, 5))       # 8-10 halved
+        c = Character("A")
+        base = c.stats()["damage_bonus"]
+        c.equip(Equipment("Belt", "belt", implicits={"damage_percent": 3},
+                          mods=[{"stat": "damage_bonus", "value": 9}]))
+        self.assertEqual(c.stats()["damage_bonus"], base + 12)      # one pool
+
+    def test_hp_mp_percent_mods(self):
+        from rpg.enhancement import HP_MP_PERCENT_RANGES as R
+        self.assertEqual((R["rare"][1], R["epic"][1], R["legendary"][1]), ((1, 2), (2, 2), (2, 3)))
+        self.assertEqual(R["legendary"][5], (6, 7))
+        hp = [p for p in MOD_POOL if p.mod == {"stat": "hp_percent"}][0]
+        mp = [p for p in MOD_POOL if p.mod == {"stat": "mp_percent"}][0]
+        self.assertEqual(hp.kinds, ("belt", "ring", "amulet"))
+        self.assertEqual(mp.kinds, ("belt", "ring", "amulet", "subweapon:orb"))
+        c = Character("A")
+        hp_before = c.stats()["hp"]
+        c.equip(Equipment("Ring", "ring", rarity="rare",
+                          mods=[{"stat": "hp_percent", "value": 10, "rarity": "rare"}]))
+        self.assertEqual(c.stats()["hp"], hp_before * 110 // 100)
+        ring = Equipment("Ring", "ring", rarity="rare", item_level=5,
+                         mods=[{"stat": "hp_percent", "value": 5, "rarity": "rare"}])
+        rng, gains = random.Random(2), []
+        for _ in range(6):
+            before = ring.mods[0].value
+            enhance(ring, "mod", rich(), rng, [hp])
+            gains.append(ring.mods[0].value - before)
+        self.assertEqual(gains[0::2], [0, 0, 0])                      # levels 2, 4, 6
+        self.assertTrue(all(g in (2, 3) for g in gains[1::2]))        # 5-6 halved
+
+    def test_item_defense_percent_raises_the_implicit(self):
+        body = Equipment("Plate", "body_armor", stat_bonuses={"physical_defense": 50},
+                         mods=[{"stat": "item_physical_defense_percent", "value": 7},
+                               {"stat": "physical_defense", "value": 10}])
+        self.assertEqual(body.total_stat_bonuses()["physical_defense"], 53 + 10)
+        self.assertNotIn("item_physical_defense_percent", body.total_stat_bonuses())
+        pdef = [p for p in MOD_POOL if p.mod == {"stat": "item_physical_defense_percent"}][0]
+        mdef = [p for p in MOD_POOL if p.mod == {"stat": "item_magical_defense_percent"}][0]
+        self.assertTrue(pdef.fits(body))
+        self.assertFalse(mdef.fits(body))                     # no MDEF implicit
+        self.assertFalse(pdef.fits(Equipment("Boots", "boots", stat_bonuses={"evasion": 5})))
+        c = Character("A")
+        before = c.stats()["physical_defense"]
+        c.equip(body)
+        self.assertEqual(c.stats()["physical_defense"], before + 63)
+
+    def test_skill_damage_mods(self):
+        from rpg.enhancement import ELEMENT_SPELL_RANGES, SKILL_DAMAGE_RANGES
+        self.assertEqual(SKILL_DAMAGE_RANGES["legendary"][5], (10, 13))
+        self.assertEqual(ELEMENT_SPELL_RANGES["rare"][5], (15, 30))
+        self.assertEqual(ELEMENT_SPELL_RANGES["legendary"][1], (6, 10))
+        arts = [p for p in MOD_POOL if p.mod == {"stat": "arts_damage_percent"}][0]
+        spell = [p for p in MOD_POOL if p.mod == {"stat": "spell_damage_percent"}][0]
+        self.assertEqual(arts.kinds, ("weapon:sword", "weapon:spear", "weapon:axe", "weapon:bow",
+                                      "subweapon:dagger"))
+        self.assertEqual(spell.kinds, ("weapon:staff", "subweapon:orb"))
+        self.assertTrue(arts.is_exceptional and spell.is_exceptional)
+        fire = [p for p in MOD_POOL if p.mod == {"stat": "fire_spell_damage_percent"}][0]
+        staff = Weapon("S", "staff", attack=10, innate_spell="Gale", element="wind", rarity="rare")
+        self.assertFalse(fire.fits(staff))
+        wind = [p for p in MOD_POOL if p.mod == {"stat": "wind_spell_damage_percent"}][0]
+        self.assertTrue(wind.fits(staff))
+        self.assertFalse(arts.fits(staff))          # staffs can't use Weapon Arts
+        self.assertEqual(fire.min_rarity, "rare")
+
+    def test_gear_skill_boost(self):
+        from rpg.skills import SKILLS, SPELL, WEAPON_ART, gear_skill_boost
+        stats = {"arts_damage_percent": 5, "spell_damage_percent": 7,
+                 "fire_spell_damage_percent": 20}
+        art = [s for s in SKILLS.values() if s.category == WEAPON_ART][0]
+        fire = [s for s in SKILLS.values() if s.category == SPELL and s.element == "fire"][0]
+        wind = [s for s in SKILLS.values() if s.category == SPELL and s.element == "wind"][0]
+        self.assertEqual(gear_skill_boost(art, stats), 5)
+        self.assertEqual(gear_skill_boost(fire, stats), 27)
+        self.assertEqual(gear_skill_boost(wind, stats), 7)
+
+    def test_healing_mods(self):
+        from rpg.enhancement import HEALING_RANGES
+        from rpg.skills import SKILLS
+        self.assertEqual(HEALING_RANGES["legendary"][2], (2, 6))
+        heal = [p for p in MOD_POOL if p.mod == {"stat": "healing_percent"}][0]
+        eff = [p for p in MOD_POOL if p.mod == {"stat": "healing_efficiency"}][0]
+        self.assertEqual((heal.min_rarity, eff.min_rarity), ("rare", "epic"))
+        self.assertEqual(heal.kinds, ("weapon:staff", "amulet"))
+        mini = SKILLS["Mini-Heal"]                   # 40 + 5% MATK
+        c = Character("A")
+        stats = dict(c.stats(), magical_damage=1000)
+        self.assertEqual(c.heal_amount(mini, stats), 40 + 50)
+        stats["healing_efficiency"] = 100            # 5% -> 10%
+        self.assertEqual(c.heal_amount(mini, stats), 40 + 100)
+        stats["healing_percent"] = 10
+        self.assertEqual(c.heal_amount(mini, stats), 140 * 110 // 100)
+
+    def test_debuff_mods(self):
+        from rpg.enhancement import DEBUFF_RANGES
+        self.assertEqual(DEBUFF_RANGES["normal"][4], (5, 7))
+        self.assertEqual(DEBUFF_RANGES["legendary"][5], (9, 11))
+        mods = dict((p.mod["effect"], p) for p in MOD_POOL if "effect" in p.mod)
+        self.assertTrue({"armor_break", "shatter", "poison"} <= set(mods))
+        self.assertTrue(mods["poison"].is_exceptional)
+        self.assertFalse(mods["armor_break"].is_exceptional)
+        self.assertEqual(mods["poison"].improve(9), 1)
+        m = roll_mod(Equipment("G", "gloves"), random.Random(1), [mods["shatter"]])
+        self.assertEqual((m.effect, m.stat), ("shatter", None))
+
+    def test_defense_ignore_mods(self):
+        from rpg.damage import defense_of
+        pi = [p for p in MOD_POOL if p.mod == {"stat": "physical_defense_ignore"}][0]
+        mi = [p for p in MOD_POOL if p.mod == {"stat": "magical_defense_ignore"}][0]
+        self.assertEqual(pi.kinds, ("weapon:sword", "weapon:spear", "weapon:axe", "weapon:bow"))
+        self.assertEqual(mi.kinds, ("weapon:staff", "weapon:bow"))
+        self.assertEqual([l for l in range(2, 20) if pi.improve(l)], [6, 11, 16])
+        sword = lambda lvl: Weapon("S", "sword", attack=10, rarity="legendary", item_level=lvl)
+        self.assertFalse(pi.fits(sword(3)))         # item level 4+ only
+        self.assertTrue(pi.fits(sword(4)))
+        self.assertFalse(pi.fits(Weapon("S", "sword", attack=10, rarity="rare", item_level=5)))
+        self.assertEqual(defense_of({"physical_defense": 100}, "physical", None,
+                                    {"physical_defense_ignore": 10}), 90)
+        self.assertEqual(defense_of({"magical_defense": 55}, "magical", None,
+                                    {"magical_defense_ignore": 10}), 50)   # 5.5 ignored -> 5
+
+    def test_regen_mods(self):
+        from rpg.enhancement import HP_REGEN_RANGES, MP_REGEN_RANGES
+        hp = [p for p in MOD_POOL if p.mod == {"stat": "hp_regen"}][0]
+        mp = [p for p in MOD_POOL if p.mod == {"stat": "mp_regen"}][0]
+        self.assertEqual((hp.min_rarity, hp.kinds), ("rare", ("body_armor", "pants")))
+        self.assertEqual([l for l in range(2, 15) if hp.improve(l)], [5, 9, 13])
+        self.assertEqual(HP_REGEN_RANGES["legendary"][3], (4, 7))
+        self.assertEqual((mp.min_rarity, mp.is_exceptional), ("epic", False))
+        self.assertEqual(MP_REGEN_RANGES["legendary"][1], (1, 2))
+        self.assertIn("subweapon:quiver", mp.kinds)
+
+    def test_weapon_specific_mods(self):
+        by = dict(((p.mod.get("stat") or p.mod.get("effect")), p) for p in MOD_POOL)
+        bow = Weapon("B", "bow", attack=10, rarity="legendary", item_level=5)
+        sword = Weapon("S", "sword", attack=10, rarity="legendary", item_level=5)
+        axe = Weapon("A", "axe", attack=10, rarity="epic", item_level=2)
+        for key in ("barrage_gain_bonus", "barrage_cap_bonus", "barrage_save_bonus"):
+            self.assertTrue(by[key].fits(bow))
+            self.assertFalse(by[key].fits(sword))
+        self.assertTrue(by["cleave_bonus"].fits(sword))
+        self.assertFalse(by["cleave_bonus"].fits(Weapon("S", "sword", attack=1, rarity="epic",
+                                                        item_level=2)))   # level 3+
+        self.assertTrue(by["heavy_hitter_bonus"].fits(axe))
+        self.assertEqual([l for l in range(2, 41) if by["barrage_gain_bonus"].improve(l)], [20])
+        self.assertEqual([l for l in range(2, 41) if by["barrage_cap_bonus"].improve(l)],
+                         [10, 25, 30])
+        self.assertEqual([l for l in range(2, 41) if by["cleave_bonus"].improve(l)], [15, 30])
+        self.assertEqual([by["heavy_hitter_bonus"].improve(l) for l in (11, 12, 21)], [5, 0, 5])
+        self.assertEqual(by["barrage_cap_bonus"].kinds, ("weapon:bow", "subweapon:quiver"))
+        self.assertEqual(by["heavy_hitter_bonus"].ranges["legendary"][5], (40, 50))
+
+    def test_weapon_mods_change_the_mechanics(self):
+        c = Character("A", attributes={"DEX": 300, "STR": 300, "INT": 300})
+        bow = Weapon("B", "bow", attack=10, barrage_gain=1, barrage_cap=5, barrage_save=0,
+                     rarity="legendary", item_level=5,
+                     mods=[{"effect": "barrage_gain_bonus", "value": 2, "rarity": "legendary"},
+                           {"effect": "barrage_cap_bonus", "value": 3, "rarity": "legendary"},
+                           {"effect": "barrage_save_bonus", "value": 1, "rarity": "legendary"}])
+        c.equip(bow)
+        plain = Character("P", attributes={"DEX": 300, "STR": 300, "INT": 300})
+        plain.equip(Weapon("B", "bow", attack=10, barrage_gain=1, barrage_cap=5, barrage_save=0))
+        g0, c0, s0 = plain.barrage()
+        self.assertEqual(c.barrage(), (g0 + 2, c0 + 3, s0 + 1))
+        sword = Character("S", attributes={"STR": 300, "DEX": 300})
+        sword.equip(Weapon("S", "sword", attack=10, cleave=1, rarity="epic", item_level=5,
+                           mods=[{"effect": "cleave_bonus", "value": 2, "rarity": "epic"}]))
+        plain_sword = Character("T", attributes={"STR": 300, "DEX": 300})
+        plain_sword.equip(Weapon("S", "sword", attack=10, cleave=1))
+        self.assertEqual(sword.cleave(), plain_sword.cleave() + 2)
+
+    def test_heavy_hitter_bonus_adds_to_the_skill_percent(self):
+        from rpg.damage import hit_ticks
+        stats = {"physical_damage": 100, "heavy_hitter_damage": 200, "heavy_hitter_bonus": 20}
+        target = {"physical_defense": 0, "magical_defense": 0}
+        plain = dict(stats, heavy_hitter_bonus=0)
+        self.assertEqual(hit_ticks(stats, target, "physical")[1] - hit_ticks(plain, target,
+                                                                              "physical")[1], 40)
+        # A 150% Heavy Hitter skill: 150% + 20% = 170%.
+        self.assertEqual(hit_ticks(stats, target, "physical", heavy_hitter_multiplier=1.5)[1],
+                         200 * 170 // 100)
+
+    def test_challenger(self):
+        from rpg.trials import challenger_weights
+        ch = [p for p in MOD_POOL if p.mod == {"stat": "challenger"}][0]
+        self.assertTrue(ch.fixed)
+        self.assertEqual(ch.kinds, ("helmet",))
+        self.assertEqual(ch.ranges["legendary"][3], (1, 2))
+        self.assertEqual(challenger_weights({"A": 10, "B": 5, "C": 1, "D": 9}, 4),
+                         {"A": 10, "B": 9, "C": 5, "D": 10})
+
+    def test_fixed_mod_is_never_improved(self):
+        eaea = [p for p in MOD_POOL if p.mod == {"stat": "extra_attack_extra_attack"}][0]
+        self.assertTrue(eaea.fixed)
+        spear = Weapon("Sp", "spear", attack=10, rarity="legendary", item_level=5,
+                       mods=[{"stat": "extra_attack_extra_attack", "value": 2, "rarity": "legendary"},
+                             {"stat": "physical_damage", "value": 5}, None, None, None, None])
+        rng = random.Random(1)
+        for _ in range(30):
+            enhance(spear, "mod", rich(), rng)
+        self.assertEqual((spear.mods[0].value, spear.mods[0].level), (2, 1))
+
+    def test_which_items_roll_patk_matk_hp(self):
+        from types import SimpleNamespace
+        def item(kind, weapon_type=None, subweapon_type=None):
+            return SimpleNamespace(kind=kind, weapon_type=weapon_type,
+                                   subweapon_type=subweapon_type, rarity="normal",
+                                   item_level=1)
+        def mod(stat):
+            return [p for p in MOD_POOL if p.mod == {"stat": stat}][0]
+        mains = dict((t, item("weapon", weapon_type=t)) for t in ("sword", "spear", "axe",
+                                                                   "staff", "bow"))
+        subs = dict((t, item("subweapon", subweapon_type=t)) for t in ("dagger", "quiver",
+                                                                        "mark", "orb"))
+        armor = [item(k) for k in ("helmet", "body_armor", "gloves", "pants", "boots")]
+        accessories = [item(k) for k in ("belt", "ring", "amulet")]
+        rolls = lambda stat, items: [t for t, i in items.items() if mod(stat).fits(i)]
+        self.assertEqual(sorted(rolls("physical_damage", mains)), ["axe", "bow", "spear", "sword"])
+        self.assertEqual(sorted(rolls("physical_damage", subs)), ["dagger", "mark", "quiver"])
+        self.assertEqual(sorted(rolls("magical_damage", mains)), ["bow", "staff"])
+        self.assertEqual(sorted(rolls("magical_damage", subs)), ["mark", "orb", "quiver"])
+        for stat in ("physical_damage", "magical_damage"):
+            self.assertFalse(any(mod(stat).fits(i) for i in armor))
+            self.assertTrue(all(mod(stat).fits(i) for i in accessories))
+        self.assertTrue(all(mod("hp").fits(i) for i in armor + accessories))
+        self.assertFalse(any(mod("hp").fits(i) for i in list(mains.values()) + list(subs.values())))
+
+    def test_improve_rolls_its_own_rarity_range(self):
+        helm = Equipment("Helm", "helmet", rarity="epic", item_level=2,
+                         mods=[{"stat": "STR", "value": 9, "rarity": "legendary"}, None, None,
+                               None, None])
+        pool = [PoolMod({"stat": "STR"}, {"normal": {2: (1, 1)}, "legendary": {2: (50, 50)}})]
+        m = enhance(helm, "mod", rich(), random.Random(1), pool)
+        self.assertEqual((m.value, m.level), (59, 2))
+
+    def test_exceptional_mod_improves_its_own_way(self):
+        # The designer's example: Movement +1 a level, +2 from level 5.
+        movement = PoolMod({"stat": "movement"}, {"rare": {1: (1, 1)}}, kinds=["boots"],
+                           improve=lambda level: 2 if level >= 5 else 1)
+        self.assertTrue(movement.is_exceptional)
+        boots = Equipment("Boots", "boots", rarity="rare",
+                          mods=[{"stat": "movement", "value": 1, "rarity": "rare"}, None, None, None])
+        rng = random.Random(2)
+        for _ in range(5):
+            enhance(boots, "mod", rich(), rng, [movement])
+        m = boots.mods[0]
+        self.assertEqual((m.level, m.value), (6, 1 + 1 + 1 + 1 + 2 + 2))
+
+    def test_reforge_rolls_rarity_from_same_pool(self):
+        spear = create_item("Bone Spear+2")
+        new = reforge(spear, 0, rich(), random.Random(9))
+        self.assertIn(new.rarity, ("normal", "rare"))
+        self.assertTrue(any(p.matches(new) for p in MOD_POOL))
 
 
 class LimitsTest(unittest.TestCase):
@@ -334,7 +967,7 @@ class ReforgeTest(unittest.TestCase):
     def test_swaps_mod_resets_level_lowers_plus_n(self):
         spear = create_item("Bone Spear+2")      # +2 Extra Attack, level 2
         purse = rich()
-        new = reforge(spear, 0, purse, random.Random(8), [PoolMod({"stat": "STR"}, (2, 4))])
+        new = reforge(spear, 0, purse, random.Random(8), [PoolMod({"stat": "STR"}, per_level(2, 4))])
         self.assertEqual((new.stat, new.level), ("STR", 1))
         self.assertEqual(spear.display_name, "Bone Spear+1")
         self.assertEqual(purse.reforging_crystals, 99)

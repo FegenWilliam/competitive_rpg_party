@@ -22,10 +22,35 @@ STATS = (
     "evasion_cap",         # %
     "initiative",    # compared with the enemy's to decide who goes first
     "exp_gold_gain",       # % bonus to both exp and gold
+    "exp_gain",            # % bonus to exp only (EXP mods)
+    "gold_gain",           # % bonus to gold only (Gold mods)
     "lucky_roll",          # % chance to lucky roll an equipment drop
     "movement",            # tiles per move on the battlefield
     "heavy_hitter_damage", # axe only: bonus damage from extra attack x STR
     "damage_bonus",        # % multiplier on PATK/MATK in damage (accessory % Damage)
+    "block_chance",        # % chance a hit that lands is Blocked (no hard cap)
+    "block_reduction",     # % a Block takes off (base 90, hard cap 95)
+    "physical_damage_percent",  # +% PATK (gear): joins the PATK % pool
+    "magical_damage_percent",   # +% MATK (gear): joins the MATK % pool
+    "hp_percent",          # +% HP (gear mods): joins the HP % pool
+    "mp_percent",          # +% MP (gear mods): joins the MP % pool
+    "item_physical_defense_percent",  # armor mod: +% of that item's own PDEF
+    "item_magical_defense_percent",   # armor mod: +% of that item's own MDEF
+    "arts_damage_percent",       # skill damage boost: Weapon Arts
+    "spell_damage_percent",      # skill damage boost: every spell
+    "fire_spell_damage_percent", "wind_spell_damage_percent",
+    "water_spell_damage_percent", "earth_spell_damage_percent",   # by element
+    "healing_percent",     # healing x (100 + %), with Powerful Heals
+    "healing_efficiency",  # % boost to the "% of MATK" part of heals
+    "physical_defense_ignore",   # % of the target's PDEF your hits ignore
+    "magical_defense_ignore",    # % of the target's MDEF your hits ignore
+    "hp_regen",            # % of max HP healed at Turn Start
+    "mp_regen",            # flat MP regained at Turn Start
+    "heavy_hitter_bonus",  # axes: + this % to Heavy Hitter's multiplier
+    "extra_attack_extra_attack",  # spears: an Extra Attack adds this to the meter
+    "challenger",          # party total: rare Floor Trials show up more
+    "mp_cost_reduction",   # flat MP off every skill's cost
+    "mp_cost_percent",     # % off every skill's cost (cost rounds up), hard cap 80
 )
 
 # Every character starts with these before attributes. Anything not listed is 0.
@@ -37,7 +62,19 @@ BASE_STATS = {
     "attacks_per_turn": 1,
     "evasion_cap": 50,
     "movement": 4,         # changed by gear and weapon later
+    "block_reduction": 90, # everyone can Block; Blockers get the chance
 }
+
+# Gear stats that add to another stat's % pool.
+PERCENT_STATS = {"physical_damage_percent": "physical_damage",
+                 "magical_damage_percent": "magical_damage",
+                 "hp_percent": "hp", "mp_percent": "mp"}
+# Item mods that raise that item's own implicit (not the character's stat).
+ITEM_PERCENT_STATS = {"item_physical_defense_percent": "physical_defense",
+                      "item_magical_defense_percent": "magical_defense"}
+
+# % MP cost reduction can never go above this.
+MP_COST_PERCENT_CAP = 80
 
 # Evasion cap can never go above this, by any means.
 EVASION_HARD_CAP = 95

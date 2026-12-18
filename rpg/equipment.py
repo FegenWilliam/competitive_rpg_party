@@ -66,7 +66,9 @@ ACCESSORY_KINDS = ("belt", "ring", "amulet")
 # the whole party); "attribute" is +one of any attribute; the rest are %.
 ACCESSORY_IMPLICITS = ("exp", "gold", "loot", "hp_percent", "mp_percent",
                        "damage_percent")
-PARTY_IMPLICITS = ("exp", "gold", "loot")
+# Gold and loot implicits count for the whole party; exp is personal (only
+# Floor Trials give the party exp).
+PARTY_IMPLICITS = ("gold", "loot")
 
 
 def check_accessory_implicits(implicits):
@@ -96,10 +98,14 @@ EFFECTS = {
                       "and magical defense",
     "magical_damage_to_attack": "this weapon's ATK gains this % of Magical Damage",
     "barrage_cap_bonus": "+this Max Barrage Stack (barrage cap)",
+    "barrage_gain_bonus": "+this Barrage Gain (bows)",
+    "barrage_save_bonus": "+this Barrage Save (bows)",
+    "cleave_bonus": "+this Cleave (swords)",
     # Combat effects - stored, applied once combat exists.
-    "armor_break": "every hit from this weapon reduces the enemy's physical "
-                   "defense by this, stacking, for the whole battle "
-                   "(weapon_mechanics.ArmorBreakTracker)",
+    "armor_break": "every hit reduces the enemy's physical defense by this, "
+                   "stacking; every stack comes off at the end of the Cycle",
+    "shatter": "Armor Break for MDEF: every hit reduces the enemy's magical "
+               "defense by this, stacking; every stack comes off at Cycle End",
     "poison": "deal this much true damage at the start of the enemy's "
                       "turn (damage over time can't be defended)",
     # Innate spell rules (skills.skill_mp_cost / skill_damage).
@@ -125,9 +131,14 @@ class Modifier(object):
 
     level: the mod's internal level. A new mod is level 1; each enhancement
     step that improves it adds 1. Every level is one step of the item's +N,
-    so reforging it back to level 1 lowers +N by level - 1."""
+    so reforging it back to level 1 lowers +N by level - 1.
 
-    def __init__(self, stat, value, applies_to=None, effect=None, level=1):
+    rarity: the mod's own rarity (Mod Rarity), Normal to Legendary, at most
+    one step above the item's (see max_mod_rarity). It sets the range the
+    mod rolled in. A Unique item's mods are all "unique"."""
+
+    def __init__(self, stat, value, applies_to=None, effect=None, level=1,
+                 rarity="normal"):
         if effect is not None:
             if effect not in EFFECTS:
                 raise ValueError("Unknown effect: {}".format(effect))
@@ -140,6 +151,9 @@ class Modifier(object):
             raise ValueError("Unknown skill mod target: {}".format(applies_to))
         if level < 1:
             raise ValueError("A mod's level starts at 1.")
+        if rarity not in RARITIES:
+            raise ValueError("Unknown mod rarity: {}".format(rarity))
+        self.rarity = rarity
         self.stat = stat
         self.value = value
         self.applies_to = applies_to
@@ -158,7 +172,8 @@ class Modifier(object):
         return self.stat in STATS and not self.is_skill_mod
 
     def same_kind(self, other):
-        """Same mod (for enhancement: a repeat improves it)."""
+        """Same mod (for enhancement: a repeat improves it). Rarity doesn't
+        matter: a repeat just improves the mod that's there."""
         return ((self.stat, self.applies_to, self.effect) ==
                 (other.stat, other.applies_to, other.effect))
 
@@ -171,19 +186,22 @@ class Modifier(object):
                 d["applies_to"] = self.applies_to
         if self.level != 1:
             d["level"] = self.level
+        if self.rarity != "normal":
+            d["rarity"] = self.rarity
         return d
 
     @classmethod
     def from_dict(cls, d):
         return cls(d.get("stat"), d["value"], d.get("applies_to"), d.get("effect"),
-                   d.get("level", 1))
+                   d.get("level", 1), d.get("rarity", "normal"))
 
     def __repr__(self):
+        tag = " ({})".format(RARITY_LETTERS[self.rarity])
         if self.effect:
-            return "{}: {}".format(self.effect, self.value)
+            return "{}: {}{}".format(self.effect, self.value, tag)
         if self.applies_to:
-            return "{}: target {:+} {}".format(self.applies_to, self.value, self.stat)
-        return "+{} {}".format(self.value, self.stat)
+            return "{}: target {:+} {}{}".format(self.applies_to, self.value, self.stat, tag)
+        return "+{} {}{}".format(self.value, self.stat, tag)
 
 
 def _to_mod(m):
@@ -196,6 +214,30 @@ def _to_mod(m):
 # "unique" always has 6 slots and means no duplicates. All tomes are
 # Unique; other items can be Unique too.
 RARITIES = ("normal", "rare", "epic", "legendary", "unique")
+# Mods show their rarity as one letter: "+12 physical_damage (R)".
+RARITY_LETTERS = {"normal": "N", "rare": "R", "epic": "E", "legendary": "L",
+                  "unique": "U"}
+# Rarities a rolled mod can have (Unique mods only exist on Unique items).
+MOD_RARITIES = ("normal", "rare", "epic", "legendary")
+
+
+def max_mod_rarity(item_rarity):
+    """The best Mod Rarity an item can hold: one step above its own, at most
+    Legendary (Normal -> Rare, Rare -> Epic, Epic and Legendary -> Legendary).
+    A Unique item's mods are all Unique."""
+    if item_rarity == "unique":
+        return "unique"
+    return MOD_RARITIES[min(RARITIES.index(item_rarity) + 1, len(MOD_RARITIES) - 1)]
+
+
+def check_mod_rarity(mod, item_rarity):
+    if item_rarity == "unique":
+        return
+    if (mod.rarity not in MOD_RARITIES or
+            RARITIES.index(mod.rarity) > RARITIES.index(max_mod_rarity(item_rarity))):
+        raise ValueError("A {} item can't hold a {} mod.".format(item_rarity, mod.rarity))
+
+
 BASE_MOD_SLOTS = 3   # normal: 3, rare: 4, epic: 5, legendary: 6
 UNIQUE_MOD_SLOTS = 6
 
@@ -223,6 +265,12 @@ class Equipment(object):
         if len(mods) > slots:
             raise ValueError("A {} item has {} modifier slots.".format(rarity, slots))
         mods += [None] * (slots - len(mods))
+        for m in mods:
+            if m is None:
+                continue
+            if rarity == "unique":
+                m.rarity = "unique"
+            check_mod_rarity(m, rarity)
         if kind not in SLOTS_FOR_KIND:
             raise ValueError("Unknown equipment kind: {}".format(kind))
         requirements = dict(requirements or {})
@@ -283,6 +331,7 @@ class Equipment(object):
                 return
         if None not in self.mods:
             raise ValueError("No empty modifier slot left.")
+        check_mod_rarity(mod, self.rarity)
         self.mods[self.mods.index(None)] = mod
         self.enhancement += 1
 
@@ -293,7 +342,7 @@ class Equipment(object):
         if m is None:
             raise ValueError("That modifier slot is empty.")
         self.mods[index] = Modifier(m.stat, m.value + amount, m.applies_to,
-                                    m.effect, m.level + 1)
+                                    m.effect, m.level + 1, m.rarity)
         self.enhancement += 1
 
     def total_implicits(self):
@@ -345,11 +394,19 @@ class Equipment(object):
 
     def total_stat_bonuses(self):
         """stat_bonuses plus enhancement buffs plus stat modifiers."""
+        from .attributes import ITEM_PERCENT_STATS
         total = dict(self.stat_bonuses)
         for stat, n in self.enhancement_stats.items():
             total[stat] = total.get(stat, 0) + n
+        # +% PDEF / MDEF mods raise the item's own implicit (base + buffs),
+        # rounded down, before its flat mods.
+        for key, stat in ITEM_PERCENT_STATS.items():
+            pct = sum(m.value for m in self.mods if m is not None and m.stat == key
+                      and not m.is_skill_mod)
+            if pct and total.get(stat, 0) > 0:
+                total[stat] = total[stat] * (100 + pct) // 100
         for m in self.mods:
-            if m is not None and m.is_stat:
+            if m is not None and m.is_stat and m.stat not in ITEM_PERCENT_STATS:
                 total[m.stat] = total.get(m.stat, 0) + m.value
         return total
 

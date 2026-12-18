@@ -28,7 +28,7 @@ from .combat import (CRIT_STAGGER, Movement, evaded_damage, evades, first_side,
 from .constants import ATTRIBUTES
 from .damage import MIN_DAMAGE, elven_bonus_damage, hit_ticks, true_damage
 from .elements import BurnTracker
-from .skills import (BASIC_ATTACK, SKILLS, SPELL, area_tiles, can_target,
+from .skills import (BASIC_ATTACK, SKILLS, SPELL, area_tiles, can_target, gear_skill_boost,
                      centered_area_tiles, get_skill, heal_amount, skill_ticks,
                      skill_mp_cost)
 from .strategies import (ENEMY_SKILL_EVERY, EnemySkillTimer, Option, aggressive_choice,
@@ -114,6 +114,10 @@ def _path(seen, tile):
     return list(reversed(path))
 
 
+# Extra Attacks in a row are capped (in case Extra Attack Extra Attack
+# ever chains forever).
+MAX_EXTRA_ATTACKS_IN_A_ROW = 25
+
 class Unit(object):
     """A character or an enemy on the battlefield."""
 
@@ -155,6 +159,8 @@ class Unit(object):
         self.stealth_cast = False   # cast this turn (that turn doesn't count)
         self.earth_marked = 0       # Earth affinity: +% damage taken while Staggered
         self.armor_broken = 0       # PDEF lost to Armor Break (a debuff)
+        self.shattered = 0          # MDEF lost to Shatter (a debuff)
+        self.breaks = []            # [(stat, amount, source uid, cycle)] - off at Cycle End
         self.moved_by_choice = False
         self.killed_next_to = False
 
@@ -442,6 +448,7 @@ class Battle(object):
             percent = skill.backstab_percent if backstab_hit else None
             skill_boost = attacker.character.perk_total("innate_damage_percent") \
                 if skill.innate else 0               # Magic User: innate spells +30%
+            skill_boost += gear_skill_boost(skill, stats)    # +% Arts / Spell damage mods
             if (skill.category == SPELL and skill.element == "wind" and self.aoe_targets > 1
                     and attacker.character.perk_flag("wind_affinity")):
                 from .classes import WIND_AFFINITY_PERCENT       # per target hit
@@ -613,6 +620,52 @@ class Battle(object):
                             crit=crit_pct is not None)
 
     # --- Debuffs ----------------------------------------------------------
+    def on_hit_items(self, attacker, weapon=None):
+        """Items whose on-hit mods (Armor Break, Shatter, Poison) a hit uses:
+        the weapon it's made with; a main weapon hit (Basic Attacks, Bolt,
+        skills, spells) also brings the quiver or mark and the gloves. A
+        dagger's Follow Up uses the dagger's own."""
+        main = attacker.weapon
+        item = weapon or main
+        if item is None:
+            return []
+        items = [item]
+        if item is main and attacker.character is not None:
+            sub = attacker.character.equipment.get("subweapon")
+            if getattr(sub, "subweapon_type", None) in ("quiver", "mark"):
+                items.append(sub)
+            gloves = attacker.character.equipment.get("gloves")
+            if gloves is not None:
+                items.append(gloves)
+        return items
+
+    def apply_break(self, target, stat, amount, source):
+        """One Armor Break (PDEF) or Shatter (MDEF) stack: it lasts until
+        the end of this Cycle."""
+        target.stat_mods[stat] = target.stat_mods.get(stat, 0) - amount
+        if stat == "physical_defense":
+            target.armor_broken += amount
+        else:
+            target.shattered += amount
+        target.breaks.append((stat, amount, source.uid, self.cycles))
+
+    def expire_breaks(self, done):
+        """Take off the break stacks `done(entry)` says are over."""
+        for unit in self.units:
+            keep = []
+            for entry in unit.breaks:
+                if not done(entry):
+                    keep.append(entry)
+                    continue
+                stat, amount = entry[0], entry[1]
+                unit.stat_mods[stat] = unit.stat_mods.get(stat, 0) + amount
+                if stat == "physical_defense":
+                    unit.armor_broken -= amount
+                else:
+                    unit.shattered -= amount
+            unit.breaks = keep
+
+
     def debuffs(self, unit):
         """The debuffs on a unit: Stun, Poison, Burn (pooled fire), Stagger,
         Armor Break, Earth affinity's mark."""
@@ -627,6 +680,8 @@ class Battle(object):
             found.append("stagger")
         if unit.armor_broken:
             found.append("armor break")
+        if unit.shattered:
+            found.append("shatter")
         if unit.earth_marked:
             found.append("earth mark")
         return found
@@ -642,6 +697,11 @@ class Battle(object):
             unit.stat_mods["physical_defense"] = (
                 unit.stat_mods.get("physical_defense", 0) + unit.armor_broken)
             unit.armor_broken = 0
+        if unit.shattered:
+            unit.stat_mods["magical_defense"] = (
+                unit.stat_mods.get("magical_defense", 0) + unit.shattered)
+            unit.shattered = 0
+        unit.breaks = []
         unit.earth_marked = 0
 
     def purify_plans(self, unit):
@@ -1096,15 +1156,13 @@ class Battle(object):
         if parry and attacker is not None and target.character is not None:
             self.counterattack(target, attacker, parry[1])
         if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):
-            target.stat_mods["physical_defense"] = (     # Trial: Armor Breaker
-                target.stat_mods.get("physical_defense", 0) - attacker.enemy.armor_break)
-            target.armor_broken += attacker.enemy.armor_break
-        item = weapon or attacker.weapon
-        if item is not None:
+            # Trial: Armor Breaker - the same Armor Break as gear (1 Cycle).
+            self.apply_break(target, "physical_defense", attacker.enemy.armor_break, attacker)
+        for item in self.on_hit_items(attacker, weapon):
             for value in item.effects("armor_break"):
-                target.stat_mods["physical_defense"] = (
-                    target.stat_mods.get("physical_defense", 0) - value)
-                target.armor_broken += value
+                self.apply_break(target, "physical_defense", value, attacker)
+            for value in item.effects("shatter"):
+                self.apply_break(target, "magical_defense", value, attacker)
             for value in item.effects("poison"):
                 target.poison.append((value, attacker.uid))
         if attacker.enemy is not None:
@@ -1203,6 +1261,11 @@ class Battle(object):
                     for _ in range(filled):       # one stab per time it fills
                         self.relentless_stab(unit, target)
                     bonus += filled
+            elif (unit.character is not None and extra_attack and skill is None
+                    and uses_extra_attack_meter(unit.weapon_type)):
+                # Extra Attack Extra Attack (spear mod): an Extra Attack adds
+                # this much to the meter (still 10 per Extra Attack).
+                bonus += unit.meter.gain(unit.stats().get("extra_attack_extra_attack", 0))
         elif skill.strikes and unit.character is not None:
             self.multi_strike(unit, [v for v, _ in plan.hits], skill, name)
             if skill.fills_meter_once and not extra_attack:
@@ -1304,7 +1367,7 @@ class Battle(object):
                                              -len(reach[t]), t[1]))
             self.move(unit, reach[tile])
 
-    def take_turn(self, unit):
+    def take_turn(self, unit):  # noqa: C901 - one turn, in order
         # Turn Start
         unit.parry = None                     # Parry Stance lasts until now
         if unit.poison:
@@ -1317,6 +1380,11 @@ class Battle(object):
             self.damage(self._unit(self.burner.get(unit.uid)), unit, burned, "Burn")
         if not unit.alive:
             return
+        stats = unit.stats()                  # HP / MP Regen (after Poison and Burn)
+        if stats.get("hp_regen", 0) > 0 and unit.hp < unit.max_hp:
+            unit.hp = min(unit.max_hp, unit.hp + unit.max_hp * stats["hp_regen"] // 100)
+        if stats.get("mp_regen", 0) > 0:
+            unit.mp = min(unit.max_mp, unit.mp + stats["mp_regen"])
         unit.movement.start_turn(unit.stats().get("movement", 0))
         unit.forced = None
         if unit.aggro_turns > 0:              # Aggro: this turn is forced
@@ -1334,9 +1402,13 @@ class Battle(object):
             unit.skill_turn = unit.skill_timer.next_turn_uses_skill()
         actions = unit.stats().get("attacks_per_turn", 1)
         extra = 0                             # Extra Attacks earned this turn
+        chained = 0                           # Extra Attacks in a row (cap)
         while actions + extra > 0 and self.winner() is None:
             is_extra = actions == 0
             if is_extra:
+                if chained >= MAX_EXTRA_ATTACKS_IN_A_ROW:
+                    break
+                chained += 1
                 extra -= 1
             else:
                 actions -= 1
@@ -1398,6 +1470,9 @@ class Battle(object):
                     break
             if winner:
                 break
+            # Cycle End: every Armor Break / Shatter stack comes off (so they
+            # help whoever attacks after them in the same Cycle).
+            self.expire_breaks(lambda e: True)
             quiet = quiet + 1 if self.real_hits == hits_before else 0
             if quiet >= STALL_CYCLES:
                 self.stall_damage()

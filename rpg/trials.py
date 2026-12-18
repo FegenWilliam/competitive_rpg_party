@@ -357,6 +357,15 @@ def weights_for(difficulty, floor):
     return dict(buckets[min(tier_of(floor), len(buckets) - 1)])
 
 
+def challenger_weights(weights, challenger):
+    """Weights with Challenger: + challenger on every Trial below the top
+    weight, never above it."""
+    if challenger <= 0:
+        return dict(weights)
+    return dict((n, w if w >= MAX_WEIGHT else min(MAX_WEIGHT, w + challenger))
+                for n, w in weights.items())
+
+
 def pool_for(difficulty, floor):
     """Trial names that can be offered for this floor."""
     pools = POOLS.get(difficulty)
@@ -373,12 +382,16 @@ class TrialSet(object):
         self.history = []          # (floor, offered titles, title taken or None)
         self.difficulty = 0        # Trial Difficulty: rarer Trials taken count more
 
-    def offer(self, difficulty, floor, rng, count=OFFERED):
+    def offer(self, difficulty, floor, rng, count=OFFERED, challenger=0):
         """Up to `count` different Trial names at random from the pool,
-        leaving out any at V. [] if nothing is left."""
+        leaving out any at V. [] if nothing is left.
+        challenger: the party's Challenger total - every Trial rarer than
+        the most common (weight below 10) gets + that weight (up to 10), so
+        rare Trials show up more. Trial Difficulty still counts the real
+        weight."""
         if difficulty not in POOLS:
             return []              # no pool designed for this difficulty yet
-        weights = weights_for(difficulty, floor)
+        weights = challenger_weights(weights_for(difficulty, floor), challenger)
         open_ = [n for n in pool_for(difficulty, floor)
                  if self.grades.get(n, 0) < MAX_GRADE]
         offered = []

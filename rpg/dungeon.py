@@ -40,6 +40,45 @@ def tokens_for(trial_difficulty):
 
 FLOORS_PER_DUNGEON = 100
 
+# Equipment drop rarity by floor (difficulty 1; "about something like
+# this" - DRAFT). Not used yet: loot comes with the rewards session.
+# Unique items are separate (rare loot only).
+DROP_RARITY_WEIGHTS = (
+    (40, {"normal": 60, "rare": 35, "epic": 5}),
+    (80, {"normal": 40, "rare": 40, "epic": 15, "legendary": 5}),
+    (FLOORS_PER_DUNGEON, {"normal": 20, "rare": 40, "epic": 30, "legendary": 10}),
+)
+
+
+def drop_rarity_weights(floor, lucky_roll=0):
+    """{rarity: weight %} for an equipment drop on this floor.
+
+    Lucky Roll X% (the party's) is a flat rarity increase, as a cascade:
+    X% moves from Normal to Rare, half of that moves on from Rare to Epic,
+    and half again from Epic to Legendary (where the floor drops it). Net:
+    Rare +X/2, Epic +X/4, Legendary +X/4 (Epic +X/2 with no Legendary).
+    Once Normal is empty, the rest keeps moving up: it takes from the
+    lowest rarity left (Rare, then Epic) the same way."""
+    weights = None
+    for last_floor, w in DROP_RARITY_WEIGHTS:
+        if floor <= last_floor:
+            weights = dict(w)
+            break
+    if weights is None:
+        weights = dict(DROP_RARITY_WEIGHTS[-1][1])
+    order = [r for r in ("normal", "rare", "epic", "legendary") if r in weights]
+    left = lucky_roll
+    for start in range(len(order) - 1):
+        if left <= 0:
+            break
+        moved = min(left, weights[order[start]])
+        left -= moved
+        for i in range(start, len(order) - 1):
+            weights[order[i]] -= moved
+            weights[order[i + 1]] += moved
+            moved = moved / 2.0
+    return weights
+
 
 def always_take(offered, run):
     """Default Trial choice: take the first of the Trials offered."""
@@ -146,6 +185,7 @@ class BattleRecord(object):
         self.reward_counting = result.reward_counting
         self.rewards = (0, 0, [])     # (exp, gold, loot) if it counted
         self.loot_bonus = 0           # % more loot (Trials + Lucky), for the rewards session
+        self.lucky_roll = 0           # % party Lucky Roll chance, for the rewards session
 
 
 class DungeonRun(object):
@@ -223,16 +263,17 @@ class DungeonRun(object):
         self.battles.append(record)
         if record.reward_counting:
             exp, gold, loot = self.dungeon.rewards(enemies, floor, boss_room)
-            bonus = dict(self.trials.reward_bonus())
-            for c in self.alive():          # accessory implicits, like Trials
+            bonus = dict(self.trials.reward_bonus())   # Trials: exp for the party
+            for c in self.alive():          # gold / loot gear, like Trials
                 for key, n in c.party_bonus().items():
                     bonus[key] = bonus.get(key, 0) + n
-            exp = exp * (100 + bonus["exp"]) // 100
+            exp = exp * (100 + bonus["exp"]) // 100    # personal exp: at finish()
             finders = sum(c.gold_bonus() for c in self.alive())    # Gold Finder
             gold = gold * (100 + bonus["gold"] + finders) // 100
             # Loot % waits for the rewards session; kept for it (Trials,
             # accessories, Lucky).
             record.loot_bonus = bonus.get("loot", 0) + sum(c.loot_bonus() for c in self.alive())
+            record.lucky_roll = bonus.get("lucky_roll", 0)     # party's, for loot later
             record.rewards = (exp, gold, list(loot))
             self.add_exp(exp)
             self.add_rewards(gold, loot)
@@ -252,7 +293,9 @@ class DungeonRun(object):
     def offer_trial(self, next_floor):
         """After a boss: 3 Trials at random for the next floor; the Trial
         Preference takes one or passes. Returns the name taken, or None."""
-        offered = self.trials.offer(self.dungeon.difficulty, next_floor, self.rng)
+        challenger = sum(c.stats().get("challenger", 0) for c in self.alive())
+        offered = self.trials.offer(self.dungeon.difficulty, next_floor, self.rng,
+                                    challenger=challenger)
         if not offered:
             return None
         titles = [TRIALS[n].title(self.trials.next_grade(n)) for n in offered]

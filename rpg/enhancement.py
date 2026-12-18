@@ -16,6 +16,8 @@ picks one of two steps, and both add 1 to +N:
   range set by the item's level and rarity; every step rolls that same
   range again.
 - **Mod:** one random mod from the pool for the item's level and rarity.
+  It rolls its own Mod Rarity (at most one above the item's), then a value
+  in that mod's range for its rarity and the item level.
   It fills an empty slot, or improves the item's mod of the same kind.
   With every slot full, a random existing mod is improved instead.
 
@@ -35,7 +37,8 @@ Numbers marked DRAFT are placeholders for the designer's balance pass.
 import random
 
 from .constants import ATTRIBUTES
-from .equipment import ACCESSORY_KINDS, RARITIES, Modifier, Subweapon, Weapon
+from .equipment import (ACCESSORY_KINDS, MOD_RARITIES, Modifier, Subweapon, Weapon,
+                        max_mod_rarity)
 
 MAX_ENHANCEMENT = 50          # may be lowered later
 FLOORS_PER_SECTION = 20
@@ -191,51 +194,523 @@ def buff_range(item, stat):
 
 
 # --- Mod step -------------------------------------------------------------------
-class PoolMod(object):
-    """One entry in the mod pool. value_per_item_level: (low, high), times
-    the item level. min_item_level / min_rarity: when it can show up.
-    kinds: item kinds it can roll on (None = any)."""
+# Mod Rarity: every rolled mod has its own rarity, at most one step above
+# the item's (equipment.max_mod_rarity). Higher rarity items skew to higher
+# rarity mods. Rolled first, then a mod that can have that rarity.
+# DRAFT weights (designer: Legendary items mostly Rare-Epic, Normal mods rare
+# on them, Legendary mods about 10%). LUK doesn't change them (no LUK
+# cheese); items that guarantee or skew Mod Rarity come later.
+MOD_RARITY_WEIGHTS = {
+    "normal":    {"normal": 85, "rare": 15},
+    "rare":      {"normal": 50, "rare": 35, "epic": 15},
+    "epic":      {"normal": 25, "rare": 40, "epic": 30, "legendary": 5},
+    "legendary": {"normal": 10, "rare": 40, "epic": 40, "legendary": 10},
+}
 
-    def __init__(self, mod, value_per_item_level, min_item_level=1,
-                 min_rarity="normal", kinds=None):
+
+def shifted_ranges(rows, start="normal", step=1):
+    """Shorthand for a mod's table: `rows` is the lowest rarity's (low, high)
+    per item level (item level 1 first); each rarity above adds `step` to
+    both ends. +PATK = shifted_ranges([(5, 10), (7, 12), ...])."""
+    table = {}
+    first = MOD_RARITIES.index(start)
+    for i, rarity in enumerate(MOD_RARITIES[first:]):
+        table[rarity] = dict((level, (low + i * step, high + i * step))
+                             for level, (low, high) in enumerate(rows, 1))
+    return table
+
+
+class PoolMod(object):
+    """One mod in the pool. ranges: {mod rarity: {item level: (low, high)}};
+    a value rolls evenly in its range, both ends included. A rarity missing
+    from the table can't roll (a minimum rarity), nor can an item
+    level missing from it. kinds: item kinds it can roll on (None = any;
+    some mods are slot exclusive). A kind can name a weapon or subweapon
+    type: "weapon:staff", "subweapon:orb" ("weapon" = every main weapon).
+
+    improve: only for **Exceptional Mods** - mods that grow their own way
+    when improved: improve(new_level) -> what that improvement adds (e.g.
+    Movement +1 a level, +2 from level 5). Every other mod improves by a
+    new roll in its range at its own rarity.
+
+    improve_roll: also Exceptional - an improvement rolls the range as usual
+    and this turns that roll into what it adds (% Damage: half, rounded
+    down).
+
+    improve_every: with improve_roll, only every this many improvements
+    add anything (% HP / MP: a half roll every 2).
+
+    requires_stat: the item must have this implicit to roll it (+% PDEF
+    needs armor with PDEF).
+
+    requires_element: the item's element must be this (+% Fire Spell
+    damage only on fire staffs).
+
+    roll_step: values come in blocks of this (HP: 10 -> 10, 20, ... 50).
+
+    fixed: can never be improved (Extra Attack Extra Attack): mod steps
+    skip it."""
+
+    def __init__(self, mod, ranges, kinds=None, improve=None, roll_step=1,
+                 improve_roll=None, improve_every=1, requires_stat=None,
+                 requires_element=None, fixed=False):
         self.mod = dict(mod)    # {"stat": "STR"} / {"effect": ...} / {..., "applies_to"}
-        self.value_per_item_level = value_per_item_level
-        self.min_item_level = min_item_level
-        self.min_rarity = min_rarity
+        for rarity in ranges:
+            if rarity not in MOD_RARITIES:
+                raise ValueError("Unknown mod rarity: {}".format(rarity))
+        self.ranges = ranges
         self.kinds = tuple(kinds) if kinds else None
+        self.improve = improve
+        self.improve_roll = improve_roll
+        self.improve_every = improve_every
+        self.requires_stat = requires_stat
+        self.requires_element = requires_element
+        self.fixed = fixed
+        self.roll_step = roll_step
+
+    @property
+    def is_exceptional(self):
+        return self.improve is not None or self.improve_roll is not None or self.fixed
+
+    @property
+    def min_rarity(self):
+        return min(self.ranges, key=MOD_RARITIES.index)
+
+    def range_for(self, rarity, item_level):
+        """(low, high), or None when it can't roll at this rarity/level."""
+        return self.ranges.get(rarity, {}).get(item_level)
+
+    def fits_kind(self, item):
+        if self.kinds is None or item.kind in self.kinds:
+            return True
+        sub_type = getattr(item, "weapon_type", None) or getattr(item, "subweapon_type", None)
+        return "{}:{}".format(item.kind, sub_type) in self.kinds
 
     def fits(self, item):
-        return (item.item_level >= self.min_item_level
-                and RARITIES.index(item.rarity) >= RARITIES.index(self.min_rarity)
-                and (self.kinds is None or item.kind in self.kinds))
+        """Can roll on this item at some rarity the item allows."""
+        if self.requires_stat and getattr(item, "stat_bonuses", {}).get(self.requires_stat, 0) <= 0:
+            return False
+        if self.requires_element and getattr(item, "element", None) != self.requires_element:
+            return False
+        return (self.fits_kind(item)
+                and any(self.range_for(r, item.item_level) for r in allowed_mod_rarities(item)))
 
-    def roll_value(self, item, rng):
-        low, high = self.value_per_item_level
-        return rng.randint(low * item.item_level, high * item.item_level)
+    def roll_value(self, rarity, item_level, rng):
+        bounds = self.range_for(rarity, item_level)
+        if bounds is None:
+            raise ValueError("{} can't roll {} at item level {}.".format(
+                self.mod, rarity, item_level))
+        low, high = bounds
+        return rng.randrange(low, high + 1, self.roll_step)
 
-    def roll(self, item, rng):
-        d = dict(self.mod)
-        d["value"] = self.roll_value(item, rng)
+    def roll(self, item, rarity, rng):
+        d = dict(self.mod, rarity=rarity)
+        d["value"] = self.roll_value(rarity, item.item_level, rng)
         return Modifier.from_dict(d)
 
     def matches(self, mod):
         return Modifier.from_dict(dict(self.mod, value=0)).same_kind(mod)
 
 
-# DRAFT: a stand-in until the mod list session (what can roll on equipment).
-MOD_POOL = [PoolMod({"stat": attr}, (2, 4)) for attr in ATTRIBUTES]
+def allowed_mod_rarities(item):
+    top = MOD_RARITIES.index(max_mod_rarity(item.rarity))
+    return MOD_RARITIES[:top + 1]
+
+
+ARMOR_AND_ACCESSORY_KINDS = ARMOR_KINDS + ("boots",) + ACCESSORY_KINDS
+# Which weapons roll PATK / MATK (tomes are always Unique, so never roll).
+# Bows, quivers and marks roll both. Accessories roll both.
+PATK_KINDS = ("weapon:sword", "weapon:spear", "weapon:axe", "weapon:bow",
+              "subweapon:dagger", "subweapon:quiver", "subweapon:mark") + ACCESSORY_KINDS
+MATK_KINDS = ("weapon:staff", "weapon:bow", "subweapon:quiver", "subweapon:mark",
+              "subweapon:orb") + ACCESSORY_KINDS
+
+# Normal row per item level 1-5 (confirmed). Each rarity +1 both ends.
+PATK_RANGES = shifted_ranges([(5, 10), (7, 12), (10, 15), (14, 18), (20, 25)])
+# Every attribute mod (+STR ... +LUK) rolls these (confirmed). Normal row,
+# each rarity +1 both ends. Armor and accessories only (not weapons or
+# subweapons).
+ATTRIBUTE_RANGES = shifted_ranges([(3, 5), (4, 8), (6, 10), (9, 15), (12, 18)])
+
+# MATK rolls the same table as PATK (its own item kinds).
+MATK_RANGES = PATK_RANGES
+# HP: Normal row, each rarity +20 both ends, in blocks of 10. Armor and
+# accessories (not weapons or subweapons), like attributes.
+HP_RANGES = shifted_ranges([(10, 50), (40, 90), (80, 150), (120, 200), (180, 300)], step=20)
+
+# Initiative: an Exceptional Mod, accessories only. A fixed value per
+# rarity and item level (base cap 3 for now; better at higher item levels
+# later). Higher rarity starts higher; every rarity improves the same way.
+def table(rows):
+    """{rarity: (range per item level 1-5)}; a range is (low, high) or one
+    number (fixed)."""
+    return dict((rarity, dict((level, r if isinstance(r, tuple) else (r, r))
+                              for level, r in enumerate(row, 1)))
+                for rarity, row in rows.items())
+
+
+def growing_gap_improve(first_gap):
+    """+1 after `first_gap` improvements, then 2x that more, then 3x...
+    (Initiative 4: mod levels 5, 13, 25; MAX EVA 5: 6, 16, 31)."""
+    def improve(new_level):
+        improvements = new_level - 1
+        gap = at = first_gap
+        while at < improvements:
+            gap += first_gap
+            at += gap
+        return 1 if at == improvements else 0
+    return improve
+
+
+INITIATIVE_RANGES = table({
+    "normal": (1, 1, (1, 2), 2, (2, 3)),
+    "rare": ((1, 2), (1, 2), 2, (2, 3), (2, 3)),
+    "epic": ((1, 2), 2, (2, 3), (2, 4), (3, 4)),
+    "legendary": ((1, 2), (1, 3), (2, 3), 3, (3, 4)),
+})
+initiative_improve = growing_gap_improve(4)
+
+
+# PDEF / MDEF: the same table, each rarity +1 both ends. Armor (boots
+# included) and marks only.
+DEFENSE_KINDS = ARMOR_KINDS + ("boots", "subweapon:mark")
+DEFENSE_RANGES = shifted_ranges([(2, 4), (3, 6), (5, 10), (9, 14), (12, 16)])
+
+
+# EVA: an Exceptional Mod, helmet, boots and pants only. Rare: min +1,
+# Epic: min +1 again, Legendary: max +1. A min above the max is held at
+# the max (Epic item level 1: 4-3 -> 3-3; confirmed). Improving: +1 a level.
+EVA_NORMAL = [(2, 3), (3, 6), (5, 8), (7, 9), (8, 10)]
+EVA_SHIFTS = {"normal": (0, 0), "rare": (1, 0), "epic": (2, 0), "legendary": (2, 1)}
+EVA_RANGES = dict(
+    (rarity, dict((level, (min(low + dl, high + dh), high + dh))
+                  for level, (low, high) in enumerate(EVA_NORMAL, 1)))
+    for rarity, (dl, dh) in EVA_SHIFTS.items())
+
+
+# MAX EVA (evasion cap): an Exceptional Mod, Epic minimum, same slots as
+# EVA. Improving like Initiative, gaps of 5, 10, 15... (mod levels 6, 16, 31).
+MAX_EVA_RANGES = {
+    "epic": {1: (1, 2), 2: (1, 2), 3: (2, 3), 4: (2, 4), 5: (3, 4)},
+    "legendary": {1: (2, 3), 2: (2, 4), 3: (3, 4), 4: (3, 5), 5: (4, 6)},
+}
+max_eva_improve = growing_gap_improve(5)
+
+
+# Movement: an Exceptional Mod, boots and belts only. Fixed values.
+# Improving: +1 every 10 improvements (mod levels 11, 21, 31, 41).
+MOVEMENT_RANGES = table({
+    "normal": (1, 1, 1, 1, (1, 2)),
+    "rare": (1, 1, 1, (1, 2), 2),
+    "epic": (1, 1, (1, 2), 2, (2, 3)),
+    "legendary": ((1, 2), 2, 2, (2, 3), (2, 4)),
+})
+MOVEMENT_EVERY = 10
+
+
+def movement_improve(new_level):
+    improvements = new_level - 1
+    return 1 if improvements % MOVEMENT_EVERY == 0 else 0
+
+
+def max_shifted_ranges(rows, start="normal", step=1):
+    """Like shifted_ranges, but each rarity raises only the max."""
+    first = MOD_RARITIES.index(start)
+    return dict((rarity, dict((level, (low, high + i * step))
+                              for level, (low, high) in enumerate(rows, 1)))
+                for i, rarity in enumerate(MOD_RARITIES[first:]))
+
+
+WEAPON_KINDS = ("weapon", "subweapon")
+# CRIT: an Exceptional Mod. Each rarity: max +1. Improving: +1 every 2
+# improvements (mod levels 3, 5, 7...). All weapons, subweapons, gloves,
+# amulets.
+CRIT_RANGES = max_shifted_ranges([(2, 4), (3, 5), (4, 8), (6, 10), (8, 12)])
+
+
+def crit_improve(new_level):
+    return 1 if (new_level - 1) % 2 == 0 else 0
+
+
+# CRIT DMG: Rare minimum, each rarity max +5, a normal mod (improvements
+# roll again). Weapons, subweapons, rings.
+CRIT_DMG_RANGES = max_shifted_ranges([(5, 15), (10, 20), (15, 30), (20, 35), (20, 40)],
+                                     start="rare", step=5)
+
+# MP: each rarity +10 both ends, in blocks of 10. Accessories, staffs, orbs.
+MP_RANGES = shifted_ranges([(10, 30), (20, 40), (30, 50), (50, 80), (70, 100)], step=10)
+MP_KINDS = ACCESSORY_KINDS + ("weapon:staff", "subweapon:orb")
+
+
+def every_n_improve(n):
+    """+1 every n improvements, the same gap each time (Movement 10: mod
+    levels 11, 21, 31; Extra Attack 5: 6, 11, 16)."""
+    return lambda new_level: 1 if (new_level - 1) % n == 0 else 0
+
+
+# Extra Attack: an Exceptional Mod, Rare minimum. +1 every 5 improvements.
+# Gloves, rings, spears, quivers.
+EXTRA_ATTACK_RANGES = table({
+    "rare": ((1, 2), 2, (2, 3), 3, (3, 4)),
+    "epic": (2, (2, 3), (2, 4), (3, 4), (3, 4)),
+    "legendary": (2, 3, (3, 4), (3, 5), (4, 5)),
+})
+EXTRA_ATTACK_KINDS = ("gloves", "ring", "weapon:spear", "subweapon:quiver")
+
+# Block Chance: Exceptional, Legendary only, gloves only. +1 every 3
+# improvements (mod levels 4, 7, 10...).
+BLOCK_CHANCE_RANGES = {"legendary": {1: (2, 5), 2: (4, 8), 3: (6, 10), 4: (9, 15),
+                                     5: (10, 18)}}
+# Block Damage Reduction: Exceptional, Legendary only, helmet only. +1 every
+# 15 improvements (mod levels 16, 31, 46): a level-46 2% roll on an item
+# level 5 helmet = +5, 90 -> the 95 cap.
+BLOCK_REDUCTION_RANGES = {"legendary": {1: (1, 1), 2: (1, 1), 3: (1, 1), 4: (1, 1),
+                                        5: (1, 2)}}
+
+# EXP / Gold gain: Exceptional, Epic minimum, amulet only. Legendary +10
+# both ends. Improving: +2 a level (no new roll).
+GAIN_RANGES = {"epic": {1: (10, 20), 2: (20, 30), 3: (30, 40), 4: (40, 50), 5: (50, 60)}}
+GAIN_RANGES["legendary"] = dict((lvl, (lo + 10, hi + 10))
+                                for lvl, (lo, hi) in GAIN_RANGES["epic"].items())
+
+# Lucky Roll: Exceptional, Legendary only, amulet only. +1 at mod level 25
+# and at mod level 50 (exactly those), nothing else. The rare item grinder
+# mod: counts for the whole party.
+LUCKY_ROLL_RANGES = {"legendary": {1: (1, 2), 2: (1, 2), 3: (2, 3), 4: (2, 4), 5: (3, 5)}}
+LUCKY_ROLL_LEVELS = (25, 50)
+
+# -MP Cost (flat): Exceptional, Epic minimum, ring only. +1 every 10
+# improvements (mod levels 11, 21, 31...).
+MP_COST_RANGES = table({
+    "epic": (1, (1, 2), (1, 3), (2, 3), (2, 3)),
+    "legendary": ((1, 2), (1, 3), (2, 3), (2, 4), (3, 4)),
+})
+# -% MP Cost: Rare minimum, a normal mod (improvements roll again). Orbs,
+# rings, helmets, staffs. The stat is hard capped at 80%.
+MP_COST_PERCENT_RANGES = table({
+    "rare": (1, (1, 2), (1, 2), (2, 3), (2, 3)),
+    "epic": ((1, 2), (1, 2), (2, 3), (2, 3), 3),
+    "legendary": ((1, 2), (1, 2), (2, 3), (2, 4), (3, 4)),
+})
+
+# +% PATK / +% MATK: the same table, the same items as the flat versions.
+# Rare: max +1, Epic: max +1 again, Legendary: min +1 (on top of Epic's).
+ATK_PERCENT_NORMAL = [(1, 3), (2, 4), (3, 7), (5, 10), (8, 12)]
+ATK_PERCENT_SHIFTS = {"normal": (0, 0), "rare": (0, 1), "epic": (0, 2), "legendary": (1, 2)}
+ATK_PERCENT_RANGES = dict(
+    (rarity, dict((level, (low + dl, high + dh))
+                  for level, (low, high) in enumerate(ATK_PERCENT_NORMAL, 1)))
+    for rarity, (dl, dh) in ATK_PERCENT_SHIFTS.items())
+
+# +% Damage: Exceptional, joins the % Damage pool (with the accessory
+# implicit). Each rarity: max +1. Improving: a roll of the range, halved and
+# rounded down. Main weapons, daggers, quivers, belts, gloves.
+DAMAGE_PERCENT_RANGES = max_shifted_ranges([(1, 2), (2, 5), (4, 7), (6, 9), (8, 10)])
+DAMAGE_PERCENT_KINDS = ("weapon", "subweapon:dagger", "subweapon:quiver", "belt", "gloves")
+
+# +% HP / +% MP: Exceptional; join the stat's % pool. Epic: min +1 (no
+# range left), Legendary: max +1. HP: accessories; MP: accessories and orbs.
+# Improving: every 2 improvements, a roll of the range halved (rounded down).
+HP_MP_PERCENT_RANGES = {"rare": {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 6)}}
+HP_MP_PERCENT_RANGES["epic"] = dict((l, (lo + 1, hi)) for l, (lo, hi)
+                                    in HP_MP_PERCENT_RANGES["rare"].items())
+HP_MP_PERCENT_RANGES["legendary"] = dict((l, (lo, hi + 1)) for l, (lo, hi)
+                                         in HP_MP_PERCENT_RANGES["epic"].items())
+# +% PDEF / +% MDEF: armor only; +% of that armor's own defense implicit.
+ITEM_DEFENSE_PERCENT_RANGES = shifted_ranges([(2, 3), (3, 5), (4, 6), (5, 7), (6, 8)])
+
+# +% Weapon Arts / +% Spell damage: skill damage boosts. Exceptional:
+# improving adds a roll halved (rounded down). Arts: main weapons and
+# daggers; Spell: staffs and orbs.
+SKILL_DAMAGE_RANGES = shifted_ranges([(1, 3), (2, 5), (4, 7), (6, 8), (7, 10)])
+# +% <element> Spell damage: Rare minimum, staffs only, the staff's own
+# element. Exceptional the same way (half roll).
+ELEMENT_SPELL_RANGES = shifted_ranges([(4, 8), (6, 12), (8, 16), (10, 20), (15, 30)],
+                                      start="rare")
+HALF_ROLL = lambda roll: roll // 2
+
+
+def at_levels(*levels):
+    """+1 at exactly these mod levels, nothing else."""
+    return lambda new_level: 1 if new_level in levels else 0
+
+
+# Weapon-specific mods (all Exceptional).
+BARRAGE_GAIN_RANGES = {"epic": {4: (1, 1), 5: (2, 2)}, "legendary": {4: (2, 2), 5: (2, 2)}}
+BARRAGE_CAP_RANGES = table({
+    "epic": (1, (1, 2), (1, 2), (2, 3), (2, 3)),
+    "legendary": (1, (1, 2), (1, 2), (2, 3), (2, 4)),
+})
+BARRAGE_SAVE_RANGES = {"legendary": {5: (1, 1)}}
+CLEAVE_RANGES = {"epic": {3: (1, 1), 4: (1, 2), 5: (2, 3)},
+                 "legendary": {3: (1, 2), 4: (1, 3), 5: (2, 3)}}
+HEAVY_HITTER_BONUS_RANGES = {"epic": {2: (10, 15), 3: (20, 25), 4: (30, 35), 5: (40, 45)}}
+HEAVY_HITTER_BONUS_RANGES["legendary"] = dict(          # Legendary: max +5
+    (lvl, (lo, hi + 5)) for lvl, (lo, hi) in HEAVY_HITTER_BONUS_RANGES["epic"].items())
+# Challenger: helmets only, can't be improved; the party's total makes
+# rare Floor Trials show up more (trials.challenger_weights).
+CHALLENGER_RANGES = {"epic": {3: (1, 1), 4: (1, 2), 5: (2, 2)},
+                     "legendary": {3: (1, 2), 4: (1, 2), 5: (2, 2)}}
+# Spears: may be deleted after playtest 1. Can't be improved.
+EXTRA_ATTACK_EXTRA_ATTACK_RANGES = {"legendary": {4: (1, 1), 5: (2, 2)}}
+
+# HP Regen (% of max HP at Turn Start): Exceptional, Rare minimum, each
+# rarity max +1; body armor and pants; +1 every 4 improvements (5, 9, 13).
+HP_REGEN_RANGES = max_shifted_ranges([(1, 2), (2, 3), (4, 5), (4, 6), (5, 6)], start="rare")
+# MP Regen (flat MP at Turn Start): Epic minimum, Legendary max +1; a
+# normal mod. All armor, staffs, orbs, quivers.
+MP_REGEN_RANGES = max_shifted_ranges([(1, 1), (1, 2), (2, 3), (2, 4), (3, 4)], start="epic")
+
+# % Ignore PDEF / MDEF: Exceptional, Legendary only, item level 4+ only,
+# main weapons only (PDEF: swords, spears, axes, bows; MDEF: staffs, bows).
+# +1 every 5 improvements (mod levels 6, 11, 16...).
+DEFENSE_IGNORE_RANGES = {"legendary": {4: (5, 5), 5: (10, 10)}}
+
+# Debuff mods: Armor Break (PDEF), Shatter (MDEF), Poison. The same table,
+# each rarity +1 both ends. Each Armor Break / Shatter stack lasts 1 Cycle.
+# Poison: Exceptional, +1 a level. Main weapons, daggers, quivers, marks,
+# gloves (quivers, marks and gloves give it to the main weapon's hits).
+DEBUFF_RANGES = shifted_ranges([(1, 2), (3, 4), (4, 5), (5, 7), (6, 8)])
+DEBUFF_KINDS = ("weapon", "subweapon:dagger", "subweapon:quiver", "subweapon:mark", "gloves")
+
+# +% Healing: Rare minimum, each rarity max +1. +% Healing Efficiency: Epic
+# minimum. Both normal mods (improvements roll again); staffs and amulets.
+HEALING_RANGES = max_shifted_ranges([(1, 2), (2, 4), (3, 5), (4, 5), (5, 6)], start="rare")
+HEALING_EFFICIENCY_RANGES = table({
+    "epic": (1, (1, 2), (2, 3), 3, (3, 4)),
+    "legendary": ((1, 2), 2, (2, 3), (3, 4), (3, 5)),
+})
+
+MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS),
+             PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=MATK_KINDS),
+             PoolMod({"stat": "hp"}, HP_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS,
+                     roll_step=10),
+             PoolMod({"stat": "initiative"}, INITIATIVE_RANGES, kinds=ACCESSORY_KINDS,
+                     improve=initiative_improve),
+             PoolMod({"stat": "movement"}, MOVEMENT_RANGES, kinds=("boots", "belt"),
+                     improve=movement_improve),
+             PoolMod({"stat": "physical_defense"}, DEFENSE_RANGES, kinds=DEFENSE_KINDS),
+             PoolMod({"stat": "magical_defense"}, DEFENSE_RANGES, kinds=DEFENSE_KINDS),
+             PoolMod({"stat": "evasion"}, EVA_RANGES, kinds=("helmet", "boots", "pants"),
+                     improve=lambda new_level: 1),
+             PoolMod({"stat": "evasion_cap"}, MAX_EVA_RANGES,
+                     kinds=("helmet", "boots", "pants"), improve=max_eva_improve),
+             PoolMod({"stat": "crit_rate"}, CRIT_RANGES,
+                     kinds=WEAPON_KINDS + ("gloves", "amulet"), improve=crit_improve),
+             PoolMod({"stat": "crit_damage"}, CRIT_DMG_RANGES, kinds=WEAPON_KINDS + ("ring",)),
+             PoolMod({"stat": "mp"}, MP_RANGES, kinds=MP_KINDS, roll_step=10),
+             PoolMod({"stat": "extra_attack"}, EXTRA_ATTACK_RANGES, kinds=EXTRA_ATTACK_KINDS,
+                     improve=every_n_improve(5)),
+             PoolMod({"stat": "block_chance"}, BLOCK_CHANCE_RANGES, kinds=("gloves",),
+                     improve=every_n_improve(3)),
+             PoolMod({"stat": "block_reduction"}, BLOCK_REDUCTION_RANGES, kinds=("helmet",),
+                     improve=every_n_improve(15)),
+             PoolMod({"stat": "exp_gain"}, GAIN_RANGES, kinds=("amulet",),
+                     improve=lambda new_level: 2),
+             PoolMod({"stat": "gold_gain"}, GAIN_RANGES, kinds=("amulet",),
+                     improve=lambda new_level: 2),
+             PoolMod({"stat": "lucky_roll"}, LUCKY_ROLL_RANGES, kinds=("amulet",),
+                     improve=lambda new_level: 1 if new_level in LUCKY_ROLL_LEVELS else 0),
+             PoolMod({"stat": "mp_cost_reduction"}, MP_COST_RANGES, kinds=("ring",),
+                     improve=every_n_improve(10)),
+             PoolMod({"stat": "mp_cost_percent"}, MP_COST_PERCENT_RANGES,
+                     kinds=("subweapon:orb", "ring", "helmet", "weapon:staff")),
+             PoolMod({"stat": "physical_damage_percent"}, ATK_PERCENT_RANGES, kinds=PATK_KINDS),
+             PoolMod({"stat": "magical_damage_percent"}, ATK_PERCENT_RANGES, kinds=MATK_KINDS),
+             PoolMod({"stat": "damage_bonus"}, DAMAGE_PERCENT_RANGES, kinds=DAMAGE_PERCENT_KINDS,
+                     improve_roll=lambda roll: roll // 2),
+             PoolMod({"stat": "hp_percent"}, HP_MP_PERCENT_RANGES, kinds=ACCESSORY_KINDS,
+                     improve_roll=lambda roll: roll // 2, improve_every=2),
+             PoolMod({"stat": "mp_percent"}, HP_MP_PERCENT_RANGES,
+                     kinds=ACCESSORY_KINDS + ("subweapon:orb",),
+                     improve_roll=lambda roll: roll // 2, improve_every=2),
+             PoolMod({"stat": "item_physical_defense_percent"}, ITEM_DEFENSE_PERCENT_RANGES,
+                     kinds=ARMOR_KINDS + ("boots",), requires_stat="physical_defense"),
+             PoolMod({"stat": "item_magical_defense_percent"}, ITEM_DEFENSE_PERCENT_RANGES,
+                     kinds=ARMOR_KINDS + ("boots",), requires_stat="magical_defense"),
+             PoolMod({"stat": "arts_damage_percent"}, SKILL_DAMAGE_RANGES,
+                     kinds=("weapon:sword", "weapon:spear", "weapon:axe", "weapon:bow",
+                            "subweapon:dagger"), improve_roll=HALF_ROLL),
+             PoolMod({"stat": "spell_damage_percent"}, SKILL_DAMAGE_RANGES,
+                     kinds=("weapon:staff", "subweapon:orb"), improve_roll=HALF_ROLL)] +
+            [PoolMod({"stat": "{}_spell_damage_percent".format(el)}, ELEMENT_SPELL_RANGES,
+                     kinds=("weapon:staff",), requires_element=el, improve_roll=HALF_ROLL)
+             for el in ("fire", "wind", "water", "earth")] +
+            [PoolMod({"stat": "physical_defense_ignore"}, DEFENSE_IGNORE_RANGES,
+                     kinds=("weapon:sword", "weapon:spear", "weapon:axe", "weapon:bow"),
+                     improve=every_n_improve(5)),
+             PoolMod({"stat": "magical_defense_ignore"}, DEFENSE_IGNORE_RANGES,
+                     kinds=("weapon:staff", "weapon:bow"), improve=every_n_improve(5))] +
+            [PoolMod({"effect": "barrage_gain_bonus"}, BARRAGE_GAIN_RANGES,
+                     kinds=("weapon:bow",), improve=at_levels(20)),
+             PoolMod({"effect": "barrage_cap_bonus"}, BARRAGE_CAP_RANGES,
+                     kinds=("weapon:bow", "subweapon:quiver"), improve=at_levels(10, 25, 30)),
+             PoolMod({"effect": "barrage_save_bonus"}, BARRAGE_SAVE_RANGES,
+                     kinds=("weapon:bow",), improve=at_levels(20)),
+             PoolMod({"effect": "cleave_bonus"}, CLEAVE_RANGES, kinds=("weapon:sword",),
+                     improve=at_levels(15, 30)),
+             PoolMod({"stat": "heavy_hitter_bonus"}, HEAVY_HITTER_BONUS_RANGES,
+                     kinds=("weapon:axe",), improve=lambda lvl: 5 if (lvl - 1) % 10 == 0 else 0),
+             PoolMod({"stat": "extra_attack_extra_attack"}, EXTRA_ATTACK_EXTRA_ATTACK_RANGES,
+                     kinds=("weapon:spear",), fixed=True),
+             PoolMod({"stat": "challenger"}, CHALLENGER_RANGES, kinds=("helmet",), fixed=True)] +
+            [PoolMod({"stat": "hp_regen"}, HP_REGEN_RANGES, kinds=("body_armor", "pants"),
+                     improve=every_n_improve(4)),
+             PoolMod({"stat": "mp_regen"}, MP_REGEN_RANGES,
+                     kinds=ARMOR_KINDS + ("boots", "weapon:staff", "subweapon:orb",
+                                          "subweapon:quiver"))] +
+            [PoolMod({"effect": "armor_break"}, DEBUFF_RANGES, kinds=DEBUFF_KINDS),
+             PoolMod({"effect": "shatter"}, DEBUFF_RANGES, kinds=DEBUFF_KINDS),
+             PoolMod({"effect": "poison"}, DEBUFF_RANGES, kinds=DEBUFF_KINDS,
+                     improve=lambda new_level: 1)] +
+            [PoolMod({"stat": "healing_percent"}, HEALING_RANGES,
+                     kinds=("weapon:staff", "amulet")),
+             PoolMod({"stat": "healing_efficiency"}, HEALING_EFFICIENCY_RANGES,
+                     kinds=("weapon:staff", "amulet"))] +
+            [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
+             for attr in ATTRIBUTES])
 
 
 def mod_pool_for(item, pool=None):
     return [p for p in (MOD_POOL if pool is None else pool) if p.fits(item)]
 
 
+def roll_mod(item, rng, pool=None, exclude=()):
+    """One random mod for this item: Mod Rarity first (weights by item
+    rarity, only rarities some mod can roll at), then a mod that has that
+    rarity, then its value. `exclude`: mods the roll can't be (reforge)."""
+    candidates = [p for p in mod_pool_for(item, pool)
+                  if not any(p.matches(m) for m in exclude)]
+    weights = MOD_RARITY_WEIGHTS[item.rarity]
+    rarities = [r for r in allowed_mod_rarities(item)
+                if any(p.range_for(r, item.item_level) for p in candidates)]
+    if not rarities:
+        raise ValueError("No mod can roll on {}.".format(item.name))
+    total = sum(weights[r] for r in rarities)
+    pick = rng.uniform(0, total)
+    rarity = rarities[-1]
+    for r in rarities:
+        pick -= weights[r]
+        if pick <= 0:
+            rarity = r
+            break
+    entry = rng.choice([p for p in candidates if p.range_for(rarity, item.item_level)])
+    return entry.roll(item, rarity, rng)
+
+
 def _improve_amount(item, mod, pool, rng):
-    """How much one improvement adds: a new roll of that mod from the pool,
-    or (a mod the pool doesn't have) its average per level."""
+    """How much one improvement adds: a new roll of that mod in its range at
+    its own rarity and the item level. Exceptional Mods use their own rule.
+    A mod the pool doesn't have: its average per level."""
     for entry in pool:
-        if entry.matches(mod):
-            return entry.roll_value(item, rng)
+        if entry.matches(mod) and entry.improve is not None:
+            return entry.improve(mod.level + 1)
+        if entry.matches(mod) and entry.improve_roll is not None:
+            if mod.level % entry.improve_every != 0:     # improvements so far + 1
+                return 0
+            return entry.improve_roll(entry.roll_value(mod.rarity, item.item_level, rng))
+        if entry.matches(mod) and entry.range_for(mod.rarity, item.item_level):
+            return entry.roll_value(mod.rarity, item.item_level, rng)
     if isinstance(mod.value, bool) or not isinstance(mod.value, (int, float)):
         raise ValueError("{!r} can't be improved.".format(mod))
     return max(1, int(mod.value // mod.level))
@@ -267,6 +742,12 @@ def enhance(item, step, purse, rng=None, pool=None):
         candidates = mod_pool_for(item, pool)
         if not candidates and None in item.mods:
             raise ValueError("No mod can roll on {}.".format(item.name))
+        entries = MOD_POOL if pool is None else pool
+        fixed = [m for m in item.mods if m is not None
+                 and any(p.fixed and p.matches(m) for p in entries)]
+        improvable = [i for i, m in enumerate(item.mods) if m is not None and m not in fixed]
+        if None not in item.mods and not improvable:
+            raise ValueError("No mod on {} can be improved.".format(item.name))
     else:
         raise ValueError("A step is 'buff' or 'mod'.")
     gold, crystals = enhancement_cost(item)
@@ -286,13 +767,16 @@ def enhance(item, step, purse, rng=None, pool=None):
             item.enhance_stats(amounts)
         return amounts
 
+    index = None
     if None in item.mods:
-        mod = rng.choice(candidates).roll(item, rng)
-        item.enhance_with_mod(mod)
-        for m in item.mods:
-            if m is not None and m.same_kind(mod):
-                return m
-    index = rng.choice([i for i, m in enumerate(item.mods) if m is not None])
+        mod = roll_mod(item, rng, pool, exclude=fixed)
+        have = [i for i, m in enumerate(item.mods) if m is not None and m.same_kind(mod)]
+        if not have:
+            item.enhance_with_mod(mod)
+            return mod
+        index = have[0]    # a mod it has: just improves that one (no new rarity)
+    if index is None:      # fixed mods (can't be improved) are skipped
+        index = rng.choice(improvable)
     item.improve_mod(index, _improve_amount(item, item.mods[index],
                                             mod_pool_for(item, pool), rng))
     return item.mods[index]
@@ -317,13 +801,12 @@ def reforge(item, index, purse, rng=None, pool=None):
     old = item.mods[index]
     if old is None:
         raise ValueError("That modifier slot is empty.")
-    candidates = [p for p in mod_pool_for(item, pool)
-                  if not any(m is not None and p.matches(m) for m in item.mods)]
-    if not candidates:
+    have = [m for m in item.mods if m is not None]
+    if not any(not any(p.matches(m) for m in have) for p in mod_pool_for(item, pool)):
         raise ValueError("No other mod can roll on {}.".format(item.name))
     gold, crystals = reforge_cost(item)
     purse.pay(gold=gold, reforging_crystals=crystals)
-    new = rng.choice(candidates).roll(item, rng)
+    new = roll_mod(item, rng, pool, exclude=have)
     item.mods[index] = new
     item.enhancement -= old.level - 1
     return new
