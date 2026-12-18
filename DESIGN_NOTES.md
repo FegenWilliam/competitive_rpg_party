@@ -2132,6 +2132,12 @@ specializes in:
       one attribute (Inherent), -1-2 of another (Implicit): **Glass**
       (AGI / -VIT), **Meaty** (VIT / -AGI), **Red** (STR / -INT), **Dot**
       (INT / -STR), **Clover** (LUK / -DEX), **Finger** (DEX / -LUK).
+    - Belts:
+      - **Belt of Strength** - 30-35 PDEF; +40-50 STR, +4-5% STR (one
+        implicit line, two upsides); 80 STR, 40 DEX, Level 35.
+      - **Number 1 Belt** - 1 MDEF; **+1 Attacks per turn** ("that
+        forbidden stat"); 111 STR / DEX / INT, Level 65. **Can't drop in
+        playtest 1** (highest Bundle level 50; +-10 window).
     - Rings (no Inherent; the line is the Implicit):
       - **Nimble Ring** - +1 Movement; 30 DEX, Level 12.
       - **Ring of Strength / Dexterity / Intelligence** - +8-10% STR / DEX /

@@ -239,3 +239,21 @@ class StarterAmuletTest(unittest.TestCase):
         self.assertEqual((glass.requirements, glass.level_requirement), ({}, 1))
         self.assertEqual(amulets["Red Amulet"].card(),
                          "Red Amulet\n7-10 STR\n-1-2 INT\nRequires: Level: 1")
+
+
+class BeltTest(unittest.TestCase):
+    def test_belts(self):
+        from rpg.base_items import BASE_ITEMS
+        by = dict((b.name, b) for b in BASE_ITEMS)
+        belt = by["Belt of Strength"].create(1, "normal", rng=Fixed())
+        self.assertEqual(belt.inherent, {"physical_defense": 35})
+        self.assertEqual(belt.implicits, {"STR": 50, "STR_percent": 5})
+        from rpg.character import Character
+        c = Character("A", attributes={"STR": 100})
+        c.equip(belt)
+        self.assertEqual(c.total_attributes()["STR"], 157)          # (100 + 50) x 105%
+        one = by["Number 1 Belt"].create(5, "legendary", rng=Fixed())
+        self.assertEqual(one.inherent, {"magical_defense": 1})
+        self.assertEqual(one.total_stat_bonuses()["attacks_per_turn"], 1)
+        self.assertEqual(by["Number 1 Belt"].card(), "Number 1 Belt\n+1 MDEF\n"
+                         "+1 Attacks per turn\nRequires: 111 STR, 111 DEX, 111 INT, Level: 65")

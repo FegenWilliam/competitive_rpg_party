@@ -179,7 +179,8 @@ SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
                "crit_damage": "CRIT DMG", "extra_attack": "Extra Attack",
                "exp": "% EXP", "gold": "% Gold", "loot": "% Loot",
                "hp_percent": "% HP", "mp_percent": "% MP", "damage_percent": "% Damage",
-               "cleave": "Cleave", "armor_break": "Armor Break"}
+               "cleave": "Cleave", "armor_break": "Armor Break",
+               "attacks_per_turn": "Attacks per turn"}
 SHORT_NAMES.update(("{}_percent".format(a), "% " + a)
                    for a in ("STR", "INT", "DEX", "VIT", "AGI", "LUK"))
 
@@ -239,6 +240,17 @@ BASE_ITEMS = [
              implicit={"DEX": {1: (-2, -1)}}),
     BaseItem("Finger Amulet", "amulet", inherent={"DEX": (7, 10)},
              implicit={"LUK": {1: (-2, -1)}}),
+    # --- Belts (Inherent: PDEF or MDEF, never both) -----------------------
+    BaseItem("Belt of Strength", "belt",
+             inherent={"physical_defense": (30, 35)},
+             implicit={"STR": {1: (40, 50)}, "STR_percent": {1: (4, 5)}},
+             requirements={1: {"STR": 80, "DEX": 40}}, level=35),
+    # "That forbidden stat": +1 Attacks per turn. Level 65 is above
+    # playtest 1's highest Bundle level (50) + 10, so it can't drop yet.
+    BaseItem("Number 1 Belt", "belt",
+             inherent={"magical_defense": (1, 1)},
+             implicit={"attacks_per_turn": {1: (1, 1)}},
+             requirements={1: {"STR": 111, "DEX": 111, "INT": 111}}, level=65),
     # --- Rings (no Inherent: the line is the Implicit) --------------------
     BaseItem("Nimble Ring", "ring",
              implicit={"movement": {1: (1, 1)}},
