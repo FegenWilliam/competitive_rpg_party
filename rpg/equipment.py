@@ -22,15 +22,10 @@ REQUIREMENT_ATTRIBUTES = ("STR", "INT", "DEX")
 EITHER_REQUIREMENTS = {"STR/DEX": ("STR", "DEX")}
 REQUIREMENT_NAMES = {"STR": "weight", "INT": "complexity", "DEX": "handling"}
 
-# Which requirements each weapon type may have. The values are set per weapon.
-WEAPON_REQUIREMENTS = {
-    "axe": ("STR",),
-    "staff": ("INT",),
-    "bow": ("DEX",),
-    "spear": ("STR", "INT"),          # INT much lower than STR
-    "sword": ("STR", "DEX"),
-    "tome": ("STR", "DEX", "INT"),    # which is highest depends on the tome
-}
+# Which requirements each weapon type may have. The old split per weapon
+# type (axe STR only, staff INT only...) was dropped 2026-12-18: every
+# weapon can require any of STR / INT / DEX, set per base item.
+WEAPON_REQUIREMENTS = dict((w, REQUIREMENT_ATTRIBUTES) for w in WEAPON_TYPES)
 
 # Which equipment slots an item kind can go in.
 SLOTS_FOR_KIND = {
@@ -83,22 +78,26 @@ INHERENT_STATS = {
 # How many inherent stats a kind can have at most (armor: both = hybrid).
 INHERENT_MAX = {"belt": 1, "amulet": 1, "boots": 1}
 
+# One implicit is one line, but the line can hold several stats: an upside
+# with a downside to balance it (Greatsword: +Cleave, -Extra Attack).
 # Implicits that aren't plain stats or attributes. exp / gold / loot work
 # like Floor Trial rewards (% more); the rest are %.
 SPECIAL_IMPLICITS = ("exp", "gold", "loot", "hp_percent", "mp_percent",
                      "damage_percent")
-MAX_IMPLICITS = 1
+MAX_IMPLICITS = 1           # lines (2+ is a future plan)
+# Implicits that change a weapon's own field instead of a stat.
+IMPLICIT_FIELDS = ("cleave",)
 # Gold and loot implicits count for the whole party; exp is personal (only
 # Floor Trials give the party exp).
 PARTY_IMPLICITS = ("gold", "loot")
 
 
 def check_implicits(implicits):
+    """implicits: {key: value} - one implicit line (its stats)."""
     for key in implicits:
-        if key not in SPECIAL_IMPLICITS and key not in ATTRIBUTES and key not in STATS:
+        if (key not in SPECIAL_IMPLICITS and key not in ATTRIBUTES and key not in STATS
+                and key not in EFFECTS and key not in IMPLICIT_FIELDS):
             raise ValueError("Unknown implicit: {}".format(key))
-    if len(implicits) > MAX_IMPLICITS:
-        raise ValueError("An item has one implicit.")
 
 
 def check_inherent(kind, inherent):
@@ -446,8 +445,12 @@ class Equipment(object):
         return total
 
     def effects(self, name):
-        """Values of every effect mod with this name on the item."""
-        return [m.value for m in self.mods if m is not None and m.effect == name]
+        """Values of every effect with this name on the item: effect mods,
+        and an effect Implicit (Armor Break 25)."""
+        values = [m.value for m in self.mods if m is not None and m.effect == name]
+        if name in self.implicits:
+            values.insert(0, self.implicits[name])
+        return values
 
     def skill_mods(self, applies_to):
         """Mods that change a skill, e.g. skill_mods("innate_spell")."""
@@ -582,7 +585,9 @@ class Weapon(Equipment):
         self.enhancement_attack = enhancement_attack  # ATK added by enhancement
         self.weapon_type = weapon_type
         self.mimics = mimics               # tomes: the weapon type it acts as
-        self.cleave = cleave
+        self.base_cleave = cleave
+        if "cleave" in self.implicits and acts_as not in WEAPON_PROPERTIES["cleave"]:
+            raise ValueError("Only swords can cleave.")
         self.barrage_gain = barrage_gain   # all three None for non-bows
         self.barrage_cap = barrage_cap
         self.barrage_save = barrage_save
@@ -615,6 +620,15 @@ class Weapon(Equipment):
         return self._damage_type or WEAPON_DAMAGE_TYPE.get(self.acts_as)
 
     @property
+    def cleave(self):
+        """Cleave: the weapon's own + a Cleave Implicit."""
+        return self.base_cleave + self.implicits.get("cleave", 0)
+
+    @cleave.setter
+    def cleave(self, value):
+        self.base_cleave = value
+
+    @property
     def inherent_stat(self):
         """The weapon's inherent: PATK ("physical_damage") or MATK."""
         return (self.damage_type or "physical") + "_damage"
@@ -634,7 +648,7 @@ class Weapon(Equipment):
         d["type"] = "weapon"
         d["weapon_type"] = self.weapon_type
         d["mimics"] = self.mimics
-        d["cleave"] = self.cleave
+        d["cleave"] = self.base_cleave
         d["barrage_gain"] = self.barrage_gain
         d["barrage_cap"] = self.barrage_cap
         d["barrage_save"] = self.barrage_save

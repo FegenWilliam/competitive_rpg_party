@@ -2104,6 +2104,12 @@ specializes in:
     Each slot has a set of implicits; for now only difficulty 1.
   - **Requirements: fixed inside a difficulty**, higher at higher ones.
   - **Minimum item level** on some bases (default 1).
+  - **Weapon requirement split dropped** (2026-12-18): the early "axe STR
+    only, staff INT only, spear STR/INT..." rule is gone; any weapon can
+    require any of STR / INT / DEX, per base item.
+  - **One implicit = one line, which can hold an upside and a downside**
+    (Greatsword: +Cleave, -Extra Attack). Implicits can also be effects
+    (Armor Break 25-30) or Cleave.
   - **Hybrid armor** rolls both its ranges, each smaller: e.g. PDEF armor
     20-30 and MDEF armor 20-30 -> a hybrid about 16-20 PDEF and 16-20 MDEF
     (example only; each base item sets its own ranges).

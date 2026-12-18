@@ -13,18 +13,13 @@ def strong(name="A", **attrs):
 
 
 class WeaponRequirementTest(unittest.TestCase):
-    def test_requirement_types_per_weapon(self):
-        self.assertEqual(WEAPON_REQUIREMENTS["axe"], ("STR",))
-        self.assertEqual(WEAPON_REQUIREMENTS["staff"], ("INT",))
-        self.assertEqual(WEAPON_REQUIREMENTS["bow"], ("DEX",))
-        self.assertEqual(set(WEAPON_REQUIREMENTS["spear"]), {"STR", "INT"})
-        self.assertEqual(set(WEAPON_REQUIREMENTS["sword"]), {"STR", "DEX"})
-        self.assertEqual(set(WEAPON_REQUIREMENTS["tome"]), {"STR", "DEX", "INT"})
-
-    def test_weapon_rejects_wrong_requirement(self):
-        Weapon("Axe", "axe", {"STR": 30})
+    def test_any_weapon_can_require_str_int_dex(self):
+        for w in WEAPON_REQUIREMENTS:
+            self.assertEqual(set(WEAPON_REQUIREMENTS[w]), {"STR", "INT", "DEX"})
+        Weapon("Spear", "spear", {"DEX": 50, "STR": 50})
+        Weapon("Axe", "axe", {"INT": 5})
         with self.assertRaises(ValueError):
-            Weapon("Bad Axe", "axe", {"INT": 5})
+            Weapon("Bad Axe", "axe", {"LUK": 5})
         with self.assertRaises(ValueError):
             Equipment("Ring", "ring", {"LUK": 5})   # only STR/INT/DEX
 

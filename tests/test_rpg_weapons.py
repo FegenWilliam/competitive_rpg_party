@@ -340,5 +340,23 @@ class InherentAttackTest(unittest.TestCase):
         self.assertEqual(item_from_dict(bow.to_dict()).implicits, {"crit_rate": 5})
 
 
+    def test_implicit_with_a_downside(self):
+        gs = Weapon("Greatsword", "sword", attack=60,
+                    implicits={"cleave": 2, "extra_attack": -4})
+        self.assertEqual(gs.cleave, 2)
+        self.assertEqual(gs.total_stat_bonuses().get("extra_attack"), -4)
+        c = Character("A")
+        c.equip(gs)
+        self.assertEqual(c.cleave(), 2)
+        with self.assertRaises(ValueError):
+            Weapon("Axe", "axe", attack=10, implicits={"cleave": 1})
+
+    def test_effect_implicit(self):
+        axe = Weapon("Crushing Axe", "axe", attack=90, implicits={"armor_break": 25},
+                     mods=[{"effect": "armor_break", "value": 5}])
+        self.assertEqual(axe.effects("armor_break"), [25, 5])
+        self.assertNotIn("armor_break", axe.total_stat_bonuses())
+
+
 if __name__ == "__main__":
     unittest.main()

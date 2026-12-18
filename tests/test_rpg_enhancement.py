@@ -207,8 +207,8 @@ class AccessoryImplicitTest(unittest.TestCase):
             Equipment("Ring", "ring", implicits={key: 5})
         Equipment("Helm", "helmet", implicits={"exp": 5})          # any item now
         Equipment("Boots", "boots", implicits={"extra_attack": 1})
-        with self.assertRaises(ValueError):
-            Equipment("Ring", "ring", implicits={"exp": 5, "gold": 5})
+        # one line can hold an upside and a downside
+        Equipment("Ring", "ring", implicits={"exp": 5, "gold": -5})
         with self.assertRaises(ValueError):
             Equipment("Ring", "ring", implicits={"nonsense": 5})
 
