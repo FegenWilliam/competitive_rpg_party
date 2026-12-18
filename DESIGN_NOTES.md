@@ -43,6 +43,7 @@ game.
 | `rpg/trials.py` | Floor Trials: grades I-V, Trial Preference, enemy effects, reward bonuses, pools per 20 floors (difficulty 1 drafted) |
 | `rpg/classes.py` | classes, perks, ranks 1-5, inheritance (`effective_class`, `replaces`), class skills, perk choices; every beginner and intermediate class |
 | `rpg/enhancement.py` | enhancement: item level, cost (gold + Enhancement Crystals), buff and mod steps, mod pool, Reforging, Purse |
+| `rpg/loot.py` | Bundles (equipment drops: rarity + item level until opened), Bundle rolls |
 | `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp held until the wipe |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
@@ -2024,6 +2025,18 @@ specializes in:
   what's inside (e.g. a body armor, an amulet) is decided when it's
   opened. **Non-equipment loot** (gold, crystals, ...) **comes directly**,
   no Bundle.
+  Confirmed and built in `rpg/loot.py` (`Bundle`, `roll_bundle`):
+  - **One item per Bundle.** A drop only rolls the Bundle's **rarity**
+    (the floor table + Lucky Roll, `drop_rarity_weights`) and **item
+    level** (floor, difficulty). The item inside gets exactly those.
+  - **What's inside:** the same chance for every slot for now (ring
+    counted once; designer: accessories may get slightly rarer later).
+  - **Special Bundles** (planned): "Armor Bundle" only rolls armor,
+    "Accessory Bundle" only accessories (`category`).
+  - **Opened only outside a dungeon.** Unopened Bundles can be sold or
+    traded; a Bundle stays in the inventory until removed by any means.
+  - **Unique items come directly** (named items with very specific mods),
+    never in a Bundle.
 - **Equipment drop rarity by floor** (given 2026-12-17, "about something
   like this"; `dungeon.DROP_RARITY_WEIGHTS`, not used until loot exists):
 
