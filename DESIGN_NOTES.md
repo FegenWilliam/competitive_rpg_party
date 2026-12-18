@@ -886,7 +886,9 @@ feeds Heavy Hitter.
 - **+% HP / +% MP** - **Exceptional Mods**, the same table, **Rare
   minimum**; +% HP: **accessories**; +% MP: **accessories and orbs**. Join
   the stat's % pool. Epic: **min +1** (no range left); Legendary: **max
-  +1**. **Improving: +1 every 5 improvements - ASSUMED, not given yet.**
+  +1**. **Improving: every 2 improvements, a roll of the range halved**
+  (rounded down; mod levels 3, 5, 7...; the others add nothing).
+  `PoolMod(improve_roll=..., improve_every=2)`.
 
   | Item level | R | E | L |
   |---|---|---|---|
@@ -899,8 +901,9 @@ feeds Heavy Hitter.
 - **+% PDEF / +% MDEF** - normal mods, the same table, Normal minimum, each
   rarity +1 both ends; **all armor** (boots included). **They raise that
   armor's own implicit**, not the character's stat: (base + buff steps) x
-  (100 + %), rounded down; flat mods on the item aren't boosted. On armor
-  without that defense they do nothing (rolls anyway - assumed). Stats
+  (100 + %), rounded down; flat mods on the item aren't boosted. **Only
+  rolls on armor whose implicit has that defense** ("if it's valid, it can
+  roll"; `requires_stat`). Multiple implicits per item: not decided yet. Stats
   `item_physical_defense_percent` / `item_magical_defense_percent`.
 
   | Item level | N | R | E | L |

@@ -714,6 +714,15 @@ class ModRarityTest(unittest.TestCase):
         c.equip(Equipment("Ring", "ring", rarity="rare",
                           mods=[{"stat": "hp_percent", "value": 10, "rarity": "rare"}]))
         self.assertEqual(c.stats()["hp"], hp_before * 110 // 100)
+        ring = Equipment("Ring", "ring", rarity="rare", item_level=5,
+                         mods=[{"stat": "hp_percent", "value": 5, "rarity": "rare"}])
+        rng, gains = random.Random(2), []
+        for _ in range(6):
+            before = ring.mods[0].value
+            enhance(ring, "mod", rich(), rng, [hp])
+            gains.append(ring.mods[0].value - before)
+        self.assertEqual(gains[0::2], [0, 0, 0])                      # levels 2, 4, 6
+        self.assertTrue(all(g in (2, 3) for g in gains[1::2]))        # 5-6 halved
 
     def test_item_defense_percent_raises_the_implicit(self):
         body = Equipment("Plate", "body_armor", stat_bonuses={"physical_defense": 50},
@@ -721,6 +730,11 @@ class ModRarityTest(unittest.TestCase):
                                {"stat": "physical_defense", "value": 10}])
         self.assertEqual(body.total_stat_bonuses()["physical_defense"], 53 + 10)
         self.assertNotIn("item_physical_defense_percent", body.total_stat_bonuses())
+        pdef = [p for p in MOD_POOL if p.mod == {"stat": "item_physical_defense_percent"}][0]
+        mdef = [p for p in MOD_POOL if p.mod == {"stat": "item_magical_defense_percent"}][0]
+        self.assertTrue(pdef.fits(body))
+        self.assertFalse(mdef.fits(body))                     # no MDEF implicit
+        self.assertFalse(pdef.fits(Equipment("Boots", "boots", stat_bonuses={"evasion": 5})))
         c = Character("A")
         before = c.stats()["physical_defense"]
         c.equip(body)

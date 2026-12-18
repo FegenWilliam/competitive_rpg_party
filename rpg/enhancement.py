@@ -237,10 +237,16 @@ class PoolMod(object):
     and this turns that roll into what it adds (% Damage: half, rounded
     down).
 
+    improve_every: with improve_roll, only every this many improvements
+    add anything (% HP / MP: a half roll every 2).
+
+    requires_stat: the item must have this implicit to roll it (+% PDEF
+    needs armor with PDEF).
+
     roll_step: values come in blocks of this (HP: 10 -> 10, 20, ... 50)."""
 
     def __init__(self, mod, ranges, kinds=None, improve=None, roll_step=1,
-                 improve_roll=None):
+                 improve_roll=None, improve_every=1, requires_stat=None):
         self.mod = dict(mod)    # {"stat": "STR"} / {"effect": ...} / {..., "applies_to"}
         for rarity in ranges:
             if rarity not in MOD_RARITIES:
@@ -249,6 +255,8 @@ class PoolMod(object):
         self.kinds = tuple(kinds) if kinds else None
         self.improve = improve
         self.improve_roll = improve_roll
+        self.improve_every = improve_every
+        self.requires_stat = requires_stat
         self.roll_step = roll_step
 
     @property
@@ -271,6 +279,8 @@ class PoolMod(object):
 
     def fits(self, item):
         """Can roll on this item at some rarity the item allows."""
+        if self.requires_stat and getattr(item, "stat_bonuses", {}).get(self.requires_stat, 0) <= 0:
+            return False
         return (self.fits_kind(item)
                 and any(self.range_for(r, item.item_level) for r in allowed_mod_rarities(item)))
 
@@ -489,7 +499,7 @@ DAMAGE_PERCENT_KINDS = ("weapon", "subweapon:dagger", "subweapon:quiver", "belt"
 
 # +% HP / +% MP: Exceptional; join the stat's % pool. Epic: min +1 (no
 # range left), Legendary: max +1. HP: accessories; MP: accessories and orbs.
-# Improving: +1 every 5 improvements (ASSUMED - not given yet).
+# Improving: every 2 improvements, a roll of the range halved (rounded down).
 HP_MP_PERCENT_RANGES = {"rare": {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 6)}}
 HP_MP_PERCENT_RANGES["epic"] = dict((l, (lo + 1, hi)) for l, (lo, hi)
                                     in HP_MP_PERCENT_RANGES["rare"].items())
@@ -537,13 +547,14 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
              PoolMod({"stat": "damage_bonus"}, DAMAGE_PERCENT_RANGES, kinds=DAMAGE_PERCENT_KINDS,
                      improve_roll=lambda roll: roll // 2),
              PoolMod({"stat": "hp_percent"}, HP_MP_PERCENT_RANGES, kinds=ACCESSORY_KINDS,
-                     improve=every_n_improve(5)),
+                     improve_roll=lambda roll: roll // 2, improve_every=2),
              PoolMod({"stat": "mp_percent"}, HP_MP_PERCENT_RANGES,
-                     kinds=ACCESSORY_KINDS + ("subweapon:orb",), improve=every_n_improve(5)),
+                     kinds=ACCESSORY_KINDS + ("subweapon:orb",),
+                     improve_roll=lambda roll: roll // 2, improve_every=2),
              PoolMod({"stat": "item_physical_defense_percent"}, ITEM_DEFENSE_PERCENT_RANGES,
-                     kinds=ARMOR_KINDS + ("boots",)),
+                     kinds=ARMOR_KINDS + ("boots",), requires_stat="physical_defense"),
              PoolMod({"stat": "item_magical_defense_percent"}, ITEM_DEFENSE_PERCENT_RANGES,
-                     kinds=ARMOR_KINDS + ("boots",))] +
+                     kinds=ARMOR_KINDS + ("boots",), requires_stat="magical_defense")] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 
@@ -583,6 +594,8 @@ def _improve_amount(item, mod, pool, rng):
         if entry.matches(mod) and entry.improve is not None:
             return entry.improve(mod.level + 1)
         if entry.matches(mod) and entry.improve_roll is not None:
+            if mod.level % entry.improve_every != 0:     # improvements so far + 1
+                return 0
             return entry.improve_roll(entry.roll_value(mod.rarity, item.item_level, rng))
         if entry.matches(mod) and entry.range_for(mod.rarity, item.item_level):
             return entry.roll_value(mod.rarity, item.item_level, rng)
