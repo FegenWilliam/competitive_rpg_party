@@ -167,6 +167,18 @@ class AttackTest(unittest.TestCase):
             battle_module.MAX_CYCLES = old
         self.assertEqual((b.units[1].breaks, b.units[1].stats()["physical_defense"]), ([], 100))
 
+    def test_hp_and_mp_regen_at_turn_start(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "aggressive", Weapon("Sword", "sword", attack=1))
+        ann.equip(Equipment("Plate", "body_armor", rarity="rare",
+                            mods=[{"stat": "hp_regen", "value": 10, "rarity": "rare"},
+                                  {"stat": "mp_regen", "value": 3, "rarity": "epic"}]))
+        b = fight([(ann, (FRONT_ROW, 3), 10, 0)], [(goblin(hp=1000, dmg=0), (ENEMY_ROW, 3))])
+        a = b.units[0]
+        a.max_mp = 50
+        b.take_turn(a)
+        self.assertEqual((a.hp, a.mp), (10 + a.max_hp // 10, 3))
+
     def test_gloves_and_marks_give_the_weapon_their_debuffs(self):
         from rpg.equipment import Equipment
         sword = Weapon("Sword", "sword", attack=10)

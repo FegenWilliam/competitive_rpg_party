@@ -1371,6 +1371,11 @@ class Battle(object):
             self.damage(self._unit(self.burner.get(unit.uid)), unit, burned, "Burn")
         if not unit.alive:
             return
+        stats = unit.stats()                  # HP / MP Regen (after Poison and Burn)
+        if stats.get("hp_regen", 0) > 0 and unit.hp < unit.max_hp:
+            unit.hp = min(unit.max_hp, unit.hp + unit.max_hp * stats["hp_regen"] // 100)
+        if stats.get("mp_regen", 0) > 0:
+            unit.mp = min(unit.max_mp, unit.mp + stats["mp_regen"])
         unit.movement.start_turn(unit.stats().get("movement", 0))
         unit.forced = None
         if unit.aggro_turns > 0:              # Aggro: this turn is forced

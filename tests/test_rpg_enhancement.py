@@ -815,6 +815,17 @@ class ModRarityTest(unittest.TestCase):
         self.assertEqual(defense_of({"magical_defense": 55}, "magical", None,
                                     {"magical_defense_ignore": 10}), 50)   # 5.5 ignored -> 5
 
+    def test_regen_mods(self):
+        from rpg.enhancement import HP_REGEN_RANGES, MP_REGEN_RANGES
+        hp = [p for p in MOD_POOL if p.mod == {"stat": "hp_regen"}][0]
+        mp = [p for p in MOD_POOL if p.mod == {"stat": "mp_regen"}][0]
+        self.assertEqual((hp.min_rarity, hp.kinds), ("rare", ("body_armor", "pants")))
+        self.assertEqual([l for l in range(2, 15) if hp.improve(l)], [5, 9, 13])
+        self.assertEqual(HP_REGEN_RANGES["legendary"][3], (4, 7))
+        self.assertEqual((mp.min_rarity, mp.is_exceptional), ("epic", False))
+        self.assertEqual(MP_REGEN_RANGES["legendary"][1], (1, 2))
+        self.assertIn("subweapon:quiver", mp.kinds)
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

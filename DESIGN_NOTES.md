@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 630 tests (with the old prototype's), all
+**Status (2026-12-17):** 632 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -994,7 +994,9 @@ feeds Heavy Hitter.
     applies it, the 3rd and 4th benefit, then it's gone - so they're best
     on whoever attacks first. Purify removes them too. **Every kind of
     Armor Break works the same** (balance) - the Floor Trial Armor Breaker
-    (enemies) included.
+    (enemies) included. **The hit that applies it doesn't benefit - it's
+    for the next hits** (confirmed **per hit**: a Barrage's later hits, a
+    Dual Wield skill's 2nd strike and a Follow Up after the main hit do).
   - **Where they apply:** a main weapon's hits (Basic Attacks, **Bolt and
     every spell** for staffs, skills) also use the **quiver's or mark's
     and the gloves'** debuff mods - **main weapon hits only** (confirmed).
@@ -1010,7 +1012,27 @@ feeds Heavy Hitter.
   defense (what's left after Armor Break / Shatter and defense bypass;
   rounded down - confirmed: after Armor Break / Shatter), on every tick. Stats `physical_defense_ignore`
   / `magical_defense_ignore`.
-- **The pool so far (46):** % Ignore PDEF, % Ignore MDEF, Armor Break,
+- **HP Regen** - **% of max HP healed at Turn Start** (after Poison and
+  Burn tick; rounded down; assumed timing). **Exceptional**, **Rare
+  minimum**, each rarity max +1; **body armor and pants only**.
+  **Improving: +1 every 4 improvements** (mod levels 5, 9, 13).
+
+  | Item level | R | E | L |
+  |---|---|---|---|
+  | 1 | 1-2 | 1-3 | 1-4 |
+  | 2 | 2-3 | 2-4 | 2-5 |
+  | 3 | 4-5 | 4-6 | 4-7 |
+  | 4 | 4-6 | 4-7 | 4-8 |
+  | 5 | 5-6 | 5-7 | 5-8 |
+
+- **MP Regen** - **flat MP regained at Turn Start** (assumed timing); a
+  normal mod (improvements roll again), **Epic minimum**, Legendary max +1;
+  **all armor, staffs, orbs and quivers**. E: 1, 1-2, 2-3, 2-4, 3-4; L: 1-2,
+  1-3, 2-4, 2-5, 3-5 (item levels 1-5).
+- **Pool check (2026-12-18):** every item kind can fill all 6 slots with
+  different mods at every rarity and item level (fewest: orb 8, dagger 9,
+  body armor 9). 50 mods is a goal, not the finish line.
+- **The pool so far (48):** HP Regen, MP Regen, % Ignore PDEF, % Ignore MDEF, Armor Break,
   Shatter, Poison, +PATK, +MATK, +% PATK, +% MATK, +% Damage,
   +% Weapon Arts, +% Spell, +% Fire/Wind/Water/Earth Spell, +% Healing,
   +% Healing Efficiency, +% HP, +% MP,

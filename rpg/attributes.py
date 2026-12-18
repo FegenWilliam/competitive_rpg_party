@@ -44,6 +44,8 @@ STATS = (
     "healing_efficiency",  # % boost to the "% of MATK" part of heals
     "physical_defense_ignore",   # % of the target's PDEF your hits ignore
     "magical_defense_ignore",    # % of the target's MDEF your hits ignore
+    "hp_regen",            # % of max HP healed at Turn Start
+    "mp_regen",            # flat MP regained at Turn Start
     "mp_cost_reduction",   # flat MP off every skill's cost
     "mp_cost_percent",     # % off every skill's cost (cost rounds up), hard cap 80
 )

@@ -525,6 +525,13 @@ ELEMENT_SPELL_RANGES = shifted_ranges([(4, 8), (6, 12), (8, 16), (10, 20), (15, 
                                       start="rare")
 HALF_ROLL = lambda roll: roll // 2
 
+# HP Regen (% of max HP at Turn Start): Exceptional, Rare minimum, each
+# rarity max +1; body armor and pants; +1 every 4 improvements (5, 9, 13).
+HP_REGEN_RANGES = max_shifted_ranges([(1, 2), (2, 3), (4, 5), (4, 6), (5, 6)], start="rare")
+# MP Regen (flat MP at Turn Start): Epic minimum, Legendary max +1; a
+# normal mod. All armor, staffs, orbs, quivers.
+MP_REGEN_RANGES = max_shifted_ranges([(1, 1), (1, 2), (2, 3), (2, 4), (3, 4)], start="epic")
+
 # % Ignore PDEF / MDEF: Exceptional, Legendary only, item level 4+ only,
 # main weapons only (PDEF: swords, spears, axes, bows; MDEF: staffs, bows).
 # +1 every 5 improvements (mod levels 6, 11, 16...).
@@ -605,6 +612,11 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
                      improve=every_n_improve(5)),
              PoolMod({"stat": "magical_defense_ignore"}, DEFENSE_IGNORE_RANGES,
                      kinds=("weapon:staff", "weapon:bow"), improve=every_n_improve(5))] +
+            [PoolMod({"stat": "hp_regen"}, HP_REGEN_RANGES, kinds=("body_armor", "pants"),
+                     improve=every_n_improve(4)),
+             PoolMod({"stat": "mp_regen"}, MP_REGEN_RANGES,
+                     kinds=ARMOR_KINDS + ("boots", "weapon:staff", "subweapon:orb",
+                                          "subweapon:quiver"))] +
             [PoolMod({"effect": "armor_break"}, DEBUFF_RANGES, kinds=DEBUFF_KINDS),
              PoolMod({"effect": "shatter"}, DEBUFF_RANGES, kinds=DEBUFF_KINDS),
              PoolMod({"effect": "poison"}, DEBUFF_RANGES, kinds=DEBUFF_KINDS,
