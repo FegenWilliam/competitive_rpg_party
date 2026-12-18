@@ -30,6 +30,8 @@ STATS = (
     "damage_bonus",        # % multiplier on PATK/MATK in damage (accessory % Damage)
     "block_chance",        # % chance a hit that lands is Blocked (no hard cap)
     "block_reduction",     # % a Block takes off (base 90, hard cap 95)
+    "physical_damage_percent",  # +% PATK (gear): joins the PATK % pool
+    "magical_damage_percent",   # +% MATK (gear): joins the MATK % pool
     "mp_cost_reduction",   # flat MP off every skill's cost
     "mp_cost_percent",     # % off every skill's cost (cost rounds up), hard cap 80
 )
@@ -45,6 +47,10 @@ BASE_STATS = {
     "movement": 4,         # changed by gear and weapon later
     "block_reduction": 90, # everyone can Block; Blockers get the chance
 }
+
+# Gear stats that add to another stat's % pool.
+PERCENT_STATS = {"physical_damage_percent": "physical_damage",
+                 "magical_damage_percent": "magical_damage"}
 
 # % MP cost reduction can never go above this.
 MP_COST_PERCENT_CAP = 80

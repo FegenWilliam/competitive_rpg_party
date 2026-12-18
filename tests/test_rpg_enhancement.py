@@ -662,6 +662,25 @@ class ModRarityTest(unittest.TestCase):
         ring.mods[0] = Modifier("mp_cost_reduction", base + 5, rarity="epic")
         self.assertEqual(c.skill_mp_cost(skill), 0)       # flat can, never below 0
 
+    def test_atk_percent_mods(self):
+        from rpg.enhancement import ATK_PERCENT_RANGES, MATK_KINDS, PATK_KINDS
+        self.assertEqual(ATK_PERCENT_RANGES["normal"][3], (3, 7))
+        self.assertEqual(ATK_PERCENT_RANGES["rare"][3], (3, 8))
+        self.assertEqual(ATK_PERCENT_RANGES["epic"][3], (3, 9))
+        self.assertEqual(ATK_PERCENT_RANGES["legendary"][3], (4, 9))
+        p = [m for m in MOD_POOL if m.mod == {"stat": "physical_damage_percent"}][0]
+        m = [m for m in MOD_POOL if m.mod == {"stat": "magical_damage_percent"}][0]
+        self.assertEqual((p.kinds, m.kinds), (PATK_KINDS, MATK_KINDS))
+        self.assertFalse(p.is_exceptional)
+
+    def test_atk_percent_joins_the_pool(self):
+        c = Character("A")
+        ring = Equipment("Ring", "ring", stat_bonuses={"physical_damage": 50})
+        c.equip(ring)
+        flat = c.stats()["physical_damage"]
+        ring.mods[0] = Modifier("physical_damage_percent", 10)
+        self.assertEqual(c.stats()["physical_damage"], flat * 110 // 100)
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

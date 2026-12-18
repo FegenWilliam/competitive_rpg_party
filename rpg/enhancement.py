@@ -466,6 +466,15 @@ MP_COST_PERCENT_RANGES = table({
     "legendary": ((1, 2), (1, 2), (2, 3), (2, 4), (3, 4)),
 })
 
+# +% PATK / +% MATK: the same table, the same items as the flat versions.
+# Rare: max +1, Epic: max +1 again, Legendary: min +1 (on top of Epic's).
+ATK_PERCENT_NORMAL = [(1, 3), (2, 4), (3, 7), (5, 10), (8, 12)]
+ATK_PERCENT_SHIFTS = {"normal": (0, 0), "rare": (0, 1), "epic": (0, 2), "legendary": (1, 2)}
+ATK_PERCENT_RANGES = dict(
+    (rarity, dict((level, (low + dl, high + dh))
+                  for level, (low, high) in enumerate(ATK_PERCENT_NORMAL, 1)))
+    for rarity, (dl, dh) in ATK_PERCENT_SHIFTS.items())
+
 MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS),
              PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=MATK_KINDS),
              PoolMod({"stat": "hp"}, HP_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS,
@@ -499,7 +508,9 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
              PoolMod({"stat": "mp_cost_reduction"}, MP_COST_RANGES, kinds=("ring",),
                      improve=every_n_improve(10)),
              PoolMod({"stat": "mp_cost_percent"}, MP_COST_PERCENT_RANGES,
-                     kinds=("subweapon:orb", "ring", "helmet", "weapon:staff"))] +
+                     kinds=("subweapon:orb", "ring", "helmet", "weapon:staff")),
+             PoolMod({"stat": "physical_damage_percent"}, ATK_PERCENT_RANGES, kinds=PATK_KINDS),
+             PoolMod({"stat": "magical_damage_percent"}, ATK_PERCENT_RANGES, kinds=MATK_KINDS)] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 

@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 617 tests (with the old prototype's), all
+**Status (2026-12-17):** 619 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -848,10 +848,26 @@ feeds Heavy Hitter.
   | 4 | 2-3 | 2-3 | 2-4 |
   | 5 | 2-3 | 3 | 3-4 |
 
-- **The pool so far (26):** +PATK, +MATK, +HP, +MP, +PDEF, +MDEF, +EVA,
-  +MAX EVA, +Initiative, +Movement, +CRIT, +CRIT DMG, +Extra Attack,
-  +Block Chance, +Block Damage Reduction, +EXP %, +Gold %, +Lucky Roll,
-  -MP Cost, -% MP Cost and the 6 attributes. **Goal: at least 50 mods for
+- **+% PATK / +% MATK** - the same table, normal mods (improvements roll
+  again), Normal minimum; **the same items as the flat versions** (PATK:
+  swords, spears, axes, bows, daggers, quivers, marks, accessories; MATK:
+  staffs, bows, quivers, marks, orbs, accessories). Rare: max +1; Epic: max
+  +1 again; Legendary: **min +1** on top of Epic (assumed). They join the
+  stat's **% pool** (one additive pool with class perks, then x once).
+  Stats `physical_damage_percent` / `magical_damage_percent`.
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 1-3 | 1-4 | 1-5 | 2-5 |
+  | 2 | 2-4 | 2-5 | 2-6 | 3-6 |
+  | 3 | 3-7 | 3-8 | 3-9 | 4-9 |
+  | 4 | 5-10 | 5-11 | 5-12 | 6-12 |
+  | 5 | 8-12 | 8-13 | 8-14 | 9-14 |
+
+- **The pool so far (28):** +PATK, +MATK, +% PATK, +% MATK, +HP, +MP,
+  +PDEF, +MDEF, +EVA, +MAX EVA, +Initiative, +Movement, +CRIT, +CRIT DMG,
+  +Extra Attack, +Block Chance, +Block Damage Reduction, +EXP %, +Gold %,
+  +Lucky Roll, -MP Cost, -% MP Cost and the 6 attributes. **Goal: at least 50 mods for
   playtest 1.** More mods come with the
   list per slot.
 

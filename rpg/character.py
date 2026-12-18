@@ -522,6 +522,10 @@ class Character(object):
             pct = self.implicit_total(key)
             if pct:
                 add_percent(stat, pct)
+        from .attributes import PERCENT_STATS
+        for key, stat in PERCENT_STATS.items():   # +% PATK / MATK mods
+            if stats.get(key):
+                add_percent(stat, stats[key])
         for stat, pct in percent.items():
             if pct and stat in stats:
                 stats[stat] = max(0, stats[stat] * (100 + pct) // 100)
