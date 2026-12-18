@@ -499,6 +499,28 @@ feeds Heavy Hitter.
   **Its modifiers can be anything** - only the base stats are limited.
 
 ### Items (`rpg/equipment.py`, `rpg/catalog.py`)
+- **Base items: Inherent + Implicit (economy chat 2026-12-18; REWORK,
+  NOT BUILT YET).** Every item has **two lines at the top**:
+  - **Inherent stat** - what the item is; **the one enhancement buffs**:
+    - sword / axe / spear: **PATK**; staff: **MATK**; **bow: PATK or
+      MATK** (some bows are magical - a class for magically attuned
+      archers is planned). Replaces "weapon ATK" and settles where it lands.
+    - armor: **PDEF, MDEF or both** (3 types; hybrid is weaker on each but
+      has both - specialize or go hybrid; a hybrid can roll both % mods,
+      but that's 2 mods to invest in).
+    - boots: **Movement**. Amulet: **one of the 6 attributes**. Belt:
+      **PDEF or MDEF**. **Rings: no inherent** - pure mod carriers (2 ring
+      slots).
+    - marks: max stacks (Aggression / Turtle), or Nimble's Movement and
+      defense reduction.
+  - **Implicit** - **separate**, set by the base item type (e.g. an armor
+    with EVA, boots with Extra Attack). **One per item** (subweapons too).
+    Improved only by a planned crystal, not by enhancement.
+  - **Mods:** **flat PDEF / MDEF roll on anything** and add to the
+    character. **+% PDEF / +% MDEF buff the inherent** and only roll on an
+    item with that inherent (never boots).
+  - **Future plans** (after the game is finished, don't touch before):
+    2+ implicits per item.
 - **Rarity:** Normal (3 mod slots), Rare (4), Epic (5), Legendary (6),
   **Unique** (6). Any item can be Unique; **all tomes are Unique.**
   **Unique items have no duplicates** (an Iron Sword can exist many times).
