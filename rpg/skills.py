@@ -378,6 +378,21 @@ def skill_mp_cost(skill, weapon=None):
     return cost
 
 
+# Weapon types whose Weapon Arts deal the equipped weapon's damage type
+# (2026-12-18): a magical bow's Bow Arts are magical. Physical-only and
+# magical-only Bow Arts are planned; unstated = both.
+ARTS_FOLLOW_WEAPON_DAMAGE = ("bow",)
+
+
+def skill_damage_type(skill, weapon=None):
+    """The damage type this skill deals with this weapon."""
+    if (skill.damage_type is not None and skill.category == WEAPON_ART
+            and skill.weapon_type in ARTS_FOLLOW_WEAPON_DAMAGE
+            and getattr(weapon, "acts_as", None) == skill.weapon_type):
+        return getattr(weapon, "damage_type", None) or skill.damage_type
+    return skill.damage_type
+
+
 def skill_ticks(skill, attacker_stats, defender_stats, weapon=None,
                 attack_bonus=0, crit_damage_percent=None, percent=None, bonus_damage=0,
                 skill_boost=0, damage_boost=0):
@@ -393,13 +408,14 @@ def skill_ticks(skill, attacker_stats, defender_stats, weapon=None,
     multiplier = 100
     for extra in _innate_effects(skill, weapon, "innate_spell_damage"):
         multiplier = multiplier * extra // 100
+    dtype = skill_damage_type(skill, weapon)
     if any(_innate_effects(skill, weapon, "innate_spell_ignores_defense")):
         defender_stats = dict(defender_stats)
-        defender_stats[skill.damage_type + "_defense"] = 0
-    return hit_ticks(attacker_stats, defender_stats, skill.damage_type, weapon,
+        defender_stats[dtype + "_defense"] = 0
+    return hit_ticks(attacker_stats, defender_stats, dtype, weapon,
                      heavy_hitter_multiplier=skill.heavy_hitter_multiplier,
                      stat_percent=percent, crit_damage_percent=crit_damage_percent,
-                     bonus_damage=bonus_damage if skill.damage_type == "physical" else 0,
+                     bonus_damage=bonus_damage if dtype == "physical" else 0,
                      skill_boost=skill_boost, damage_boost=damage_boost,
                      damage_multiplier=multiplier)
 

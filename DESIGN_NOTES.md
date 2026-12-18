@@ -514,6 +514,9 @@ feeds Heavy Hitter.
       magical damage**, `damage_type="magical"`). Replaces "weapon ATK"
       and settles where it lands. **A quiver adds to whichever its bow
       uses.**
+      **Bow Arts deal the equipped bow's damage type** (magical bow ->
+      magical; `skills.skill_damage_type`). Physical-only and magical-only
+      Bow Arts are planned; **unstated = both**. (No Bow Arts exist yet.)
     - armor: **PDEF, MDEF or both** (3 types; hybrid is weaker on each but
       has both - specialize or go hybrid; a hybrid can roll both % mods,
       but that's 2 mods to invest in).
