@@ -157,6 +157,9 @@ don't keep bringing it up.
 - Commit and push after every confirmed change (branch above), messages
   end with the Co-Authored-By / Claude-Session lines.
 
+**Temporary changes to undo later:** Number 1 Belt is Level 60, **meant
+to be 65** (back once Area Levels go past 55).
+
 **Open questions waiting on the designer** (see the sections below too):
 rank-up test (which stat check) and gold cost (economy); 
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
@@ -2145,8 +2148,9 @@ specializes in:
       - **Belt of Strength** - 30-35 PDEF; +40-50 STR, +4-5% STR (one
         implicit line, two upsides); 80 STR, 40 DEX, Level 35.
       - **Number 1 Belt** - 1 MDEF; **+1 Attacks per turn** ("that
-        forbidden stat"); 111 STR / DEX / INT, Level 65. **Can't drop in
-        playtest 1** (highest Bundle level 50; +-10 window).
+        forbidden stat"); 111 STR / DEX / INT, **Level 60 for now - MEANT
+        TO BE 65** (lowered so it can drop in playtest 1: highest Bundle
+        level 50, +-10 window). Back to 65 once Area Levels go higher.
     - Rings (no Inherent; the line is the Implicit):
       - **Nimble Ring** - +1 Movement; 30 DEX, Level 12.
       - **Ring of Strength / Dexterity / Intelligence** - +8-10% STR / DEX /

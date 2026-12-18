@@ -245,12 +245,13 @@ BASE_ITEMS = [
              inherent={"physical_defense": (30, 35)},
              implicit={"STR": {1: (40, 50)}, "STR_percent": {1: (4, 5)}},
              requirements={1: {"STR": 80, "DEX": 40}}, level=35),
-    # "That forbidden stat": +1 Attacks per turn. Level 65 is above
-    # playtest 1's highest Bundle level (50) + 10, so it can't drop yet.
+    # "That forbidden stat": +1 Attacks per turn. MEANT TO BE LEVEL 65 -
+    # lowered to 60 for playtest 1 (highest Bundle level 50 + 10 window).
+    # Put it back to 65 once Area Levels go higher.
     BaseItem("Number 1 Belt", "belt",
              inherent={"magical_defense": (1, 1)},
              implicit={"attacks_per_turn": {1: (1, 1)}},
-             requirements={1: {"STR": 111, "DEX": 111, "INT": 111}}, level=65),
+             requirements={1: {"STR": 111, "DEX": 111, "INT": 111}}, level=60),
     # --- Rings (no Inherent: the line is the Implicit) --------------------
     BaseItem("Nimble Ring", "ring",
              implicit={"movement": {1: (1, 1)}},

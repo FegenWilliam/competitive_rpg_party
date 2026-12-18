@@ -256,4 +256,4 @@ class BeltTest(unittest.TestCase):
         self.assertEqual(one.inherent, {"magical_defense": 1})
         self.assertEqual(one.total_stat_bonuses()["attacks_per_turn"], 1)
         self.assertEqual(by["Number 1 Belt"].card(), "Number 1 Belt\n+1 MDEF\n"
-                         "+1 Attacks per turn\nRequires: 111 STR, 111 DEX, 111 INT, Level: 65")
+                         "+1 Attacks per turn\nRequires: 111 STR, 111 DEX, 111 INT, Level: 60")
