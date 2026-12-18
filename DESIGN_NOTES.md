@@ -2102,7 +2102,11 @@ specializes in:
     never in a Bundle.
   - **Main weapons and subweapons are separate slots** (changed
     2026-12-18), with Weapon and Subweapon Bundles too. **Slot weights
-    (Bundle weights) not decided yet** - even for now.
+    (Bundle weights) not decided yet** - even for now (`loot.KIND_WEIGHTS`).
+  - **PENDING (designer's shower thought, 2026-12-18) - slot rarity order,
+    no numbers yet, NOT BUILT:** Amulets, Rings, Subweapons, Belts, then
+    **a large gap**, then Main weapon, Boots, Body armor, Gloves, Helmet,
+    Pants. (Assumed: rarest first - amulets rarest, pants most common.)
   - **Opening:** a slot, then a base item of that slot at even odds among
     those that can drop at that item level (`Bundle.open`). A slot with no
     base item yet is skipped.
