@@ -1069,8 +1069,7 @@ feeds Heavy Hitter.
   Trial rarer than the most common** (weight below 10, never above 10), so
   hard Trials show up more. Trial Difficulty still counts the real weight.
   Risk vs reward: 4 helmets of it = mostly the hardest Trials.
-  (`trials.challenger_weights`; how it adds is Claude's proposal - to
-  confirm.)
+  (`trials.challenger_weights`; confirmed 2026-12-18.)
 - **The pool so far (55):** Challenger, Barrage Gain, Barrage Cap, Barrage Save,
   Cleave, Heavy Hitter Bonus, Extra Attack Extra Attack, HP Regen, MP Regen, % Ignore PDEF, % Ignore MDEF, Armor Break,
   Shatter, Poison, +PATK, +MATK, +% PATK, +% MATK, +% Damage,
