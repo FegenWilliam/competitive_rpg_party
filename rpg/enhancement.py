@@ -525,6 +525,11 @@ ELEMENT_SPELL_RANGES = shifted_ranges([(4, 8), (6, 12), (8, 16), (10, 20), (15, 
                                       start="rare")
 HALF_ROLL = lambda roll: roll // 2
 
+# % Ignore PDEF / MDEF: Exceptional, Legendary only, item level 4+ only,
+# main weapons only (PDEF: swords, spears, axes, bows; MDEF: staffs, bows).
+# +1 every 5 improvements (mod levels 6, 11, 16...).
+DEFENSE_IGNORE_RANGES = {"legendary": {4: (5, 5), 5: (10, 10)}}
+
 # Debuff mods: Armor Break (PDEF), Shatter (MDEF), Poison. The same table,
 # each rarity +1 both ends. Each Armor Break / Shatter stack lasts 1 Cycle.
 # Poison: Exceptional, +1 a level. Main weapons, daggers, quivers, marks,
@@ -595,6 +600,11 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
             [PoolMod({"stat": "{}_spell_damage_percent".format(el)}, ELEMENT_SPELL_RANGES,
                      kinds=("weapon:staff",), requires_element=el, improve_roll=HALF_ROLL)
              for el in ("fire", "wind", "water", "earth")] +
+            [PoolMod({"stat": "physical_defense_ignore"}, DEFENSE_IGNORE_RANGES,
+                     kinds=("weapon:sword", "weapon:spear", "weapon:axe", "weapon:bow"),
+                     improve=every_n_improve(5)),
+             PoolMod({"stat": "magical_defense_ignore"}, DEFENSE_IGNORE_RANGES,
+                     kinds=("weapon:staff", "weapon:bow"), improve=every_n_improve(5))] +
             [PoolMod({"effect": "armor_break"}, DEBUFF_RANGES, kinds=DEBUFF_KINDS),
              PoolMod({"effect": "shatter"}, DEBUFF_RANGES, kinds=DEBUFF_KINDS),
              PoolMod({"effect": "poison"}, DEBUFF_RANGES, kinds=DEBUFF_KINDS,

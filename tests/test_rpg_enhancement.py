@@ -799,6 +799,22 @@ class ModRarityTest(unittest.TestCase):
         m = roll_mod(Equipment("G", "gloves"), random.Random(1), [mods["shatter"]])
         self.assertEqual((m.effect, m.stat), ("shatter", None))
 
+    def test_defense_ignore_mods(self):
+        from rpg.damage import defense_of
+        pi = [p for p in MOD_POOL if p.mod == {"stat": "physical_defense_ignore"}][0]
+        mi = [p for p in MOD_POOL if p.mod == {"stat": "magical_defense_ignore"}][0]
+        self.assertEqual(pi.kinds, ("weapon:sword", "weapon:spear", "weapon:axe", "weapon:bow"))
+        self.assertEqual(mi.kinds, ("weapon:staff", "weapon:bow"))
+        self.assertEqual([l for l in range(2, 20) if pi.improve(l)], [6, 11, 16])
+        sword = lambda lvl: Weapon("S", "sword", attack=10, rarity="legendary", item_level=lvl)
+        self.assertFalse(pi.fits(sword(3)))         # item level 4+ only
+        self.assertTrue(pi.fits(sword(4)))
+        self.assertFalse(pi.fits(Weapon("S", "sword", attack=10, rarity="rare", item_level=5)))
+        self.assertEqual(defense_of({"physical_defense": 100}, "physical", None,
+                                    {"physical_defense_ignore": 10}), 90)
+        self.assertEqual(defense_of({"magical_defense": 55}, "magical", None,
+                                    {"magical_defense_ignore": 10}), 50)   # 5.5 ignored -> 5
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

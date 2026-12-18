@@ -47,10 +47,16 @@ def crit_multiply(damage, crit_damage_percent):
     return damage * (100 + crit_damage_percent) // 100
 
 
-def defense_of(defender_stats, damage_type, weapon=None):
-    """The defense a hit of this type meets (after the weapon's bypass)."""
+def defense_of(defender_stats, damage_type, weapon=None, attacker_stats=None):
+    """The defense a hit of this type meets: after the weapon's bypass, then
+    the attacker's % Ignore PDEF / MDEF (that % of what's left, rounded
+    down, is ignored)."""
     bypass = sum(weapon.effects("defense_bypass")) if weapon is not None else 0
-    return max(0, defender_stats.get(damage_type + "_defense", 0) - bypass)
+    defense = max(0, defender_stats.get(damage_type + "_defense", 0) - bypass)
+    ignore = (attacker_stats or {}).get(damage_type + "_defense_ignore", 0)
+    if ignore:
+        defense -= defense * min(ignore, 100) // 100
+    return defense
 
 
 def boost(amount, attacker_stats, defender_stats, damage_boost=0):
@@ -69,7 +75,7 @@ def bonus_tick(amount, attacker_stats, defender_stats, damage_type, weapon=None,
     amount = boost(amount, attacker_stats, defender_stats, damage_boost)
     if crit_damage_percent is not None:
         amount = crit_multiply(amount, crit_damage_percent)
-    return max(0, int(amount - defense_of(defender_stats, damage_type, weapon)))
+    return max(0, int(amount - defense_of(defender_stats, damage_type, weapon, attacker_stats)))
 
 
 def hit_ticks(attacker_stats, defender_stats, damage_type, weapon=None,
@@ -92,7 +98,8 @@ def hit_ticks(attacker_stats, defender_stats, damage_type, weapon=None,
     damage = damage * damage_multiplier // 100
     if crit_damage_percent is not None:
         damage = crit_multiply(damage, crit_damage_percent)
-    ticks = [max(MIN_DAMAGE, int(damage - defense_of(defender_stats, damage_type, weapon)))]
+    ticks = [max(MIN_DAMAGE, int(damage - defense_of(defender_stats, damage_type, weapon,
+                                                     attacker_stats)))]
     if damage_type == "physical":
         heavy = int(attacker_stats.get("heavy_hitter_damage", 0) * heavy_hitter_multiplier)
         if heavy > 0:                       # Heavy Hitter: its own tick

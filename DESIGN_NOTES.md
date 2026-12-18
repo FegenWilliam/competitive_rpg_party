@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 629 tests (with the old prototype's), all
+**Status (2026-12-17):** 630 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1002,7 +1002,16 @@ feeds Heavy Hitter.
     Dagger), without the gloves'. `Battle.on_hit_items`.
   - Poison works as before: true damage at the target's Turn Start, one
     tick per hit.
-- **The pool so far (44):** Armor Break, Shatter, Poison, +PATK, +MATK, +% PATK, +% MATK, +% Damage,
+- **% Ignore PDEF / % Ignore MDEF** - **Exceptional Mods**, **Legendary
+  only**, **item level 4+ only** (doesn't roll below 4): item level 4 = 5%,
+  5 = 10%. **Improving: +1 every 5 improvements** (mod levels 6, 11,
+  16...). **Main weapons only:** PDEF one on swords, spears, axes and bows;
+  MDEF one on staffs and bows. Your hits ignore that % of the target's
+  defense (what's left after Armor Break / Shatter and defense bypass;
+  rounded down - assumed), on every tick. Stats `physical_defense_ignore`
+  / `magical_defense_ignore`.
+- **The pool so far (46):** % Ignore PDEF, % Ignore MDEF, Armor Break,
+  Shatter, Poison, +PATK, +MATK, +% PATK, +% MATK, +% Damage,
   +% Weapon Arts, +% Spell, +% Fire/Wind/Water/Earth Spell, +% Healing,
   +% Healing Efficiency, +% HP, +% MP,
   +% PDEF, +% MDEF, +HP, +MP,

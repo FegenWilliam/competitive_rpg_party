@@ -42,6 +42,8 @@ STATS = (
     "water_spell_damage_percent", "earth_spell_damage_percent",   # by element
     "healing_percent",     # healing x (100 + %), with Powerful Heals
     "healing_efficiency",  # % boost to the "% of MATK" part of heals
+    "physical_defense_ignore",   # % of the target's PDEF your hits ignore
+    "magical_defense_ignore",    # % of the target's MDEF your hits ignore
     "mp_cost_reduction",   # flat MP off every skill's cost
     "mp_cost_percent",     # % off every skill's cost (cost rounds up), hard cap 80
 )
