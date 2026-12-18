@@ -959,9 +959,9 @@ feeds Heavy Hitter.
     | 5 | 5-6 | 5-7 | 5-8 |
 
   - **+% Healing Efficiency** - **a new stat**: boosts the "% of MATK"
-    part of heals by that % (Mini-Heal's 5% MATK with +100% = 10%). Boosts
-    Bonus Healing's % of MATK too, not the flat part (assumed). Epic
-    minimum.
+    part of **a healing spell itself** by that % (Mini-Heal's 5% MATK with
+    +100% = 10%). Only the spell's own % - not Bonus Healing, not the flat
+    part (confirmed). Epic minimum.
 
     | Item level | E | L |
     |---|---|---|
@@ -971,8 +971,9 @@ feeds Heavy Hitter.
     | 4 | 3 | 3-4 |
     | 5 | 3-4 | 3-5 |
 
-  - **Heal formula now:** flat + MATK x (spell % + Bonus Healing %) x
-    (100 + Efficiency)%, then x (100 + Powerful Heals + % Healing)%.
+  - **Heal formula now:** flat + MATK x spell % x (100 + Efficiency)% +
+    MATK x Bonus Healing %, then x (100 + Powerful Heals + % Healing)%
+    (% Healing and Powerful Heals: the same effect, additive - confirmed).
 - **The pool so far (41):** +PATK, +MATK, +% PATK, +% MATK, +% Damage,
   +% Weapon Arts, +% Spell, +% Fire/Wind/Water/Earth Spell, +% Healing,
   +% Healing Efficiency, +% HP, +% MP,

@@ -151,18 +151,18 @@ class Character(object):
         return sum(getattr(p, attr, 0) for p in self.active_perks())
 
     def heal_amount(self, skill, stats):
-        """HP a healing spell restores: the flat heal + the % of MATK parts
-        (the spell's and Bonus Healing, staff ATK included) - Healing
-        Efficiency boosts those % (5% with +100% = 10%) - then x (100 +
+        """HP a healing spell restores: the flat heal + the spell's % of MATK
+        (staff ATK included) boosted by Healing Efficiency (5% with +100% =
+        10%) + Bonus Healing's % of MATK (not boosted), then x (100 +
         Powerful Heals + % Healing)."""
         if not skill.heal:
             raise ValueError("{} doesn't heal.".format(skill.name))
         from .damage import total_attack
         weapon = self.equipment.get("weapon")
-        matk_pct = skill.heal_percent + self.perk_total("heal_bonus_percent")
+        matk = total_attack(stats, "magical", weapon)
         efficiency = stats.get("healing_efficiency", 0)
-        healed = skill.heal + (total_attack(stats, "magical", weapon) * matk_pct
-                               * (100 + efficiency) // 10000)
+        healed = (skill.heal + matk * skill.heal_percent * (100 + efficiency) // 10000
+                  + matk * self.perk_total("heal_bonus_percent") // 100)
         more = self.perk_total("heal_more_percent") + stats.get("healing_percent", 0)
         return healed * (100 + more) // 100
 
