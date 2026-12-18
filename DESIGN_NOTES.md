@@ -144,7 +144,7 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); 
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -2105,9 +2105,13 @@ specializes in:
   (designer: don't keep coming back to it).
 - **Gear that changes Trial odds:** done as the **Challenger** mod
   (2026-12-18, helmets) - see Mods.
-- **Demon Lord's Token thresholds:** 2 tokens at 600 Trial Difficulty, 3
-  at 650 are placeholders (simulated: taking the easiest Trial every time
-  gives about 540, a random pick about 570, the hardest about 670).
+- **Demon Lord's Token thresholds (confirmed 2026-12-18):** clearing
+  floor 100 gives 1 either way; **2 at 600 Trial Difficulty, 3 at 700.**
+  Simulated (difficulty 1, 99 picks, 2000 runs): most common pick ~540,
+  random ~575 (Challenger 8: ~603), rarest ~672 (Challenger 3-4: ~695-700,
+  Challenger 8: ~713, best ~737). Only non-boss Trials: ~230 (max 280,
+  only 8 of them); only boss Trials: ~150 (max ~255, only 6). So 3 tokens
+  = rarest picks and some Challenger.
 - **Consumables**: a new system (MP and probably HP in battle).
 - **Subweapon tomes** use tome requirements (any of STR/INT/DEX) -
   assumed. An orb-tome's base stats are MP / magical defense like any orb;

@@ -309,7 +309,7 @@ class TokenTest(unittest.TestCase):
 
     def test_tokens_by_trial_difficulty(self):
         from rpg.dungeon import tokens_for
-        self.assertEqual([tokens_for(d) for d in (0, 599, 600, 649, 650)], [1, 1, 2, 2, 3])
+        self.assertEqual([tokens_for(d) for d in (0, 599, 600, 699, 700)], [1, 1, 2, 2, 3])
 
     def test_clear_gives_tokens(self):
         from rpg.dungeon import TOKENS_TO_WIN
