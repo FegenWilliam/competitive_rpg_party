@@ -770,6 +770,23 @@ class ModRarityTest(unittest.TestCase):
         self.assertEqual(gear_skill_boost(fire, stats), 27)
         self.assertEqual(gear_skill_boost(wind, stats), 7)
 
+    def test_healing_mods(self):
+        from rpg.enhancement import HEALING_RANGES
+        from rpg.skills import SKILLS
+        self.assertEqual(HEALING_RANGES["legendary"][2], (2, 6))
+        heal = [p for p in MOD_POOL if p.mod == {"stat": "healing_percent"}][0]
+        eff = [p for p in MOD_POOL if p.mod == {"stat": "healing_efficiency"}][0]
+        self.assertEqual((heal.min_rarity, eff.min_rarity), ("rare", "epic"))
+        self.assertEqual(heal.kinds, ("weapon:staff", "amulet"))
+        mini = SKILLS["Mini-Heal"]                   # 40 + 5% MATK
+        c = Character("A")
+        stats = dict(c.stats(), magical_damage=1000)
+        self.assertEqual(c.heal_amount(mini, stats), 40 + 50)
+        stats["healing_efficiency"] = 100            # 5% -> 10%
+        self.assertEqual(c.heal_amount(mini, stats), 40 + 100)
+        stats["healing_percent"] = 10
+        self.assertEqual(c.heal_amount(mini, stats), 140 * 110 // 100)
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

@@ -40,6 +40,8 @@ STATS = (
     "spell_damage_percent",      # skill damage boost: every spell
     "fire_spell_damage_percent", "wind_spell_damage_percent",
     "water_spell_damage_percent", "earth_spell_damage_percent",   # by element
+    "healing_percent",     # healing x (100 + %), with Powerful Heals
+    "healing_efficiency",  # % boost to the "% of MATK" part of heals
     "mp_cost_reduction",   # flat MP off every skill's cost
     "mp_cost_percent",     # % off every skill's cost (cost rounds up), hard cap 80
 )

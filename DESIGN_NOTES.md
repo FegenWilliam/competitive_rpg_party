@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 624 tests (with the old prototype's), all
+**Status (2026-12-17):** 625 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -945,8 +945,37 @@ feeds Heavy Hitter.
     | 4 | 10-20 | 11-21 | 12-22 |
     | 5 | 15-30 | 16-31 | 17-32 |
 
-- **The pool so far (39):** +PATK, +MATK, +% PATK, +% MATK, +% Damage,
-  +% Weapon Arts, +% Spell, +% Fire/Wind/Water/Earth Spell, +% HP, +% MP,
+- **Healing mods** (normal mods, improvements roll again; **staffs and
+  amulets only**):
+  - **+% Healing** - Rare minimum, each rarity max +1. Heals x (100 + %),
+    adding up with Powerful Heals.
+
+    | Item level | R | E | L |
+    |---|---|---|---|
+    | 1 | 1-2 | 1-3 | 1-4 |
+    | 2 | 2-4 | 2-5 | 2-6 |
+    | 3 | 3-5 | 3-6 | 3-7 |
+    | 4 | 4-5 | 4-6 | 4-7 |
+    | 5 | 5-6 | 5-7 | 5-8 |
+
+  - **+% Healing Efficiency** - **a new stat**: boosts the "% of MATK"
+    part of heals by that % (Mini-Heal's 5% MATK with +100% = 10%). Boosts
+    Bonus Healing's % of MATK too, not the flat part (assumed). Epic
+    minimum.
+
+    | Item level | E | L |
+    |---|---|---|
+    | 1 | 1 | 1-2 |
+    | 2 | 1-2 | 2 |
+    | 3 | 2-3 | 2-3 |
+    | 4 | 3 | 3-4 |
+    | 5 | 3-4 | 3-5 |
+
+  - **Heal formula now:** flat + MATK x (spell % + Bonus Healing %) x
+    (100 + Efficiency)%, then x (100 + Powerful Heals + % Healing)%.
+- **The pool so far (41):** +PATK, +MATK, +% PATK, +% MATK, +% Damage,
+  +% Weapon Arts, +% Spell, +% Fire/Wind/Water/Earth Spell, +% Healing,
+  +% Healing Efficiency, +% HP, +% MP,
   +% PDEF, +% MDEF, +HP, +MP,
   +PDEF, +MDEF, +EVA, +MAX EVA, +Initiative, +Movement, +CRIT, +CRIT DMG,
   +Extra Attack, +Block Chance, +Block Damage Reduction, +EXP %, +Gold %,

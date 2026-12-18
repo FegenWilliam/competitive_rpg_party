@@ -525,6 +525,14 @@ ELEMENT_SPELL_RANGES = shifted_ranges([(4, 8), (6, 12), (8, 16), (10, 20), (15, 
                                       start="rare")
 HALF_ROLL = lambda roll: roll // 2
 
+# +% Healing: Rare minimum, each rarity max +1. +% Healing Efficiency: Epic
+# minimum. Both normal mods (improvements roll again); staffs and amulets.
+HEALING_RANGES = max_shifted_ranges([(1, 2), (2, 4), (3, 5), (4, 5), (5, 6)], start="rare")
+HEALING_EFFICIENCY_RANGES = table({
+    "epic": (1, (1, 2), (2, 3), 3, (3, 4)),
+    "legendary": ((1, 2), 2, (2, 3), (3, 4), (3, 5)),
+})
+
 MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS),
              PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=MATK_KINDS),
              PoolMod({"stat": "hp"}, HP_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS,
@@ -580,6 +588,10 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
             [PoolMod({"stat": "{}_spell_damage_percent".format(el)}, ELEMENT_SPELL_RANGES,
                      kinds=("weapon:staff",), requires_element=el, improve_roll=HALF_ROLL)
              for el in ("fire", "wind", "water", "earth")] +
+            [PoolMod({"stat": "healing_percent"}, HEALING_RANGES,
+                     kinds=("weapon:staff", "amulet")),
+             PoolMod({"stat": "healing_efficiency"}, HEALING_EFFICIENCY_RANGES,
+                     kinds=("weapon:staff", "amulet"))] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 

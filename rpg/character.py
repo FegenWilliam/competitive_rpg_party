@@ -151,14 +151,20 @@ class Character(object):
         return sum(getattr(p, attr, 0) for p in self.active_perks())
 
     def heal_amount(self, skill, stats):
-        """HP a healing spell restores with class perks: + Bonus Healing (%
-        of MATK, staff ATK included), then x Powerful Heals."""
-        from .skills import heal_amount
+        """HP a healing spell restores: the flat heal + the % of MATK parts
+        (the spell's and Bonus Healing, staff ATK included) - Healing
+        Efficiency boosts those % (5% with +100% = 10%) - then x (100 +
+        Powerful Heals + % Healing)."""
+        if not skill.heal:
+            raise ValueError("{} doesn't heal.".format(skill.name))
         from .damage import total_attack
         weapon = self.equipment.get("weapon")
-        healed = heal_amount(skill, stats, weapon)
-        healed += total_attack(stats, "magical", weapon) * self.perk_total("heal_bonus_percent") // 100
-        return healed * (100 + self.perk_total("heal_more_percent")) // 100
+        matk_pct = skill.heal_percent + self.perk_total("heal_bonus_percent")
+        efficiency = stats.get("healing_efficiency", 0)
+        healed = skill.heal + (total_attack(stats, "magical", weapon) * matk_pct
+                               * (100 + efficiency) // 10000)
+        more = self.perk_total("heal_more_percent") + stats.get("healing_percent", 0)
+        return healed * (100 + more) // 100
 
     def top_masteries(self):
         """The Weapon Masteries tied at the highest level (level 2+), as a
