@@ -287,7 +287,7 @@ class Equipment(object):
     def __init__(self, name, kind, requirements=None, attribute_bonuses=None,
                  stat_bonuses=None, rarity="normal", mods=None, enhancement=0,
                  item_level=1, enhancement_stats=None, implicits=None,
-                 inherent=None):
+                 inherent=None, level_requirement=1):
         if rarity not in RARITIES:
             raise ValueError("Unknown rarity: {}".format(rarity))
         slots = mod_slots_for(rarity)
@@ -314,6 +314,10 @@ class Equipment(object):
         self.name = name
         self.kind = kind
         self.requirements = requirements
+        # Character level needed to use it ("Requires: ..., Level: 30").
+        if level_requirement < 1:
+            raise ValueError("Level requirements start at 1.")
+        self.level_requirement = level_requirement
         stat_bonuses = dict(stat_bonuses or {})
         for stat in stat_bonuses:
             if stat not in STATS:
@@ -456,9 +460,12 @@ class Equipment(object):
         """Mods that change a skill, e.g. skill_mods("innate_spell")."""
         return [m for m in self.mods if m is not None and m.applies_to == applies_to]
 
-    def unmet_requirements(self, attributes):
-        """{attribute: (needed, have)} for every requirement not met."""
+    def unmet_requirements(self, attributes, level=None):
+        """{attribute: (needed, have)} for every requirement not met;
+        "level" too when the character's level is given and too low."""
         unmet = {}
+        if level is not None and level < self.level_requirement:
+            unmet["level"] = (self.level_requirement, level)
         for attr, needed in self.requirements.items():
             if attr in EITHER_REQUIREMENTS:
                 have = max(attributes.get(a, 0) for a in EITHER_REQUIREMENTS[attr])
@@ -479,7 +486,8 @@ class Equipment(object):
                 "item_level": self.item_level,
                 "enhancement_stats": dict(self.enhancement_stats),
                 "implicits": dict(self.implicits),
-                "inherent": dict(self.inherent)}
+                "inherent": dict(self.inherent),
+                "level_requirement": self.level_requirement}
 
 
 # Which damage a weapon's ATK counts toward.
@@ -662,7 +670,7 @@ class Weapon(Equipment):
         return d
 
 
-def item_from_dict(d):
+def _item_from_dict(d):
     if d is None:
         return None
     bonuses = d.get("attribute_bonuses")
@@ -697,7 +705,14 @@ def item_from_dict(d):
                      d.get("rarity", "normal"), d.get("mods"),
                      d.get("enhancement", 0), d.get("item_level", 1),
                      d.get("enhancement_stats"), d.get("implicits"),
-                     d.get("inherent"))
+                     d.get("inherent"), d.get("level_requirement", 1))
+
+
+def item_from_dict(d):
+    item = _item_from_dict(d)
+    if item is not None:
+        item.level_requirement = d.get("level_requirement", 1)
+    return item
 
 
 # Which requirements each subweapon type may have (None = not decided yet).

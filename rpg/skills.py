@@ -55,7 +55,7 @@ class Skill(object):
                  defense_ignore_percent=0, fills_meter_once=False,
                  crit_damage_bonus=0, class_skill=False, parry=None,
                  aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
-                 cleanse=False):
+                 cleanse=False, pass_over_enemies=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -81,6 +81,9 @@ class Skill(object):
         self.element = element                # Spells: None = any staff (Bolt)
         self.level = level                    # weapon experience needed
         self.damage_type = damage_type        # None = deals no damage
+        # Soar: the caster's movement this turn can pass over enemies (an
+        # exception to the movement rule; costs the turn).
+        self.pass_over_enemies = pass_over_enemies
         self.damage_percent = damage_percent  # % of PATK / MATK added to weapon ATK
         self.heavy_hitter_multiplier = heavy_hitter_multiplier
         self.fills_extra_attack_meter = fills_extra_attack_meter     # only Bolt so far
@@ -267,6 +270,12 @@ SKILLS = {
                     "caster picks within the staff's range.",
         damage_type="magical", damage_percent=90,
         centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)]),
+    # Soaring Staff's innate spell. Costs the turn; good for running.
+    # When strategies use it: not decided yet.
+    "Soar": Skill(
+        "Soar", SPELL, mp_cost=15, element="wind", innate=True,
+        description="Allows the user to pass over enemies for the turn.",
+        pass_over_enemies=True),
     # Tome of Volcano's innate spell.
     "Volcano": Skill(
         "Volcano", SPELL, mp_cost=500, element="fire", innate=True,

@@ -6,11 +6,11 @@ from rpg.equipment import Subweapon, Weapon
 from rpg.loot import Bundle
 
 CAP = BaseItem("Leather Cap", "helmet", inherent={"physical_defense": (3, 5)},
-               implicit=("evasion", {1: (1, 2), 2: (3, 4)}),
+               implicit={"evasion": {1: (1, 2), 2: (3, 4)}},
                requirements={1: {"STR": 10}, 2: {"STR": 30}})
 ROBE = BaseItem("Silk Robe", "body_armor",
                 inherent={"physical_defense": (1, 2), "magical_defense": (4, 6)})
-PLATE = BaseItem("Plate", "body_armor", inherent={"physical_defense": (8, 10)}, min_level=3)
+PLATE = BaseItem("Plate", "body_armor", inherent={"physical_defense": (8, 10)}, level=30)
 SWORD = BaseItem("Short Sword", "weapon:sword", inherent={"attack": (10, 12)},
                  requirements={1: {"STR": 15}})
 MOON = BaseItem("Moon Bow", "weapon:bow", inherent={"attack": (9, 11)},
@@ -27,19 +27,22 @@ class Fixed(random.Random):
 
 
 class InherentTest(unittest.TestCase):
-    def test_rolled_once_per_item_level(self):
+    def test_each_level_adds_20_percent_of_a_roll(self):
         self.assertEqual(CAP.roll_inherent(1, "normal", Fixed()), {"physical_defense": 5})
-        self.assertEqual(CAP.roll_inherent(3, "normal", Fixed()), {"physical_defense": 15})
+        self.assertEqual(CAP.roll_inherent(3, "normal", Fixed()), {"physical_defense": 7})
         rng = random.Random(1)
-        for _ in range(100):
-            v = CAP.roll_inherent(4, "normal", rng)["physical_defense"]
-            self.assertTrue(12 <= v <= 20)
+        for _ in range(100):      # Greatsword-like 60-70 at level 5: 108-126
+            v = BaseItem("G", "weapon:sword", inherent={"attack": (60, 70)}) \
+                .roll_inherent(5, "normal", rng)["attack"]
+            self.assertTrue(108 <= v <= 126, v)
 
     def test_rarity_boost(self):
         f = Fixed()
-        self.assertEqual(SWORD.roll_inherent(10, "rare", f)["attack"], 126)       # 120 +5%
-        self.assertEqual(SWORD.roll_inherent(10, "epic", f)["attack"], 132)       # +10%
-        self.assertEqual(SWORD.roll_inherent(10, "legendary", f)["attack"], 144)  # +20%
+        # 12 + 9 x 12 x 20% = 33
+        self.assertEqual(SWORD.roll_inherent(10, "normal", f)["attack"], 33)
+        self.assertEqual(SWORD.roll_inherent(10, "rare", f)["attack"], 34)        # +5%
+        self.assertEqual(SWORD.roll_inherent(10, "epic", f)["attack"], 36)        # +10%
+        self.assertEqual(SWORD.roll_inherent(10, "legendary", f)["attack"], 39)   # +20%
 
     def test_hybrid_rolls_both(self):
         self.assertEqual(sorted(ROBE.roll_inherent(1, "normal", Fixed())),
@@ -63,7 +66,7 @@ class CreateTest(unittest.TestCase):
     def test_armor(self):
         cap = CAP.create(2, "rare", difficulty=1, rng=Fixed())
         self.assertEqual(cap.kind, "helmet")
-        self.assertEqual(cap.inherent, {"physical_defense": 10})
+        self.assertEqual(cap.inherent, {"physical_defense": 6})
         self.assertEqual(cap.implicits, {"evasion": 2})
         self.assertEqual(cap.requirements, {"STR": 10})
         self.assertEqual((cap.rarity, cap.item_level, cap.enhancement), ("rare", 2, 0))
@@ -78,13 +81,17 @@ class CreateTest(unittest.TestCase):
         orb = ORB.create(1, "normal", rng=Fixed())
         self.assertEqual(orb.total_stat_bonuses(), {"mp": 50, "magical_defense": 3})
 
-    def test_min_level(self):
-        self.assertFalse(PLATE.can_drop(2))
-        self.assertEqual(bases_for("body_armor", 2, BASES), [ROBE])
-        self.assertEqual(set(b.name for b in bases_for("body_armor", 3, BASES)),
-                         {"Silk Robe", "Plate"})
-        with self.assertRaises(ValueError):
-            PLATE.create(1, "normal")
+    def test_level_requirement(self):
+        from rpg.character import Character
+        plate = PLATE.create(1, "normal")
+        self.assertEqual(plate.level_requirement, 30)
+        c = Character("A")
+        c.equip(plate)
+        self.assertEqual(c.unmet_requirements()["body_armor"]["level"], (30, 1))
+        c.level = 30
+        self.assertEqual(c.unmet_requirements(), {})
+        from rpg.equipment import item_from_dict
+        self.assertEqual(item_from_dict(plate.to_dict()).level_requirement, 30)
         with self.assertRaises(ValueError):
             pick_base("ring", 1, bases=BASES)
 
@@ -123,6 +130,27 @@ class DesignerBasesTest(unittest.TestCase):
         self.assertIn("25 PDEF", card)
         self.assertIn("Rarity: Normal", card)
         self.assertEqual(card.count("Empty"), 3)
+
+    def test_the_five_weapons(self):
+        from rpg.base_items import BASE_ITEMS, item_card
+        by = dict((b.name, b) for b in BASE_ITEMS)
+        gs = by["Greatsword"].create(1, "normal", rng=Fixed())
+        self.assertEqual((gs.attack, gs.cleave, gs.level_requirement), (70, 2, 30))
+        self.assertEqual(gs.total_stat_bonuses()["extra_attack"], -3)
+        bow = by["Bardainn's Bow"].create(1, "normal", rng=Fixed())
+        self.assertEqual((bow.damage_type, bow.total_stat_bonuses()["mp"]), ("magical", 60))
+        spear = by["Shining Spear"].create(1, "normal", rng=Fixed())
+        self.assertEqual(spear.requirements, {"DEX": 50, "STR": 50})
+        self.assertEqual(spear.total_stat_bonuses()["crit_rate"], 15)
+        axe = by["Crushing Axe"].create(1, "normal", rng=Fixed())
+        self.assertEqual(axe.effects("armor_break"), [30])
+        staff = by["Soaring Staff"].create(1, "normal", rng=Fixed())
+        self.assertEqual((staff.element, staff.innate_spell), ("wind", "Soar"))
+        self.assertEqual(by["Greatsword"].card(),
+                         "Greatsword\n60-70 PATK\n1-2 Cleave, -3-5 Extra Attack\n"
+                         "Requires: 150 STR, Level: 30")
+        self.assertIn("Innate Spell: Soar", item_card(staff))
+        self.assertIn("50-60 MATK", by["Bardainn's Bow"].card())
 
 
 if __name__ == "__main__":

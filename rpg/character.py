@@ -394,7 +394,7 @@ class Character(object):
         problems = {}
         for slot, item in self.equipment.items():
             if item is not None:
-                unmet = item.unmet_requirements(attributes)
+                unmet = item.unmet_requirements(attributes, self.level)
                 needs = getattr(item, "needs_weapon", lambda: None)()
                 if needs and self.weapon_type() not in needs:
                     # e.g. the bow was swapped out while a quiver stayed on

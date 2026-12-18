@@ -4,15 +4,16 @@ A base item fixes an item's name, slot, Inherent range, Implicit and
 requirements. The numbers come from the item level, rarity and the
 dungeon's difficulty:
 
-- **Inherent** has a range. It's rolled **once per item level** and added
-  up (item level 3 = three rolls of the level-1 range), then boosted by
-  rarity: Rare +5%, Epic +10%, Legendary +20% (rounded down).
+- **Inherent** has a range. Rolled once, then **each item level above 1
+  adds 20% of another roll** (keeps numbers sane: Greatsword 60-70 at item
+  level 5 = 60-70 + 4 x 12-14 = 108-126), then boosted by rarity: Rare
+  +5%, Epic +10%, Legendary +20% (rounded down).
 - **Implicit** has a range **per dungeon difficulty** (like mods by item
   level, but by difficulty). Rolled once when the item is made.
 - **Requirements** are fixed inside a dungeon difficulty; they go up when
   the difficulty does.
-- **Minimum item level:** some bases only drop from that item level up
-  (default 1).
+- **Level:** the character level needed to use the item ("Requires: 150
+  STR, Level 30"; default 1).
 
 Every item made from a base is +0.
 """
@@ -28,23 +29,28 @@ def _closest(by_difficulty, difficulty):
     return max(under) if under else min(by_difficulty)
 
 
+# Each item level above 1 adds this % of another inherent roll.
+INHERENT_PERCENT_PER_LEVEL = 20
+
 # DRAFT: Inherent boost by rarity, %.
 RARITY_INHERENT_PERCENT = {"normal": 0, "rare": 5, "epic": 10, "legendary": 20}
 
 
 class BaseItem(object):
     def __init__(self, name, slot, inherent=None, implicit=None, requirements=None,
-                 min_level=1, extra=None):
+                 level=1, extra=None):
         """slot: an item kind ("body_armor", "ring"...), "weapon:<type>" or
         "subweapon:<type>".
         inherent: {stat: (low, high)} at item level 1 (weapons, daggers,
         quivers: {"attack": (low, high)}).
-        implicit: (key, {difficulty: (low, high)}) or None.
+        implicit: one line: {key: {difficulty: (low, high)}} (an upside and a
+        downside count as one line), or None.
         requirements: {difficulty: {"STR": 20, ...}}.
-        extra: fixed fields for the item (cleave, innate_spell, element,
+        level: character level needed to use it.
+        extra: fixed fields for the item (innate_spell, element,
         damage_type, mark_type...)."""
-        if min_level < 1:
-            raise ValueError("Item level starts at 1.")
+        if level < 1:
+            raise ValueError("Level requirements start at 1.")
         for stat, (low, high) in (inherent or {}).items():
             if low > high:
                 raise ValueError("{}: {} range is backwards.".format(name, stat))
@@ -53,7 +59,7 @@ class BaseItem(object):
         self.inherent = dict(inherent or {})
         self.implicit = implicit
         self.requirements = dict(requirements or {})
-        self.min_level = min_level
+        self.level = level
         self.extra = dict(extra or {})
 
     @property
@@ -62,22 +68,26 @@ class BaseItem(object):
         return self.slot.split(":")[0]
 
     def can_drop(self, item_level):
-        return item_level >= self.min_level
+        return True        # every base drops at any item level (for now)
 
     def roll_inherent(self, item_level, rarity, rng=random):
         pct = RARITY_INHERENT_PERCENT[rarity]
         out = {}
         for stat, (low, high) in self.inherent.items():
-            total = sum(rng.randint(low, high) for _ in range(item_level))
+            first = rng.randint(low, high)
+            extra = sum(rng.randint(low, high) for _ in range(item_level - 1))
+            total = first + extra * INHERENT_PERCENT_PER_LEVEL // 100
             out[stat] = total * (100 + pct) // 100
         return out
 
     def roll_implicit(self, difficulty, rng=random):
         if self.implicit is None:
             return {}
-        key, ranges = self.implicit
-        low, high = ranges[_closest(ranges, difficulty)]
-        return {key: rng.randint(low, high)}
+        out = {}
+        for key, ranges in self.implicit.items():
+            low, high = ranges[_closest(ranges, difficulty)]
+            out[key] = rng.randint(low, high)
+        return out
 
     def requirements_for(self, difficulty):
         if not self.requirements:
@@ -86,13 +96,16 @@ class BaseItem(object):
 
     def create(self, item_level, rarity, difficulty=1, rng=random):
         """A +0 item of this base."""
-        if not self.can_drop(item_level):
-            raise ValueError("{} drops from item level {}.".format(self.name, self.min_level))
         inherent = self.roll_inherent(item_level, rarity, rng)
         implicits = self.roll_implicit(difficulty, rng)
         reqs = self.requirements_for(difficulty)
         common = dict(requirements=reqs, rarity=rarity, item_level=item_level,
                       implicits=implicits)
+        item = self._make(inherent, common)
+        item.level_requirement = self.level
+        return item
+
+    def _make(self, inherent, common):
         kind, _, sub = self.slot.partition(":")
         if kind == "weapon":
             return Weapon(self.name, sub, attack=inherent.pop("attack", 0),
@@ -109,20 +122,47 @@ class BaseItem(object):
         return Equipment(self.name, kind, inherent=inherent, **dict(common, **self.extra))
 
 
+    def _stat_name(self, stat):
+        if stat != "attack":
+            return _short(stat)
+        kind, _, sub = self.slot.partition(":")
+        if kind == "subweapon":
+            return "ATK to Bow" if sub == "quiver" else "ATK"
+        magical = self.extra.get("damage_type") == "magical" or sub == "staff"
+        return "MATK" if magical else "PATK"
+
     def card(self, difficulty=1):
         """The base item as the designer writes it (ranges)."""
         lines = [self.name]
         for stat, (low, high) in self.inherent.items():
-            lines.append("{}-{} {}".format(low, high, _short(stat, self.slot)))
+            lines.append("{} {}".format(_range(low, high), self._stat_name(stat)))
         if self.implicit:
-            key, ranges = self.implicit
-            low, high = ranges[_closest(ranges, difficulty)]
-            lines.append("{}-{} {}".format(low, high, _short(key, self.slot)))
+            parts = []
+            for key, ranges in self.implicit.items():
+                low, high = ranges[_closest(ranges, difficulty)]
+                parts.append("{} {}".format(_range(low, high), _short(key)))
+            lines.append(", ".join(parts))
+        lines.extend(_extra_lines(self.extra))
         reqs = self.requirements_for(difficulty)
-        lines.append("Requires: {}, Level: {}".format(
-            ", ".join("{} {}".format(v, k) for k, v in reqs.items()) or "nothing",
-            self.min_level))
+        lines.append("Requires: {}Level: {}".format(
+            "".join("{} {}, ".format(v, k) for k, v in reqs.items()), self.level))
         return "\n".join(lines)
+
+
+def _range(low, high):
+    """As the designer writes it: 15-25, a downside -3-5 (= -3 to -5)."""
+    if high < 0:
+        return "-{}-{}".format(-high, -low)
+    return "{}-{}".format(low, high)
+
+
+def _extra_lines(extra):
+    lines = []
+    if extra.get("element"):
+        lines.append("Element: {}".format(extra["element"].capitalize()))
+    if extra.get("innate_spell"):
+        lines.append("Innate Spell: {}".format(extra["innate_spell"]))
+    return lines
 
 
 SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
@@ -130,12 +170,11 @@ SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
                "movement": "Movement", "hp": "HP", "mp": "MP", "crit_rate": "CRIT",
                "crit_damage": "CRIT DMG", "extra_attack": "Extra Attack",
                "exp": "% EXP", "gold": "% Gold", "loot": "% Loot",
-               "hp_percent": "% HP", "mp_percent": "% MP", "damage_percent": "% Damage"}
+               "hp_percent": "% HP", "mp_percent": "% MP", "damage_percent": "% Damage",
+               "cleave": "Cleave", "armor_break": "Armor Break"}
 
 
-def _short(stat, slot=""):
-    if stat == "attack":
-        return "ATK"
+def _short(stat):
     return SHORT_NAMES.get(stat, stat)
 
 
@@ -155,10 +194,12 @@ def item_card(item):
             inherent = item.total_stat_bonuses()
         for stat, n in inherent.items():
             lines.append("{} {}".format(n, _short(stat)))
-    for key, n in item.total_implicits().items():
-        lines.append("{} {}".format(n, _short(key)))
-    reqs = ", ".join("{} {}".format(v, k) for k, v in item.requirements.items())
-    lines.append("Requires: {}".format(reqs or "nothing"))
+    if item.implicits:
+        lines.append(", ".join("{} {}".format(n, _short(k)) for k, n in item.implicits.items()))
+    lines.extend(_extra_lines({"element": getattr(item, "element", None),
+                               "innate_spell": getattr(item, "innate_spell", None)}))
+    reqs = "".join("{} {}, ".format(v, k) for k, v in item.requirements.items())
+    lines.append("Requires: {}Level: {}".format(reqs, item.level_requirement))
     lines.append("Rarity: {}".format(item.rarity.capitalize()))
     lines.append("Mods:")
     for m in item.mods:
@@ -172,8 +213,31 @@ BASE_ITEMS = [
     # The baseline body armor.
     BaseItem("Iron Plate", "body_armor",
              inherent={"physical_defense": (15, 25)},
-             implicit=("physical_defense", {1: (4, 6)}),
+             implicit={"physical_defense": {1: (4, 6)}},
              requirements={1: {"STR": 25}}),
+    # --- Weapons (character level 30) -----------------------------------
+    BaseItem("Greatsword", "weapon:sword",
+             inherent={"attack": (60, 70)},
+             implicit={"cleave": {1: (1, 2)}, "extra_attack": {1: (-5, -3)}},
+             requirements={1: {"STR": 150}}, level=30),
+    BaseItem("Bardainn's Bow", "weapon:bow",
+             inherent={"attack": (50, 60)},
+             implicit={"mp": {1: (40, 60)}},
+             requirements={1: {"DEX": 80, "INT": 35}}, level=30,
+             extra={"damage_type": "magical"}),
+    BaseItem("Shining Spear", "weapon:spear",
+             inherent={"attack": (40, 45)},
+             implicit={"crit_rate": {1: (10, 15)}},
+             requirements={1: {"DEX": 50, "STR": 50}}, level=30),
+    BaseItem("Crushing Axe", "weapon:axe",
+             inherent={"attack": (90, 100)},
+             implicit={"armor_break": {1: (25, 30)}},
+             requirements={1: {"STR": 200}}, level=30),
+    BaseItem("Soaring Staff", "weapon:staff",
+             inherent={"attack": (40, 55)},
+             implicit={"mp": {1: (20, 35)}},
+             requirements={1: {"INT": 80, "DEX": 20}}, level=30,
+             extra={"element": "wind", "innate_spell": "Soar"}),
 ]
 
 

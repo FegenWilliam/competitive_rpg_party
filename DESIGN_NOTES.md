@@ -2097,13 +2097,17 @@ specializes in:
   - **Everything that drops is +0.**
 - **Base items** (2026-12-18, `rpg/base_items.py`: `BaseItem`,
   `BASE_ITEMS` - empty until the designer's list, goal ~80 for playtest 1):
-  - **Inherent: a range, rolled once per item level and added up** (item
-    level 3 = 3 rolls of the level-1 range), **then a rarity boost: Rare
-    +5%, Epic +10%, Legendary +20%** (DRAFT, rounded down).
+  - **Inherent: a range, rolled once; each item level above 1 adds 20% of
+    another roll** (changed 2026-12-18 from full rolls, to keep numbers
+    sane: Greatsword 60-70 at item level 5 = 108-126), **then a rarity
+    boost: Rare +5%, Epic +10%, Legendary +20%** (DRAFT, rounded down).
   - **Implicit: a range per dungeon difficulty** (like mods by item level).
     Each slot has a set of implicits; for now only difficulty 1.
   - **Requirements: fixed inside a difficulty**, higher at higher ones.
-  - **Minimum item level** on some bases (default 1).
+  - **"Level" = the character level needed** to use the item ("Requires:
+    150 STR, Level 30"; default 1). Checked at the dungeon door with the
+    other requirements. (Not a minimum item level - there's none now: any
+    base can drop at any item level.)
   - **Weapon requirement split dropped** (2026-12-18): the early "axe STR
     only, staff INT only, spear STR/INT..." rule is gone; any weapon can
     require any of STR / INT / DEX, per base item.
@@ -2117,13 +2121,25 @@ specializes in:
   - **The designer's format** (`BaseItem.card()`, `item_card(item)`):
     name, then the Inherent line(s), then the Implicit (no labels),
     "Requires: 25 STR, Level: 1"
-    (Level = minimum item level), then on a real item Rarity and the mod
-    slots (Empty).
+    (Level = character level), then on a real item Rarity and the mod
+    slots (Empty). A downside range is written -3-5 (= -3 to -5).
   - **The list so far (difficulty 1):**
     - Body armor: **Iron Plate** (the baseline) - 15-25 PDEF Inherent,
       4-6 PDEF Implicit, 25 STR, level 1.
       A very early game item: fine early, "crystal fodder" later
       (implicits only scale by difficulty, so they fade late - fine).
+    - Weapons, all **Level 30**:
+      - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
+        Attack (one implicit with a downside, balancing the sword); 150 STR.
+      - **Bardainn's Bow** (magical bow) - 50-60 MATK; 40-60 MP; 80 DEX,
+        35 INT.
+      - **Shining Spear** - 40-45 PATK; +10-15% CRIT; 50 DEX, 50 STR.
+      - **Crushing Axe** - 90-100 PATK; Armor Break 25-30; 200 STR.
+      - **Soaring Staff** - 40-55 MATK; 20-35 MP; 80 INT, 20 DEX; Wind;
+        Innate Spell **Soar** (15 MP: the user can pass over enemies for
+        the turn; costs the turn; good for running - an exception to the
+        movement rule. "Expect exceptions."). When strategies cast it:
+        not decided.
 - **Crafting** ("Crystals and Mod Modification", own section later):
   Enhancement Crystals **drop normally**, and **unused gear can be
   converted into them** (extra source). Also there: the planned crystal
