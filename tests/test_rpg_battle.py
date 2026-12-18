@@ -194,6 +194,21 @@ class AttackTest(unittest.TestCase):
         self.assertEqual(g.poison, [(3, "Ann")])
         self.assertIn("shatter", b.debuffs(g))
 
+    def test_extra_attack_extra_attack_and_the_chain_cap(self):
+        spear = Weapon("Spear", "spear", attack=1,
+                       mods=[{"stat": "extra_attack_extra_attack", "value": 10}])
+        ann = hero("Ann", "aggressive", spear)
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=10 ** 7), (ENEMY_ROW, 3))])
+        a, g = b.units
+        a.meter.fill = 10                       # the first attack earns an Extra Attack
+        hits = []
+        orig = b.execute
+        b.execute = lambda u, p, extra_attack=False: hits.append(extra_attack) or orig(
+            u, p, extra_attack)
+        b.take_turn(a)
+        # 10 per Extra Attack refills the meter every time: capped at 25 in a row.
+        self.assertEqual(hits.count(True), battle_module.MAX_EXTRA_ATTACKS_IN_A_ROW)
+
     def test_extra_attack_meter_gives_a_bonus_action(self):
         sword = Weapon("Sword", "sword", attack=10)
         quick = hero("Quick", "aggressive", sword, AGI=25)   # 5 Extra Attack per attack

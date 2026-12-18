@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 632 tests (with the old prototype's), all
+**Status (2026-12-17):** 637 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1033,7 +1033,28 @@ feeds Heavy Hitter.
 - **Pool check (2026-12-18):** every item kind can fill all 6 slots with
   different mods at every rarity and item level (fewest: orb 8, dagger 9,
   body armor 9). 50 mods is a goal, not the finish line.
-- **The pool so far (48):** HP Regen, MP Regen, % Ignore PDEF, % Ignore MDEF, Armor Break,
+- **Weapon-specific mods (2026-12-18), all Exceptional:**
+
+  | Mod | Rolls on | Ranges (item level: value) | Improving |
+  |---|---|---|---|
+  | **Barrage Gain** | bows | E: 4: 1, 5: 2 · L: 4: 2, 5: 2 | +1 at mod level 20 only (60 if +100 ever exists) |
+  | **Barrage Cap** | bows, quivers | E: 1, 1-2, 1-2, 2-3, 2-3 · L: 1, 1-2, 1-2, 2-3, 2-4 | +1 at mod levels 10, 25, 30 |
+  | **Barrage Save** | bows | L: 5: 1 | +1 at mod level 20 |
+  | **Cleave** | swords | E: 3: 1, 4: 1-2, 5: 2-3 · L: 3: 1-2, 4: 1-3, 5: 2-3 | +1 at mod levels 15, 30 |
+  | **Heavy Hitter Bonus** | axes | E: 2: 10-15, 3: 20-25, 4: 30-35, 5: 40-45 | +5 every 10 improvements (11, 21...) |
+  | **Extra Attack Extra Attack** | spears | L: 4: 1, 5: 2 | **never** (can't be improved: mod steps skip it) |
+
+  - Ranges start at the item level shown (none below). Barrage Gain is
+    capped by "Max Barrage Gain" effects like any gain.
+  - **Heavy Hitter Bonus** is a %: added to the skill's own Heavy Hitter %
+    (Basic Attack 100% + 20% = 120%; a 150% skill + 20% = 170%).
+  - **Extra Attack Extra Attack** (spears; may be deleted after playtest
+    1): an **Extra Attack** (the bonus action) adds this much to the Extra
+    Attack Meter - normally they add nothing; still 10 per Extra Attack.
+    Could be overtly broken, so only this mod or Unique weapons. **Extra
+    Attacks in a row are capped at 25** (`MAX_EXTRA_ATTACKS_IN_A_ROW`).
+- **The pool so far (54):** Barrage Gain, Barrage Cap, Barrage Save,
+  Cleave, Heavy Hitter Bonus, Extra Attack Extra Attack, HP Regen, MP Regen, % Ignore PDEF, % Ignore MDEF, Armor Break,
   Shatter, Poison, +PATK, +MATK, +% PATK, +% MATK, +% Damage,
   +% Weapon Arts, +% Spell, +% Fire/Wind/Water/Earth Spell, +% Healing,
   +% Healing Efficiency, +% HP, +% MP,

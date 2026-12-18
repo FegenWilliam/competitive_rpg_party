@@ -46,6 +46,8 @@ STATS = (
     "magical_defense_ignore",    # % of the target's MDEF your hits ignore
     "hp_regen",            # % of max HP healed at Turn Start
     "mp_regen",            # flat MP regained at Turn Start
+    "heavy_hitter_bonus",  # axes: + this % to Heavy Hitter's multiplier
+    "extra_attack_extra_attack",  # spears: an Extra Attack adds this to the meter
     "mp_cost_reduction",   # flat MP off every skill's cost
     "mp_cost_percent",     # % off every skill's cost (cost rounds up), hard cap 80
 )

@@ -101,7 +101,10 @@ def hit_ticks(attacker_stats, defender_stats, damage_type, weapon=None,
     ticks = [max(MIN_DAMAGE, int(damage - defense_of(defender_stats, damage_type, weapon,
                                                      attacker_stats)))]
     if damage_type == "physical":
-        heavy = int(attacker_stats.get("heavy_hitter_damage", 0) * heavy_hitter_multiplier)
+        # Heavy Hitter Bonus mods: + % on the skill's own % (100% basic).
+        bonus_pct = attacker_stats.get("heavy_hitter_bonus", 0)
+        heavy = int(attacker_stats.get("heavy_hitter_damage", 0)
+                    * (heavy_hitter_multiplier + bonus_pct / 100.0))
         if heavy > 0:                       # Heavy Hitter: its own tick
             ticks.append(bonus_tick(heavy, attacker_stats, defender_stats, "physical",
                                     weapon, damage_boost,

@@ -105,7 +105,7 @@ class Character(object):
         c = self.class_info()
         if c is not None:
             base += c.cleave_bonus(weapon.cleave, self.class_rank(), "sword")
-        return base
+        return base + sum(weapon.effects("cleave_bonus"))        # Cleave mods
 
     def relentless(self):
         """Relentless Stabbing (% of PATK, times per turn), or None."""
@@ -410,7 +410,7 @@ class Character(object):
         if weapon is None or weapon.acts_as != "bow":
             return None
         bonus = getattr(self.equipment.get("subweapon"), "barrage_bonus", {}) or {}
-        gain = weapon.barrage_gain + bonus.get("gain", 0)
+        gain = weapon.barrage_gain + bonus.get("gain", 0) + sum(weapon.effects("barrage_gain_bonus"))
         for limit in weapon.effects("max_barrage_gain"):
             gain = min(gain, limit)
         perks = {}
@@ -422,7 +422,8 @@ class Character(object):
         for item in (weapon, self.equipment.get("subweapon")):
             if item is not None:
                 cap += sum(item.effects("barrage_cap_bonus"))
-        return (gain, cap, weapon.barrage_save + bonus.get("save", 0) + perks.get("save", 0))
+        return (gain, cap, weapon.barrage_save + bonus.get("save", 0) + perks.get("save", 0)
+                + sum(weapon.effects("barrage_save_bonus")))
 
     def weapon_attack_bonus(self):
         """ATK the subweapon adds to the main weapon ("+12 ATK to Bow")."""

@@ -114,6 +114,10 @@ def _path(seen, tile):
     return list(reversed(path))
 
 
+# Extra Attacks in a row are capped (in case Extra Attack Extra Attack
+# ever chains forever).
+MAX_EXTRA_ATTACKS_IN_A_ROW = 25
+
 class Unit(object):
     """A character or an enemy on the battlefield."""
 
@@ -1257,6 +1261,11 @@ class Battle(object):
                     for _ in range(filled):       # one stab per time it fills
                         self.relentless_stab(unit, target)
                     bonus += filled
+            elif (unit.character is not None and extra_attack and skill is None
+                    and uses_extra_attack_meter(unit.weapon_type)):
+                # Extra Attack Extra Attack (spear mod): an Extra Attack adds
+                # this much to the meter (still 10 per Extra Attack).
+                bonus += unit.meter.gain(unit.stats().get("extra_attack_extra_attack", 0))
         elif skill.strikes and unit.character is not None:
             self.multi_strike(unit, [v for v, _ in plan.hits], skill, name)
             if skill.fills_meter_once and not extra_attack:
@@ -1358,7 +1367,7 @@ class Battle(object):
                                              -len(reach[t]), t[1]))
             self.move(unit, reach[tile])
 
-    def take_turn(self, unit):
+    def take_turn(self, unit):  # noqa: C901 - one turn, in order
         # Turn Start
         unit.parry = None                     # Parry Stance lasts until now
         if unit.poison:
@@ -1393,9 +1402,13 @@ class Battle(object):
             unit.skill_turn = unit.skill_timer.next_turn_uses_skill()
         actions = unit.stats().get("attacks_per_turn", 1)
         extra = 0                             # Extra Attacks earned this turn
+        chained = 0                           # Extra Attacks in a row (cap)
         while actions + extra > 0 and self.winner() is None:
             is_extra = actions == 0
             if is_extra:
+                if chained >= MAX_EXTRA_ATTACKS_IN_A_ROW:
+                    break
+                chained += 1
                 extra -= 1
             else:
                 actions -= 1

@@ -98,6 +98,9 @@ EFFECTS = {
                       "and magical defense",
     "magical_damage_to_attack": "this weapon's ATK gains this % of Magical Damage",
     "barrage_cap_bonus": "+this Max Barrage Stack (barrage cap)",
+    "barrage_gain_bonus": "+this Barrage Gain (bows)",
+    "barrage_save_bonus": "+this Barrage Save (bows)",
+    "cleave_bonus": "+this Cleave (swords)",
     # Combat effects - stored, applied once combat exists.
     "armor_break": "every hit reduces the enemy's physical defense by this, "
                    "stacking; every stack comes off at the end of the Cycle",

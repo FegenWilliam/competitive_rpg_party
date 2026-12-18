@@ -246,11 +246,14 @@ class PoolMod(object):
     requires_element: the item's element must be this (+% Fire Spell
     damage only on fire staffs).
 
-    roll_step: values come in blocks of this (HP: 10 -> 10, 20, ... 50)."""
+    roll_step: values come in blocks of this (HP: 10 -> 10, 20, ... 50).
+
+    fixed: can never be improved (Extra Attack Extra Attack): mod steps
+    skip it."""
 
     def __init__(self, mod, ranges, kinds=None, improve=None, roll_step=1,
                  improve_roll=None, improve_every=1, requires_stat=None,
-                 requires_element=None):
+                 requires_element=None, fixed=False):
         self.mod = dict(mod)    # {"stat": "STR"} / {"effect": ...} / {..., "applies_to"}
         for rarity in ranges:
             if rarity not in MOD_RARITIES:
@@ -262,11 +265,12 @@ class PoolMod(object):
         self.improve_every = improve_every
         self.requires_stat = requires_stat
         self.requires_element = requires_element
+        self.fixed = fixed
         self.roll_step = roll_step
 
     @property
     def is_exceptional(self):
-        return self.improve is not None or self.improve_roll is not None
+        return self.improve is not None or self.improve_roll is not None or self.fixed
 
     @property
     def min_rarity(self):
@@ -525,6 +529,25 @@ ELEMENT_SPELL_RANGES = shifted_ranges([(4, 8), (6, 12), (8, 16), (10, 20), (15, 
                                       start="rare")
 HALF_ROLL = lambda roll: roll // 2
 
+
+def at_levels(*levels):
+    """+1 at exactly these mod levels, nothing else."""
+    return lambda new_level: 1 if new_level in levels else 0
+
+
+# Weapon-specific mods (all Exceptional).
+BARRAGE_GAIN_RANGES = {"epic": {4: (1, 1), 5: (2, 2)}, "legendary": {4: (2, 2), 5: (2, 2)}}
+BARRAGE_CAP_RANGES = table({
+    "epic": (1, (1, 2), (1, 2), (2, 3), (2, 3)),
+    "legendary": (1, (1, 2), (1, 2), (2, 3), (2, 4)),
+})
+BARRAGE_SAVE_RANGES = {"legendary": {5: (1, 1)}}
+CLEAVE_RANGES = {"epic": {3: (1, 1), 4: (1, 2), 5: (2, 3)},
+                 "legendary": {3: (1, 2), 4: (1, 3), 5: (2, 3)}}
+HEAVY_HITTER_BONUS_RANGES = {"epic": {2: (10, 15), 3: (20, 25), 4: (30, 35), 5: (40, 45)}}
+# Spears: may be deleted after playtest 1. Can't be improved.
+EXTRA_ATTACK_EXTRA_ATTACK_RANGES = {"legendary": {4: (1, 1), 5: (2, 2)}}
+
 # HP Regen (% of max HP at Turn Start): Exceptional, Rare minimum, each
 # rarity max +1; body armor and pants; +1 every 4 improvements (5, 9, 13).
 HP_REGEN_RANGES = max_shifted_ranges([(1, 2), (2, 3), (4, 5), (4, 6), (5, 6)], start="rare")
@@ -612,6 +635,18 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
                      improve=every_n_improve(5)),
              PoolMod({"stat": "magical_defense_ignore"}, DEFENSE_IGNORE_RANGES,
                      kinds=("weapon:staff", "weapon:bow"), improve=every_n_improve(5))] +
+            [PoolMod({"effect": "barrage_gain_bonus"}, BARRAGE_GAIN_RANGES,
+                     kinds=("weapon:bow",), improve=at_levels(20)),
+             PoolMod({"effect": "barrage_cap_bonus"}, BARRAGE_CAP_RANGES,
+                     kinds=("weapon:bow", "subweapon:quiver"), improve=at_levels(10, 25, 30)),
+             PoolMod({"effect": "barrage_save_bonus"}, BARRAGE_SAVE_RANGES,
+                     kinds=("weapon:bow",), improve=at_levels(20)),
+             PoolMod({"effect": "cleave_bonus"}, CLEAVE_RANGES, kinds=("weapon:sword",),
+                     improve=at_levels(15, 30)),
+             PoolMod({"stat": "heavy_hitter_bonus"}, HEAVY_HITTER_BONUS_RANGES,
+                     kinds=("weapon:axe",), improve=lambda lvl: 5 if (lvl - 1) % 10 == 0 else 0),
+             PoolMod({"stat": "extra_attack_extra_attack"}, EXTRA_ATTACK_EXTRA_ATTACK_RANGES,
+                     kinds=("weapon:spear",), fixed=True)] +
             [PoolMod({"stat": "hp_regen"}, HP_REGEN_RANGES, kinds=("body_armor", "pants"),
                      improve=every_n_improve(4)),
              PoolMod({"stat": "mp_regen"}, MP_REGEN_RANGES,
@@ -700,6 +735,12 @@ def enhance(item, step, purse, rng=None, pool=None):
         candidates = mod_pool_for(item, pool)
         if not candidates and None in item.mods:
             raise ValueError("No mod can roll on {}.".format(item.name))
+        entries = MOD_POOL if pool is None else pool
+        fixed = [m for m in item.mods if m is not None
+                 and any(p.fixed and p.matches(m) for p in entries)]
+        improvable = [i for i, m in enumerate(item.mods) if m is not None and m not in fixed]
+        if None not in item.mods and not improvable:
+            raise ValueError("No mod on {} can be improved.".format(item.name))
     else:
         raise ValueError("A step is 'buff' or 'mod'.")
     gold, crystals = enhancement_cost(item)
@@ -721,14 +762,14 @@ def enhance(item, step, purse, rng=None, pool=None):
 
     index = None
     if None in item.mods:
-        mod = roll_mod(item, rng, pool)
+        mod = roll_mod(item, rng, pool, exclude=fixed)
         have = [i for i, m in enumerate(item.mods) if m is not None and m.same_kind(mod)]
         if not have:
             item.enhance_with_mod(mod)
             return mod
         index = have[0]    # a mod it has: just improves that one (no new rarity)
-    if index is None:
-        index = rng.choice([i for i, m in enumerate(item.mods) if m is not None])
+    if index is None:      # fixed mods (can't be improved) are skipped
+        index = rng.choice(improvable)
     item.improve_mod(index, _improve_amount(item, item.mods[index],
                                             mod_pool_for(item, pool), rng))
     return item.mods[index]

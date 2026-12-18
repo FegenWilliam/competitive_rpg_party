@@ -792,7 +792,7 @@ class ModRarityTest(unittest.TestCase):
         self.assertEqual(DEBUFF_RANGES["normal"][4], (5, 7))
         self.assertEqual(DEBUFF_RANGES["legendary"][5], (9, 11))
         mods = dict((p.mod["effect"], p) for p in MOD_POOL if "effect" in p.mod)
-        self.assertEqual(set(mods), {"armor_break", "shatter", "poison"})
+        self.assertTrue({"armor_break", "shatter", "poison"} <= set(mods))
         self.assertTrue(mods["poison"].is_exceptional)
         self.assertFalse(mods["armor_break"].is_exceptional)
         self.assertEqual(mods["poison"].improve(9), 1)
@@ -825,6 +825,66 @@ class ModRarityTest(unittest.TestCase):
         self.assertEqual((mp.min_rarity, mp.is_exceptional), ("epic", False))
         self.assertEqual(MP_REGEN_RANGES["legendary"][1], (1, 2))
         self.assertIn("subweapon:quiver", mp.kinds)
+
+    def test_weapon_specific_mods(self):
+        by = dict(((p.mod.get("stat") or p.mod.get("effect")), p) for p in MOD_POOL)
+        bow = Weapon("B", "bow", attack=10, rarity="legendary", item_level=5)
+        sword = Weapon("S", "sword", attack=10, rarity="legendary", item_level=5)
+        axe = Weapon("A", "axe", attack=10, rarity="epic", item_level=2)
+        for key in ("barrage_gain_bonus", "barrage_cap_bonus", "barrage_save_bonus"):
+            self.assertTrue(by[key].fits(bow))
+            self.assertFalse(by[key].fits(sword))
+        self.assertTrue(by["cleave_bonus"].fits(sword))
+        self.assertFalse(by["cleave_bonus"].fits(Weapon("S", "sword", attack=1, rarity="epic",
+                                                        item_level=2)))   # level 3+
+        self.assertTrue(by["heavy_hitter_bonus"].fits(axe))
+        self.assertEqual([l for l in range(2, 41) if by["barrage_gain_bonus"].improve(l)], [20])
+        self.assertEqual([l for l in range(2, 41) if by["barrage_cap_bonus"].improve(l)],
+                         [10, 25, 30])
+        self.assertEqual([l for l in range(2, 41) if by["cleave_bonus"].improve(l)], [15, 30])
+        self.assertEqual([by["heavy_hitter_bonus"].improve(l) for l in (11, 12, 21)], [5, 0, 5])
+        self.assertEqual(by["barrage_cap_bonus"].kinds, ("weapon:bow", "subweapon:quiver"))
+
+    def test_weapon_mods_change_the_mechanics(self):
+        c = Character("A", attributes={"DEX": 300, "STR": 300, "INT": 300})
+        bow = Weapon("B", "bow", attack=10, barrage_gain=1, barrage_cap=5, barrage_save=0,
+                     rarity="legendary", item_level=5,
+                     mods=[{"effect": "barrage_gain_bonus", "value": 2, "rarity": "legendary"},
+                           {"effect": "barrage_cap_bonus", "value": 3, "rarity": "legendary"},
+                           {"effect": "barrage_save_bonus", "value": 1, "rarity": "legendary"}])
+        c.equip(bow)
+        plain = Character("P", attributes={"DEX": 300, "STR": 300, "INT": 300})
+        plain.equip(Weapon("B", "bow", attack=10, barrage_gain=1, barrage_cap=5, barrage_save=0))
+        g0, c0, s0 = plain.barrage()
+        self.assertEqual(c.barrage(), (g0 + 2, c0 + 3, s0 + 1))
+        sword = Character("S", attributes={"STR": 300, "DEX": 300})
+        sword.equip(Weapon("S", "sword", attack=10, cleave=1, rarity="epic", item_level=5,
+                           mods=[{"effect": "cleave_bonus", "value": 2, "rarity": "epic"}]))
+        plain_sword = Character("T", attributes={"STR": 300, "DEX": 300})
+        plain_sword.equip(Weapon("S", "sword", attack=10, cleave=1))
+        self.assertEqual(sword.cleave(), plain_sword.cleave() + 2)
+
+    def test_heavy_hitter_bonus_adds_to_the_skill_percent(self):
+        from rpg.damage import hit_ticks
+        stats = {"physical_damage": 100, "heavy_hitter_damage": 200, "heavy_hitter_bonus": 20}
+        target = {"physical_defense": 0, "magical_defense": 0}
+        plain = dict(stats, heavy_hitter_bonus=0)
+        self.assertEqual(hit_ticks(stats, target, "physical")[1] - hit_ticks(plain, target,
+                                                                              "physical")[1], 40)
+        # A 150% Heavy Hitter skill: 150% + 20% = 170%.
+        self.assertEqual(hit_ticks(stats, target, "physical", heavy_hitter_multiplier=1.5)[1],
+                         200 * 170 // 100)
+
+    def test_fixed_mod_is_never_improved(self):
+        eaea = [p for p in MOD_POOL if p.mod == {"stat": "extra_attack_extra_attack"}][0]
+        self.assertTrue(eaea.fixed)
+        spear = Weapon("Sp", "spear", attack=10, rarity="legendary", item_level=5,
+                       mods=[{"stat": "extra_attack_extra_attack", "value": 2, "rarity": "legendary"},
+                             {"stat": "physical_damage", "value": 5}, None, None, None, None])
+        rng = random.Random(1)
+        for _ in range(30):
+            enhance(spear, "mod", rich(), rng)
+        self.assertEqual((spear.mods[0].value, spear.mods[0].level), (2, 1))
 
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
