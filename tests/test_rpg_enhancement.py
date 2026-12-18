@@ -645,9 +645,22 @@ class ModRarityTest(unittest.TestCase):
         self.assertEqual(c.skill_mp_cost(skill), base - 3)
         ring.mods[1] = Modifier("mp_cost_percent", 25, rarity="rare")
         after_flat = base - 3
-        self.assertEqual(c.skill_mp_cost(skill), after_flat - -(-after_flat * 25 // 100))
+        self.assertEqual(c.skill_mp_cost(skill), -(-after_flat * 75 // 100))   # rounds up
         ring.mods[1] = Modifier("mp_cost_percent", 500, rarity="rare")
         self.assertEqual(c.stats()["mp_cost_percent"], 80)
+
+    def test_percent_cant_reach_zero_flat_can(self):
+        from rpg.skills import SKILLS
+        skill = [s for s in SKILLS.values() if s.mp_cost >= 10][0]
+        c = Character("A")
+        base = c.skill_mp_cost(skill)
+        ring = Equipment("Ring", "ring", rarity="epic", mods=[
+            {"stat": "mp_cost_reduction", "value": base - 1, "rarity": "epic"},
+            {"stat": "mp_cost_percent", "value": 80, "rarity": "rare"}])
+        c.equip(ring)
+        self.assertEqual(c.skill_mp_cost(skill), 1)       # 1 MP: % can't touch it
+        ring.mods[0] = Modifier("mp_cost_reduction", base + 5, rarity="epic")
+        self.assertEqual(c.skill_mp_cost(skill), 0)       # flat can, never below 0
 
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace

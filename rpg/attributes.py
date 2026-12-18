@@ -31,7 +31,7 @@ STATS = (
     "block_chance",        # % chance a hit that lands is Blocked (no hard cap)
     "block_reduction",     # % a Block takes off (base 90, hard cap 95)
     "mp_cost_reduction",   # flat MP off every skill's cost
-    "mp_cost_percent",     # % off every skill's cost (rounded up), hard cap 80
+    "mp_cost_percent",     # % off every skill's cost (cost rounds up), hard cap 80
 )
 
 # Every character starts with these before attributes. Anything not listed is 0.

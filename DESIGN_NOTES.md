@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 616 tests (with the old prototype's), all
+**Status (2026-12-17):** 617 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -818,10 +818,14 @@ feeds Heavy Hitter.
   **What it does (2026-12-17): a flat increase to equipment drop rarity**
   - see "Lucky Roll" under Rewards & economy.
 - **New stats (2026-12-18): MP cost reduction, flat and %.** Flat takes
-  exactly that much MP off a skill's cost; % takes off that % of the cost,
-  **the reduction rounded up**; **% is hard capped at 80%**. Order
-  (assumed): class perks and innate spell rules first, then flat, then %;
-  never below 0. Stats `mp_cost_reduction` / `mp_cost_percent`.
+  exactly that much MP off a skill's cost; % takes off that % of the cost
+  and **the cost left always rounds up** (10 MP, 25% -> 7.5 -> 8), so **%
+  can never take a skill to 0 - a 1 MP cost needs flat.** **% is hard
+  capped at 80%.** Order (confirmed): class perks and innate spell rules
+  first, then flat, then % (the other way, 0 would be easy). A cost **can
+  hit 0** (through flat), never below. Every skill, Innate Spells
+  included; Bolt is a Basic Attack and costs nothing. Stats
+  `mp_cost_reduction` / `mp_cost_percent`.
 - **-MP Cost** (flat) - an **Exceptional Mod**, **Epic minimum**, **ring
   only**. **Improving: +1 every 10 improvements** (mod levels 11, 21, 31).
 

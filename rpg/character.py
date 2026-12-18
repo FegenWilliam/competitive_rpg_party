@@ -237,14 +237,14 @@ class Character(object):
             if skill.heal:                 # Efficient Healing: all healing spells
                 cost = cost * c.skill_mp_percent(HEALING_MAGIC, self.class_rank(),
                                                  self.weapon_type()) // 100
-        # Gear: flat -MP Cost first, then -% MP Cost (the reduction rounds
-        # up; hard cap 80%). Never below 0.
+        # Gear: flat -MP Cost first, then -% MP Cost (the cost left rounds
+        # up, so % can't take a skill to 0 - only flat can; hard cap 80%).
         stats = self.stats()
         cost = max(0, cost - stats.get("mp_cost_reduction", 0))
         pct = stats.get("mp_cost_percent", 0)
         if pct > 0:
-            cost -= -(-cost * pct // 100)
-        return max(0, cost)
+            cost = -(-cost * (100 - pct) // 100)
+        return cost
 
     def character_exp_with_bonus(self, amount):
         """Character EXP after the personal bonuses (class perks like Studious
