@@ -852,7 +852,8 @@ feeds Heavy Hitter.
   again), Normal minimum; **the same items as the flat versions** (PATK:
   swords, spears, axes, bows, daggers, quivers, marks, accessories; MATK:
   staffs, bows, quivers, marks, orbs, accessories). Rare: max +1; Epic: max
-  +1 again; Legendary: **min +1** on top of Epic (assumed). They join the
+  +1 again; Legendary: **min +1** on top of Epic (confirmed: up to Epic
+  only the potential goes higher; Legendary raises the minimum itself). They join the
   stat's **% pool** (one additive pool with class perks, then x once).
   Stats `physical_damage_percent` / `magical_damage_percent`.
 
