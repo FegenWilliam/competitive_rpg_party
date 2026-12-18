@@ -61,22 +61,53 @@ SLOT_ROLES = {
 }
 ACCESSORY_KINDS = ("belt", "ring", "amulet")
 
-# Implicits: the stat line on the top of an item. Accessories have their
-# own 7 kinds. exp / gold / loot work like Floor Trial rewards (% more for
-# the whole party); "attribute" is +one of any attribute; the rest are %.
-ACCESSORY_IMPLICITS = ("exp", "gold", "loot", "hp_percent", "mp_percent",
-                       "damage_percent")
+# Every item has two lines on top (2026-12-18):
+# - Inherent: the stat its slot type has; the one enhancement buffs.
+#   Weapons: PATK or MATK (their ATK and damage type). Armor: PDEF, MDEF
+#   or both (hybrid: weaker on each). Belt: PDEF or MDEF. Boots: Movement.
+#   Amulet: one attribute. Rings: none (mod carriers). Subweapons: dagger
+#   ATK, quiver ATK to the bow, orb MP / MDEF, marks their stacks / Nimble.
+# - Implicit: what the base item type adds, separate from the inherent
+#   (an armor with EVA, boots with Extra Attack...). One per item (2+ is a
+#   future plan). Improved only by a planned crystal, not by enhancement.
+INHERENT_STATS = {
+    "helmet": ("physical_defense", "magical_defense"),
+    "body_armor": ("physical_defense", "magical_defense"),
+    "gloves": ("physical_defense", "magical_defense"),
+    "pants": ("physical_defense", "magical_defense"),
+    "belt": ("physical_defense", "magical_defense"),
+    "boots": ("movement",),
+    "amulet": ATTRIBUTES,
+    "ring": (),
+}
+# How many inherent stats a kind can have at most (armor: both = hybrid).
+INHERENT_MAX = {"belt": 1, "amulet": 1, "boots": 1}
+
+# Implicits that aren't plain stats or attributes. exp / gold / loot work
+# like Floor Trial rewards (% more); the rest are %.
+SPECIAL_IMPLICITS = ("exp", "gold", "loot", "hp_percent", "mp_percent",
+                     "damage_percent")
+MAX_IMPLICITS = 1
 # Gold and loot implicits count for the whole party; exp is personal (only
 # Floor Trials give the party exp).
 PARTY_IMPLICITS = ("gold", "loot")
 
 
-def check_accessory_implicits(implicits):
+def check_implicits(implicits):
     for key in implicits:
-        if key not in ACCESSORY_IMPLICITS and key not in ATTRIBUTES:
-            raise ValueError("Unknown accessory implicit: {}".format(key))
-    if len(implicits) > 1:
-        raise ValueError("An accessory has one implicit.")
+        if key not in SPECIAL_IMPLICITS and key not in ATTRIBUTES and key not in STATS:
+            raise ValueError("Unknown implicit: {}".format(key))
+    if len(implicits) > MAX_IMPLICITS:
+        raise ValueError("An item has one implicit.")
+
+
+def check_inherent(kind, inherent):
+    allowed = INHERENT_STATS.get(kind, ())
+    for key in inherent:
+        if key not in allowed:
+            raise ValueError("A {} can't have {} as its inherent.".format(kind, key))
+    if len(inherent) > INHERENT_MAX.get(kind, len(allowed)):
+        raise ValueError("A {} has one inherent stat.".format(kind))
 
 
 # Unique items (rarity "unique") are also what used to be called Rare
@@ -257,7 +288,7 @@ class Equipment(object):
     def __init__(self, name, kind, requirements=None, attribute_bonuses=None,
                  stat_bonuses=None, rarity="normal", mods=None, enhancement=0,
                  item_level=1, enhancement_stats=None, implicits=None,
-                 enhancement_implicits=None):
+                 inherent=None):
         if rarity not in RARITIES:
             raise ValueError("Unknown rarity: {}".format(rarity))
         slots = mod_slots_for(rarity)
@@ -301,24 +332,25 @@ class Equipment(object):
         if item_level < 1:
             raise ValueError("Item level starts at 1.")
         self.item_level = item_level
-        # Stats added by buff steps on armor, e.g. {"physical_defense": 12}.
+        # Inherent: the slot type's stat, e.g. {"physical_defense": 30}
+        # (weapons and subweapons keep theirs in their own fields).
+        inherent = dict(inherent or {})
+        if kind in INHERENT_STATS:
+            check_inherent(kind, inherent)
+        elif inherent:
+            raise ValueError("Weapons and subweapons keep their inherent in their own fields.")
+        self.inherent = inherent
+        # Added by buff steps (to the inherent), e.g. {"physical_defense": 12}.
         enhancement_stats = dict(enhancement_stats or {})
         for stat in enhancement_stats:
-            if stat not in STATS:
+            if stat not in STATS and stat not in ATTRIBUTES:
                 raise ValueError("Unknown stat: {}".format(stat))
         self.enhancement_stats = enhancement_stats
-        # Accessories: {"exp": 5, "STR": 10, "hp_percent": 3, ...} and what
-        # enhancement buffs added to them.
+        # Implicit: what the base item type adds, e.g. {"evasion": 5},
+        # {"exp": 5}, {"STR": 10}. One per item.
         implicits = dict(implicits or {})
-        enhancement_implicits = dict(enhancement_implicits or {})
-        if (implicits or enhancement_implicits) and kind not in ACCESSORY_KINDS:
-            raise ValueError("Only accessories have these implicits.")
-        check_accessory_implicits(implicits)
-        for key in enhancement_implicits:
-            if key not in implicits:
-                raise ValueError("Enhancement can only buff an implicit the item has.")
+        check_implicits(implicits)
         self.implicits = implicits
-        self.enhancement_implicits = enhancement_implicits
 
     def enhance_with_mod(self, mod):
         """One enhancement step that adds a mod. If the item already has a mod
@@ -346,24 +378,27 @@ class Equipment(object):
         self.enhancement += 1
 
     def total_implicits(self):
-        """Accessory implicits with enhancement buffs."""
-        total = dict(self.implicits)
-        for key, n in self.enhancement_implicits.items():
-            total[key] = total.get(key, 0) + n
-        return total
+        """The implicit line (not buffed by enhancement)."""
+        return dict(self.implicits)
 
-    def enhance_implicits(self, amounts):
-        """One enhancement step that buffs an accessory's implicits."""
-        for key, n in amounts.items():
-            if key not in self.implicits:
-                raise ValueError("{} has no {} implicit.".format(self.name, key))
-            self.enhancement_implicits[key] = self.enhancement_implicits.get(key, 0) + n
-        self.enhancement += 1
+    def total_inherent(self):
+        """Inherent + buff steps, with +% PDEF / MDEF mods applied (they only
+        buff the inherent; rounded down)."""
+        from .attributes import ITEM_PERCENT_STATS
+        total = dict(self.inherent)
+        for stat, n in self.enhancement_stats.items():
+            total[stat] = total.get(stat, 0) + n
+        for key, stat in ITEM_PERCENT_STATS.items():
+            pct = sum(m.value for m in self.mods if m is not None and m.stat == key
+                      and not m.is_skill_mod)
+            if pct and total.get(stat, 0) > 0:
+                total[stat] = total[stat] * (100 + pct) // 100
+        return total
 
     def enhance_stats(self, amounts):
         """One enhancement step that buffs stats, e.g. {"physical_defense": 12}."""
         for stat, n in amounts.items():
-            if stat not in STATS:
+            if stat not in STATS and stat not in ATTRIBUTES:
                 raise ValueError("Unknown stat: {}".format(stat))
             self.enhancement_stats[stat] = self.enhancement_stats.get(stat, 0) + n
         self.enhancement += 1
@@ -381,10 +416,11 @@ class Equipment(object):
         return self.rarity == "unique"
 
     def total_attribute_bonuses(self):
-        """attribute_bonuses plus attribute modifiers (and an accessory's
-        attribute implicit)."""
+        """attribute_bonuses plus an attribute inherent (amulets) or implicit
+        plus attribute modifiers."""
         total = dict(self.attribute_bonuses)
-        for key, n in self.total_implicits().items():
+        lines = list(self.total_inherent().items()) + list(self.total_implicits().items())
+        for key, n in lines:
             if key in ATTRIBUTES:
                 total[key] = total.get(key, 0) + n
         for m in self.mods:
@@ -393,18 +429,17 @@ class Equipment(object):
         return total
 
     def total_stat_bonuses(self):
-        """stat_bonuses plus enhancement buffs plus stat modifiers."""
+        """stat_bonuses plus the inherent (buffed, % mods applied) plus a stat
+        implicit plus stat modifiers. Flat mods add to the character, not
+        the inherent."""
         from .attributes import ITEM_PERCENT_STATS
         total = dict(self.stat_bonuses)
-        for stat, n in self.enhancement_stats.items():
-            total[stat] = total.get(stat, 0) + n
-        # +% PDEF / MDEF mods raise the item's own implicit (base + buffs),
-        # rounded down, before its flat mods.
-        for key, stat in ITEM_PERCENT_STATS.items():
-            pct = sum(m.value for m in self.mods if m is not None and m.stat == key
-                      and not m.is_skill_mod)
-            if pct and total.get(stat, 0) > 0:
-                total[stat] = total[stat] * (100 + pct) // 100
+        for stat, n in self.total_inherent().items():
+            if stat in STATS:
+                total[stat] = total.get(stat, 0) + n
+        for key, n in self.total_implicits().items():
+            if key in STATS and key not in SPECIAL_IMPLICITS:
+                total[key] = total.get(key, 0) + n
         for m in self.mods:
             if m is not None and m.is_stat and m.stat not in ITEM_PERCENT_STATS:
                 total[m.stat] = total.get(m.stat, 0) + m.value
@@ -441,7 +476,7 @@ class Equipment(object):
                 "item_level": self.item_level,
                 "enhancement_stats": dict(self.enhancement_stats),
                 "implicits": dict(self.implicits),
-                "enhancement_implicits": dict(self.enhancement_implicits)}
+                "inherent": dict(self.inherent)}
 
 
 # Which damage a weapon's ATK counts toward.
@@ -450,6 +485,10 @@ WEAPON_DAMAGE_TYPE = {
     "staff": "magical",
     "tome": None,   # each tome sets its own (damage_type=)
 }
+
+# Weapon types where each item picks physical (PATK) or magical (MATK).
+# Magical bows shoot normally but deal magical damage.
+DAMAGE_TYPE_CHOICE = ("bow", "tome")
 
 # Basic attack per weapon type. Staffs all use the skill "Bolt".
 BASIC_ATTACKS = {"staff": "Bolt"}
@@ -486,7 +525,8 @@ class Weapon(Equipment):
                  innate_spell=None, attack_range=None, unique_skills=None,
                  stat_bonuses=None, attack=0, rarity="normal",
                  mods=None, damage_type=None, enhancement=0, enhancement_attack=0,
-                 element=None, mimics=None, item_level=1, enhancement_stats=None):
+                 element=None, mimics=None, item_level=1, enhancement_stats=None,
+                 implicits=None):
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("Unknown weapon type: {}".format(weapon_type))
         allowed = WEAPON_REQUIREMENTS[weapon_type]
@@ -528,15 +568,16 @@ class Weapon(Equipment):
         if weapon_type in UNIQUE_WEAPON_TYPES:
             rarity = "unique"     # all tomes are Unique (other items can be too)
         if damage_type is not None:
-            if weapon_type != "tome":
-                raise ValueError("Only tomes choose their damage type.")
+            if weapon_type not in DAMAGE_TYPE_CHOICE:
+                raise ValueError("Only bows and tomes choose their damage type.")
             if damage_type not in ("physical", "magical"):
                 raise ValueError("Damage type must be physical or magical.")
         if element and acts_as not in ELEMENT_WEAPONS:
             raise ValueError("Only staffs, tomes and quivers can have an element.")
         super(Weapon, self).__init__(name, "weapon", requirements, attribute_bonuses,
                                      stat_bonuses, rarity, mods,
-                                     enhancement, item_level, enhancement_stats)
+                                     enhancement, item_level, enhancement_stats,
+                                     implicits)
         self.base_attack = attack                     # ATK before enhancement
         self.enhancement_attack = enhancement_attack  # ATK added by enhancement
         self.weapon_type = weapon_type
@@ -572,6 +613,11 @@ class Weapon(Equipment):
     def damage_type(self):
         """physical or magical - which damage the weapon's ATK adds to."""
         return self._damage_type or WEAPON_DAMAGE_TYPE.get(self.acts_as)
+
+    @property
+    def inherent_stat(self):
+        """The weapon's inherent: PATK ("physical_damage") or MATK."""
+        return (self.damage_type or "physical") + "_damage"
 
     def granted_skills(self):
         """Skills you get by equipping this weapon."""
@@ -619,7 +665,8 @@ def item_from_dict(d):
                       enhancement_attack=d.get("enhancement_attack", 0),
                       element=d.get("element"), mimics=d.get("mimics"),
                       item_level=d.get("item_level", 1),
-                      enhancement_stats=d.get("enhancement_stats"))
+                      enhancement_stats=d.get("enhancement_stats"),
+                      implicits=d.get("implicits"))
     if d["type"] == "subweapon":
         return Subweapon(d["name"], d["subweapon_type"], d["requirements"], bonuses,
                          d.get("arrow_effects"),
@@ -630,13 +677,13 @@ def item_from_dict(d):
                          d.get("tome", False), d.get("unique_skills"),
                          d.get("attack", 0), d.get("bow_attack", 0),
                          d.get("item_level", 1), d.get("enhancement_stats"),
-                         d.get("enhancement_attack", 0))
+                         d.get("enhancement_attack", 0), d.get("implicits"))
     return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
                      d.get("stat_bonuses"),
                      d.get("rarity", "normal"), d.get("mods"),
                      d.get("enhancement", 0), d.get("item_level", 1),
                      d.get("enhancement_stats"), d.get("implicits"),
-                     d.get("enhancement_implicits"))
+                     d.get("inherent"))
 
 
 # Which requirements each subweapon type may have (None = not decided yet).
@@ -695,7 +742,8 @@ class Subweapon(Equipment):
                  mark_type=None, mark_bonus=None, mark_cap=None, stat_bonuses=None,
                  rarity="normal", mods=None, enhancement=0, element=None,
                  tome=False, unique_skills=None, attack=0, bow_attack=0,
-                 item_level=1, enhancement_stats=None, enhancement_attack=0):
+                 item_level=1, enhancement_stats=None, enhancement_attack=0,
+                 implicits=None):
         if subweapon_type not in SUBWEAPON_TYPES:
             raise ValueError("Unknown subweapon type: {}".format(subweapon_type))
         if attack and subweapon_type != "dagger":
@@ -741,7 +789,7 @@ class Subweapon(Equipment):
         super(Subweapon, self).__init__(name, "subweapon", requirements,
                                         attribute_bonuses, stat_bonuses,
                                         rarity, mods, enhancement, item_level,
-                                        enhancement_stats)
+                                        enhancement_stats, implicits)
         self.subweapon_type = subweapon_type   # a tome: the type it mimics
         self.base_attack = attack           # daggers: own ATK (Follow Up)
         self.base_bow_attack = bow_attack   # quivers: "+12 ATK to Bow"

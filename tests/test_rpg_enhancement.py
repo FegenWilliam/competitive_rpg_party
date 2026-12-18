@@ -1,7 +1,7 @@
 import random
 import unittest
 
-from rpg.catalog import create_item
+from tests.example_items import create_item
 from rpg.character import Character
 from rpg.enhancement import (MAX_ENHANCEMENT, MOD_POOL, MOD_RARITY_WEIGHTS, PATK_RANGES,
                              PoolMod, Purse, boots_steps_per_movement, roll_mod,
@@ -95,11 +95,11 @@ class BuffTest(unittest.TestCase):
         self.assertGreater(hi_level, lo)
         self.assertGreater(hi_rarity, lo)
 
-    def test_armor_buffs_its_own_defense(self):
-        robe = Equipment("Robe", "body_armor", stat_bonuses={"magical_defense": 20})
-        cloak = Equipment("Cloak", "body_armor", stat_bonuses={"evasion": 3})
+    def test_armor_buffs_its_inherent_not_its_implicit(self):
+        robe = Equipment("Robe", "body_armor", inherent={"magical_defense": 20},
+                         implicits={"evasion": 3})
         self.assertEqual(buff_stats(robe), ("magical_defense",))
-        self.assertEqual(buff_stats(cloak), ("evasion",))
+        self.assertEqual(buff_stats(Equipment("Ring", "ring", implicits={"exp": 5})), ())
         amounts = enhance(robe, "buff", rich(), random.Random(3))
         self.assertEqual(list(amounts), ["magical_defense"])
         self.assertEqual(robe.total_stat_bonuses()["magical_defense"],
@@ -130,13 +130,14 @@ class BuffTest(unittest.TestCase):
 
     def test_armor_with_two_defenses_buffs_both(self):
         plate = Equipment("Plate", "body_armor",
-                          stat_bonuses={"physical_defense": 20, "magical_defense": 10})
+                          inherent={"physical_defense": 20, "magical_defense": 10})
         amounts = enhance(plate, "buff", rich(), random.Random(3))
         self.assertEqual(sorted(amounts), ["magical_defense", "physical_defense"])
         self.assertEqual(plate.enhancement, 1)
 
     def test_saved(self):
-        robe = Equipment("Robe", "body_armor", stat_bonuses={"magical_defense": 20})
+        robe = Equipment("Robe", "body_armor", inherent={"magical_defense": 20},
+                         implicits={"evasion": 3})
         enhance(robe, "buff", rich(), random.Random(3))
         again = item_from_dict(robe.to_dict())
         self.assertEqual(again.total_stat_bonuses(), robe.total_stat_bonuses())
@@ -200,16 +201,16 @@ class SubweaponBuffTest(unittest.TestCase):
 
 
 class AccessoryImplicitTest(unittest.TestCase):
-    def test_one_implicit_of_the_7_kinds(self):
+    def test_one_implicit_on_any_item(self):
         for key in ("exp", "gold", "loot", "STR", "LUK", "hp_percent", "mp_percent",
-                    "damage_percent"):
+                    "damage_percent", "crit_rate"):
             Equipment("Ring", "ring", implicits={key: 5})
-        with self.assertRaises(ValueError):
-            Equipment("Ring", "ring", implicits={"crit_rate": 5})
+        Equipment("Helm", "helmet", implicits={"exp": 5})          # any item now
+        Equipment("Boots", "boots", implicits={"extra_attack": 1})
         with self.assertRaises(ValueError):
             Equipment("Ring", "ring", implicits={"exp": 5, "gold": 5})
         with self.assertRaises(ValueError):
-            Equipment("Helm", "helmet", implicits={"exp": 5})
+            Equipment("Ring", "ring", implicits={"nonsense": 5})
 
     def test_attribute_counts_like_gear_attributes(self):
         c = Character("A")
@@ -257,13 +258,31 @@ class AccessoryImplicitTest(unittest.TestCase):
         self.assertEqual(c.personal_exp_bonus(), base_exp + 35)
         self.assertEqual(c.character_exp_with_bonus(100), 100 + base_exp + 35)
 
-    def test_buffing_buffs_the_implicit(self):
-        ring = Equipment("Ring", "ring", implicits={"DEX": 4}, item_level=2)
-        amounts = enhance(ring, "buff", rich(), random.Random(1))
+    def test_amulet_buffs_its_attribute_inherent(self):
+        amulet = Equipment("Amulet", "amulet", inherent={"DEX": 4}, implicits={"exp": 5},
+                           item_level=2)
+        amounts = enhance(amulet, "buff", rich(), random.Random(1))
         self.assertEqual(list(amounts), ["DEX"])
-        self.assertEqual(ring.total_implicits(), {"DEX": 4 + amounts["DEX"]})
-        self.assertEqual(item_from_dict(ring.to_dict()).total_implicits(),
-                         ring.total_implicits())
+        self.assertEqual(amulet.total_attribute_bonuses(), {"DEX": 4 + amounts["DEX"]})
+        self.assertEqual(amulet.total_implicits(), {"exp": 5})      # never buffed
+        self.assertEqual(item_from_dict(amulet.to_dict()).total_attribute_bonuses(),
+                         amulet.total_attribute_bonuses())
+
+    def test_rings_have_nothing_to_buff(self):
+        ring = Equipment("Ring", "ring", implicits={"gold": 5})
+        with self.assertRaises(ValueError):
+            enhance(ring, "buff", rich(), random.Random(1))
+
+    def test_inherent_by_slot(self):
+        Equipment("Robe", "body_armor", inherent={"physical_defense": 5, "magical_defense": 5})
+        with self.assertRaises(ValueError):          # belts: PDEF or MDEF
+            Equipment("Belt", "belt", inherent={"physical_defense": 5, "magical_defense": 5})
+        with self.assertRaises(ValueError):          # rings: none
+            Equipment("Ring", "ring", inherent={"physical_defense": 5})
+        with self.assertRaises(ValueError):          # boots: Movement
+            Equipment("Boots", "boots", inherent={"physical_defense": 5})
+        with self.assertRaises(ValueError):          # amulets: one attribute
+            Equipment("Amulet", "amulet", inherent={"STR": 5, "DEX": 5})
 
     def test_no_implicit_nothing_to_buff(self):
         with self.assertRaises(ValueError):
@@ -725,7 +744,7 @@ class ModRarityTest(unittest.TestCase):
         self.assertTrue(all(g in (2, 3) for g in gains[1::2]))        # 5-6 halved
 
     def test_item_defense_percent_raises_the_implicit(self):
-        body = Equipment("Plate", "body_armor", stat_bonuses={"physical_defense": 50},
+        body = Equipment("Plate", "body_armor", inherent={"physical_defense": 50},
                          mods=[{"stat": "item_physical_defense_percent", "value": 7},
                                {"stat": "physical_defense", "value": 10}])
         self.assertEqual(body.total_stat_bonuses()["physical_defense"], 53 + 10)
@@ -733,8 +752,11 @@ class ModRarityTest(unittest.TestCase):
         pdef = [p for p in MOD_POOL if p.mod == {"stat": "item_physical_defense_percent"}][0]
         mdef = [p for p in MOD_POOL if p.mod == {"stat": "item_magical_defense_percent"}][0]
         self.assertTrue(pdef.fits(body))
-        self.assertFalse(mdef.fits(body))                     # no MDEF implicit
-        self.assertFalse(pdef.fits(Equipment("Boots", "boots", stat_bonuses={"evasion": 5})))
+        self.assertFalse(mdef.fits(body))                     # no MDEF inherent
+        self.assertFalse(pdef.fits(Equipment("Boots", "boots", inherent={"movement": 1})))
+        self.assertTrue(pdef.fits(Equipment("Belt", "belt", inherent={"physical_defense": 5})))
+        # a PDEF implicit isn't the inherent: no +% PDEF there
+        self.assertFalse(pdef.fits(Equipment("Helm", "helmet", implicits={"physical_defense": 5})))
         c = Character("A")
         before = c.stats()["physical_defense"]
         c.equip(body)

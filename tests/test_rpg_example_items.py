@@ -1,6 +1,6 @@
 import unittest
 
-from rpg.catalog import ITEMS, create_item
+from tests.example_items import ITEMS, create_item
 from rpg.character import Character
 from rpg.damage import hit_damage, hit_ticks
 from rpg.equipment import RARITIES, Equipment, Subweapon, Weapon, can_be_starting_gear, mod_slots_for

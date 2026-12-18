@@ -317,7 +317,7 @@ class VolcanoTest(unittest.TestCase):
         self.assertTrue(volcano.all_enemies and volcano.innate)
 
     def test_from_the_tome(self):
-        from rpg.catalog import create_item
+        from tests.example_items import create_item
         c = Character("A")
         c.equip(create_item("Tome of Volcano"))
         self.assertIn("Volcano", c.skills())
@@ -326,7 +326,7 @@ class VolcanoTest(unittest.TestCase):
 
 class TomeOfVolcanoTest(unittest.TestCase):
     def setUp(self):
-        from rpg.catalog import create_item
+        from tests.example_items import create_item
         self.tome = create_item("Tome of Volcano")
         self.volcano = get_skill("Volcano")
 

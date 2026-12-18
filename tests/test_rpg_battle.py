@@ -4,7 +4,7 @@ import unittest
 from rpg import battle as battle_module
 from rpg.battle import ALLY, ENEMY, Battle
 from rpg.battlefield import ENEMY_ROW, FRONT_ROW, PARTY_BACK_ROW, PARTY_ROW
-from rpg.catalog import create_item
+from tests.example_items import create_item
 from rpg.character import Character
 from rpg.combat import Enemy
 from rpg.equipment import Subweapon, Weapon

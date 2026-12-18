@@ -3,18 +3,16 @@
 Each step costs gold and Enhancement Crystals (part of loot). The player
 picks one of two steps, and both add 1 to +N:
 
-- **Buff:** the item's own base stat goes up. Weapons: ATK. Armor: the
-  defense the item itself gives (PDEF, MDEF or EVA; all it has, in one
-  step). Boots: +1 Movement after a number of buff steps (set by item level
-  and rarity; at most about +5, on the best boots). Daggers and quivers:
-  ATK. Orbs: MP. Aggression and Turtle marks: a little of their stack
-  bonus as a passive (PATK + PDEF / PDEF + MDEF). Nimble marks: slowly
-  lose their downside (the defense penalty shrinks, and can go positive).
-  Accessories: their implicits (EXP / Gold / Loot %, an attribute,
-  HP / MP / Damage %).
-  Accessories: something else (not designed yet). Each buff rolls in a
-  range set by the item's level and rarity; every step rolls that same
-  range again.
+- **Buff:** the item's **Inherent** stat goes up (never the Implicit -
+  that's a planned crystal). Weapons: their PATK or MATK. Armor and belts:
+  their PDEF and/or MDEF (a hybrid: both, in one step). Boots: +1 Movement
+  after a number of buff steps (set by item level and rarity; at most
+  about +5, on the best boots). Amulets: their attribute. Rings: nothing
+  (mod carriers). Daggers and quivers: ATK. Orbs: MP. Aggression and
+  Turtle marks: a little of their stack bonus as a passive (PATK + PDEF /
+  PDEF + MDEF). Nimble marks: slowly lose their downside (the defense
+  penalty shrinks, and can go positive). Each buff rolls in a range set by
+  the item's level and rarity; every step rolls that same range again.
 - **Mod:** one random mod from the pool for the item's level and rarity.
   It rolls its own Mod Rarity (at most one above the item's), then a value
   in that mod's range for its rarity and the item level.
@@ -102,7 +100,6 @@ class Purse(object):
 
 # --- Buff step ----------------------------------------------------------------
 ARMOR_KINDS = ("helmet", "body_armor", "gloves", "pants")
-DEFENSE_BUFF_STATS = ("physical_defense", "magical_defense", "evasion")
 
 # DRAFT: (low, high) per item level, then the rarity percent.
 BUFF_PER_ITEM_LEVEL = {
@@ -145,11 +142,8 @@ def nimble_downsides(item):
     return tuple(sorted(s for s, v in item.mark_bonus.items() if v < 0))
 
 
-# DRAFT: accessory implicit buffs. The attribute scales like other buffs;
-# the % ones are flat.
-IMPLICIT_BUFFS = {"exp": (1, 2), "gold": (1, 2), "loot": (1, 2),
-                  "hp_percent": (1, 1), "mp_percent": (1, 1), "damage_percent": (1, 1)}
-ATTRIBUTE_IMPLICIT_BUFF = (1, 2)    # per item level, then rarity
+# DRAFT: an amulet's attribute inherent, per item level, then rarity.
+ATTRIBUTE_INHERENT_BUFF = (1, 2)
 
 
 def buff_stats(item):
@@ -167,21 +161,15 @@ def buff_stats(item):
         if kind == "mark":
             return MARK_PASSIVE_BUFFS[item.mark_type]
         return ()
-    if item.kind in ACCESSORY_KINDS:
-        return tuple(sorted(item.implicits))
     if item.kind == "boots":
         return ("movement",)
-    if item.kind in ARMOR_KINDS:
-        return tuple(s for s in DEFENSE_BUFF_STATS if item.stat_bonuses.get(s, 0) > 0)
-    return ()   # accessories and subweapons: not designed yet
+    return tuple(sorted(s for s, v in item.inherent.items() if v > 0))
 
 
 def buff_range(item, stat):
     """(low, high) a buff step to `stat` rolls on this item."""
-    if item.kind in ACCESSORY_KINDS:
-        if stat in IMPLICIT_BUFFS:
-            return IMPLICIT_BUFFS[stat]
-        low, high = ATTRIBUTE_IMPLICIT_BUFF
+    if stat in ATTRIBUTES:
+        low, high = ATTRIBUTE_INHERENT_BUFF
     elif getattr(item, "subweapon_type", None) == "mark":
         low, high = MARK_BUFF_PER_ITEM_LEVEL
     elif stat in FLAT_BUFFS:
@@ -240,8 +228,8 @@ class PoolMod(object):
     improve_every: with improve_roll, only every this many improvements
     add anything (% HP / MP: a half roll every 2).
 
-    requires_stat: the item must have this implicit to roll it (+% PDEF
-    needs armor with PDEF).
+    requires_stat: the item must have this Inherent to roll it (+% PDEF
+    needs a PDEF armor or belt; never boots).
 
     requires_element: the item's element must be this (+% Fire Spell
     damage only on fire staffs).
@@ -288,7 +276,7 @@ class PoolMod(object):
 
     def fits(self, item):
         """Can roll on this item at some rarity the item allows."""
-        if self.requires_stat and getattr(item, "stat_bonuses", {}).get(self.requires_stat, 0) <= 0:
+        if self.requires_stat and getattr(item, "inherent", {}).get(self.requires_stat, 0) <= 0:
             return False
         if self.requires_element and getattr(item, "element", None) != self.requires_element:
             return False
@@ -625,9 +613,9 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
                      kinds=ACCESSORY_KINDS + ("subweapon:orb",),
                      improve_roll=lambda roll: roll // 2, improve_every=2),
              PoolMod({"stat": "item_physical_defense_percent"}, ITEM_DEFENSE_PERCENT_RANGES,
-                     kinds=ARMOR_KINDS + ("boots",), requires_stat="physical_defense"),
+                     kinds=ARMOR_KINDS + ("belt",), requires_stat="physical_defense"),
              PoolMod({"stat": "item_magical_defense_percent"}, ITEM_DEFENSE_PERCENT_RANGES,
-                     kinds=ARMOR_KINDS + ("boots",), requires_stat="magical_defense"),
+                     kinds=ARMOR_KINDS + ("belt",), requires_stat="magical_defense"),
              PoolMod({"stat": "arts_damage_percent"}, SKILL_DAMAGE_RANGES,
                      kinds=("weapon:sword", "weapon:spear", "weapon:axe", "weapon:bow",
                             "subweapon:dagger"), improve_roll=HALF_ROLL),
@@ -761,8 +749,6 @@ def enhance(item, step, purse, rng=None, pool=None):
             amounts = dict((s, rng.randint(*buff_range(item, s))) for s in stats)
         if "attack" in amounts:
             item.enhance_attack(amounts["attack"])
-        elif item.kind in ACCESSORY_KINDS:
-            item.enhance_implicits(amounts)
         else:
             item.enhance_stats(amounts)
         return amounts

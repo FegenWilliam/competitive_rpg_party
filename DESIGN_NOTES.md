@@ -86,7 +86,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   kinds, ...)`: ranges = {Mod Rarity: {item level: (low, high)}} (a missing
   rarity / level = can't roll there); kinds like `"weapon:staff"`,
   `"subweapon:orb"`, `"ring"`. Options: `roll_step` (HP/MP in 10s),
-  `requires_stat` (+% PDEF needs a PDEF implicit), `requires_element`
+  `requires_stat` (+% PDEF needs a PDEF Inherent), `requires_element`
   (element spell mods), and the **Exceptional** improve rules: `improve`
   (fixed amounts at levels: `every_n_improve`, `growing_gap_improve`,
   `at_levels`), `improve_roll` + `improve_every` (half rolls), `fixed`
@@ -290,8 +290,13 @@ Confirmed 2026-12-16. Code names follow these where it matters
   (separate from % PATK). **Skill damage boost** - "+% skill/spell damage",
   adds up, skills only. **Bonus Damage tick** - Heavy Hitter, Backstab,
   Elven: a separate number in the same hit.
-- **Implicit** - the stat line on the top of an item (its base stats, as
-  opposed to mods). Buff steps raise implicits.
+- **Inherent** (2026-12-18) - the stat **a slot type** has (weapon
+  PATK/MATK, armor PDEF/MDEF, boots Movement, amulet attribute...). **Buff
+  steps raise the Inherent.** (Replaces "weapon ATK" / "the item's own
+  defense".)
+- **Implicit** (redefined 2026-12-18) - the stat **the base item type
+  adds**, separate from the Inherent (an armor with EVA, boots with Extra
+  Attack). One per item; not raised by enhancement (a planned crystal).
 - **Mod Rarity** - a mod's own rarity (N, R, E, L), at most one step above
   the item's rarity. Sets the mod's roll range. Unique items' mods are U.
 - **Exceptional Mod** - a mod that improves its own way when upgraded
@@ -499,28 +504,42 @@ feeds Heavy Hitter.
   **Its modifiers can be anything** - only the base stats are limited.
 
 ### Items (`rpg/equipment.py`, `rpg/catalog.py`)
-- **Base items: Inherent + Implicit (economy chat 2026-12-18; REWORK,
-  NOT BUILT YET).** Every item has **two lines at the top**:
+- **Base items: Inherent + Implicit (economy chat 2026-12-18; BUILT in
+  `rpg/equipment.py`: `inherent=`, `implicits=`, `total_inherent()`,
+  `INHERENT_STATS`; `Weapon.inherent_stat`).** Every item has **two lines at the top**:
   - **Inherent stat** - what the item is; **the one enhancement buffs**:
     - sword / axe / spear: **PATK**; staff: **MATK**; **bow: PATK or
       MATK** (some bows are magical - a class for magically attuned
-      archers is planned). Replaces "weapon ATK" and settles where it lands.
+      archers is planned; **a magical bow shoots normally but deals
+      magical damage**, `damage_type="magical"`). Replaces "weapon ATK"
+      and settles where it lands. **A quiver adds to whichever its bow
+      uses.**
     - armor: **PDEF, MDEF or both** (3 types; hybrid is weaker on each but
       has both - specialize or go hybrid; a hybrid can roll both % mods,
       but that's 2 mods to invest in).
     - boots: **Movement**. Amulet: **one of the 6 attributes**. Belt:
-      **PDEF or MDEF**. **Rings: no inherent** - pure mod carriers (2 ring
+      **PDEF or MDEF** (never both; only helmet, body armor, gloves and
+      pants can be hybrid). **Rings: no inherent** - pure mod carriers (2 ring
       slots).
     - marks: max stacks (Aggression / Turtle), or Nimble's Movement and
       defense reduction.
+    - subweapons as before: dagger ATK, quiver ATK to the bow, orb MP and
+      MDEF.
   - **Implicit** - **separate**, set by the base item type (e.g. an armor
     with EVA, boots with Extra Attack). **One per item** (subweapons too).
-    Improved only by a planned crystal, not by enhancement.
+    Improved only by a planned crystal, not by enhancement. Can be **any
+    stat, an attribute, or EXP % / Gold % / Loot % / HP % / MP % /
+    Damage %** (the old accessory list). The designer lists base item
+    names and implicits later.
   - **Mods:** **flat PDEF / MDEF roll on anything** and add to the
     character. **+% PDEF / +% MDEF buff the inherent** and only roll on an
     item with that inherent (never boots).
   - **Future plans** (after the game is finished, don't touch before):
     2+ implicits per item.
+- **The early reference items were DELETED (2026-12-18)** - outdated;
+  new examples come after equipment. `catalog.ITEMS` is empty; the old
+  ones live on as test fixtures only (`tests/example_items.py`). Notes
+  below that mention them are history.
 - **Rarity:** Normal (3 mod slots), Rare (4), Epic (5), Legendary (6),
   **Unique** (6). Any item can be Unique; **all tomes are Unique.**
   **Unique items have no duplicates** (an Iron Sword can exist many times).
@@ -928,11 +947,11 @@ feeds Heavy Hitter.
   | 5 | 5-6 | 6 | 6-7 |
 
 - **+% PDEF / +% MDEF** - normal mods, the same table, Normal minimum, each
-  rarity +1 both ends; **all armor** (boots included). **They raise that
-  armor's own implicit**, not the character's stat: (base + buff steps) x
-  (100 + %), rounded down; flat mods on the item aren't boosted. **Only
-  rolls on armor whose implicit has that defense** ("if it's valid, it can
-  roll"; `requires_stat`). Multiple implicits per item: not decided yet. Stats
+  rarity +1 both ends; **armor and belts, never boots** (changed
+  2026-12-18). **They raise that item's Inherent**, not the character's
+  stat: (base + buff steps) x (100 + %), rounded down; flat mods and the
+  Implicit aren't boosted. **Only rolls on an item whose Inherent has that
+  defense** (`requires_stat`). Multiple implicits per item: not decided yet. Stats
   `item_physical_defense_percent` / `item_magical_defense_percent`.
 
   | Item level | N | R | E | L |
@@ -2024,7 +2043,10 @@ specializes in:
   Loot like Floor Trial rewards: **the whole party**, alive members only,
   like Gold Finder; **EXP is personal** - changed 2026-12-17, see below), **+Attribute** (one of the 6; counts toward requirements),
   **+% HP, +% MP, +% Damage**. Which one to wear is the party leader's
-  choice. Buffing an accessory buffs its implicit.
+  choice. ~~Buffing an accessory buffs its implicit.~~ **Outdated
+  (2026-12-18):** see Inherent + Implicit under Items - amulets buff their
+  attribute Inherent, belts their PDEF/MDEF, rings nothing; implicits are
+  never buffed.
   - **% Damage** = a multiplier in the damage calculation, basically an
     ATK buff: (weapon ATK + PATK/MATK) x skill % x (100 + % Damage), before
     crit and defense (`damage_bonus` stat). Heals don't get it.

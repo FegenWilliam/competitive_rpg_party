@@ -313,5 +313,32 @@ class RangeTest(unittest.TestCase):
         self.assertEqual(derive_stats({})["movement"], 4)
 
 
+
+class InherentAttackTest(unittest.TestCase):
+    def test_weapon_inherent_is_patk_or_matk(self):
+        self.assertEqual(Weapon("S", "sword", attack=10).inherent_stat, "physical_damage")
+        self.assertEqual(Weapon("St", "staff", attack=10, innate_spell="Gale",
+                                element="wind").inherent_stat, "magical_damage")
+        self.assertEqual(Weapon("B", "bow", attack=10).inherent_stat, "physical_damage")
+        self.assertEqual(Weapon("MB", "bow", attack=10, damage_type="magical").inherent_stat,
+                         "magical_damage")
+        with self.assertRaises(ValueError):          # only bows (and tomes) choose
+            Weapon("S", "sword", attack=10, damage_type="magical")
+
+    def test_magical_bow_adds_to_matk(self):
+        c = Character("A")
+        base = c.stats()
+        c.equip(Weapon("Moon Bow", "bow", attack=20, damage_type="magical"))
+        stats = c.stats()
+        self.assertEqual(stats["magical_damage"], base["magical_damage"] + 20)
+        self.assertEqual(stats["physical_damage"], base["physical_damage"])
+
+    def test_weapon_implicit(self):
+        bow = Weapon("B", "bow", attack=10, implicits={"crit_rate": 5})
+        self.assertEqual(bow.total_stat_bonuses().get("crit_rate"), 5)
+        from rpg.equipment import item_from_dict
+        self.assertEqual(item_from_dict(bow.to_dict()).implicits, {"crit_rate": 5})
+
+
 if __name__ == "__main__":
     unittest.main()
