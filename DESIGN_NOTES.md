@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 614 tests (with the old prototype's), all
+**Status (2026-12-17):** 616 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -817,10 +817,38 @@ feeds Heavy Hitter.
 
   **What it does (2026-12-17): a flat increase to equipment drop rarity**
   - see "Lucky Roll" under Rewards & economy.
-- **The pool so far:** +PATK, +MATK, +HP, +MP, +PDEF, +MDEF, +EVA, +MAX EVA,
-  +Initiative, +Movement, +CRIT, +CRIT DMG, +Extra Attack, +Block Chance,
-  +Block Damage Reduction, +EXP %, +Gold %, +Lucky Roll and the 6
-  attributes. More mods come with the
+- **New stats (2026-12-18): MP cost reduction, flat and %.** Flat takes
+  exactly that much MP off a skill's cost; % takes off that % of the cost,
+  **the reduction rounded up**; **% is hard capped at 80%**. Order
+  (assumed): class perks and innate spell rules first, then flat, then %;
+  never below 0. Stats `mp_cost_reduction` / `mp_cost_percent`.
+- **-MP Cost** (flat) - an **Exceptional Mod**, **Epic minimum**, **ring
+  only**. **Improving: +1 every 10 improvements** (mod levels 11, 21, 31).
+
+  | Item level | E | L |
+  |---|---|---|
+  | 1 | 1 | 1-2 |
+  | 2 | 1-2 | 1-3 |
+  | 3 | 1-3 | 2-3 |
+  | 4 | 2-3 | 2-4 |
+  | 5 | 2-3 | 3-4 |
+
+- **-% MP Cost** - a normal mod (improvements roll again), **Rare
+  minimum**; **orbs, rings, helmets and staffs**.
+
+  | Item level | R | E | L |
+  |---|---|---|---|
+  | 1 | 1 | 1-2 | 1-2 |
+  | 2 | 1-2 | 1-2 | 1-2 |
+  | 3 | 1-2 | 2-3 | 2-3 |
+  | 4 | 2-3 | 2-3 | 2-4 |
+  | 5 | 2-3 | 3 | 3-4 |
+
+- **The pool so far (26):** +PATK, +MATK, +HP, +MP, +PDEF, +MDEF, +EVA,
+  +MAX EVA, +Initiative, +Movement, +CRIT, +CRIT DMG, +Extra Attack,
+  +Block Chance, +Block Damage Reduction, +EXP %, +Gold %, +Lucky Roll,
+  -MP Cost, -% MP Cost and the 6 attributes. **Goal: at least 50 mods for
+  playtest 1.** More mods come with the
   list per slot.
 
 ### Armor slots (`SLOT_ROLES` in `rpg/equipment.py`)

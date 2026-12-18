@@ -622,6 +622,33 @@ class ModRarityTest(unittest.TestCase):
         for floor, luck in ((10, 7), (50, 13), (90, 4), (90, 61), (10, 77)):
             self.assertAlmostEqual(sum(drop_rarity_weights(floor, luck).values()), 100)
 
+    def test_mp_cost_mods(self):
+        flat = [p for p in MOD_POOL if p.mod == {"stat": "mp_cost_reduction"}][0]
+        pct = [p for p in MOD_POOL if p.mod == {"stat": "mp_cost_percent"}][0]
+        self.assertTrue(flat.is_exceptional)
+        self.assertFalse(pct.is_exceptional)
+        self.assertEqual((flat.min_rarity, flat.kinds), ("epic", ("ring",)))
+        self.assertEqual([lvl for lvl in range(2, 40) if flat.improve(lvl)], [11, 21, 31])
+        self.assertEqual(pct.min_rarity, "rare")
+        self.assertEqual(pct.kinds, ("subweapon:orb", "ring", "helmet", "weapon:staff"))
+        self.assertEqual(pct.ranges["epic"][5], (3, 3))
+        self.assertEqual(flat.ranges["legendary"][4], (2, 4))
+
+    def test_mp_cost_reduction_applies(self):
+        from rpg.skills import SKILLS
+        skill = [s for s in SKILLS.values() if s.mp_cost >= 10][0]
+        c = Character("A")
+        base = c.skill_mp_cost(skill)
+        ring = Equipment("Ring", "ring", rarity="epic",
+                         mods=[{"stat": "mp_cost_reduction", "value": 3, "rarity": "epic"}])
+        c.equip(ring)
+        self.assertEqual(c.skill_mp_cost(skill), base - 3)
+        ring.mods[1] = Modifier("mp_cost_percent", 25, rarity="rare")
+        after_flat = base - 3
+        self.assertEqual(c.skill_mp_cost(skill), after_flat - -(-after_flat * 25 // 100))
+        ring.mods[1] = Modifier("mp_cost_percent", 500, rarity="rare")
+        self.assertEqual(c.stats()["mp_cost_percent"], 80)
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

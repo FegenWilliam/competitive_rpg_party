@@ -30,6 +30,8 @@ STATS = (
     "damage_bonus",        # % multiplier on PATK/MATK in damage (accessory % Damage)
     "block_chance",        # % chance a hit that lands is Blocked (no hard cap)
     "block_reduction",     # % a Block takes off (base 90, hard cap 95)
+    "mp_cost_reduction",   # flat MP off every skill's cost
+    "mp_cost_percent",     # % off every skill's cost (rounded up), hard cap 80
 )
 
 # Every character starts with these before attributes. Anything not listed is 0.
@@ -43,6 +45,9 @@ BASE_STATS = {
     "movement": 4,         # changed by gear and weapon later
     "block_reduction": 90, # everyone can Block; Blockers get the chance
 }
+
+# % MP cost reduction can never go above this.
+MP_COST_PERCENT_CAP = 80
 
 # Evasion cap can never go above this, by any means.
 EVASION_HARD_CAP = 95

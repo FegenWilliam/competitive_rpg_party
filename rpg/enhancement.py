@@ -452,6 +452,20 @@ GAIN_RANGES["legendary"] = dict((lvl, (lo + 10, hi + 10))
 LUCKY_ROLL_RANGES = {"legendary": {1: (1, 2), 2: (1, 2), 3: (2, 3), 4: (2, 4), 5: (3, 5)}}
 LUCKY_ROLL_LEVELS = (25, 50)
 
+# -MP Cost (flat): Exceptional, Epic minimum, ring only. +1 every 10
+# improvements (mod levels 11, 21, 31...).
+MP_COST_RANGES = table({
+    "epic": (1, (1, 2), (1, 3), (2, 3), (2, 3)),
+    "legendary": ((1, 2), (1, 3), (2, 3), (2, 4), (3, 4)),
+})
+# -% MP Cost: Rare minimum, a normal mod (improvements roll again). Orbs,
+# rings, helmets, staffs. The stat is hard capped at 80%.
+MP_COST_PERCENT_RANGES = table({
+    "rare": (1, (1, 2), (1, 2), (2, 3), (2, 3)),
+    "epic": ((1, 2), (1, 2), (2, 3), (2, 3), 3),
+    "legendary": ((1, 2), (1, 2), (2, 3), (2, 4), (3, 4)),
+})
+
 MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS),
              PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=MATK_KINDS),
              PoolMod({"stat": "hp"}, HP_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS,
@@ -481,7 +495,11 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
              PoolMod({"stat": "gold_gain"}, GAIN_RANGES, kinds=("amulet",),
                      improve=lambda new_level: 2),
              PoolMod({"stat": "lucky_roll"}, LUCKY_ROLL_RANGES, kinds=("amulet",),
-                     improve=lambda new_level: 1 if new_level in LUCKY_ROLL_LEVELS else 0)] +
+                     improve=lambda new_level: 1 if new_level in LUCKY_ROLL_LEVELS else 0),
+             PoolMod({"stat": "mp_cost_reduction"}, MP_COST_RANGES, kinds=("ring",),
+                     improve=every_n_improve(10)),
+             PoolMod({"stat": "mp_cost_percent"}, MP_COST_PERCENT_RANGES,
+                     kinds=("subweapon:orb", "ring", "helmet", "weapon:staff"))] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 
