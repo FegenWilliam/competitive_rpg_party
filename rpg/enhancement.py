@@ -573,7 +573,8 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
              PoolMod({"stat": "item_magical_defense_percent"}, ITEM_DEFENSE_PERCENT_RANGES,
                      kinds=ARMOR_KINDS + ("boots",), requires_stat="magical_defense"),
              PoolMod({"stat": "arts_damage_percent"}, SKILL_DAMAGE_RANGES,
-                     kinds=("weapon", "subweapon:dagger"), improve_roll=HALF_ROLL),
+                     kinds=("weapon:sword", "weapon:spear", "weapon:axe", "weapon:bow",
+                            "subweapon:dagger"), improve_roll=HALF_ROLL),
              PoolMod({"stat": "spell_damage_percent"}, SKILL_DAMAGE_RANGES,
                      kinds=("weapon:staff", "subweapon:orb"), improve_roll=HALF_ROLL)] +
             [PoolMod({"stat": "{}_spell_damage_percent".format(el)}, ELEMENT_SPELL_RANGES,

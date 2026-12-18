@@ -919,7 +919,8 @@ feeds Heavy Hitter.
   **Exceptional** only because **improving adds a roll halved, rounded
   down**.
   - **+% Weapon Arts damage** - Normal minimum, each rarity +1 both ends;
-    **main weapons and daggers**. Daggers: only Assassinate deals damage
+    **main weapons except staffs** (they can't use Weapon Arts) **and
+    daggers**. Daggers: only Assassinate deals damage
     so far (Stealth is a dagger Weapon Art too, no damage).
   - **+% Spell damage** - the same table; **every spell** (innate spells
     included); **staffs and orbs**.

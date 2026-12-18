@@ -747,7 +747,8 @@ class ModRarityTest(unittest.TestCase):
         self.assertEqual(ELEMENT_SPELL_RANGES["legendary"][1], (6, 10))
         arts = [p for p in MOD_POOL if p.mod == {"stat": "arts_damage_percent"}][0]
         spell = [p for p in MOD_POOL if p.mod == {"stat": "spell_damage_percent"}][0]
-        self.assertEqual(arts.kinds, ("weapon", "subweapon:dagger"))
+        self.assertEqual(arts.kinds, ("weapon:sword", "weapon:spear", "weapon:axe", "weapon:bow",
+                                      "subweapon:dagger"))
         self.assertEqual(spell.kinds, ("weapon:staff", "subweapon:orb"))
         self.assertTrue(arts.is_exceptional and spell.is_exceptional)
         fire = [p for p in MOD_POOL if p.mod == {"stat": "fire_spell_damage_percent"}][0]
@@ -755,6 +756,7 @@ class ModRarityTest(unittest.TestCase):
         self.assertFalse(fire.fits(staff))
         wind = [p for p in MOD_POOL if p.mod == {"stat": "wind_spell_damage_percent"}][0]
         self.assertTrue(wind.fits(staff))
+        self.assertFalse(arts.fits(staff))          # staffs can't use Weapon Arts
         self.assertEqual(fire.min_rarity, "rare")
 
     def test_gear_skill_boost(self):
