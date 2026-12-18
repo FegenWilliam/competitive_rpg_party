@@ -117,10 +117,10 @@ class DesignerBasesTest(unittest.TestCase):
     def test_cards(self):
         from rpg.base_items import BASE_ITEMS, item_card
         plate = [b for b in BASE_ITEMS if b.name == "Iron Plate"][0]
-        self.assertEqual(plate.card(), "Iron Plate\n15-25 PDEF  <- Inherent\n"
-                         "4-6 PDEF  <- Implicit\nRequires: 25 STR, Level: 1")
+        self.assertEqual(plate.card(), "Iron Plate\n15-25 PDEF\n"
+                         "4-6 PDEF\nRequires: 25 STR, Level: 1")
         card = item_card(plate.create(1, "normal", rng=Fixed()))
-        self.assertIn("25 PDEF  <- Inherent", card)
+        self.assertIn("25 PDEF", card)
         self.assertIn("Rarity: Normal", card)
         self.assertEqual(card.count("Empty"), 3)
 

@@ -113,11 +113,11 @@ class BaseItem(object):
         """The base item as the designer writes it (ranges)."""
         lines = [self.name]
         for stat, (low, high) in self.inherent.items():
-            lines.append("{}-{} {}  <- Inherent".format(low, high, _short(stat, self.slot)))
+            lines.append("{}-{} {}".format(low, high, _short(stat, self.slot)))
         if self.implicit:
             key, ranges = self.implicit
             low, high = ranges[_closest(ranges, difficulty)]
-            lines.append("{}-{} {}  <- Implicit".format(low, high, _short(key, self.slot)))
+            lines.append("{}-{} {}".format(low, high, _short(key, self.slot)))
         reqs = self.requirements_for(difficulty)
         lines.append("Requires: {}, Level: {}".format(
             ", ".join("{} {}".format(v, k) for k, v in reqs.items()) or "nothing",
@@ -144,19 +144,19 @@ def item_card(item):
     requirements, rarity, mod slots."""
     lines = [item.display_name]
     if hasattr(item, "inherent_stat"):                     # main weapons
-        lines.append("{} {}  <- Inherent".format(item.attack, _short(item.inherent_stat)))
+        lines.append("{} {}".format(item.attack, _short(item.inherent_stat)))
     elif getattr(item, "subweapon_type", None) in ("dagger", "quiver"):
         atk = item.attack if item.subweapon_type == "dagger" else item.bow_attack
-        lines.append("{} ATK{}  <- Inherent".format(
+        lines.append("{} ATK{}".format(
             atk, " to Bow" if item.subweapon_type == "quiver" else ""))
     else:
         inherent = item.total_inherent()
         if getattr(item, "subweapon_type", None) == "orb":
             inherent = item.total_stat_bonuses()
         for stat, n in inherent.items():
-            lines.append("{} {}  <- Inherent".format(n, _short(stat)))
+            lines.append("{} {}".format(n, _short(stat)))
     for key, n in item.total_implicits().items():
-        lines.append("{} {}  <- Implicit".format(n, _short(key)))
+        lines.append("{} {}".format(n, _short(key)))
     reqs = ", ".join("{} {}".format(v, k) for k, v in item.requirements.items())
     lines.append("Requires: {}".format(reqs or "nothing"))
     lines.append("Rarity: {}".format(item.rarity.capitalize()))
