@@ -2099,6 +2099,9 @@ specializes in:
     Each slot has a set of implicits; for now only difficulty 1.
   - **Requirements: fixed inside a difficulty**, higher at higher ones.
   - **Minimum item level** on some bases (default 1).
+  - **Hybrid armor** rolls both its ranges, each smaller: e.g. PDEF armor
+    20-30 and MDEF armor 20-30 -> a hybrid about 16-20 PDEF and 16-20 MDEF
+    (example only; each base item sets its own ranges).
   - A difficulty with no numbers of its own uses the highest one below.
 - **Inventory** (2026-12-18, `loot.Inventory`): **a fixed 60 slots the
   party shares** (simplicity). An item or a Bundle takes a whole slot.
