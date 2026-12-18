@@ -32,6 +32,10 @@ STATS = (
     "block_reduction",     # % a Block takes off (base 90, hard cap 95)
     "physical_damage_percent",  # +% PATK (gear): joins the PATK % pool
     "magical_damage_percent",   # +% MATK (gear): joins the MATK % pool
+    "hp_percent",          # +% HP (gear mods): joins the HP % pool
+    "mp_percent",          # +% MP (gear mods): joins the MP % pool
+    "item_physical_defense_percent",  # armor mod: +% of that item's own PDEF
+    "item_magical_defense_percent",   # armor mod: +% of that item's own MDEF
     "mp_cost_reduction",   # flat MP off every skill's cost
     "mp_cost_percent",     # % off every skill's cost (cost rounds up), hard cap 80
 )
@@ -50,7 +54,11 @@ BASE_STATS = {
 
 # Gear stats that add to another stat's % pool.
 PERCENT_STATS = {"physical_damage_percent": "physical_damage",
-                 "magical_damage_percent": "magical_damage"}
+                 "magical_damage_percent": "magical_damage",
+                 "hp_percent": "hp", "mp_percent": "mp"}
+# Item mods that raise that item's own implicit (not the character's stat).
+ITEM_PERCENT_STATS = {"item_physical_defense_percent": "physical_defense",
+                      "item_magical_defense_percent": "magical_defense"}
 
 # % MP cost reduction can never go above this.
 MP_COST_PERCENT_CAP = 80

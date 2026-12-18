@@ -390,11 +390,19 @@ class Equipment(object):
 
     def total_stat_bonuses(self):
         """stat_bonuses plus enhancement buffs plus stat modifiers."""
+        from .attributes import ITEM_PERCENT_STATS
         total = dict(self.stat_bonuses)
         for stat, n in self.enhancement_stats.items():
             total[stat] = total.get(stat, 0) + n
+        # +% PDEF / MDEF mods raise the item's own implicit (base + buffs),
+        # rounded down, before its flat mods.
+        for key, stat in ITEM_PERCENT_STATS.items():
+            pct = sum(m.value for m in self.mods if m is not None and m.stat == key
+                      and not m.is_skill_mod)
+            if pct and total.get(stat, 0) > 0:
+                total[stat] = total[stat] * (100 + pct) // 100
         for m in self.mods:
-            if m is not None and m.is_stat:
+            if m is not None and m.is_stat and m.stat not in ITEM_PERCENT_STATS:
                 total[m.stat] = total.get(m.stat, 0) + m.value
         return total
 

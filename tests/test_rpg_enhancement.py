@@ -701,6 +701,31 @@ class ModRarityTest(unittest.TestCase):
                           mods=[{"stat": "damage_bonus", "value": 9}]))
         self.assertEqual(c.stats()["damage_bonus"], base + 12)      # one pool
 
+    def test_hp_mp_percent_mods(self):
+        from rpg.enhancement import HP_MP_PERCENT_RANGES as R
+        self.assertEqual((R["rare"][1], R["epic"][1], R["legendary"][1]), ((1, 2), (2, 2), (2, 3)))
+        self.assertEqual(R["legendary"][5], (6, 7))
+        hp = [p for p in MOD_POOL if p.mod == {"stat": "hp_percent"}][0]
+        mp = [p for p in MOD_POOL if p.mod == {"stat": "mp_percent"}][0]
+        self.assertEqual(hp.kinds, ("belt", "ring", "amulet"))
+        self.assertEqual(mp.kinds, ("belt", "ring", "amulet", "subweapon:orb"))
+        c = Character("A")
+        hp_before = c.stats()["hp"]
+        c.equip(Equipment("Ring", "ring", rarity="rare",
+                          mods=[{"stat": "hp_percent", "value": 10, "rarity": "rare"}]))
+        self.assertEqual(c.stats()["hp"], hp_before * 110 // 100)
+
+    def test_item_defense_percent_raises_the_implicit(self):
+        body = Equipment("Plate", "body_armor", stat_bonuses={"physical_defense": 50},
+                         mods=[{"stat": "item_physical_defense_percent", "value": 7},
+                               {"stat": "physical_defense", "value": 10}])
+        self.assertEqual(body.total_stat_bonuses()["physical_defense"], 53 + 10)
+        self.assertNotIn("item_physical_defense_percent", body.total_stat_bonuses())
+        c = Character("A")
+        before = c.stats()["physical_defense"]
+        c.equip(body)
+        self.assertEqual(c.stats()["physical_defense"], before + 63)
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

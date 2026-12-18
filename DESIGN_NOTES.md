@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 620 tests (with the old prototype's), all
+**Status (2026-12-17):** 622 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -883,7 +883,36 @@ feeds Heavy Hitter.
   | 4 | 6-9 | 6-10 | 6-11 | 6-12 |
   | 5 | 8-10 | 8-11 | 8-12 | 8-13 |
 
-- **The pool so far (29):** +PATK, +MATK, +% PATK, +% MATK, +% Damage, +HP, +MP,
+- **+% HP / +% MP** - **Exceptional Mods**, the same table, **Rare
+  minimum**; +% HP: **accessories**; +% MP: **accessories and orbs**. Join
+  the stat's % pool. Epic: **min +1** (no range left); Legendary: **max
+  +1**. **Improving: +1 every 5 improvements - ASSUMED, not given yet.**
+
+  | Item level | R | E | L |
+  |---|---|---|---|
+  | 1 | 1-2 | 2 | 2-3 |
+  | 2 | 2-3 | 3 | 3-4 |
+  | 3 | 3-4 | 4 | 4-5 |
+  | 4 | 4-5 | 5 | 5-6 |
+  | 5 | 5-6 | 6 | 6-7 |
+
+- **+% PDEF / +% MDEF** - normal mods, the same table, Normal minimum, each
+  rarity +1 both ends; **all armor** (boots included). **They raise that
+  armor's own implicit**, not the character's stat: (base + buff steps) x
+  (100 + %), rounded down; flat mods on the item aren't boosted. On armor
+  without that defense they do nothing (rolls anyway - assumed). Stats
+  `item_physical_defense_percent` / `item_magical_defense_percent`.
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 2-3 | 3-4 | 4-5 | 5-6 |
+  | 2 | 3-5 | 4-6 | 5-7 | 6-8 |
+  | 3 | 4-6 | 5-7 | 6-8 | 7-9 |
+  | 4 | 5-7 | 6-8 | 7-9 | 8-10 |
+  | 5 | 6-8 | 7-9 | 8-10 | 9-11 |
+
+- **The pool so far (33):** +PATK, +MATK, +% PATK, +% MATK, +% Damage,
+  +% HP, +% MP, +% PDEF, +% MDEF, +HP, +MP,
   +PDEF, +MDEF, +EVA, +MAX EVA, +Initiative, +Movement, +CRIT, +CRIT DMG,
   +Extra Attack, +Block Chance, +Block Damage Reduction, +EXP %, +Gold %,
   +Lucky Roll, -MP Cost, -% MP Cost and the 6 attributes. **Goal: at least 50 mods for

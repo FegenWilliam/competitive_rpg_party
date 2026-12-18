@@ -487,6 +487,17 @@ ATK_PERCENT_RANGES = dict(
 DAMAGE_PERCENT_RANGES = max_shifted_ranges([(1, 2), (2, 5), (4, 7), (6, 9), (8, 10)])
 DAMAGE_PERCENT_KINDS = ("weapon", "subweapon:dagger", "subweapon:quiver", "belt", "gloves")
 
+# +% HP / +% MP: Exceptional; join the stat's % pool. Epic: min +1 (no
+# range left), Legendary: max +1. HP: accessories; MP: accessories and orbs.
+# Improving: +1 every 5 improvements (ASSUMED - not given yet).
+HP_MP_PERCENT_RANGES = {"rare": {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 6)}}
+HP_MP_PERCENT_RANGES["epic"] = dict((l, (lo + 1, hi)) for l, (lo, hi)
+                                    in HP_MP_PERCENT_RANGES["rare"].items())
+HP_MP_PERCENT_RANGES["legendary"] = dict((l, (lo, hi + 1)) for l, (lo, hi)
+                                         in HP_MP_PERCENT_RANGES["epic"].items())
+# +% PDEF / +% MDEF: armor only; +% of that armor's own defense implicit.
+ITEM_DEFENSE_PERCENT_RANGES = shifted_ranges([(2, 3), (3, 5), (4, 6), (5, 7), (6, 8)])
+
 MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS),
              PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=MATK_KINDS),
              PoolMod({"stat": "hp"}, HP_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS,
@@ -524,7 +535,15 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
              PoolMod({"stat": "physical_damage_percent"}, ATK_PERCENT_RANGES, kinds=PATK_KINDS),
              PoolMod({"stat": "magical_damage_percent"}, ATK_PERCENT_RANGES, kinds=MATK_KINDS),
              PoolMod({"stat": "damage_bonus"}, DAMAGE_PERCENT_RANGES, kinds=DAMAGE_PERCENT_KINDS,
-                     improve_roll=lambda roll: roll // 2)] +
+                     improve_roll=lambda roll: roll // 2),
+             PoolMod({"stat": "hp_percent"}, HP_MP_PERCENT_RANGES, kinds=ACCESSORY_KINDS,
+                     improve=every_n_improve(5)),
+             PoolMod({"stat": "mp_percent"}, HP_MP_PERCENT_RANGES,
+                     kinds=ACCESSORY_KINDS + ("subweapon:orb",), improve=every_n_improve(5)),
+             PoolMod({"stat": "item_physical_defense_percent"}, ITEM_DEFENSE_PERCENT_RANGES,
+                     kinds=ARMOR_KINDS + ("boots",)),
+             PoolMod({"stat": "item_magical_defense_percent"}, ITEM_DEFENSE_PERCENT_RANGES,
+                     kinds=ARMOR_KINDS + ("boots",))] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 
