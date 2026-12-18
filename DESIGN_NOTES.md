@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 619 tests (with the old prototype's), all
+**Status (2026-12-17):** 620 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -865,7 +865,22 @@ feeds Heavy Hitter.
   | 4 | 5-10 | 5-11 | 5-12 | 6-12 |
   | 5 | 8-12 | 8-13 | 8-14 | 9-14 |
 
-- **The pool so far (28):** +PATK, +MATK, +% PATK, +% MATK, +HP, +MP,
+- **+% Damage** - an **Exceptional Mod**, Normal minimum; **main weapons
+  (all), daggers, quivers, belts and gloves**. Adds to **the % Damage
+  pool** (the same number as the accessory implicit, Multi-Weapon Boost
+  ...; `damage_bonus`). Each rarity: **max +1**. **Improving: a roll of its
+  range, halved, rounded down** (item level 5 Normal: 8-10 -> +4 or +5;
+  level 1: 1-2 -> +0 or +1). In code: `PoolMod(improve_roll=...)`.
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 1-2 | 1-3 | 1-4 | 1-5 |
+  | 2 | 2-5 | 2-6 | 2-7 | 2-8 |
+  | 3 | 4-7 | 4-8 | 4-9 | 4-10 |
+  | 4 | 6-9 | 6-10 | 6-11 | 6-12 |
+  | 5 | 8-10 | 8-11 | 8-12 | 8-13 |
+
+- **The pool so far (29):** +PATK, +MATK, +% PATK, +% MATK, +% Damage, +HP, +MP,
   +PDEF, +MDEF, +EVA, +MAX EVA, +Initiative, +Movement, +CRIT, +CRIT DMG,
   +Extra Attack, +Block Chance, +Block Damage Reduction, +EXP %, +Gold %,
   +Lucky Roll, -MP Cost, -% MP Cost and the 6 attributes. **Goal: at least 50 mods for

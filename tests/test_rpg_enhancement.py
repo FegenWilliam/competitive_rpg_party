@@ -681,6 +681,26 @@ class ModRarityTest(unittest.TestCase):
         ring.mods[0] = Modifier("physical_damage_percent", 10)
         self.assertEqual(c.stats()["physical_damage"], flat * 110 // 100)
 
+    def test_damage_percent_mod(self):
+        from rpg.enhancement import DAMAGE_PERCENT_RANGES
+        dmg = [p for p in MOD_POOL if p.mod == {"stat": "damage_bonus"}][0]
+        self.assertTrue(dmg.is_exceptional)
+        self.assertEqual(DAMAGE_PERCENT_RANGES["legendary"][2], (2, 8))
+        self.assertEqual(dmg.kinds, ("weapon", "subweapon:dagger", "subweapon:quiver", "belt",
+                                     "gloves"))
+        belt = Equipment("Belt", "belt", item_level=5,
+                         mods=[{"stat": "damage_bonus", "value": 9}])
+        rng = random.Random(3)
+        for _ in range(20):
+            before = belt.mods[0].value
+            enhance(belt, "mod", rich(), rng, [dmg])
+            self.assertIn(belt.mods[0].value - before, (4, 5))       # 8-10 halved
+        c = Character("A")
+        base = c.stats()["damage_bonus"]
+        c.equip(Equipment("Belt", "belt", implicits={"damage_percent": 3},
+                          mods=[{"stat": "damage_bonus", "value": 9}]))
+        self.assertEqual(c.stats()["damage_bonus"], base + 12)      # one pool
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

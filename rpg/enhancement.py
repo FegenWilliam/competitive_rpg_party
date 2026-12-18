@@ -233,9 +233,14 @@ class PoolMod(object):
     Movement +1 a level, +2 from level 5). Every other mod improves by a
     new roll in its range at its own rarity.
 
+    improve_roll: also Exceptional - an improvement rolls the range as usual
+    and this turns that roll into what it adds (% Damage: half, rounded
+    down).
+
     roll_step: values come in blocks of this (HP: 10 -> 10, 20, ... 50)."""
 
-    def __init__(self, mod, ranges, kinds=None, improve=None, roll_step=1):
+    def __init__(self, mod, ranges, kinds=None, improve=None, roll_step=1,
+                 improve_roll=None):
         self.mod = dict(mod)    # {"stat": "STR"} / {"effect": ...} / {..., "applies_to"}
         for rarity in ranges:
             if rarity not in MOD_RARITIES:
@@ -243,11 +248,12 @@ class PoolMod(object):
         self.ranges = ranges
         self.kinds = tuple(kinds) if kinds else None
         self.improve = improve
+        self.improve_roll = improve_roll
         self.roll_step = roll_step
 
     @property
     def is_exceptional(self):
-        return self.improve is not None
+        return self.improve is not None or self.improve_roll is not None
 
     @property
     def min_rarity(self):
@@ -475,6 +481,12 @@ ATK_PERCENT_RANGES = dict(
                   for level, (low, high) in enumerate(ATK_PERCENT_NORMAL, 1)))
     for rarity, (dl, dh) in ATK_PERCENT_SHIFTS.items())
 
+# +% Damage: Exceptional, joins the % Damage pool (with the accessory
+# implicit). Each rarity: max +1. Improving: a roll of the range, halved and
+# rounded down. Main weapons, daggers, quivers, belts, gloves.
+DAMAGE_PERCENT_RANGES = max_shifted_ranges([(1, 2), (2, 5), (4, 7), (6, 9), (8, 10)])
+DAMAGE_PERCENT_KINDS = ("weapon", "subweapon:dagger", "subweapon:quiver", "belt", "gloves")
+
 MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS),
              PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=MATK_KINDS),
              PoolMod({"stat": "hp"}, HP_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS,
@@ -510,7 +522,9 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
              PoolMod({"stat": "mp_cost_percent"}, MP_COST_PERCENT_RANGES,
                      kinds=("subweapon:orb", "ring", "helmet", "weapon:staff")),
              PoolMod({"stat": "physical_damage_percent"}, ATK_PERCENT_RANGES, kinds=PATK_KINDS),
-             PoolMod({"stat": "magical_damage_percent"}, ATK_PERCENT_RANGES, kinds=MATK_KINDS)] +
+             PoolMod({"stat": "magical_damage_percent"}, ATK_PERCENT_RANGES, kinds=MATK_KINDS),
+             PoolMod({"stat": "damage_bonus"}, DAMAGE_PERCENT_RANGES, kinds=DAMAGE_PERCENT_KINDS,
+                     improve_roll=lambda roll: roll // 2)] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 
@@ -547,8 +561,10 @@ def _improve_amount(item, mod, pool, rng):
     its own rarity and the item level. Exceptional Mods use their own rule.
     A mod the pool doesn't have: its average per level."""
     for entry in pool:
-        if entry.matches(mod) and entry.is_exceptional:
+        if entry.matches(mod) and entry.improve is not None:
             return entry.improve(mod.level + 1)
+        if entry.matches(mod) and entry.improve_roll is not None:
+            return entry.improve_roll(entry.roll_value(mod.rarity, item.item_level, rng))
         if entry.matches(mod) and entry.range_for(mod.rarity, item.item_level):
             return entry.roll_value(mod.rarity, item.item_level, rng)
     if isinstance(mod.value, bool) or not isinstance(mod.value, (int, float)):
