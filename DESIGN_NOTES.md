@@ -871,6 +871,9 @@ feeds Heavy Hitter.
   ...; `damage_bonus`). Each rarity: **max +1**. **Improving: a roll of its
   range, halved, rounded down** (item level 5 Normal: 8-10 -> +4 or +5;
   level 1: 1-2 -> +0 or +1). In code: `PoolMod(improve_roll=...)`.
+  Confirmed. A precaution: full-range improvements could be too strong; it
+  may be weak instead and get buffed - **review after playtest 1** (planned
+  for Sunday 2026-12-20).
 
   | Item level | N | R | E | L |
   |---|---|---|---|---|
