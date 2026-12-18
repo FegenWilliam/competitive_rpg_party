@@ -32,8 +32,17 @@ BUNDLE_CATEGORIES = {
     "subweapon": ("subweapon",),
 }
 
-# How much each kind weighs when a Bundle is opened (all equal for now).
-KIND_WEIGHTS = dict((kind, 1) for kind in ITEM_KINDS)
+# Slot chances when a Bundle is opened, % (designer, 2026-12-18). The four
+# rare slots, a large gap, then the common ones. Special Bundles (Armor,
+# Accessory...) use the same weights inside their group; a slot with no
+# base item in range is skipped and the rest share its chance.
+KIND_WEIGHTS = {
+    "amulet": 6.25, "ring": 6.25, "subweapon": 6.25, "belt": 6.25,   # 25% together
+    "weapon": 8,
+    "boots": 10,
+    "body_armor": 12,
+    "gloves": 15, "helmet": 15, "pants": 15,
+}
 
 
 class Bundle(object):

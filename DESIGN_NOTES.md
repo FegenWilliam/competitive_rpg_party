@@ -2103,10 +2103,11 @@ specializes in:
   - **Main weapons and subweapons are separate slots** (changed
     2026-12-18), with Weapon and Subweapon Bundles too. **Slot weights
     (Bundle weights) not decided yet** - even for now (`loot.KIND_WEIGHTS`).
-  - **PENDING (designer's shower thought, 2026-12-18) - slot rarity order,
-    no numbers yet, NOT BUILT:** Amulets, Rings, Subweapons, Belts, then
-    **a large gap**, then Main weapon, Boots, Body armor, Gloves, Helmet,
-    Pants. (Assumed: rarest first - amulets rarest, pants most common.)
+  - **Slot chances (confirmed 2026-12-18, `loot.KIND_WEIGHTS`):** amulet,
+    ring, subweapon, belt **6.25% each** (25% together), **a large gap**,
+    main weapon **8%**, boots **10%**, body armor **12%**, gloves, helmet,
+    pants **15% each**. Special Bundles use the same weights inside their
+    group; a skipped slot's chance is shared by the rest.
   - **Opening:** a slot, then a base item of that slot at even odds among
     those that can drop at that item level (`Bundle.open`). A slot with no
     base item yet is skipped.

@@ -143,3 +143,16 @@ class LootFilterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SlotWeightTest(unittest.TestCase):
+    def test_weights_add_to_100(self):
+        self.assertAlmostEqual(sum(loot.KIND_WEIGHTS.values()), 100)
+        self.assertEqual(set(loot.KIND_WEIGHTS), set(ITEM_KINDS))
+
+    def test_rolls_follow_the_weights(self):
+        rng = random.Random(8)
+        n = 20000
+        rolls = [Bundle("normal", 1).roll_kind(rng) for _ in range(n)]
+        for kind, pct in loot.KIND_WEIGHTS.items():
+            self.assertAlmostEqual(rolls.count(kind) * 100.0 / n, pct, delta=1.0)
