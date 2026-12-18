@@ -740,6 +740,34 @@ class ModRarityTest(unittest.TestCase):
         c.equip(body)
         self.assertEqual(c.stats()["physical_defense"], before + 63)
 
+    def test_skill_damage_mods(self):
+        from rpg.enhancement import ELEMENT_SPELL_RANGES, SKILL_DAMAGE_RANGES
+        self.assertEqual(SKILL_DAMAGE_RANGES["legendary"][5], (10, 13))
+        self.assertEqual(ELEMENT_SPELL_RANGES["rare"][5], (15, 30))
+        self.assertEqual(ELEMENT_SPELL_RANGES["legendary"][1], (6, 10))
+        arts = [p for p in MOD_POOL if p.mod == {"stat": "arts_damage_percent"}][0]
+        spell = [p for p in MOD_POOL if p.mod == {"stat": "spell_damage_percent"}][0]
+        self.assertEqual(arts.kinds, ("weapon", "subweapon:dagger"))
+        self.assertEqual(spell.kinds, ("weapon:staff", "subweapon:orb"))
+        self.assertTrue(arts.is_exceptional and spell.is_exceptional)
+        fire = [p for p in MOD_POOL if p.mod == {"stat": "fire_spell_damage_percent"}][0]
+        staff = Weapon("S", "staff", attack=10, innate_spell="Gale", element="wind", rarity="rare")
+        self.assertFalse(fire.fits(staff))
+        wind = [p for p in MOD_POOL if p.mod == {"stat": "wind_spell_damage_percent"}][0]
+        self.assertTrue(wind.fits(staff))
+        self.assertEqual(fire.min_rarity, "rare")
+
+    def test_gear_skill_boost(self):
+        from rpg.skills import SKILLS, SPELL, WEAPON_ART, gear_skill_boost
+        stats = {"arts_damage_percent": 5, "spell_damage_percent": 7,
+                 "fire_spell_damage_percent": 20}
+        art = [s for s in SKILLS.values() if s.category == WEAPON_ART][0]
+        fire = [s for s in SKILLS.values() if s.category == SPELL and s.element == "fire"][0]
+        wind = [s for s in SKILLS.values() if s.category == SPELL and s.element == "wind"][0]
+        self.assertEqual(gear_skill_boost(art, stats), 5)
+        self.assertEqual(gear_skill_boost(fire, stats), 27)
+        self.assertEqual(gear_skill_boost(wind, stats), 7)
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

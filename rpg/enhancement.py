@@ -243,10 +243,14 @@ class PoolMod(object):
     requires_stat: the item must have this implicit to roll it (+% PDEF
     needs armor with PDEF).
 
+    requires_element: the item's element must be this (+% Fire Spell
+    damage only on fire staffs).
+
     roll_step: values come in blocks of this (HP: 10 -> 10, 20, ... 50)."""
 
     def __init__(self, mod, ranges, kinds=None, improve=None, roll_step=1,
-                 improve_roll=None, improve_every=1, requires_stat=None):
+                 improve_roll=None, improve_every=1, requires_stat=None,
+                 requires_element=None):
         self.mod = dict(mod)    # {"stat": "STR"} / {"effect": ...} / {..., "applies_to"}
         for rarity in ranges:
             if rarity not in MOD_RARITIES:
@@ -257,6 +261,7 @@ class PoolMod(object):
         self.improve_roll = improve_roll
         self.improve_every = improve_every
         self.requires_stat = requires_stat
+        self.requires_element = requires_element
         self.roll_step = roll_step
 
     @property
@@ -280,6 +285,8 @@ class PoolMod(object):
     def fits(self, item):
         """Can roll on this item at some rarity the item allows."""
         if self.requires_stat and getattr(item, "stat_bonuses", {}).get(self.requires_stat, 0) <= 0:
+            return False
+        if self.requires_element and getattr(item, "element", None) != self.requires_element:
             return False
         return (self.fits_kind(item)
                 and any(self.range_for(r, item.item_level) for r in allowed_mod_rarities(item)))
@@ -508,6 +515,16 @@ HP_MP_PERCENT_RANGES["legendary"] = dict((l, (lo, hi + 1)) for l, (lo, hi)
 # +% PDEF / +% MDEF: armor only; +% of that armor's own defense implicit.
 ITEM_DEFENSE_PERCENT_RANGES = shifted_ranges([(2, 3), (3, 5), (4, 6), (5, 7), (6, 8)])
 
+# +% Weapon Arts / +% Spell damage: skill damage boosts. Exceptional:
+# improving adds a roll halved (rounded down). Arts: main weapons and
+# daggers; Spell: staffs and orbs.
+SKILL_DAMAGE_RANGES = shifted_ranges([(1, 3), (2, 5), (4, 7), (6, 8), (7, 10)])
+# +% <element> Spell damage: Rare minimum, staffs only, the staff's own
+# element. Exceptional the same way (half roll).
+ELEMENT_SPELL_RANGES = shifted_ranges([(4, 8), (6, 12), (8, 16), (10, 20), (15, 30)],
+                                      start="rare")
+HALF_ROLL = lambda roll: roll // 2
+
 MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS),
              PoolMod({"stat": "magical_damage"}, MATK_RANGES, kinds=MATK_KINDS),
              PoolMod({"stat": "hp"}, HP_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS,
@@ -554,7 +571,14 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
              PoolMod({"stat": "item_physical_defense_percent"}, ITEM_DEFENSE_PERCENT_RANGES,
                      kinds=ARMOR_KINDS + ("boots",), requires_stat="physical_defense"),
              PoolMod({"stat": "item_magical_defense_percent"}, ITEM_DEFENSE_PERCENT_RANGES,
-                     kinds=ARMOR_KINDS + ("boots",), requires_stat="magical_defense")] +
+                     kinds=ARMOR_KINDS + ("boots",), requires_stat="magical_defense"),
+             PoolMod({"stat": "arts_damage_percent"}, SKILL_DAMAGE_RANGES,
+                     kinds=("weapon", "subweapon:dagger"), improve_roll=HALF_ROLL),
+             PoolMod({"stat": "spell_damage_percent"}, SKILL_DAMAGE_RANGES,
+                     kinds=("weapon:staff", "subweapon:orb"), improve_roll=HALF_ROLL)] +
+            [PoolMod({"stat": "{}_spell_damage_percent".format(el)}, ELEMENT_SPELL_RANGES,
+                     kinds=("weapon:staff",), requires_element=el, improve_roll=HALF_ROLL)
+             for el in ("fire", "wind", "water", "earth")] +
             [PoolMod({"stat": attr}, ATTRIBUTE_RANGES, kinds=ARMOR_AND_ACCESSORY_KINDS)
              for attr in ATTRIBUTES])
 

@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 622 tests (with the old prototype's), all
+**Status (2026-12-17):** 624 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -914,8 +914,39 @@ feeds Heavy Hitter.
   | 4 | 5-7 | 6-8 | 7-9 | 8-10 |
   | 5 | 6-8 | 7-9 | 8-10 | 9-11 |
 
-- **The pool so far (33):** +PATK, +MATK, +% PATK, +% MATK, +% Damage,
-  +% HP, +% MP, +% PDEF, +% MDEF, +HP, +MP,
+- **Skill damage mods** (skill damage boosts - add up with Magic User etc.,
+  skills only, after the skill %; `skills.gear_skill_boost`). All
+  **Exceptional** only because **improving adds a roll halved, rounded
+  down**.
+  - **+% Weapon Arts damage** - Normal minimum, each rarity +1 both ends;
+    **main weapons and daggers**. Daggers: only Assassinate deals damage
+    so far (Stealth is a dagger Weapon Art too, no damage).
+  - **+% Spell damage** - the same table; **every spell** (innate spells
+    included); **staffs and orbs**.
+
+    | Item level | N | R | E | L |
+    |---|---|---|---|---|
+    | 1 | 1-3 | 2-4 | 3-5 | 4-6 |
+    | 2 | 2-5 | 3-6 | 4-7 | 5-8 |
+    | 3 | 4-7 | 5-8 | 6-9 | 7-10 |
+    | 4 | 6-8 | 7-9 | 8-10 | 9-11 |
+    | 5 | 7-10 | 8-11 | 9-12 | 10-13 |
+
+  - **+% Fire / Wind / Water / Earth Spell damage** - 4 mods, **Rare
+    minimum**, each rarity +1 both ends; **staffs only**, and only the
+    mod of **the staff's own element** can roll (`requires_element`).
+
+    | Item level | R | E | L |
+    |---|---|---|---|
+    | 1 | 4-8 | 5-9 | 6-10 |
+    | 2 | 6-12 | 7-13 | 8-14 |
+    | 3 | 8-16 | 9-17 | 10-18 |
+    | 4 | 10-20 | 11-21 | 12-22 |
+    | 5 | 15-30 | 16-31 | 17-32 |
+
+- **The pool so far (39):** +PATK, +MATK, +% PATK, +% MATK, +% Damage,
+  +% Weapon Arts, +% Spell, +% Fire/Wind/Water/Earth Spell, +% HP, +% MP,
+  +% PDEF, +% MDEF, +HP, +MP,
   +PDEF, +MDEF, +EVA, +MAX EVA, +Initiative, +Movement, +CRIT, +CRIT DMG,
   +Extra Attack, +Block Chance, +Block Damage Reduction, +EXP %, +Gold %,
   +Lucky Roll, -MP Cost, -% MP Cost and the 6 attributes. **Goal: at least 50 mods for

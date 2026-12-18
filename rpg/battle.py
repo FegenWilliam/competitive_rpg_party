@@ -28,7 +28,7 @@ from .combat import (CRIT_STAGGER, Movement, evaded_damage, evades, first_side,
 from .constants import ATTRIBUTES
 from .damage import MIN_DAMAGE, elven_bonus_damage, hit_ticks, true_damage
 from .elements import BurnTracker
-from .skills import (BASIC_ATTACK, SKILLS, SPELL, area_tiles, can_target,
+from .skills import (BASIC_ATTACK, SKILLS, SPELL, area_tiles, can_target, gear_skill_boost,
                      centered_area_tiles, get_skill, heal_amount, skill_ticks,
                      skill_mp_cost)
 from .strategies import (ENEMY_SKILL_EVERY, EnemySkillTimer, Option, aggressive_choice,
@@ -442,6 +442,7 @@ class Battle(object):
             percent = skill.backstab_percent if backstab_hit else None
             skill_boost = attacker.character.perk_total("innate_damage_percent") \
                 if skill.innate else 0               # Magic User: innate spells +30%
+            skill_boost += gear_skill_boost(skill, stats)    # +% Arts / Spell damage mods
             if (skill.category == SPELL and skill.element == "wind" and self.aoe_targets > 1
                     and attacker.character.perk_flag("wind_affinity")):
                 from .classes import WIND_AFFINITY_PERCENT       # per target hit

@@ -36,6 +36,10 @@ STATS = (
     "mp_percent",          # +% MP (gear mods): joins the MP % pool
     "item_physical_defense_percent",  # armor mod: +% of that item's own PDEF
     "item_magical_defense_percent",   # armor mod: +% of that item's own MDEF
+    "arts_damage_percent",       # skill damage boost: Weapon Arts
+    "spell_damage_percent",      # skill damage boost: every spell
+    "fire_spell_damage_percent", "wind_spell_damage_percent",
+    "water_spell_damage_percent", "earth_spell_damage_percent",   # by element
     "mp_cost_reduction",   # flat MP off every skill's cost
     "mp_cost_percent",     # % off every skill's cost (cost rounds up), hard cap 80
 )
