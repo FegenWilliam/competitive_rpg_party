@@ -2043,9 +2043,14 @@ specializes in:
 - **Inventory** (2026-12-18, `loot.Inventory`): **a fixed 60 slots the
   party shares** (simplicity). An item or a Bundle takes a whole slot.
   **Crystals stack per slot**; the stack size isn't decided (it sets the
-  hoarding potential) - DRAFT 99. Assumed: gold takes no slot (no limit);
-  crystals that don't fit are left behind. The Inventory pays for
-  enhancement / reforging like the `Purse`.
+  hoarding potential) - DRAFT 99. **Gold takes no slot: just a number, no
+  limit** (confirmed). Drops that don't fit are left behind. The Inventory
+  pays for enhancement / reforging like the `Purse`.
+- **Loot filter** (2026-12-18, `loot.LootFilter`): the party sets what to
+  ignore, e.g. a mid-late game party ignores Normal Bundles. Only Bundle
+  rarities for now; more rules later.
+- **Demon Lord's Tokens are not inventory items:** just the playtest's
+  score tally (alpha/beta only; may be repurposed later).
 - **Equipment drop rarity by floor** (given 2026-12-17, "about something
   like this"; `dungeon.DROP_RARITY_WEIGHTS`, not used until loot exists):
 

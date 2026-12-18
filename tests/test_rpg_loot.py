@@ -5,7 +5,7 @@ from rpg import loot
 from rpg.enhancement import BUFF, enhance
 from rpg.equipment import Weapon
 from rpg.loot import (ACCESSORY_BUNDLE_KINDS, ARMOR_KINDS, ITEM_KINDS, Bundle,
-                      Inventory, InventoryFull, roll_bundle, roll_rarity)
+                      Inventory, InventoryFull, LootFilter, roll_bundle, roll_rarity)
 
 
 class BundleTests(unittest.TestCase):
@@ -119,6 +119,24 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(sword.enhancement, 1)
         self.assertLess(inv.gold, 1000)
         self.assertLess(inv.enhancement_crystals, 5)
+
+
+class LootFilterTests(unittest.TestCase):
+    def test_ignored_bundles_are_left(self):
+        inv = Inventory()
+        f = LootFilter(ignore_bundle_rarities=["normal"])
+        self.assertFalse(inv.pick_up(Bundle("normal", 3), f))
+        self.assertTrue(inv.pick_up(Bundle("rare", 3), f))
+        self.assertEqual(inv.free_slots, 59)
+
+    def test_full_inventory_leaves_drops(self):
+        inv = Inventory(size=1)
+        self.assertTrue(inv.pick_up(Bundle("rare", 1)))
+        self.assertFalse(inv.pick_up(Bundle("epic", 1)))
+
+    def test_bad_rarity(self):
+        with self.assertRaises(ValueError):
+            LootFilter(ignore_bundle_rarities=["unique"])
 
 
 if __name__ == "__main__":

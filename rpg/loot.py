@@ -100,7 +100,8 @@ def roll_bundle(floor, difficulty, lucky_roll=0, category=None, rng=random):
 
 # --- Inventory ------------------------------------------------------------------
 # The party shares one fixed inventory. Every item and every Bundle takes a
-# whole slot; crystals stack per slot. Gold takes no slot and has no limit.
+# whole slot; crystals stack per slot. Gold takes no slot: just a number,
+# no limit.
 INVENTORY_SLOTS = 60
 CRYSTAL_KINDS = ("enhancement_crystals", "reforging_crystals")
 # DRAFT: how many crystals fit in one slot. Important: it sets how much a
@@ -110,6 +111,21 @@ CRYSTAL_STACK_SIZE = {"enhancement_crystals": 99, "reforging_crystals": 99}
 
 class InventoryFull(Exception):
     pass
+
+
+class LootFilter(object):
+    """What the party leaves on the floor instead of picking up, e.g. a
+    mid-late game party ignoring Normal Bundles. Only Bundle rarities so
+    far; more rules can come later."""
+
+    def __init__(self, ignore_bundle_rarities=()):
+        for r in ignore_bundle_rarities:
+            if r not in BUNDLE_RARITIES:
+                raise ValueError("Unknown Bundle rarity: %r" % (r,))
+        self.ignore_bundle_rarities = set(ignore_bundle_rarities)
+
+    def ignores(self, thing):
+        return isinstance(thing, Bundle) and thing.rarity in self.ignore_bundle_rarities
 
 
 class CrystalStack(object):
@@ -144,6 +160,16 @@ class Inventory(object):
         if self.free_slots <= 0:
             raise InventoryFull("The inventory is full (%d slots)." % self.size)
         self.slots.append(thing)
+
+    def pick_up(self, thing, loot_filter=None):
+        """A drop: True if it went in. Filtered or no room: False (left
+        behind)."""
+        if loot_filter is not None and loot_filter.ignores(thing):
+            return False
+        if self.free_slots <= 0:
+            return False
+        self.add(thing)
+        return True
 
     def remove(self, thing):
         """Sold, traded, opened, equipped... any way out."""
