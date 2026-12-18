@@ -87,6 +87,10 @@ SPECIAL_IMPLICITS = ("exp", "gold", "loot", "hp_percent", "mp_percent",
 MAX_IMPLICITS = 1           # lines (2+ is a future plan)
 # Implicits that change a weapon's own field instead of a stat.
 IMPLICIT_FIELDS = ("cleave",)
+# +% of an attribute (Ring of Strength: +10% STR): the character's total
+# of that attribute (points + every flat gear bonus) x (100 + %), rounded
+# down. Counts toward requirements like other attribute bonuses.
+ATTRIBUTE_PERCENT_IMPLICITS = dict((a + "_percent", a) for a in ATTRIBUTES)
 # Gold and loot implicits count for the whole party; exp is personal (only
 # Floor Trials give the party exp).
 PARTY_IMPLICITS = ("gold", "loot")
@@ -96,7 +100,8 @@ def check_implicits(implicits):
     """implicits: {key: value} - one implicit line (its stats)."""
     for key in implicits:
         if (key not in SPECIAL_IMPLICITS and key not in ATTRIBUTES and key not in STATS
-                and key not in EFFECTS and key not in IMPLICIT_FIELDS):
+                and key not in EFFECTS and key not in IMPLICIT_FIELDS
+                and key not in ATTRIBUTE_PERCENT_IMPLICITS):
             raise ValueError("Unknown implicit: {}".format(key))
 
 

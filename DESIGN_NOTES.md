@@ -2128,6 +2128,15 @@ specializes in:
       4-6 PDEF Implicit, 25 STR, level 1.
       A very early game item: fine early, "crystal fodder" later
       (implicits only scale by difficulty, so they fade late - fine).
+    - Rings (no Inherent; the line is the Implicit):
+      - **Nimble Ring** - +1 Movement; 30 DEX, Level 12.
+      - **Ring of Strength / Dexterity / Intelligence** - +10% STR / DEX /
+        INT; Level 18; 20 STR + 20 INT / 20 STR + 20 DEX / **20 DEX + 20
+        INT (GUESS - designer wrote "DEX STR, 20 INT")**. **+% attribute**
+        = the character's total of it (points + every flat gear bonus) x
+        (100 + %), rounded down; counts toward requirements (assumed).
+      - **Ring of Swiftness** - +15% EVA; 60 DEX, Level 25 - waiting: flat
+        +15 EVA or +15% of EVA?
     - Weapons, all **Level 30**:
       - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
         Attack (one implicit with a downside, balancing the sword); 150 STR.

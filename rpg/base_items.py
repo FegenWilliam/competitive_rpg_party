@@ -135,12 +135,12 @@ class BaseItem(object):
         """The base item as the designer writes it (ranges)."""
         lines = [self.name]
         for stat, (low, high) in self.inherent.items():
-            lines.append("{} {}".format(_range(low, high), self._stat_name(stat)))
+            lines.append(_join(_range(low, high), self._stat_name(stat)))
         if self.implicit:
             parts = []
             for key, ranges in self.implicit.items():
                 low, high = ranges[_closest(ranges, difficulty)]
-                parts.append("{} {}".format(_range(low, high), _short(key)))
+                parts.append(_join(_range(low, high), _short(key)))
             lines.append(", ".join(parts))
         lines.extend(_extra_lines(self.extra))
         reqs = self.requirements_for(difficulty)
@@ -149,8 +149,16 @@ class BaseItem(object):
         return "\n".join(lines)
 
 
+def _join(number, name):
+    """15-25 PDEF; +10% STR (a % name sticks to the number)."""
+    return "{}{}{}".format(number, "" if str(name).startswith("%") else " ", name)
+
+
 def _range(low, high):
-    """As the designer writes it: 15-25, a downside -3-5 (= -3 to -5)."""
+    """As the designer writes it: 15-25, a downside -3-5 (= -3 to -5), a
+    fixed number +1."""
+    if low == high:
+        return "{:+}".format(low)
     if high < 0:
         return "-{}-{}".format(-high, -low)
     return "{}-{}".format(low, high)
@@ -172,6 +180,8 @@ SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
                "exp": "% EXP", "gold": "% Gold", "loot": "% Loot",
                "hp_percent": "% HP", "mp_percent": "% MP", "damage_percent": "% Damage",
                "cleave": "Cleave", "armor_break": "Armor Break"}
+SHORT_NAMES.update(("{}_percent".format(a), "% " + a)
+                   for a in ("STR", "INT", "DEX", "VIT", "AGI", "LUK"))
 
 
 def _short(stat):
@@ -183,7 +193,7 @@ def item_card(item):
     requirements, rarity, mod slots."""
     lines = [item.display_name]
     if hasattr(item, "inherent_stat"):                     # main weapons
-        lines.append("{} {}".format(item.attack, _short(item.inherent_stat)))
+        lines.append(_join(item.attack, _short(item.inherent_stat)))
     elif getattr(item, "subweapon_type", None) in ("dagger", "quiver"):
         atk = item.attack if item.subweapon_type == "dagger" else item.bow_attack
         lines.append("{} ATK{}".format(
@@ -193,9 +203,9 @@ def item_card(item):
         if getattr(item, "subweapon_type", None) == "orb":
             inherent = item.total_stat_bonuses()
         for stat, n in inherent.items():
-            lines.append("{} {}".format(n, _short(stat)))
+            lines.append(_join(n, _short(stat)))
     if item.implicits:
-        lines.append(", ".join("{} {}".format(n, _short(k)) for k, n in item.implicits.items()))
+        lines.append(", ".join(_join(n, _short(k)) for k, n in item.implicits.items()))
     lines.extend(_extra_lines({"element": getattr(item, "element", None),
                                "innate_spell": getattr(item, "innate_spell", None)}))
     reqs = "".join("{} {}, ".format(v, k) for k, v in item.requirements.items())
@@ -215,6 +225,20 @@ BASE_ITEMS = [
              inherent={"physical_defense": (15, 25)},
              implicit={"physical_defense": {1: (4, 6)}},
              requirements={1: {"STR": 25}}),
+    # --- Rings (no Inherent: the line is the Implicit) --------------------
+    BaseItem("Nimble Ring", "ring",
+             implicit={"movement": {1: (1, 1)}},
+             requirements={1: {"DEX": 30}}, level=12),
+    BaseItem("Ring of Strength", "ring",
+             implicit={"STR_percent": {1: (10, 10)}},
+             requirements={1: {"STR": 20, "INT": 20}}, level=18),
+    BaseItem("Ring of Dexterity", "ring",
+             implicit={"DEX_percent": {1: (10, 10)}},
+             requirements={1: {"STR": 20, "DEX": 20}}, level=18),
+    # Requirements GUESSED (designer wrote "DEX STR, 20 INT").
+    BaseItem("Ring of Intelligence", "ring",
+             implicit={"INT_percent": {1: (10, 10)}},
+             requirements={1: {"DEX": 20, "INT": 20}}, level=18),
     # --- Weapons (character level 30) -----------------------------------
     BaseItem("Greatsword", "weapon:sword",
              inherent={"attack": (60, 70)},

@@ -281,11 +281,19 @@ class Character(object):
     def total_attributes(self):
         """Allocated attributes plus attribute bonuses from all gear.
         Used for stats and for requirement checks."""
+        from .equipment import ATTRIBUTE_PERCENT_IMPLICITS
         total = dict(self.attributes)
+        percent = {}
         for item in self.equipment.values():
             if item is not None:
                 for attr, n in item.total_attribute_bonuses().items():
                     total[attr] = total.get(attr, 0) + n
+                for key, n in item.total_implicits().items():
+                    if key in ATTRIBUTE_PERCENT_IMPLICITS:
+                        attr = ATTRIBUTE_PERCENT_IMPLICITS[key]
+                        percent[attr] = percent.get(attr, 0) + n
+        for attr, pct in percent.items():      # +% STR...: after every flat
+            total[attr] = total.get(attr, 0) * (100 + pct) // 100
         return total
 
     def weapon_type(self):

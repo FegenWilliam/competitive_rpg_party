@@ -2,7 +2,7 @@ import random
 import unittest
 
 from rpg.base_items import BaseItem, bases_for, pick_base
-from rpg.equipment import Subweapon, Weapon
+from rpg.equipment import Equipment, Subweapon, Weapon
 from rpg.loot import Bundle
 
 CAP = BaseItem("Leather Cap", "helmet", inherent={"physical_defense": (3, 5)},
@@ -190,3 +190,30 @@ class AreaLevelTest(unittest.TestCase):
         mid = BaseItem("Mid Plate", "body_armor", inherent={"physical_defense": (5, 6)}, level=30)
         item = Bundle("normal", 1, "armor", level=50).open(random.Random(1), bases=[low, mid])
         self.assertEqual(item.name, "Mid Plate")
+
+
+class RingTest(unittest.TestCase):
+    def ring(self, name):
+        from rpg.base_items import BASE_ITEMS
+        return [b for b in BASE_ITEMS if b.name == name][0].create(1, "normal")
+
+    def test_rings_have_no_inherent(self):
+        ring = self.ring("Nimble Ring")
+        self.assertEqual(ring.inherent, {})
+        self.assertEqual(ring.total_stat_bonuses()["movement"], 1)
+        self.assertEqual(ring.level_requirement, 12)
+
+    def test_percent_attribute(self):
+        from rpg.character import Character
+        c = Character("A", attributes={"STR": 50})
+        c.equip(Equipment("Belt", "belt", attribute_bonuses={"STR": 10}))
+        c.equip(self.ring("Ring of Strength"))
+        self.assertEqual(c.total_attributes()["STR"], 66)        # (50 + 10) x 110%
+        c.equip(self.ring("Ring of Strength"), slot="ring_2")
+        self.assertEqual(c.total_attributes()["STR"], 72)        # +20%
+
+    def test_card(self):
+        from rpg.base_items import BASE_ITEMS
+        ring = [b for b in BASE_ITEMS if b.name == "Ring of Strength"][0]
+        self.assertEqual(ring.card(), "Ring of Strength\n+10% STR\n"
+                         "Requires: 20 STR, 20 INT, Level: 18")
