@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 625 tests (with the old prototype's), all
+**Status (2026-12-17):** 628 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -86,8 +86,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 - **How much an improvement adds is a mods topic.** Designer's example:
   Movement +1 per level, then +2 from mod level 5. Right now an
   improvement adds a fresh roll of that mod (`_improve_amount`).
-- **Decide with mods:** Armor Break's **duration** (now: whole battle,
-  stacking, lowers final PDEF); keyword wording ("Armor Break 20");
+- **Decided 2026-12-18:** Armor Break's duration = **1 Cycle** per stack; keyword wording ("Armor Break 20");
   **helmet special mods** and **accessory-only mods** (accessory implicits
   are NOT mods - they're the 7 kinds on top, one per accessory).
 - **Mods vs damage pools - put each new mod in the right place** (see
@@ -550,7 +549,8 @@ feeds Heavy Hitter.
 - **Armor Break** (Mythril Dagger's "reduce enemy defense by 20"):
   applies on **every hit** and stacks on that enemy. "Going for the same
   enemy over and over is a commitment with a dagger." It lowers
-  **physical defense** only and lasts the **whole battle**.
+  **physical defense** only. **Changed 2026-12-18: each stack lasts 1
+  Cycle** (see Mods - debuff mods).
 - **Mark of The Nimble III** (+3 Movement, -50 PDEF, -50 MDEF, Normal, no
   requirements). **Marks come in Grades:** "III" is a Grade; I and II are weaker
   versions.
@@ -974,7 +974,32 @@ feeds Heavy Hitter.
   - **Heal formula now:** flat + MATK x spell % x (100 + Efficiency)% +
     MATK x Bonus Healing %, then x (100 + Powerful Heals + % Healing)%
     (% Healing and Powerful Heals: the same effect, additive - confirmed).
-- **The pool so far (41):** +PATK, +MATK, +% PATK, +% MATK, +% Damage,
+- **Debuff mods (2026-12-18):** **Armor Break** (PDEF), **Shatter** (new:
+  Armor Break for MDEF) and **Poison** - the same table, Normal minimum,
+  each rarity +1 both ends. Armor Break and Shatter are normal mods;
+  **Poison is Exceptional: +1 a level** (no new roll). **Rolls on main
+  weapons, daggers, quivers, marks and gloves.**
+
+  | Item level | N | R | E | L |
+  |---|---|---|---|---|
+  | 1 | 1-2 | 2-3 | 3-4 | 4-5 |
+  | 2 | 3-4 | 4-5 | 5-6 | 6-7 |
+  | 3 | 4-5 | 5-6 | 6-7 | 7-8 |
+  | 4 | 5-7 | 6-8 | 7-9 | 8-10 |
+  | 5 | 6-8 | 7-9 | 8-10 | 9-11 |
+
+  - **Armor Break and Shatter now last 1 Cycle:** every hit adds a stack
+    (they still stack); each stack comes off at the attacker's next Turn
+    Start (a full Cycle later; if the attacker is gone, at the next Cycle
+    End). Purify removes them all. **Floor Trial Armor Breaker** (enemies)
+    still lasts the whole battle - to confirm.
+  - **Where they apply:** a main weapon's hits (Basic Attacks, **Bolt and
+    every spell** for staffs, skills) also use the **quiver's or mark's
+    and the gloves'** debuff mods. A **dagger's** mods apply on its own
+    Follow Up hits (like Mythril Dagger). `Battle.on_hit_items`.
+  - Poison works as before: true damage at the target's Turn Start, one
+    tick per hit.
+- **The pool so far (44):** Armor Break, Shatter, Poison, +PATK, +MATK, +% PATK, +% MATK, +% Damage,
   +% Weapon Arts, +% Spell, +% Fire/Wind/Water/Earth Spell, +% Healing,
   +% Healing Efficiency, +% HP, +% MP,
   +% PDEF, +% MDEF, +HP, +MP,
@@ -1829,8 +1854,8 @@ specializes in:
 - **True Damage** deals exact damage; nothing buffs it.
 - **Confirmed 2026-12-17:** Earth's mark doesn't touch Burn (the fire
   hit making the Burn was already boosted) or Poison. **Armor Break**
-  lowers the target's final PDEF (100 PDEF - Armor Break 20 = 80); its
-  duration is decided with modifiers. **Rapid Fire** is in the % Damage
+  lowers the target's final PDEF (100 PDEF - Armor Break 20 = 80); each
+  stack lasts 1 Cycle (2026-12-18). **Rapid Fire** is in the % Damage
   pool; **Proper Position** is a +% PATK/MATK stat bonus.
 - **Damage over Time:** **Poison** (true damage) and **Burn** (20% of
   pooled fire damage, magical - MDEF reduces it).

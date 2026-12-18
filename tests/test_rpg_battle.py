@@ -137,6 +137,38 @@ class AttackTest(unittest.TestCase):
         self.assertEqual(g.poison, [])
         self.assertLessEqual(g.hp, hp - 20)
 
+    def test_armor_break_lasts_one_cycle(self):
+        sword = Weapon("Sword", "sword", attack=10, mods=[{"effect": "armor_break", "value": 5}])
+        ann = hero("Ann", "aggressive", sword)
+        b = fight([(ann, (FRONT_ROW, 3), None, None)],
+                  [(goblin(hp=1000, physical_defense=100), (ENEMY_ROW, 3))])
+        a, g = b.units
+        b.cycles = 1
+        b.take_turn(a)
+        self.assertEqual(g.stats()["physical_defense"], 95)
+        b.take_turn(a)                                     # same Cycle: stacks
+        self.assertEqual(g.stats()["physical_defense"], 90)
+        b.cycles = 2
+        b.take_turn(a)        # Turn Start: last Cycle's stacks end, then a new hit
+        self.assertEqual(g.stats()["physical_defense"], 95)
+        b.purify(g)
+        self.assertEqual((g.stats()["physical_defense"], g.breaks), (100, []))
+
+    def test_gloves_and_marks_give_the_weapon_their_debuffs(self):
+        from rpg.equipment import Equipment
+        sword = Weapon("Sword", "sword", attack=10)
+        ann = hero("Ann", "aggressive", sword)
+        ann.equip(Equipment("Gloves", "gloves", mods=[{"effect": "shatter", "value": 4},
+                                                      {"effect": "poison", "value": 3}]))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)],
+                  [(goblin(hp=1000, magical_defense=50), (ENEMY_ROW, 3))])
+        a, g = b.units
+        b.cycles = 1
+        b.take_turn(a)
+        self.assertEqual(g.stats()["magical_defense"], 46)            # Shatter 4
+        self.assertEqual(g.poison, [(3, "Ann")])
+        self.assertIn("shatter", b.debuffs(g))
+
     def test_extra_attack_meter_gives_a_bonus_action(self):
         sword = Weapon("Sword", "sword", attack=10)
         quick = hero("Quick", "aggressive", sword, AGI=25)   # 5 Extra Attack per attack

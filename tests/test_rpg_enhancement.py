@@ -787,6 +787,18 @@ class ModRarityTest(unittest.TestCase):
         stats["healing_percent"] = 10
         self.assertEqual(c.heal_amount(mini, stats), 140 * 110 // 100)
 
+    def test_debuff_mods(self):
+        from rpg.enhancement import DEBUFF_RANGES
+        self.assertEqual(DEBUFF_RANGES["normal"][4], (5, 7))
+        self.assertEqual(DEBUFF_RANGES["legendary"][5], (9, 11))
+        mods = dict((p.mod["effect"], p) for p in MOD_POOL if "effect" in p.mod)
+        self.assertEqual(set(mods), {"armor_break", "shatter", "poison"})
+        self.assertTrue(mods["poison"].is_exceptional)
+        self.assertFalse(mods["armor_break"].is_exceptional)
+        self.assertEqual(mods["poison"].improve(9), 1)
+        m = roll_mod(Equipment("G", "gloves"), random.Random(1), [mods["shatter"]])
+        self.assertEqual((m.effect, m.stat), ("shatter", None))
+
     def test_which_items_roll_patk_matk_hp(self):
         from types import SimpleNamespace
         def item(kind, weapon_type=None, subweapon_type=None):

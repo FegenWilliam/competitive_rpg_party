@@ -99,9 +99,11 @@ EFFECTS = {
     "magical_damage_to_attack": "this weapon's ATK gains this % of Magical Damage",
     "barrage_cap_bonus": "+this Max Barrage Stack (barrage cap)",
     # Combat effects - stored, applied once combat exists.
-    "armor_break": "every hit from this weapon reduces the enemy's physical "
-                   "defense by this, stacking, for the whole battle "
-                   "(weapon_mechanics.ArmorBreakTracker)",
+    "armor_break": "every hit reduces the enemy's physical defense by this, "
+                   "stacking; each stack lasts 1 Cycle (until the attacker's "
+                   "next Turn Start)",
+    "shatter": "Armor Break for MDEF: every hit reduces the enemy's magical "
+               "defense by this, stacking; each stack lasts 1 Cycle",
     "poison": "deal this much true damage at the start of the enemy's "
                       "turn (damage over time can't be defended)",
     # Innate spell rules (skills.skill_mp_cost / skill_damage).

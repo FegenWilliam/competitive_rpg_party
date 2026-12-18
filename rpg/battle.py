@@ -155,6 +155,8 @@ class Unit(object):
         self.stealth_cast = False   # cast this turn (that turn doesn't count)
         self.earth_marked = 0       # Earth affinity: +% damage taken while Staggered
         self.armor_broken = 0       # PDEF lost to Armor Break (a debuff)
+        self.shattered = 0          # MDEF lost to Shatter (a debuff)
+        self.breaks = []            # [(stat, amount, source uid, cycle)] - 1 Cycle each
         self.moved_by_choice = False
         self.killed_next_to = False
 
@@ -614,6 +616,51 @@ class Battle(object):
                             crit=crit_pct is not None)
 
     # --- Debuffs ----------------------------------------------------------
+    def on_hit_items(self, attacker, weapon=None):
+        """Items whose on-hit mods (Armor Break, Shatter, Poison) a hit uses:
+        the weapon it's made with; a main weapon hit (Basic Attacks, Bolt,
+        skills, spells) also brings the quiver or mark and the gloves. A
+        dagger's Follow Up uses the dagger's own."""
+        main = attacker.weapon
+        item = weapon or main
+        if item is None:
+            return []
+        items = [item]
+        if item is main and attacker.character is not None:
+            sub = attacker.character.equipment.get("subweapon")
+            if getattr(sub, "subweapon_type", None) in ("quiver", "mark"):
+                items.append(sub)
+            gloves = attacker.character.equipment.get("gloves")
+            if gloves is not None:
+                items.append(gloves)
+        return items
+
+    def apply_break(self, target, stat, amount, source):
+        """One Armor Break (PDEF) or Shatter (MDEF) stack: lasts 1 Cycle."""
+        target.stat_mods[stat] = target.stat_mods.get(stat, 0) - amount
+        if stat == "physical_defense":
+            target.armor_broken += amount
+        else:
+            target.shattered += amount
+        target.breaks.append((stat, amount, source.uid, self.cycles))
+
+    def expire_breaks(self, done):
+        """Take off the break stacks `done(entry)` says are over."""
+        for unit in self.units:
+            keep = []
+            for entry in unit.breaks:
+                if not done(entry):
+                    keep.append(entry)
+                    continue
+                stat, amount = entry[0], entry[1]
+                unit.stat_mods[stat] = unit.stat_mods.get(stat, 0) + amount
+                if stat == "physical_defense":
+                    unit.armor_broken -= amount
+                else:
+                    unit.shattered -= amount
+            unit.breaks = keep
+
+
     def debuffs(self, unit):
         """The debuffs on a unit: Stun, Poison, Burn (pooled fire), Stagger,
         Armor Break, Earth affinity's mark."""
@@ -628,6 +675,8 @@ class Battle(object):
             found.append("stagger")
         if unit.armor_broken:
             found.append("armor break")
+        if unit.shattered:
+            found.append("shatter")
         if unit.earth_marked:
             found.append("earth mark")
         return found
@@ -643,6 +692,11 @@ class Battle(object):
             unit.stat_mods["physical_defense"] = (
                 unit.stat_mods.get("physical_defense", 0) + unit.armor_broken)
             unit.armor_broken = 0
+        if unit.shattered:
+            unit.stat_mods["magical_defense"] = (
+                unit.stat_mods.get("magical_defense", 0) + unit.shattered)
+            unit.shattered = 0
+        unit.breaks = []
         unit.earth_marked = 0
 
     def purify_plans(self, unit):
@@ -1100,12 +1154,11 @@ class Battle(object):
             target.stat_mods["physical_defense"] = (     # Trial: Armor Breaker
                 target.stat_mods.get("physical_defense", 0) - attacker.enemy.armor_break)
             target.armor_broken += attacker.enemy.armor_break
-        item = weapon or attacker.weapon
-        if item is not None:
+        for item in self.on_hit_items(attacker, weapon):
             for value in item.effects("armor_break"):
-                target.stat_mods["physical_defense"] = (
-                    target.stat_mods.get("physical_defense", 0) - value)
-                target.armor_broken += value
+                self.apply_break(target, "physical_defense", value, attacker)
+            for value in item.effects("shatter"):
+                self.apply_break(target, "magical_defense", value, attacker)
             for value in item.effects("poison"):
                 target.poison.append((value, attacker.uid))
         if attacker.enemy is not None:
@@ -1307,6 +1360,8 @@ class Battle(object):
 
     def take_turn(self, unit):
         # Turn Start
+        # Armor Break / Shatter this unit put on others last Cycle: over now.
+        self.expire_breaks(lambda e: e[2] == unit.uid and e[3] < self.cycles)
         unit.parry = None                     # Parry Stance lasts until now
         if unit.poison:
             ticks, unit.poison = unit.poison, []
@@ -1399,6 +1454,9 @@ class Battle(object):
                     break
             if winner:
                 break
+            # Cycle End: stacks from a Cycle ago whose attacker is gone.
+            self.expire_breaks(lambda e: e[3] < self.cycles
+                               and not getattr(self._unit(e[2]), "alive", False))
             quiet = quiet + 1 if self.real_hits == hits_before else 0
             if quiet >= STALL_CYCLES:
                 self.stall_damage()

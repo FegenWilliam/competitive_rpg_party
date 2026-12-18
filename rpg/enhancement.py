@@ -525,6 +525,13 @@ ELEMENT_SPELL_RANGES = shifted_ranges([(4, 8), (6, 12), (8, 16), (10, 20), (15, 
                                       start="rare")
 HALF_ROLL = lambda roll: roll // 2
 
+# Debuff mods: Armor Break (PDEF), Shatter (MDEF), Poison. The same table,
+# each rarity +1 both ends. Each Armor Break / Shatter stack lasts 1 Cycle.
+# Poison: Exceptional, +1 a level. Main weapons, daggers, quivers, marks,
+# gloves (quivers, marks and gloves give it to the main weapon's hits).
+DEBUFF_RANGES = shifted_ranges([(1, 2), (3, 4), (4, 5), (5, 7), (6, 8)])
+DEBUFF_KINDS = ("weapon", "subweapon:dagger", "subweapon:quiver", "subweapon:mark", "gloves")
+
 # +% Healing: Rare minimum, each rarity max +1. +% Healing Efficiency: Epic
 # minimum. Both normal mods (improvements roll again); staffs and amulets.
 HEALING_RANGES = max_shifted_ranges([(1, 2), (2, 4), (3, 5), (4, 5), (5, 6)], start="rare")
@@ -588,6 +595,10 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
             [PoolMod({"stat": "{}_spell_damage_percent".format(el)}, ELEMENT_SPELL_RANGES,
                      kinds=("weapon:staff",), requires_element=el, improve_roll=HALF_ROLL)
              for el in ("fire", "wind", "water", "earth")] +
+            [PoolMod({"effect": "armor_break"}, DEBUFF_RANGES, kinds=DEBUFF_KINDS),
+             PoolMod({"effect": "shatter"}, DEBUFF_RANGES, kinds=DEBUFF_KINDS),
+             PoolMod({"effect": "poison"}, DEBUFF_RANGES, kinds=DEBUFF_KINDS,
+                     improve=lambda new_level: 1)] +
             [PoolMod({"stat": "healing_percent"}, HEALING_RANGES,
                      kinds=("weapon:staff", "amulet")),
              PoolMod({"stat": "healing_efficiency"}, HEALING_EFFICIENCY_RANGES,
