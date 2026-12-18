@@ -2103,6 +2103,13 @@ specializes in:
     20-30 and MDEF armor 20-30 -> a hybrid about 16-20 PDEF and 16-20 MDEF
     (example only; each base item sets its own ranges).
   - A difficulty with no numbers of its own uses the highest one below.
+  - **The designer's format** (`BaseItem.card()`, `item_card(item)`):
+    name, Inherent range, Implicit range, "Requires: 25 STR, Level: 1"
+    (Level = minimum item level), then on a real item Rarity and the mod
+    slots (Empty).
+  - **The list so far (difficulty 1):**
+    - Body armor: **Iron Plate** (the baseline) - 15-25 PDEF Inherent,
+      4-6 PDEF Implicit, 25 STR, level 1.
 - **Inventory** (2026-12-18, `loot.Inventory`): **a fixed 60 slots the
   party shares** (simplicity). An item or a Bundle takes a whole slot.
   **Crystals stack per slot**; the stack size isn't decided (it sets the

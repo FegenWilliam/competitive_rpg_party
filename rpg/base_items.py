@@ -109,8 +109,72 @@ class BaseItem(object):
         return Equipment(self.name, kind, inherent=inherent, **dict(common, **self.extra))
 
 
-# The designer's base items go here (about 80 for playtest 1).
-BASE_ITEMS = []
+    def card(self, difficulty=1):
+        """The base item as the designer writes it (ranges)."""
+        lines = [self.name]
+        for stat, (low, high) in self.inherent.items():
+            lines.append("{}-{} {}  <- Inherent".format(low, high, _short(stat, self.slot)))
+        if self.implicit:
+            key, ranges = self.implicit
+            low, high = ranges[_closest(ranges, difficulty)]
+            lines.append("{}-{} {}  <- Implicit".format(low, high, _short(key, self.slot)))
+        reqs = self.requirements_for(difficulty)
+        lines.append("Requires: {}, Level: {}".format(
+            ", ".join("{} {}".format(v, k) for k, v in reqs.items()) or "nothing",
+            self.min_level))
+        return "\n".join(lines)
+
+
+SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
+               "physical_damage": "PATK", "magical_damage": "MATK", "evasion": "EVA",
+               "movement": "Movement", "hp": "HP", "mp": "MP", "crit_rate": "CRIT",
+               "crit_damage": "CRIT DMG", "extra_attack": "Extra Attack",
+               "exp": "% EXP", "gold": "% Gold", "loot": "% Loot",
+               "hp_percent": "% HP", "mp_percent": "% MP", "damage_percent": "% Damage"}
+
+
+def _short(stat, slot=""):
+    if stat == "attack":
+        return "ATK"
+    return SHORT_NAMES.get(stat, stat)
+
+
+def item_card(item):
+    """An item as the designer writes it: name, Inherent, Implicit,
+    requirements, rarity, mod slots."""
+    lines = [item.display_name]
+    if hasattr(item, "inherent_stat"):                     # main weapons
+        lines.append("{} {}  <- Inherent".format(item.attack, _short(item.inherent_stat)))
+    elif getattr(item, "subweapon_type", None) in ("dagger", "quiver"):
+        atk = item.attack if item.subweapon_type == "dagger" else item.bow_attack
+        lines.append("{} ATK{}  <- Inherent".format(
+            atk, " to Bow" if item.subweapon_type == "quiver" else ""))
+    else:
+        inherent = item.total_inherent()
+        if getattr(item, "subweapon_type", None) == "orb":
+            inherent = item.total_stat_bonuses()
+        for stat, n in inherent.items():
+            lines.append("{} {}  <- Inherent".format(n, _short(stat)))
+    for key, n in item.total_implicits().items():
+        lines.append("{} {}  <- Implicit".format(n, _short(key)))
+    reqs = ", ".join("{} {}".format(v, k) for k, v in item.requirements.items())
+    lines.append("Requires: {}".format(reqs or "nothing"))
+    lines.append("Rarity: {}".format(item.rarity.capitalize()))
+    lines.append("Mods:")
+    for m in item.mods:
+        lines.append("  {}".format("Empty" if m is None else repr(m)))
+    return "\n".join(lines)
+
+
+# The designer's base items (goal about 80 for playtest 1). Difficulty 1.
+BASE_ITEMS = [
+    # --- Body armor -------------------------------------------------------
+    # The baseline body armor.
+    BaseItem("Iron Plate", "body_armor",
+             inherent={"physical_defense": (15, 25)},
+             implicit=("physical_defense", {1: (4, 6)}),
+             requirements={1: {"STR": 25}}),
+]
 
 
 def bases_for(kind, item_level, bases=None):

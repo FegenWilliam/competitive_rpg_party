@@ -102,5 +102,28 @@ class BundleOpenTest(unittest.TestCase):
         self.assertIsInstance(item, Weapon)
 
 
+
+class DesignerBasesTest(unittest.TestCase):
+    def test_iron_plate(self):
+        from rpg.base_items import BASE_ITEMS
+        plate = [b for b in BASE_ITEMS if b.name == "Iron Plate"][0]
+        item = plate.create(1, "normal", rng=Fixed())
+        self.assertEqual(item.kind, "body_armor")
+        self.assertEqual(item.inherent, {"physical_defense": 25})
+        self.assertEqual(item.implicits, {"physical_defense": 6})
+        self.assertEqual(item.requirements, {"STR": 25})
+        self.assertEqual(item.total_stat_bonuses()["physical_defense"], 31)
+
+    def test_cards(self):
+        from rpg.base_items import BASE_ITEMS, item_card
+        plate = [b for b in BASE_ITEMS if b.name == "Iron Plate"][0]
+        self.assertEqual(plate.card(), "Iron Plate\n15-25 PDEF  <- Inherent\n"
+                         "4-6 PDEF  <- Implicit\nRequires: 25 STR, Level: 1")
+        card = item_card(plate.create(1, "normal", rng=Fixed()))
+        self.assertIn("25 PDEF  <- Inherent", card)
+        self.assertIn("Rarity: Normal", card)
+        self.assertEqual(card.count("Empty"), 3)
+
+
 if __name__ == "__main__":
     unittest.main()
