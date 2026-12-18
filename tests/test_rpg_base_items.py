@@ -195,7 +195,7 @@ class AreaLevelTest(unittest.TestCase):
 class RingTest(unittest.TestCase):
     def ring(self, name):
         from rpg.base_items import BASE_ITEMS
-        return [b for b in BASE_ITEMS if b.name == name][0].create(1, "normal")
+        return [b for b in BASE_ITEMS if b.name == name][0].create(1, "normal", rng=Fixed())
 
     def test_rings_have_no_inherent(self):
         ring = self.ring("Nimble Ring")
@@ -215,7 +215,7 @@ class RingTest(unittest.TestCase):
     def test_card(self):
         from rpg.base_items import BASE_ITEMS
         ring = [b for b in BASE_ITEMS if b.name == "Ring of Strength"][0]
-        self.assertEqual(ring.card(), "Ring of Strength\n+10% STR\n"
+        self.assertEqual(ring.card(), "Ring of Strength\n8-10% STR\n"
                          "Requires: 20 STR, 20 INT, Level: 18")
 
 
@@ -223,7 +223,7 @@ class SwiftnessTest(unittest.TestCase):
     def test_flat_eva(self):
         from rpg.base_items import BASE_ITEMS
         base = [b for b in BASE_ITEMS if b.name == "Ring of Swiftness"][0]
-        ring = base.create(1, "normal")
+        ring = base.create(1, "normal", rng=Fixed())
         self.assertEqual(ring.total_stat_bonuses(), {"evasion": 15})
         self.assertEqual(ring.level_requirement, 25)
-        self.assertEqual(base.card(), "Ring of Swiftness\n+15% EVA\nRequires: 60 DEX, Level: 25")
+        self.assertEqual(base.card(), "Ring of Swiftness\n13-15% EVA\nRequires: 60 DEX, Level: 25")

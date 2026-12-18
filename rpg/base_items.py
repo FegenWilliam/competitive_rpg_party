@@ -230,18 +230,18 @@ BASE_ITEMS = [
              implicit={"movement": {1: (1, 1)}},
              requirements={1: {"DEX": 30}}, level=12),
     BaseItem("Ring of Strength", "ring",
-             implicit={"STR_percent": {1: (10, 10)}},
+             implicit={"STR_percent": {1: (8, 10)}},
              requirements={1: {"STR": 20, "INT": 20}}, level=18),
     BaseItem("Ring of Dexterity", "ring",
-             implicit={"DEX_percent": {1: (10, 10)}},
+             implicit={"DEX_percent": {1: (8, 10)}},
              requirements={1: {"STR": 20, "DEX": 20}}, level=18),
     # Requirements GUESSED (designer wrote "DEX STR, 20 INT").
     BaseItem("Ring of Intelligence", "ring",
-             implicit={"INT_percent": {1: (10, 10)}},
+             implicit={"INT_percent": {1: (8, 10)}},
              requirements={1: {"DEX": 20, "INT": 20}}, level=18),
     # "+15% EVA": EVA is a chance, so flat +15 (same for CRIT).
     BaseItem("Ring of Swiftness", "ring",
-             implicit={"evasion": {1: (15, 15)}},
+             implicit={"evasion": {1: (13, 15)}},
              requirements={1: {"DEX": 60}}, level=25),
     # --- Weapons (character level 30) -----------------------------------
     BaseItem("Greatsword", "weapon:sword",

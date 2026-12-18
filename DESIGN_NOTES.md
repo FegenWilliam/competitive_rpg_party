@@ -2130,12 +2130,12 @@ specializes in:
       (implicits only scale by difficulty, so they fade late - fine).
     - Rings (no Inherent; the line is the Implicit):
       - **Nimble Ring** - +1 Movement; 30 DEX, Level 12.
-      - **Ring of Strength / Dexterity / Intelligence** - +10% STR / DEX /
+      - **Ring of Strength / Dexterity / Intelligence** - +8-10% STR / DEX /
         INT; Level 18; 20 STR + 20 INT / 20 STR + 20 DEX / **20 DEX + 20
         INT (GUESS - designer wrote "DEX STR, 20 INT")**. **+% attribute**
         = the character's total of it (points + every flat gear bonus) x
         (100 + %), rounded down; counts toward requirements (assumed).
-      - **Ring of Swiftness** - +15% EVA; 60 DEX, Level 25. **Flat +15
+      - **Ring of Swiftness** - +13-15% EVA; 60 DEX, Level 25. **Flat
         EVA** (EVA and CRIT are chances, so "%" on them = flat points).
     - Weapons, all **Level 30**:
       - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
