@@ -545,6 +545,8 @@ BARRAGE_SAVE_RANGES = {"legendary": {5: (1, 1)}}
 CLEAVE_RANGES = {"epic": {3: (1, 1), 4: (1, 2), 5: (2, 3)},
                  "legendary": {3: (1, 2), 4: (1, 3), 5: (2, 3)}}
 HEAVY_HITTER_BONUS_RANGES = {"epic": {2: (10, 15), 3: (20, 25), 4: (30, 35), 5: (40, 45)}}
+HEAVY_HITTER_BONUS_RANGES["legendary"] = dict(          # Legendary: max +5
+    (lvl, (lo, hi + 5)) for lvl, (lo, hi) in HEAVY_HITTER_BONUS_RANGES["epic"].items())
 # Spears: may be deleted after playtest 1. Can't be improved.
 EXTRA_ATTACK_EXTRA_ATTACK_RANGES = {"legendary": {4: (1, 1), 5: (2, 2)}}
 

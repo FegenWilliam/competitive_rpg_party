@@ -209,6 +209,20 @@ class AttackTest(unittest.TestCase):
         # 10 per Extra Attack refills the meter every time: capped at 25 in a row.
         self.assertEqual(hits.count(True), battle_module.MAX_EXTRA_ATTACKS_IN_A_ROW)
 
+    def test_extra_attacks_without_the_mod_add_nothing(self):
+        spear = Weapon("Spear", "spear", attack=1)
+        ann = hero("Ann", "aggressive", spear, AGI=50)       # 10 Extra Attack
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=10 ** 7), (ENEMY_ROW, 3))])
+        a = b.units[0]
+        hits = []
+        orig = b.execute
+        b.execute = lambda u, p, extra_attack=False: hits.append(extra_attack) or orig(
+            u, p, extra_attack)
+        b.take_turn(a)
+        # The Basic Attack fills the meter once (10): one Extra Attack, which
+        # adds nothing (only Extra Attack Extra Attack would).
+        self.assertEqual(hits, [False, True])
+
     def test_extra_attack_meter_gives_a_bonus_action(self):
         sword = Weapon("Sword", "sword", attack=10)
         quick = hero("Quick", "aggressive", sword, AGI=25)   # 5 Extra Attack per attack

@@ -844,6 +844,7 @@ class ModRarityTest(unittest.TestCase):
         self.assertEqual([l for l in range(2, 41) if by["cleave_bonus"].improve(l)], [15, 30])
         self.assertEqual([by["heavy_hitter_bonus"].improve(l) for l in (11, 12, 21)], [5, 0, 5])
         self.assertEqual(by["barrage_cap_bonus"].kinds, ("weapon:bow", "subweapon:quiver"))
+        self.assertEqual(by["heavy_hitter_bonus"].ranges["legendary"][5], (40, 50))
 
     def test_weapon_mods_change_the_mechanics(self):
         c = Character("A", attributes={"DEX": 300, "STR": 300, "INT": 300})

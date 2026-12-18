@@ -1041,7 +1041,7 @@ feeds Heavy Hitter.
   | **Barrage Cap** | bows, quivers | E: 1, 1-2, 1-2, 2-3, 2-3 · L: 1, 1-2, 1-2, 2-3, 2-4 | +1 at mod levels 10, 25, 30 |
   | **Barrage Save** | bows | L: 5: 1 | +1 at mod level 20 |
   | **Cleave** | swords | E: 3: 1, 4: 1-2, 5: 2-3 · L: 3: 1-2, 4: 1-3, 5: 2-3 | +1 at mod levels 15, 30 |
-  | **Heavy Hitter Bonus** | axes | E: 2: 10-15, 3: 20-25, 4: 30-35, 5: 40-45 | +5 every 10 improvements (11, 21...) |
+  | **Heavy Hitter Bonus** | axes | E: 2: 10-15, 3: 20-25, 4: 30-35, 5: 40-45 · L: max +5 (10-20 ... 40-50) | +5 every 10 improvements (11, 21...) |
   | **Extra Attack Extra Attack** | spears | L: 4: 1, 5: 2 | **never** (can't be improved: mod steps skip it) |
 
   - Ranges start at the item level shown (none below). Barrage Gain is
@@ -1051,6 +1051,9 @@ feeds Heavy Hitter.
   - **Extra Attack Extra Attack** (spears; may be deleted after playtest
     1): an **Extra Attack** (the bonus action) adds this much to the Extra
     Attack Meter - normally they add nothing; still 10 per Extra Attack.
+    **Only an Extra Attack's Basic Attack** (not a skill used as one). The
+    normal Extra Attack stat still only fills the meter on Basic Attacks
+    (Bolt counts as one), never on Extra Attacks.
     Could be overtly broken, so only this mod or Unique weapons. **Extra
     Attacks in a row are capped at 25** (`MAX_EXTRA_ATTACKS_IN_A_ROW`).
 - **The pool so far (54):** Barrage Gain, Barrage Cap, Barrage Save,
