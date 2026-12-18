@@ -122,6 +122,11 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 - **Stat order:** flats first (weapon ATK included), then one additive %
   pool per stat. Old notes saying "class perks before gear" are outdated.
 
+**Economy chat (2026-12-18) in progress:** Bundles, party Inventory,
+loot filter, Inherent/Implicit rework, base items (`rpg/base_items.py`,
+list being filled in: Iron Plate so far). **Crafting** is its own section
+later.
+
 **Designer's priority list (updated 2026-12-17):**
 1. **Enchantment and modifiers** (**one system**): **DONE for now**
    (enhancement + 55 mods)
@@ -2113,6 +2118,10 @@ specializes in:
       4-6 PDEF Implicit, 25 STR, level 1.
       A very early game item: fine early, "crystal fodder" later
       (implicits only scale by difficulty, so they fade late - fine).
+- **Crafting** ("Crystals and Mod Modification", own section later):
+  Enhancement Crystals **drop normally**, and **unused gear can be
+  converted into them** (extra source). Also there: the planned crystal
+  that improves Implicits, Reforging, mod changes. Not designed yet.
 - **Inventory** (2026-12-18, `loot.Inventory`): **a fixed 60 slots the
   party shares** (simplicity). An item or a Bundle takes a whole slot.
   **Crystals stack per slot**; the stack size isn't decided (it sets the
