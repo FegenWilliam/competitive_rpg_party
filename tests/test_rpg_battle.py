@@ -148,11 +148,24 @@ class AttackTest(unittest.TestCase):
         self.assertEqual(g.stats()["physical_defense"], 95)
         b.take_turn(a)                                     # same Cycle: stacks
         self.assertEqual(g.stats()["physical_defense"], 90)
-        b.cycles = 2
-        b.take_turn(a)        # Turn Start: last Cycle's stacks end, then a new hit
+        b.expire_breaks(lambda e: True)                    # Cycle End: all off
+        self.assertEqual(g.stats()["physical_defense"], 100)
+        b.take_turn(a)
         self.assertEqual(g.stats()["physical_defense"], 95)
         b.purify(g)
         self.assertEqual((g.stats()["physical_defense"], g.breaks), (100, []))
+
+    def test_breaks_come_off_at_cycle_end_in_a_real_cycle(self):
+        sword = Weapon("Sword", "sword", attack=1, mods=[{"effect": "armor_break", "value": 5}])
+        ann = hero("Ann", "aggressive", sword)
+        b = fight([(ann, (FRONT_ROW, 3), None, None)],
+                  [(goblin(hp=10 ** 6, physical_defense=100, dmg=0), (ENEMY_ROW, 3))])
+        battle_module.MAX_CYCLES, old = 1, battle_module.MAX_CYCLES
+        try:
+            b.run()
+        finally:
+            battle_module.MAX_CYCLES = old
+        self.assertEqual((b.units[1].breaks, b.units[1].stats()["physical_defense"]), ([], 100))
 
     def test_gloves_and_marks_give_the_weapon_their_debuffs(self):
         from rpg.equipment import Equipment

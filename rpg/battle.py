@@ -156,7 +156,7 @@ class Unit(object):
         self.earth_marked = 0       # Earth affinity: +% damage taken while Staggered
         self.armor_broken = 0       # PDEF lost to Armor Break (a debuff)
         self.shattered = 0          # MDEF lost to Shatter (a debuff)
-        self.breaks = []            # [(stat, amount, source uid, cycle)] - 1 Cycle each
+        self.breaks = []            # [(stat, amount, source uid, cycle)] - off at Cycle End
         self.moved_by_choice = False
         self.killed_next_to = False
 
@@ -636,7 +636,8 @@ class Battle(object):
         return items
 
     def apply_break(self, target, stat, amount, source):
-        """One Armor Break (PDEF) or Shatter (MDEF) stack: lasts 1 Cycle."""
+        """One Armor Break (PDEF) or Shatter (MDEF) stack: it lasts until
+        the end of this Cycle."""
         target.stat_mods[stat] = target.stat_mods.get(stat, 0) - amount
         if stat == "physical_defense":
             target.armor_broken += amount
@@ -1151,9 +1152,8 @@ class Battle(object):
         if parry and attacker is not None and target.character is not None:
             self.counterattack(target, attacker, parry[1])
         if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):
-            target.stat_mods["physical_defense"] = (     # Trial: Armor Breaker
-                target.stat_mods.get("physical_defense", 0) - attacker.enemy.armor_break)
-            target.armor_broken += attacker.enemy.armor_break
+            # Trial: Armor Breaker - the same Armor Break as gear (1 Cycle).
+            self.apply_break(target, "physical_defense", attacker.enemy.armor_break, attacker)
         for item in self.on_hit_items(attacker, weapon):
             for value in item.effects("armor_break"):
                 self.apply_break(target, "physical_defense", value, attacker)
@@ -1360,8 +1360,6 @@ class Battle(object):
 
     def take_turn(self, unit):
         # Turn Start
-        # Armor Break / Shatter this unit put on others last Cycle: over now.
-        self.expire_breaks(lambda e: e[2] == unit.uid and e[3] < self.cycles)
         unit.parry = None                     # Parry Stance lasts until now
         if unit.poison:
             ticks, unit.poison = unit.poison, []
@@ -1454,9 +1452,9 @@ class Battle(object):
                     break
             if winner:
                 break
-            # Cycle End: stacks from a Cycle ago whose attacker is gone.
-            self.expire_breaks(lambda e: e[3] < self.cycles
-                               and not getattr(self._unit(e[2]), "alive", False))
+            # Cycle End: every Armor Break / Shatter stack comes off (so they
+            # help whoever attacks after them in the same Cycle).
+            self.expire_breaks(lambda e: True)
             quiet = quiet + 1 if self.real_hits == hits_before else 0
             if quiet >= STALL_CYCLES:
                 self.stall_damage()
