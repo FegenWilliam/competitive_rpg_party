@@ -2019,6 +2019,11 @@ specializes in:
   EXP implicit, EXP mods, LUK): they add up into one % for that character
   only (`Character.personal_exp_bonus`), applied when the run's exp is
   handed out. Trial EXP % still goes to the whole party.
+- **Equipment drops come as Bundles** (2026-12-18): a Normal / Rare /
+  Epic / Legendary Bundle. Until it's opened only its rarity is known;
+  what's inside (e.g. a body armor, an amulet) is decided when it's
+  opened. **Non-equipment loot** (gold, crystals, ...) **comes directly**,
+  no Bundle.
 - **Equipment drop rarity by floor** (given 2026-12-17, "about something
   like this"; `dungeon.DROP_RARITY_WEIGHTS`, not used until loot exists):
 
