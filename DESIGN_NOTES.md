@@ -2144,6 +2144,14 @@ specializes in:
   Enhancement Crystals **drop normally**, and **unused gear can be
   converted into them** (extra source). Also there: the planned crystal
   that improves Implicits, Reforging, mod changes. Not designed yet.
+- **Area Level** (2026-12-18, being designed - NOT BUILT): tied to
+  floors; **the character level equivalent for monsters**. A Bundle gets
+  a **level** too (character level, like item level). **A Bundle only
+  gives a base item whose Level requirement is within +-10 of the Bundle's
+  level** (no Iron Plate from a floor-80 boss, no Level 30 Greatsword on
+  floor 1). Open questions in the chat.
+- **Soar:** **Kiting** is the main user (with the staff); Support could
+  too. When exactly: open.
 - **Inventory** (2026-12-18, `loot.Inventory`): **a fixed 60 slots the
   party shares** (simplicity). An item or a Bundle takes a whole slot.
   **Crystals stack per slot**; the stack size isn't decided (it sets the
