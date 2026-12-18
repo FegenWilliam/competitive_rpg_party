@@ -547,6 +547,10 @@ CLEAVE_RANGES = {"epic": {3: (1, 1), 4: (1, 2), 5: (2, 3)},
 HEAVY_HITTER_BONUS_RANGES = {"epic": {2: (10, 15), 3: (20, 25), 4: (30, 35), 5: (40, 45)}}
 HEAVY_HITTER_BONUS_RANGES["legendary"] = dict(          # Legendary: max +5
     (lvl, (lo, hi + 5)) for lvl, (lo, hi) in HEAVY_HITTER_BONUS_RANGES["epic"].items())
+# Challenger: helmets only, can't be improved; the party's total makes
+# rare Floor Trials show up more (trials.challenger_weights).
+CHALLENGER_RANGES = {"epic": {3: (1, 1), 4: (1, 2), 5: (2, 2)},
+                     "legendary": {3: (1, 2), 4: (1, 2), 5: (2, 2)}}
 # Spears: may be deleted after playtest 1. Can't be improved.
 EXTRA_ATTACK_EXTRA_ATTACK_RANGES = {"legendary": {4: (1, 1), 5: (2, 2)}}
 
@@ -648,7 +652,8 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
              PoolMod({"stat": "heavy_hitter_bonus"}, HEAVY_HITTER_BONUS_RANGES,
                      kinds=("weapon:axe",), improve=lambda lvl: 5 if (lvl - 1) % 10 == 0 else 0),
              PoolMod({"stat": "extra_attack_extra_attack"}, EXTRA_ATTACK_EXTRA_ATTACK_RANGES,
-                     kinds=("weapon:spear",), fixed=True)] +
+                     kinds=("weapon:spear",), fixed=True),
+             PoolMod({"stat": "challenger"}, CHALLENGER_RANGES, kinds=("helmet",), fixed=True)] +
             [PoolMod({"stat": "hp_regen"}, HP_REGEN_RANGES, kinds=("body_armor", "pants"),
                      improve=every_n_improve(4)),
              PoolMod({"stat": "mp_regen"}, MP_REGEN_RANGES,

@@ -293,7 +293,9 @@ class DungeonRun(object):
     def offer_trial(self, next_floor):
         """After a boss: 3 Trials at random for the next floor; the Trial
         Preference takes one or passes. Returns the name taken, or None."""
-        offered = self.trials.offer(self.dungeon.difficulty, next_floor, self.rng)
+        challenger = sum(c.stats().get("challenger", 0) for c in self.alive())
+        offered = self.trials.offer(self.dungeon.difficulty, next_floor, self.rng,
+                                    challenger=challenger)
         if not offered:
             return None
         titles = [TRIALS[n].title(self.trials.next_grade(n)) for n in offered]

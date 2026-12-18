@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-17):** 637 tests (with the old prototype's), all
+**Status (2026-12-18):** 639 tests (with the old prototype's), all
 passing. **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -61,63 +61,70 @@ Stealth, Assassinate.
 First playtest goal: the first party to collect 10 Demon Lord's Tokens
 wins (temporary).
 
-**Right now (end of chat 2026-12-17): enhancement and the damage rebuild
-are DONE.** Classes were done before that.
-**NOW: the mod list** - the second half of "Enchantment and
-modifiers". **System started 2026-12-17** (see Mods in the Decisions log:
-pools by item level and rarity, Mod Rarity, +PATK's table). Attribute
-table done. Next: the rest of the list of mods per slot. Then the designer makes
-the PR; don't open one yourself.
+**Right now (end of chat 2026-12-18): "Enchantment and modifiers" is DONE
+for now** - enhancement (2026-12-17) and **the mod list: 55 mods**
+(2026-12-17/18; see Mods in the Decisions log). Classes were done before.
+**NEXT CHAT: a new system** - the designer picks (priority list below:
+economy is next). Wait for them to describe it. The designer makes the
+PR; don't open one yourself.
+**Playtest plan:** once every system is in, Claude runs a few full runs
+(simulated); the designer hoped for Sunday 2026-12-20 (Monday if limits
+run out). ~55% of the systems were there on 2026-12-18. Expect a big
+balance patch after it (mod numbers, % Damage half rolls, Extra Attack
+Extra Attack may be deleted...).
 Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 `tests/test_rpg_classes.py`.
 
-**Pointers for the mod list chat (things that are easy to forget):**
-- **Where mods live:** `Modifier` in `rpg/equipment.py` - three kinds:
-  stat/attribute (`stat`), skill mod (`applies_to="innate_spell"`), effect
-  mod (`effect`, names in `EFFECTS`). Each has an internal **mod level**
-  (`level`, new = 1). **+N = sum of mod levels + buff steps.**
-- **The mod pool** is in `rpg/enhancement.py`: `MOD_POOL` = +PATK, +MATK,
-  +HP, +PDEF, +MDEF, +EVA, +MAX EVA, +Initiative, +Movement, +CRIT
-  (Exceptional: EVA, MAX EVA, Initiative, Movement, CRIT), +CRIT DMG and +STR/INT/DEX/VIT/AGI/LUK. `PoolMod(mod,
-  ranges, kinds)`: ranges = {Mod Rarity: {item level: (low, high)}}; a
-  missing rarity = minimum rarity. `roll_mod` rolls Mod Rarity
-  (`MOD_RARITY_WEIGHTS`), then the mod, then the value. `Modifier.rarity`.
-  Exceptional Mods: `PoolMod(improve=...)`.
-- **How much an improvement adds is a mods topic.** Designer's example:
-  Movement +1 per level, then +2 from mod level 5. Right now an
-  improvement adds a fresh roll of that mod (`_improve_amount`).
-- **Decided 2026-12-18:** Armor Break (and Shatter) stacks come off at **Cycle End**; keyword wording ("Armor Break 20");
-  **helmet special mods** and **accessory-only mods** (accessory implicits
-  are NOT mods - they're the 7 kinds on top, one per accessory).
-- **Mods vs damage pools - put each new mod in the right place** (see
-  Damage): flat stat (+PATK) -> flat sum; +% stat (+% PATK) -> stat %
-  pool; "+% damage" -> % Damage pool; "+% skill / spell damage" -> skill
-  damage boost; "Deals Double Damage" -> its own multiplier; new damage
-  numbers -> a Bonus Damage tick (own defense, no crit unless it says);
-  enemy debuffs like Earth -> `damage_taken` (multiplies separately);
-  "% reduction" -> after defense, multiplicative. **Wording matters**
-  (designer): "+100 PATK" isn't "deals double damage".
-- **True damage is never buffed.** % Damage doesn't help healing (healers
-  use % MATK and % healing bonuses).
-- **Unique items are fixed** (no enhancement, no reforge) and their mods
-  are special cases set aside for now ("ignore Uniques, base game first").
-  Their effect mods still work in code (bypass, Elven, Magical Damage ->
-  weapon ATK, Volcano's).
-- **Reforging Crystal:** player picks the slot; new random mod not already
-  on the item; level back to 1; +N drops by old level - 1; costs 1 crystal
-  + lots of gold (10x next step, DRAFT).
+**Pointers - the mod system (things that are easy to forget):**
+- **Where mods live:** `Modifier` in `rpg/equipment.py` - stat/attribute
+  (`stat`), skill mod (`applies_to="innate_spell"`), effect mod (`effect`,
+  names in `EFFECTS`). Each has a **mod level** (new = 1) and a **Mod
+  Rarity** (N/R/E/L, U on Uniques; at most item rarity + 1). **+N = sum of
+  mod levels + buff steps.** No duplicate mod on one item.
+- **The pool:** `MOD_POOL` in `rpg/enhancement.py`. `PoolMod(mod, ranges,
+  kinds, ...)`: ranges = {Mod Rarity: {item level: (low, high)}} (a missing
+  rarity / level = can't roll there); kinds like `"weapon:staff"`,
+  `"subweapon:orb"`, `"ring"`. Options: `roll_step` (HP/MP in 10s),
+  `requires_stat` (+% PDEF needs a PDEF implicit), `requires_element`
+  (element spell mods), and the **Exceptional** improve rules: `improve`
+  (fixed amounts at levels: `every_n_improve`, `growing_gap_improve`,
+  `at_levels`), `improve_roll` + `improve_every` (half rolls), `fixed`
+  (never improved; mod steps skip it). Helpers: `shifted_ranges`,
+  `max_shifted_ranges`, `table`.
+- **Rolling:** `roll_mod` = Mod Rarity first (`MOD_RARITY_WEIGHTS` by item
+  rarity, DRAFT), then a mod that can have it, then the value (even odds).
+  A normal mod's improvement = a new roll at its own rarity and item level.
+- **Pool check:** every item kind can fill 6 different mods at every
+  rarity and item level (fewest: orb 8, dagger 9, body armor 9).
+- **Changed with mods (2026-12-17/18):** everyone can Block (90% base);
+  gold bonuses are the party's, EXP bonuses personal (except Trials);
+  Lucky Roll = drop rarity cascade; Armor Break / Shatter stacks come off
+  at Cycle End (applying hit doesn't benefit; per hit); MP cost: flat then
+  %, the cost left rounds up; heals: Healing Efficiency on the spell's %;
+  Extra Attacks in a row capped at 25; Challenger raises rare Trial
+  weights.
+- **Mods vs damage pools** (see Damage): flat stat -> flat sum; +% stat ->
+  stat % pool; "+% damage" -> % Damage pool; "+% skill / spell damage" ->
+  skill damage boost; "Deals Double Damage" -> its own multiplier; new
+  damage numbers -> a Bonus Damage tick; "% reduction" -> after defense,
+  multiplicative. **Wording matters.** True damage is never buffed.
+- **Still open in mods:** helmet / accessory special mods beyond what's in
+  (designer: "for now" the list is done); keyword wording ("Armor Break
+  20"); multiple implicits per item; items that guarantee or skew Mod
+  Rarity; the Reforging rework idea (keep the mod, reroll its value).
+- **Unique items are fixed** (no enhancement, no reforge); their mods are
+  special cases set aside ("base game first").
 - **All enhancement numbers are placeholders** (buff ranges, costs, boots
-  steps per Movement, mark/implicit buffs): the designer sets them **per
-  stat, later**. Don't treat them as decided.
-- **Inventory, crystal limits and whose Purse it is** come later (gold has
-  no limit). Crystals as loot wait for the economy.
-- **Stat order replaced twice on 2026-12-17** - the final rule is in
-  Damage: flats first (weapon ATK included), then one additive % pool per
-  stat. If an old note says "class perks before gear", it's outdated.
+  steps per Movement, mark/implicit buffs, reforge gold).
+- **Loot doesn't drop yet:** `dungeon.DROP_RARITY_WEIGHTS` (draft) and
+  `drop_rarity_weights(floor, lucky_roll)` wait for the economy; rewards
+  are 0. Inventory, crystal limits and whose Purse it is come later.
+- **Stat order:** flats first (weapon ATK included), then one additive %
+  pool per stat. Old notes saying "class perks before gear" are outdated.
 
 **Designer's priority list (updated 2026-12-17):**
-1. **Enchantment and modifiers** (**one system**): enhancement DONE, **mod
-   list NEXT**
+1. **Enchantment and modifiers** (**one system**): **DONE for now**
+   (enhancement + 55 mods)
 2. Economy (rewards, gold, rank-up cost and test, Block choice swap cost,
    exp curve, using the loot bonus)
 3. Advanced classes (later)
@@ -165,8 +172,8 @@ a few hundred times and assert the invariants.
   occurs exactly once (an empty match once mangled a test file).
 
 **Other topics:**
-- **Modifiers** - the mod list and keywords (e.g. "Armor Break 20"),
-  helmet and accessory-only mods; tied to enhancement (one system).
+- **Modifiers** - 55 mods done; still open: keyword wording ("Armor
+  Break 20"), more helmet / accessory specials later.
 - Later: the main game loop (4 parties, turns, dungeon list, leaderboard,
   the token race), then JSON save/load for a whole game.
 
@@ -1056,7 +1063,15 @@ feeds Heavy Hitter.
     (Bolt counts as one), never on Extra Attacks.
     Could be overtly broken, so only this mod or Unique weapons. **Extra
     Attacks in a row are capped at 25** (`MAX_EXTRA_ATTACKS_IN_A_ROW`).
-- **The pool so far (54):** Barrage Gain, Barrage Cap, Barrage Save,
+- **Challenger** - **helmets only**, **can't be improved** (`fixed`):
+  E: 3: 1, 4: 1-2, 5: 2 · L: 3: 1-2, 4: 1-2, 5: 2. **The party's total
+  Challenger** (alive members) is added to the weight of **every Floor
+  Trial rarer than the most common** (weight below 10, never above 10), so
+  hard Trials show up more. Trial Difficulty still counts the real weight.
+  Risk vs reward: 4 helmets of it = mostly the hardest Trials.
+  (`trials.challenger_weights`; how it adds is Claude's proposal - to
+  confirm.)
+- **The pool so far (55):** Challenger, Barrage Gain, Barrage Cap, Barrage Save,
   Cleave, Heavy Hitter Bonus, Extra Attack Extra Attack, HP Regen, MP Regen, % Ignore PDEF, % Ignore MDEF, Armor Break,
   Shatter, Poison, +PATK, +MATK, +% PATK, +% MATK, +% Damage,
   +% Weapon Arts, +% Spell, +% Fire/Wind/Water/Earth Spell, +% Healing,
@@ -2057,9 +2072,8 @@ specializes in:
   unique skills, Heavy Hitter multiplier per Axe Art (default 1).
 - **Save/load for a whole game: LAST**, once every system is in place
   (designer: don't keep coming back to it).
-- **Gear that changes Trial odds:** equipment will lower the weight of
-  rare Trials (make them show up more), so a party can build for better
-  Trials.
+- **Gear that changes Trial odds:** done as the **Challenger** mod
+  (2026-12-18, helmets) - see Mods.
 - **Demon Lord's Token thresholds:** 2 tokens at 600 Trial Difficulty, 3
   at 650 are placeholders (simulated: taking the easiest Trial every time
   gives about 540, a random pick about 570, the hardest about 670).

@@ -876,6 +876,15 @@ class ModRarityTest(unittest.TestCase):
         self.assertEqual(hit_ticks(stats, target, "physical", heavy_hitter_multiplier=1.5)[1],
                          200 * 170 // 100)
 
+    def test_challenger(self):
+        from rpg.trials import challenger_weights
+        ch = [p for p in MOD_POOL if p.mod == {"stat": "challenger"}][0]
+        self.assertTrue(ch.fixed)
+        self.assertEqual(ch.kinds, ("helmet",))
+        self.assertEqual(ch.ranges["legendary"][3], (1, 2))
+        self.assertEqual(challenger_weights({"A": 10, "B": 5, "C": 1, "D": 9}, 4),
+                         {"A": 10, "B": 9, "C": 5, "D": 10})
+
     def test_fixed_mod_is_never_improved(self):
         eaea = [p for p in MOD_POOL if p.mod == {"stat": "extra_attack_extra_attack"}][0]
         self.assertTrue(eaea.fixed)
