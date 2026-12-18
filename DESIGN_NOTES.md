@@ -13,7 +13,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 ## Handover: where we are (read this first in a new chat)
 
 **Starting a new chat:** read this whole file first, then run the tests.
-Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
+Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
 **Status (2026-12-18):** 639 tests (with the old prototype's), all
@@ -122,10 +122,19 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 - **Stat order:** flats first (weapon ATK included), then one additive %
   pool per stat. Old notes saying "class perks before gear" are outdated.
 
-**Economy chat (2026-12-18) in progress:** Bundles, party Inventory,
-loot filter, Inherent/Implicit rework, base items (`rpg/base_items.py`,
-list being filled in: Iron Plate so far). **Crafting** is its own section
-later.
+**Economy chat (2026-12-18) - where it stopped (designer logged off for
+the night; "I'll drop a lot tomorrow"):** built Bundles (`rpg/loot.py`),
+the party's 60-slot Inventory and loot filter, the **Inherent / Implicit
+rework** (see Items), base items (`rpg/base_items.py`: 19 so far - Iron
+Plate, 6 starter amulets, 2 belts, 5 rings, 5 Level 30 weapons), **Area
+Level** (half the floor) and **Bundle level** (+-10 window), Soar in
+battle, token thresholds 600 / 700. **NEXT: the designer sends more base
+items** (no limit, probably 200+; many from their notepad). Add each to
+`BASE_ITEMS` (grouped by slot), a test, and a line in the Items list;
+check for duplicate names and slots with nothing in a floor range. Still
+open in the economy after that: Bundle (slot) weights, gold, exp, crystal
+drops and stack size, the loot bonus, selling. **Crafting** ("Crystals and
+Mod Modification") is its own section later.
 
 **Designer's priority list (updated 2026-12-17):**
 1. **Enchantment and modifiers** (**one system**): **DONE for now**
