@@ -217,7 +217,7 @@ def item_card(item):
     return "\n".join(lines)
 
 
-# The designer's base items (goal about 80 for playtest 1). Difficulty 1.
+# The designer's base items (no limit; probably 200+). Difficulty 1.
 BASE_ITEMS = [
     # --- Body armor -------------------------------------------------------
     # The baseline body armor.

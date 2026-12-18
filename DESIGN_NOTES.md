@@ -2096,7 +2096,7 @@ specializes in:
     base item yet is skipped.
   - **Everything that drops is +0.**
 - **Base items** (2026-12-18, `rpg/base_items.py`: `BaseItem`,
-  `BASE_ITEMS` - empty until the designer's list, goal ~80 for playtest 1):
+  `BASE_ITEMS` - the designer's list; no limit now, probably 200+):
   - **Inherent: a range, rolled once; each item level above 1 adds 20% of
     another roll** (changed 2026-12-18 from full rolls, to keep numbers
     sane: Greatsword 60-70 at item level 5 = 108-126), **then a rarity
