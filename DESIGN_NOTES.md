@@ -2135,8 +2135,8 @@ specializes in:
         INT (GUESS - designer wrote "DEX STR, 20 INT")**. **+% attribute**
         = the character's total of it (points + every flat gear bonus) x
         (100 + %), rounded down; counts toward requirements (assumed).
-      - **Ring of Swiftness** - +15% EVA; 60 DEX, Level 25 - waiting: flat
-        +15 EVA or +15% of EVA?
+      - **Ring of Swiftness** - +15% EVA; 60 DEX, Level 25. **Flat +15
+        EVA** (EVA and CRIT are chances, so "%" on them = flat points).
     - Weapons, all **Level 30**:
       - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
         Attack (one implicit with a downside, balancing the sword); 150 STR.

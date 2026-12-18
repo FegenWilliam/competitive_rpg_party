@@ -217,3 +217,13 @@ class RingTest(unittest.TestCase):
         ring = [b for b in BASE_ITEMS if b.name == "Ring of Strength"][0]
         self.assertEqual(ring.card(), "Ring of Strength\n+10% STR\n"
                          "Requires: 20 STR, 20 INT, Level: 18")
+
+
+class SwiftnessTest(unittest.TestCase):
+    def test_flat_eva(self):
+        from rpg.base_items import BASE_ITEMS
+        base = [b for b in BASE_ITEMS if b.name == "Ring of Swiftness"][0]
+        ring = base.create(1, "normal")
+        self.assertEqual(ring.total_stat_bonuses(), {"evasion": 15})
+        self.assertEqual(ring.level_requirement, 25)
+        self.assertEqual(base.card(), "Ring of Swiftness\n+15% EVA\nRequires: 60 DEX, Level: 25")

@@ -174,8 +174,8 @@ def _extra_lines(extra):
 
 
 SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
-               "physical_damage": "PATK", "magical_damage": "MATK", "evasion": "EVA",
-               "movement": "Movement", "hp": "HP", "mp": "MP", "crit_rate": "CRIT",
+               "physical_damage": "PATK", "magical_damage": "MATK", "evasion": "% EVA",
+               "movement": "Movement", "hp": "HP", "mp": "MP", "crit_rate": "% CRIT",
                "crit_damage": "CRIT DMG", "extra_attack": "Extra Attack",
                "exp": "% EXP", "gold": "% Gold", "loot": "% Loot",
                "hp_percent": "% HP", "mp_percent": "% MP", "damage_percent": "% Damage",
@@ -239,6 +239,10 @@ BASE_ITEMS = [
     BaseItem("Ring of Intelligence", "ring",
              implicit={"INT_percent": {1: (10, 10)}},
              requirements={1: {"DEX": 20, "INT": 20}}, level=18),
+    # "+15% EVA": EVA is a chance, so flat +15 (same for CRIT).
+    BaseItem("Ring of Swiftness", "ring",
+             implicit={"evasion": {1: (15, 15)}},
+             requirements={1: {"DEX": 60}}, level=25),
     # --- Weapons (character level 30) -----------------------------------
     BaseItem("Greatsword", "weapon:sword",
              inherent={"attack": (60, 70)},
