@@ -117,9 +117,8 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   special cases set aside ("base game first").
 - **All enhancement numbers are placeholders** (buff ranges, costs, boots
   steps per Movement, mark/implicit buffs, reforge gold).
-- **Loot doesn't drop yet:** `dungeon.DROP_RARITY_WEIGHTS` (draft) and
-  `drop_rarity_weights(floor, lucky_roll)` wait for the economy; rewards
-  are 0. Inventory, crystal limits and whose Purse it is come later.
+- **Loot doesn't drop yet:** rewards are 0. Bundles and the party's
+  60-slot Inventory exist (`rpg/loot.py`, economy chat 2026-12-18).
 - **Stat order:** flats first (weapon ATK included), then one additive %
   pool per stat. Old notes saying "class perks before gear" are outdated.
 
@@ -2037,6 +2036,16 @@ specializes in:
     traded; a Bundle stays in the inventory until removed by any means.
   - **Unique items come directly** (named items with very specific mods),
     never in a Bundle.
+  - **Base items per slot:** covered in this economy section (not yet).
+  - **"Weapon" is one slot** in the Bundle roll and covers both main
+    weapons and subweapons.
+  - **Everything that drops is +0.**
+- **Inventory** (2026-12-18, `loot.Inventory`): **a fixed 60 slots the
+  party shares** (simplicity). An item or a Bundle takes a whole slot.
+  **Crystals stack per slot**; the stack size isn't decided (it sets the
+  hoarding potential) - DRAFT 99. Assumed: gold takes no slot (no limit);
+  crystals that don't fit are left behind. The Inventory pays for
+  enhancement / reforging like the `Purse`.
 - **Equipment drop rarity by floor** (given 2026-12-17, "about something
   like this"; `dungeon.DROP_RARITY_WEIGHTS`, not used until loot exists):
 

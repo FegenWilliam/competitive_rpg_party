@@ -2,7 +2,7 @@
 
 A Bundle only has a rarity and an item level until it's opened. Opening
 (outside a dungeon) decides what's inside; the item gets exactly the
-Bundle's rarity and item level. Unopened Bundles can be sold or traded and
+Bundle's rarity and item level, at +0 (everything that drops is +0). Unopened Bundles can be sold or traded and
 stay in the inventory until removed. Non-equipment loot (gold, crystals...)
 comes directly, no Bundle. Unique items also come directly (named items with
 fixed mods), never in a Bundle.
@@ -17,9 +17,11 @@ BUNDLE_RARITIES = ("normal", "rare", "epic", "legendary")
 
 # Every slot has the same chance for now (designer: accessories may become
 # slightly rarer later). Ring counts once: it's one item kind for two slots.
+# "weapon" is one slot here and covers both main weapons and subweapons
+# (which one: decided with the base items).
 ARMOR_KINDS = ("helmet", "body_armor", "gloves", "boots", "pants")
 ACCESSORY_BUNDLE_KINDS = ("belt", "ring", "amulet")
-ITEM_KINDS = ("weapon", "subweapon") + ARMOR_KINDS + ACCESSORY_BUNDLE_KINDS
+ITEM_KINDS = ("weapon",) + ARMOR_KINDS + ACCESSORY_BUNDLE_KINDS
 
 # Special Bundles only roll one group of kinds ("Armor Bundle"...).
 # None = a plain Bundle (any kind).
@@ -94,3 +96,115 @@ def roll_bundle(floor, difficulty, lucky_roll=0, category=None, rng=random):
     level (floor, difficulty) are rolled."""
     rarity = roll_rarity(drop_rarity_weights(floor, lucky_roll), rng)
     return Bundle(rarity, item_level_for(floor, difficulty), category)
+
+
+# --- Inventory ------------------------------------------------------------------
+# The party shares one fixed inventory. Every item and every Bundle takes a
+# whole slot; crystals stack per slot. Gold takes no slot and has no limit.
+INVENTORY_SLOTS = 60
+CRYSTAL_KINDS = ("enhancement_crystals", "reforging_crystals")
+# DRAFT: how many crystals fit in one slot. Important: it sets how much a
+# party can hoard.
+CRYSTAL_STACK_SIZE = {"enhancement_crystals": 99, "reforging_crystals": 99}
+
+
+class InventoryFull(Exception):
+    pass
+
+
+class CrystalStack(object):
+    def __init__(self, kind, amount):
+        if kind not in CRYSTAL_KINDS:
+            raise ValueError("Unknown crystal: %r" % (kind,))
+        self.kind = kind
+        self.amount = amount
+
+    def __repr__(self):
+        return "<%s x%d>" % (self.kind, self.amount)
+
+
+class Inventory(object):
+    """The party's inventory. Pays for enhancement and reforging like a
+    Purse (gold + crystals), so it can be passed wherever a Purse is."""
+
+    def __init__(self, gold=0, size=INVENTORY_SLOTS):
+        self.gold = gold
+        self.size = size
+        self.slots = []          # items, Bundles and CrystalStacks
+
+    # Slots
+    @property
+    def free_slots(self):
+        return self.size - len(self.slots)
+
+    def add(self, thing):
+        """An item or a Bundle: one whole slot."""
+        if isinstance(thing, CrystalStack):
+            raise ValueError("Add crystals with add_crystals.")
+        if self.free_slots <= 0:
+            raise InventoryFull("The inventory is full (%d slots)." % self.size)
+        self.slots.append(thing)
+
+    def remove(self, thing):
+        """Sold, traded, opened, equipped... any way out."""
+        self.slots.remove(thing)
+
+    def bundles(self):
+        return [t for t in self.slots if isinstance(t, Bundle)]
+
+    # Crystals
+    def _stacks(self, kind):
+        return [t for t in self.slots if isinstance(t, CrystalStack) and t.kind == kind]
+
+    def crystals(self, kind):
+        return sum(s.amount for s in self._stacks(kind))
+
+    @property
+    def enhancement_crystals(self):
+        return self.crystals("enhancement_crystals")
+
+    @property
+    def reforging_crystals(self):
+        return self.crystals("reforging_crystals")
+
+    def add_crystals(self, kind, amount):
+        """Fills existing stacks, then new slots. Returns how many didn't fit
+        (left behind)."""
+        cap = CRYSTAL_STACK_SIZE[kind]
+        for stack in self._stacks(kind):
+            put = min(amount, cap - stack.amount)
+            stack.amount += put
+            amount -= put
+        while amount > 0 and self.free_slots > 0:
+            put = min(amount, cap)
+            self.slots.append(CrystalStack(kind, put))
+            amount -= put
+        return amount
+
+    def remove_crystals(self, kind, amount):
+        if self.crystals(kind) < amount:
+            raise ValueError("Not enough %s." % kind)
+        for stack in reversed(self._stacks(kind)):    # the last stacks first
+            take = min(amount, stack.amount)
+            stack.amount -= take
+            amount -= take
+            if stack.amount == 0:
+                self.slots.remove(stack)
+            if amount == 0:
+                break
+
+    # Paying (same as Purse)
+    def can_pay(self, gold=0, enhancement_crystals=0, reforging_crystals=0):
+        return (self.gold >= gold and self.enhancement_crystals >= enhancement_crystals
+                and self.reforging_crystals >= reforging_crystals)
+
+    def pay(self, gold=0, enhancement_crystals=0, reforging_crystals=0):
+        if not self.can_pay(gold, enhancement_crystals, reforging_crystals):
+            raise ValueError("Not enough to pay: {} gold, {} Enhancement Crystals, "
+                             "{} Reforging Crystals.".format(
+                                 gold, enhancement_crystals, reforging_crystals))
+        self.gold -= gold
+        if enhancement_crystals:
+            self.remove_crystals("enhancement_crystals", enhancement_crystals)
+        if reforging_crystals:
+            self.remove_crystals("reforging_crystals", reforging_crystals)

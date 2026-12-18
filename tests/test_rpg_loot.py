@@ -1,8 +1,11 @@
 import random
 import unittest
 
+from rpg import loot
+from rpg.enhancement import BUFF, enhance
+from rpg.equipment import Weapon
 from rpg.loot import (ACCESSORY_BUNDLE_KINDS, ARMOR_KINDS, ITEM_KINDS, Bundle,
-                      roll_bundle, roll_rarity)
+                      Inventory, InventoryFull, roll_bundle, roll_rarity)
 
 
 class BundleTests(unittest.TestCase):
@@ -62,6 +65,60 @@ class RollBundleTests(unittest.TestCase):
         rng = random.Random(6)
         for _ in range(100):
             self.assertEqual(roll_rarity({"normal": 0, "rare": 100}, rng), "rare")
+
+
+class InventoryTests(unittest.TestCase):
+    def test_weapon_covers_main_and_sub(self):
+        self.assertIn("weapon", ITEM_KINDS)
+        self.assertNotIn("subweapon", ITEM_KINDS)
+
+    def test_sixty_slots_bundle_takes_one(self):
+        inv = Inventory()
+        self.assertEqual(inv.free_slots, 60)
+        for _ in range(60):
+            inv.add(Bundle("normal", 1))
+        self.assertEqual(inv.free_slots, 0)
+        with self.assertRaises(InventoryFull):
+            inv.add(Bundle("rare", 1))
+        self.assertEqual(len(inv.bundles()), 60)
+
+    def test_gold_takes_no_slot(self):
+        inv = Inventory(gold=10 ** 9)
+        self.assertEqual(inv.free_slots, 60)
+
+    def test_crystals_stack(self):
+        inv = Inventory()
+        cap = loot.CRYSTAL_STACK_SIZE["enhancement_crystals"]
+        self.assertEqual(inv.add_crystals("enhancement_crystals", cap + 1), 0)
+        self.assertEqual(inv.free_slots, 58)
+        self.assertEqual(inv.enhancement_crystals, cap + 1)
+        inv.add_crystals("enhancement_crystals", 1)          # fills the 2nd stack
+        self.assertEqual(inv.free_slots, 58)
+        inv.add_crystals("reforging_crystals", 1)            # its own stack
+        self.assertEqual(inv.free_slots, 57)
+
+    def test_crystals_that_dont_fit_are_left(self):
+        inv = Inventory(size=2)
+        cap = loot.CRYSTAL_STACK_SIZE["enhancement_crystals"]
+        self.assertEqual(inv.add_crystals("enhancement_crystals", cap * 2 + 5), 5)
+
+    def test_using_crystals_frees_slots(self):
+        inv = Inventory()
+        cap = loot.CRYSTAL_STACK_SIZE["enhancement_crystals"]
+        inv.add_crystals("enhancement_crystals", cap + 3)
+        inv.remove_crystals("enhancement_crystals", 3)
+        self.assertEqual(inv.free_slots, 59)
+        with self.assertRaises(ValueError):
+            inv.remove_crystals("enhancement_crystals", cap + 1)
+
+    def test_inventory_pays_for_enhancement(self):
+        inv = Inventory(gold=1000)
+        inv.add_crystals("enhancement_crystals", 5)
+        sword = Weapon("Iron Sword", "sword", attack=16)
+        enhance(sword, BUFF, inv, rng=random.Random(1))
+        self.assertEqual(sword.enhancement, 1)
+        self.assertLess(inv.gold, 1000)
+        self.assertLess(inv.enhancement_crystals, 5)
 
 
 if __name__ == "__main__":
