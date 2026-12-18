@@ -155,3 +155,38 @@ class DesignerBasesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AreaLevelTest(unittest.TestCase):
+    def test_half_the_floor(self):
+        from rpg.dungeon import area_level
+        self.assertEqual([area_level(f) for f in (1, 2, 3, 60, 100)], [1, 1, 2, 30, 50])
+
+    def test_bundle_gets_the_area_level(self):
+        from rpg.loot import roll_bundle
+        self.assertEqual(roll_bundle(80, 1, rng=random.Random(1)).level, 40)
+
+    def test_only_bases_within_10_levels(self):
+        low = BaseItem("Low Plate", "body_armor", inherent={"physical_defense": (1, 2)}, level=1)
+        mid = BaseItem("Mid Plate", "body_armor", inherent={"physical_defense": (5, 6)}, level=30)
+        rng = random.Random(3)
+        names = set(Bundle("normal", 1, "armor", level=25).open(rng, bases=[low, mid]).name
+                    for _ in range(30))
+        self.assertEqual(names, {"Mid Plate"})
+        names = set(Bundle("normal", 1, "armor", level=11).open(rng, bases=[low, mid]).name
+                    for _ in range(30))
+        self.assertEqual(names, {"Low Plate"})
+
+    def test_slot_with_nothing_in_window_tries_another(self):
+        cap = BaseItem("Cap", "helmet", inherent={"physical_defense": (1, 2)}, level=40)
+        low = BaseItem("Low Plate", "body_armor", inherent={"physical_defense": (1, 2)}, level=1)
+        rng = random.Random(5)
+        for _ in range(30):
+            self.assertEqual(Bundle("normal", 1, "armor", level=40)
+                             .open(rng, bases=[cap, low]).name, "Cap")
+
+    def test_nothing_at_all_falls_back_to_the_nearest(self):
+        low = BaseItem("Low Plate", "body_armor", inherent={"physical_defense": (1, 2)}, level=1)
+        mid = BaseItem("Mid Plate", "body_armor", inherent={"physical_defense": (5, 6)}, level=30)
+        item = Bundle("normal", 1, "armor", level=50).open(random.Random(1), bases=[low, mid])
+        self.assertEqual(item.name, "Mid Plate")

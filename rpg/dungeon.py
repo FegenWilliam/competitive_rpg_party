@@ -41,6 +41,15 @@ def tokens_for(trial_difficulty):
 
 FLOORS_PER_DUNGEON = 100
 
+
+def area_level(floor):
+    """Area Level: the character level equivalent of a floor's monsters.
+    Playtest 1: half the floor (floor 100 = 50). DRAFT - may change, or
+    grow with difficulty once the level cap does."""
+    if floor < 1:
+        raise ValueError("Floors start at 1.")
+    return (floor + 1) // 2
+
 # Equipment drop rarity by floor (difficulty 1; "about something like
 # this" - DRAFT). Not used yet: loot comes with the rewards session.
 # Unique items are separate (rare loot only).

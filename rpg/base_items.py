@@ -241,15 +241,31 @@ BASE_ITEMS = [
 ]
 
 
-def bases_for(kind, item_level, bases=None):
-    """Base items of this Bundle slot that can drop at this item level."""
+# A Bundle only gives a base whose Level is within this of the Bundle's.
+BUNDLE_LEVEL_WINDOW = 10
+
+
+def bases_for(kind, level=None, bases=None):
+    """Base items of this Bundle slot whose Level is within +-10 of the
+    Bundle's level (any Level when level is None)."""
     return [b for b in (BASE_ITEMS if bases is None else bases)
-            if b.kind == kind and b.can_drop(item_level)]
+            if b.kind == kind and (level is None
+                                   or abs(b.level - level) <= BUNDLE_LEVEL_WINDOW)]
 
 
-def pick_base(kind, item_level, rng=random, bases=None):
-    """Even odds among the bases that can drop (DRAFT)."""
-    options = bases_for(kind, item_level, bases)
+def pick_base(kind, level=None, rng=random, bases=None):
+    """Even odds among the bases that fit (DRAFT)."""
+    options = bases_for(kind, level, bases)
     if not options:
-        raise ValueError("No {} base item at item level {}.".format(kind, item_level))
+        raise ValueError("No {} base item near level {}.".format(kind, level))
     return rng.choice(options)
+
+
+def nearest_bases(kinds, level, bases=None):
+    """Fallback when no slot has a base in the window: the bases of these
+    slots with the closest Level, outside the window."""
+    pool = [b for b in (BASE_ITEMS if bases is None else bases) if b.kind in kinds]
+    if not pool:
+        return []
+    best = min(abs(b.level - level) for b in pool)
+    return [b for b in pool if abs(b.level - level) == best]

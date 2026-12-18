@@ -2144,14 +2144,24 @@ specializes in:
   Enhancement Crystals **drop normally**, and **unused gear can be
   converted into them** (extra source). Also there: the planned crystal
   that improves Implicits, Reforging, mod changes. Not designed yet.
-- **Area Level** (2026-12-18, being designed - NOT BUILT): tied to
-  floors; **the character level equivalent for monsters**. A Bundle gets
-  a **level** too (character level, like item level). **A Bundle only
-  gives a base item whose Level requirement is within +-10 of the Bundle's
-  level** (no Iron Plate from a floor-80 boss, no Level 30 Greatsword on
-  floor 1). Open questions in the chat.
-- **Soar:** **Kiting** is the main user (with the staff); Support could
-  too. When exactly: open.
+- **Area Level** (2026-12-18, `dungeon.area_level`): tied to floors;
+  **the character level equivalent for monsters**. **Playtest 1: half the
+  floor** (floor 100 = 50; `(floor + 1) // 2`). Later the level cap may
+  rise (or the formula change). **Monster numbers will scale with it**
+  (monsters session). Exp vs Area Level: the exp session.
+- **Bundle level** = the Area Level of the floor it dropped on (a
+  character level). **A Bundle only gives a base item whose Level is
+  within +-10 of it** (no Iron Plate from a floor-80 boss, no Level 30
+  Greatsword on floor 1). **Item level stays** and still sets mods and
+  the Inherent roll. **A slot with nothing in the window -> another slot.
+  Genuinely nothing in any slot -> the base with the nearest Level,
+  outside the window** (designer: "my bad" case).
+- **Soar** (battle loop, `Battle.soar_plan`): **Kiting** is the main user
+  (with the staff): casts it when **boxed in**, at **Low HP**, or **on an
+  Extra Attack while an enemy is next to it**. **Support: at Low HP
+  only.** Only when Soaring gets it farther from enemies than walking.
+  Soar costs the turn: the rest of it is movement (passing over enemies,
+  never stopping on one).
 - **Inventory** (2026-12-18, `loot.Inventory`): **a fixed 60 slots the
   party shares** (simplicity). An item or a Bundle takes a whole slot.
   **Crystals stack per slot**; the stack size isn't decided (it sets the

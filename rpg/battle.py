@@ -50,6 +50,7 @@ STALL_SOURCE = "Stall damage"
 MAX_CYCLES = 100000      # absolute backstop only
 HEALERS = ("support", "guardian")   # strategies that cast healing spells
 RETREATING = ("kiting", "support", "focus")   # retreat at Low HP
+SOAR_STRATEGIES = ("kiting", "support")       # cast Soar (Kiting mainly)
 
 
 AGGRO_TURNS = 1                  # Aggro lasts the enemy's next turn
@@ -157,6 +158,8 @@ class Unit(object):
         self.stealth_attacks = 0    # attacks left before Stealth is lost
         self.stealth_eva = 0
         self.stealth_cast = False   # cast this turn (that turn doesn't count)
+        self.soaring = False        # Soar this turn: movement passes over enemies
+        self.on_extra_attack = False
         self.earth_marked = 0       # Earth affinity: +% damage taken while Staggered
         self.armor_broken = 0       # PDEF lost to Armor Break (a debuff)
         self.shattered = 0          # MDEF lost to Shatter (a debuff)
@@ -394,13 +397,16 @@ class Battle(object):
     def occupied(self, exclude=None):
         return set(u.tile for u in self.units if u.alive and u is not exclude)
 
-    def reachable(self, unit):
+    def reachable(self, unit, soaring=None):
         """{stop tile: path} within the movement left. Allies can be
-        passed through but not stopped on; opponents block."""
-        blocked = set(u.tile for u in self.opponents(unit))
-        seen = _bfs(unit.tile, blocked, unit.movement.left)
+        passed through but not stopped on; opponents block - unless the
+        unit is Soaring (passes over them, still can't stop on them)."""
+        soaring = unit.soaring if soaring is None else soaring
+        opponents = set(u.tile for u in self.opponents(unit))
+        seen = _bfs(unit.tile, set() if soaring else opponents, unit.movement.left)
         friends = set(u.tile for u in self.friends(unit) if u is not unit)
-        return dict((t, _path(seen, t)) for t in seen if t not in friends)
+        return dict((t, _path(seen, t)) for t in seen
+                    if t not in friends and t not in opponents)
 
     def walk_distance(self, start, goals, mover_side):
         """Steps from start to the nearest goal tile, for a unit of
@@ -944,6 +950,9 @@ class Battle(object):
             cleanses = self.purify_plans(unit)      # then Purify
             if cleanses:
                 return min(cleanses, key=lambda p: (p.moves, -p.tile[1]))
+        soar = self.soar_plan(unit)
+        if soar is not None:
+            return soar
         if strategy in RETREATING and is_low_hp(unit.hp, unit.max_hp):
             return self.retreat(unit)
         if strategy not in HEALERS and strategy != "turtle":
@@ -1072,6 +1081,33 @@ class Battle(object):
         path = self.reachable(unit).get(block, [])
         return Plan(None, block, path) if path else None
 
+    def soar_plan(self, unit):
+        """Soar (pass over enemies for the turn; costs the turn), or None.
+        Kiting (the main user): when boxed in, at Low HP, or with an Extra
+        Attack to spend while an enemy is next to it. Support: at Low HP
+        only. Only if Soaring gets it farther from enemies than walking."""
+        if unit.character is None or unit.soaring or unit.strategy not in SOAR_STRATEGIES:
+            return None
+        soar = [s for s in unit.usable_skills() if s.pass_over_enemies]
+        if not soar or unit.movement.left <= 0:
+            return None
+        low = is_low_hp(unit.hp, unit.max_hp)
+        here = self.nearest_enemy_distance(unit, unit.tile)
+        walk = self.reachable(unit, soaring=False)
+        fly = self.reachable(unit, soaring=True)
+        best_walk = max([self.nearest_enemy_distance(unit, t) for t in walk] + [here])
+        best_fly = max([self.nearest_enemy_distance(unit, t) for t in fly] + [here])
+        if best_fly <= best_walk:
+            return None                      # walking does as well
+        if unit.strategy == "kiting":
+            boxed_in = best_walk <= 1
+            extra = unit.on_extra_attack and here <= 1
+            if not (boxed_in or low or extra):
+                return None
+        elif not low:
+            return None
+        return Plan(soar[0], unit.tile, [])
+
     def retreat(self, unit):
         """Low HP: get behind or next to an ally, as far from enemies as
         possible; attack only from there."""
@@ -1087,7 +1123,7 @@ class Battle(object):
 
     # --- doing things --------------------------------------------------
     def move(self, unit, path):
-        enemies = set(o.tile for o in self.opponents(unit))
+        enemies = set() if unit.soaring else set(o.tile for o in self.opponents(unit))
         for step in path:
             if unit.movement.left <= 0:
                 break
@@ -1192,6 +1228,9 @@ class Battle(object):
                 if victim.alive:
                     victim.aggro_on = unit.uid     # a new Taunt replaces an old one
                     victim.aggro_turns = AGGRO_TURNS
+            return 0
+        if skill is not None and skill.pass_over_enemies:
+            unit.soaring = True                # Soar: the rest of the turn is moving
             return 0
         if skill is not None and skill.stealth:
             self.start_stealth(unit, skill)
@@ -1398,6 +1437,7 @@ class Battle(object):
         unit.relentless_used = 0
         unit.moved_by_choice = False
         unit.killed_next_to = False
+        unit.soaring = False
         if unit.enemy is not None:
             unit.skill_turn = unit.skill_timer.next_turn_uses_skill()
         actions = unit.stats().get("attacks_per_turn", 1)
@@ -1412,6 +1452,7 @@ class Battle(object):
                 extra -= 1
             else:
                 actions -= 1
+            unit.on_extra_attack = is_extra
             plan = self.decide(unit)
             if plan is None:
                 break
@@ -1422,6 +1463,8 @@ class Battle(object):
             extra += self.execute(unit, plan, extra_attack=is_extra)
             if not unit.alive:
                 return
+            if unit.soaring:
+                break                         # Soar costs the turn: just move
         if self.winner() is None:
             self.leftover(unit)
         # Turn End

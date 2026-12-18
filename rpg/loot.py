@@ -10,7 +10,7 @@ fixed mods), never in a Bundle.
 
 import random
 
-from .dungeon import drop_rarity_weights
+from .dungeon import area_level, drop_rarity_weights
 from .enhancement import item_level_for
 
 BUNDLE_RARITIES = ("normal", "rare", "epic", "legendary")
@@ -37,7 +37,7 @@ KIND_WEIGHTS = dict((kind, 1) for kind in ITEM_KINDS)
 
 
 class Bundle(object):
-    def __init__(self, rarity, item_level, category=None, difficulty=1):
+    def __init__(self, rarity, item_level, category=None, difficulty=1, level=1):
         if rarity not in BUNDLE_RARITIES:
             raise ValueError("Bundles are Normal, Rare, Epic or Legendary.")
         if category not in BUNDLE_CATEGORIES:
@@ -48,6 +48,9 @@ class Bundle(object):
         self.item_level = item_level
         self.category = category
         self.difficulty = difficulty     # the dungeon's: sets implicit ranges
+        # Bundle level: the Area Level it dropped at (a character level). It
+        # only gives a base whose Level is within +-10 of it.
+        self.level = level
 
     @property
     def name(self):
@@ -78,21 +81,29 @@ class Bundle(object):
         """What's inside: a slot, then a base item for it, made at exactly
         this Bundle's rarity and item level (+0). Only outside a dungeon
         (the caller checks)."""
-        from .base_items import bases_for, pick_base
-        have = [k for k in self.kinds() if bases_for(k, self.item_level, bases)]
-        base = pick_base(self.roll_kind(rng, have), self.item_level, rng, bases)
+        from .base_items import bases_for, nearest_bases, pick_base
+        have = [k for k in self.kinds() if bases_for(k, self.level, bases)]
+        if have:     # a slot with nothing in the window: another slot
+            base = pick_base(self.roll_kind(rng, have), self.level, rng, bases)
+        else:        # genuinely nothing: the nearest Level, outside the window
+            options = nearest_bases(self.kinds(), self.level, bases)
+            if not options:
+                raise ValueError("No base item for a {}.".format(self.name))
+            base = rng.choice(options)
         return base.create(self.item_level, self.rarity, self.difficulty, rng)
 
     def to_dict(self):
         return {"rarity": self.rarity, "item_level": self.item_level,
-                "category": self.category, "difficulty": self.difficulty}
+                "category": self.category, "difficulty": self.difficulty,
+                "level": self.level}
 
     @classmethod
     def from_dict(cls, d):
-        return cls(d["rarity"], d["item_level"], d.get("category"), d.get("difficulty", 1))
+        return cls(d["rarity"], d["item_level"], d.get("category"), d.get("difficulty", 1),
+                   d.get("level", 1))
 
     def __repr__(self):
-        return "<%s, item level %d>" % (self.name, self.item_level)
+        return "<%s, level %d, item level %d>" % (self.name, self.level, self.item_level)
 
 
 def roll_rarity(weights, rng=random):
@@ -106,10 +117,11 @@ def roll_rarity(weights, rng=random):
 
 
 def roll_bundle(floor, difficulty, lucky_roll=0, category=None, rng=random):
-    """An equipment drop: only its rarity (floor table + Lucky Roll) and item
-    level (floor, difficulty) are rolled."""
+    """An equipment drop: only its rarity (floor table + Lucky Roll), item
+    level (floor, difficulty) and level (the floor's Area Level)."""
     rarity = roll_rarity(drop_rarity_weights(floor, lucky_roll), rng)
-    return Bundle(rarity, item_level_for(floor, difficulty), category, difficulty)
+    return Bundle(rarity, item_level_for(floor, difficulty), category, difficulty,
+                  area_level(floor))
 
 
 # --- Inventory ------------------------------------------------------------------

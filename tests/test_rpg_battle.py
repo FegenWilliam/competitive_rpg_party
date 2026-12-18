@@ -434,3 +434,48 @@ class EndTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SoarTest(unittest.TestCase):
+    def staff(self):
+        return Weapon("Soaring Staff", "staff", attack=40, element="wind", innate_spell="Soar")
+
+    def boxed(self, strategy="kiting", hp=None):
+        kiter = hero("Kit", strategy, self.staff(), INT=100)
+        b = fight([(kiter, (PARTY_BACK_ROW, 0), hp, None)],
+                  [(goblin(hp=500, dmg=1), (PARTY_ROW, 0)),
+                   (goblin(hp=500, dmg=1), (PARTY_BACK_ROW, 1))])
+        kit = b.units[0]
+        kit.movement.start_turn(kit.stats()["movement"])
+        return b, kit
+
+    def test_soar_passes_over_enemies(self):
+        b, kit = self.boxed()
+        self.assertTrue(all(b.nearest_enemy_distance(kit, t) <= 1
+                            for t in b.reachable(kit)))           # boxed in
+        plan = b.soar_plan(kit)
+        self.assertIsNotNone(plan)
+        self.assertEqual(plan.skill.name, "Soar")
+        mp = kit.mp
+        b.take_turn(kit)
+        self.assertEqual(kit.mp, mp - 15)
+        self.assertGreater(b.nearest_enemy_distance(kit, kit.tile), 1)
+        self.assertNotIn(kit.tile, [u.tile for u in b.units if u is not kit])
+
+    def test_not_when_walking_is_enough(self):
+        kiter = hero("Kit", "kiting", self.staff(), INT=100)
+        b = fight([(kiter, (PARTY_BACK_ROW, 4), None, None)],
+                  [(goblin(hp=500, dmg=1), (ENEMY_ROW, 4))])
+        kit = b.units[0]
+        kit.movement.start_turn(kit.stats()["movement"])
+        self.assertIsNone(b.soar_plan(kit))
+
+    def test_support_only_at_low_hp(self):
+        b, kit = self.boxed("support")
+        self.assertIsNone(b.soar_plan(kit))
+        b, kit = self.boxed("support", hp=1)
+        self.assertIsNotNone(b.soar_plan(kit))
+
+    def test_aggressive_never(self):
+        b, kit = self.boxed("aggressive", hp=1)
+        self.assertIsNone(b.soar_plan(kit))
