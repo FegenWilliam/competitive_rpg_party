@@ -1012,8 +1012,8 @@ feeds Heavy Hitter.
   defense (what's left after Armor Break / Shatter and defense bypass;
   rounded down - confirmed: after Armor Break / Shatter), on every tick. Stats `physical_defense_ignore`
   / `magical_defense_ignore`.
-- **HP Regen** - **% of max HP healed at Turn Start** (after Poison and
-  Burn tick; rounded down; assumed timing). **Exceptional**, **Rare
+- **HP Regen** - **% of max HP healed at Turn Start** (confirmed; after Poison
+  and Burn tick; rounded down). **Exceptional**, **Rare
   minimum**, each rarity max +1; **body armor and pants only**.
   **Improving: +1 every 4 improvements** (mod levels 5, 9, 13).
 
@@ -1025,7 +1025,8 @@ feeds Heavy Hitter.
   | 4 | 4-6 | 4-7 | 4-8 |
   | 5 | 5-6 | 5-7 | 5-8 |
 
-- **MP Regen** - **flat MP regained at Turn Start** (assumed timing); a
+- **MP Regen** - **flat MP regained at Turn Start** (confirmed; both trigger when the
+  character's turn starts); a
   normal mod (improvements roll again), **Epic minimum**, Legendary max +1;
   **all armor, staffs, orbs and quivers**. E: 1, 1-2, 2-3, 2-4, 3-4; L: 1-2,
   1-3, 2-4, 2-5, 3-5 (item levels 1-5).
