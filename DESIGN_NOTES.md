@@ -1008,7 +1008,7 @@ feeds Heavy Hitter.
   16...). **Main weapons only:** PDEF one on swords, spears, axes and bows;
   MDEF one on staffs and bows. Your hits ignore that % of the target's
   defense (what's left after Armor Break / Shatter and defense bypass;
-  rounded down - assumed), on every tick. Stats `physical_defense_ignore`
+  rounded down - confirmed: after Armor Break / Shatter), on every tick. Stats `physical_defense_ignore`
   / `magical_defense_ignore`.
 - **The pool so far (46):** % Ignore PDEF, % Ignore MDEF, Armor Break,
   Shatter, Poison, +PATK, +MATK, +% PATK, +% MATK, +% Damage,
