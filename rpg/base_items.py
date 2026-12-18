@@ -225,6 +225,20 @@ BASE_ITEMS = [
              inherent={"physical_defense": (15, 25)},
              implicit={"physical_defense": {1: (4, 6)}},
              requirements={1: {"STR": 25}}),
+    # --- Amulets: the starter series (Inherent attribute, a small
+    # attribute downside as the Implicit), no requirements, Level 1 -------
+    BaseItem("Glass Amulet", "amulet", inherent={"AGI": (7, 10)},
+             implicit={"VIT": {1: (-2, -1)}}),
+    BaseItem("Meaty Amulet", "amulet", inherent={"VIT": (7, 10)},
+             implicit={"AGI": {1: (-2, -1)}}),
+    BaseItem("Red Amulet", "amulet", inherent={"STR": (7, 10)},
+             implicit={"INT": {1: (-2, -1)}}),
+    BaseItem("Dot Amulet", "amulet", inherent={"INT": (7, 10)},
+             implicit={"STR": {1: (-2, -1)}}),
+    BaseItem("Clover Amulet", "amulet", inherent={"LUK": (7, 10)},
+             implicit={"DEX": {1: (-2, -1)}}),
+    BaseItem("Finger Amulet", "amulet", inherent={"DEX": (7, 10)},
+             implicit={"LUK": {1: (-2, -1)}}),
     # --- Rings (no Inherent: the line is the Implicit) --------------------
     BaseItem("Nimble Ring", "ring",
              implicit={"movement": {1: (1, 1)}},

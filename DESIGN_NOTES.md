@@ -2128,6 +2128,10 @@ specializes in:
       4-6 PDEF Implicit, 25 STR, level 1.
       A very early game item: fine early, "crystal fodder" later
       (implicits only scale by difficulty, so they fade late - fine).
+    - Amulets - **the starter series**, no requirements, Level 1: +7-10 of
+      one attribute (Inherent), -1-2 of another (Implicit): **Glass**
+      (AGI / -VIT), **Meaty** (VIT / -AGI), **Red** (STR / -INT), **Dot**
+      (INT / -STR), **Clover** (LUK / -DEX), **Finger** (DEX / -LUK).
     - Rings (no Inherent; the line is the Implicit):
       - **Nimble Ring** - +1 Movement; 30 DEX, Level 12.
       - **Ring of Strength / Dexterity / Intelligence** - +8-10% STR / DEX /

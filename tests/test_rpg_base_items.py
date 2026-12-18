@@ -227,3 +227,15 @@ class SwiftnessTest(unittest.TestCase):
         self.assertEqual(ring.total_stat_bonuses(), {"evasion": 15})
         self.assertEqual(ring.level_requirement, 25)
         self.assertEqual(base.card(), "Ring of Swiftness\n13-15% EVA\nRequires: 60 DEX, Level: 25")
+
+
+class StarterAmuletTest(unittest.TestCase):
+    def test_series(self):
+        from rpg.base_items import BASE_ITEMS
+        amulets = dict((b.name, b) for b in BASE_ITEMS if b.kind == "amulet")
+        self.assertEqual(len(amulets), 6)
+        glass = amulets["Glass Amulet"].create(1, "normal", rng=Fixed())
+        self.assertEqual(glass.total_attribute_bonuses(), {"AGI": 10, "VIT": -1})
+        self.assertEqual((glass.requirements, glass.level_requirement), ({}, 1))
+        self.assertEqual(amulets["Red Amulet"].card(),
+                         "Red Amulet\n7-10 STR\n-1-2 INT\nRequires: Level: 1")
