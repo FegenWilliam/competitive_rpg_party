@@ -17,11 +17,10 @@ BUNDLE_RARITIES = ("normal", "rare", "epic", "legendary")
 
 # Every slot has the same chance for now (designer: accessories may become
 # slightly rarer later). Ring counts once: it's one item kind for two slots.
-# "weapon" is one slot here and covers both main weapons and subweapons
-# (which one: decided with the base items).
+# Main weapons and subweapons are separate slots (2026-12-18).
 ARMOR_KINDS = ("helmet", "body_armor", "gloves", "boots", "pants")
 ACCESSORY_BUNDLE_KINDS = ("belt", "ring", "amulet")
-ITEM_KINDS = ("weapon",) + ARMOR_KINDS + ACCESSORY_BUNDLE_KINDS
+ITEM_KINDS = ("weapon", "subweapon") + ARMOR_KINDS + ACCESSORY_BUNDLE_KINDS
 
 # Special Bundles only roll one group of kinds ("Armor Bundle"...).
 # None = a plain Bundle (any kind).
@@ -29,6 +28,8 @@ BUNDLE_CATEGORIES = {
     None: ITEM_KINDS,
     "armor": ARMOR_KINDS,
     "accessory": ACCESSORY_BUNDLE_KINDS,
+    "weapon": ("weapon",),
+    "subweapon": ("subweapon",),
 }
 
 # How much each kind weighs when a Bundle is opened (all equal for now).
@@ -36,7 +37,7 @@ KIND_WEIGHTS = dict((kind, 1) for kind in ITEM_KINDS)
 
 
 class Bundle(object):
-    def __init__(self, rarity, item_level, category=None):
+    def __init__(self, rarity, item_level, category=None, difficulty=1):
         if rarity not in BUNDLE_RARITIES:
             raise ValueError("Bundles are Normal, Rare, Epic or Legendary.")
         if category not in BUNDLE_CATEGORIES:
@@ -46,6 +47,7 @@ class Bundle(object):
         self.rarity = rarity
         self.item_level = item_level
         self.category = category
+        self.difficulty = difficulty     # the dungeon's: sets implicit ranges
 
     @property
     def name(self):
@@ -58,9 +60,12 @@ class Bundle(object):
     def kinds(self):
         return BUNDLE_CATEGORIES[self.category]
 
-    def roll_kind(self, rng=random):
-        """Which item kind is inside (decided when it's opened)."""
-        kinds = self.kinds()
+    def roll_kind(self, rng=random, only=None):
+        """Which item kind is inside (decided when it's opened). only: the
+        kinds allowed (e.g. those with a base item at this level)."""
+        kinds = [k for k in self.kinds() if only is None or k in only]
+        if not kinds:
+            raise ValueError("Nothing can come out of a {}.".format(self.name))
         weights = [KIND_WEIGHTS[k] for k in kinds]
         roll = rng.uniform(0, sum(weights))
         for kind, w in zip(kinds, weights):
@@ -69,13 +74,22 @@ class Bundle(object):
                 return kind
         return kinds[-1]
 
+    def open(self, rng=random, bases=None):
+        """What's inside: a slot, then a base item for it, made at exactly
+        this Bundle's rarity and item level (+0). Only outside a dungeon
+        (the caller checks)."""
+        from .base_items import bases_for, pick_base
+        have = [k for k in self.kinds() if bases_for(k, self.item_level, bases)]
+        base = pick_base(self.roll_kind(rng, have), self.item_level, rng, bases)
+        return base.create(self.item_level, self.rarity, self.difficulty, rng)
+
     def to_dict(self):
         return {"rarity": self.rarity, "item_level": self.item_level,
-                "category": self.category}
+                "category": self.category, "difficulty": self.difficulty}
 
     @classmethod
     def from_dict(cls, d):
-        return cls(d["rarity"], d["item_level"], d.get("category"))
+        return cls(d["rarity"], d["item_level"], d.get("category"), d.get("difficulty", 1))
 
     def __repr__(self):
         return "<%s, item level %d>" % (self.name, self.item_level)
@@ -95,7 +109,7 @@ def roll_bundle(floor, difficulty, lucky_roll=0, category=None, rng=random):
     """An equipment drop: only its rarity (floor table + Lucky Roll) and item
     level (floor, difficulty) are rolled."""
     rarity = roll_rarity(drop_rarity_weights(floor, lucky_roll), rng)
-    return Bundle(rarity, item_level_for(floor, difficulty), category)
+    return Bundle(rarity, item_level_for(floor, difficulty), category, difficulty)
 
 
 # --- Inventory ------------------------------------------------------------------

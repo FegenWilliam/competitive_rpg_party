@@ -37,9 +37,10 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(acc, set(ACCESSORY_BUNDLE_KINDS))
 
     def test_save_load(self):
-        b = Bundle("legendary", 4, "armor")
+        b = Bundle("legendary", 4, "armor", difficulty=2)
         c = Bundle.from_dict(b.to_dict())
-        self.assertEqual((c.rarity, c.item_level, c.category), ("legendary", 4, "armor"))
+        self.assertEqual((c.rarity, c.item_level, c.category, c.difficulty),
+                         ("legendary", 4, "armor", 2))
 
 
 class RollBundleTests(unittest.TestCase):
@@ -68,9 +69,10 @@ class RollBundleTests(unittest.TestCase):
 
 
 class InventoryTests(unittest.TestCase):
-    def test_weapon_covers_main_and_sub(self):
+    def test_main_and_subweapons_are_separate_slots(self):
         self.assertIn("weapon", ITEM_KINDS)
-        self.assertNotIn("subweapon", ITEM_KINDS)
+        self.assertIn("subweapon", ITEM_KINDS)
+        self.assertEqual(Bundle("rare", 1, "subweapon").roll_kind(), "subweapon")
 
     def test_sixty_slots_bundle_takes_one(self):
         inv = Inventory()

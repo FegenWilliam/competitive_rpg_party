@@ -2083,10 +2083,23 @@ specializes in:
     traded; a Bundle stays in the inventory until removed by any means.
   - **Unique items come directly** (named items with very specific mods),
     never in a Bundle.
-  - **Base items per slot:** covered in this economy section (not yet).
-  - **"Weapon" is one slot** in the Bundle roll and covers both main
-    weapons and subweapons.
+  - **Main weapons and subweapons are separate slots** (changed
+    2026-12-18), with Weapon and Subweapon Bundles too. **Slot weights
+    (Bundle weights) not decided yet** - even for now.
+  - **Opening:** a slot, then a base item of that slot at even odds among
+    those that can drop at that item level (`Bundle.open`). A slot with no
+    base item yet is skipped.
   - **Everything that drops is +0.**
+- **Base items** (2026-12-18, `rpg/base_items.py`: `BaseItem`,
+  `BASE_ITEMS` - empty until the designer's list, goal ~80 for playtest 1):
+  - **Inherent: a range, rolled once per item level and added up** (item
+    level 3 = 3 rolls of the level-1 range), **then a rarity boost: Rare
+    +5%, Epic +10%, Legendary +20%** (DRAFT, rounded down).
+  - **Implicit: a range per dungeon difficulty** (like mods by item level).
+    Each slot has a set of implicits; for now only difficulty 1.
+  - **Requirements: fixed inside a difficulty**, higher at higher ones.
+  - **Minimum item level** on some bases (default 1).
+  - A difficulty with no numbers of its own uses the highest one below.
 - **Inventory** (2026-12-18, `loot.Inventory`): **a fixed 60 slots the
   party shares** (simplicity). An item or a Bundle takes a whole slot.
   **Crystals stack per slot**; the stack size isn't decided (it sets the
