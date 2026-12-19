@@ -457,6 +457,20 @@ class ThornsTest(unittest.TestCase):
         b.strike(g, a, None, "attack")
         self.assertEqual(g.hp, 500)
 
+    def test_ranged_attacks_dont_trigger_thorns(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "guardian")
+        ann.equip(Equipment("Vest", "body_armor", inherent={"physical_defense": 10},
+                            implicits={"thorns": 8}))
+        from rpg.equipment import WEAPON_RANGE
+        archer = Enemy("Archer", {"hp": 500, "physical_damage": 110, "physical_defense": 0,
+                                  "magical_defense": 0}, attack_range=WEAPON_RANGE["bow"])
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(archer, (ENEMY_ROW, 3))])
+        a, g = b.units
+        b.strike(g, a, None, "attack")
+        self.assertLess(a.hp, a.max_hp)
+        self.assertEqual(g.hp, 500)
+
 
 class SoarTest(unittest.TestCase):
     def staff(self):

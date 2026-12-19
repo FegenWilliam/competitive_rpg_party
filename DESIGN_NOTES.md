@@ -2154,9 +2154,12 @@ specializes in:
       **Thorny Vest** - 15-25 PDEF, Thorns 5, 50 STR 40 INT, Level 22.
       **Bramble Vest** - 30-45 PDEF, Thorns 8, 75 STR 50 INT, Level 32.
       **Thorns N** (new, 2026-12-19): N% of the damage taken after
-      defense is dealt back to the attacker. Built as true damage, rounded
-      down, on every hit (melee, ranged, spells, the part kept on an
-      evade); Thorns damage doesn't trigger Thorns. (Guesses - confirm.)
+      defense (and Block / Parry) is dealt back to the attacker. Confirmed:
+      **true damage** (defense would make it too weak; may change if the
+      playtest shows stacking Thorns is too strong), **melee attacks only**
+      for now (no ranged, no spells), **rounded down**, an evade takes no
+      damage so nothing comes back, Thorns damage doesn't trigger Thorns,
+      and no enemies are planned to have Thorns.
     - Amulets - **the starter series**, no requirements, Level 1: +7-10 of
       one attribute (Inherent), -1-2 of another (Implicit): **Glass**
       (AGI / -VIT), **Meaty** (VIT / -AGI), **Red** (STR / -INT), **Dot**
