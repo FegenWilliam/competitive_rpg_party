@@ -134,7 +134,12 @@ class BaseItem(object):
     def card(self, difficulty=1):
         """The base item as the designer writes it (ranges)."""
         lines = [self.name]
-        for stat, (low, high) in self.inherent.items():
+        inherent = self.inherent
+        pdef, mdef = inherent.get("physical_defense"), inherent.get("magical_defense")
+        if pdef is not None and pdef == mdef:     # hybrid, one range: PDEF/MDEF
+            lines.append(_join(_range(*pdef), "PDEF/MDEF"))
+            inherent = {}
+        for stat, (low, high) in inherent.items():
             lines.append(_join(_range(low, high), self._stat_name(stat)))
         if self.implicit:
             parts = []
@@ -238,6 +243,23 @@ BASE_ITEMS = [
              inherent={"magical_defense": (10, 20)},
              implicit={"magical_damage": {1: (10, 15)}},
              requirements={1: {"INT": 25}}),
+    # Hybrid armors: PDEF and MDEF, the same range, each rolled on its own.
+    BaseItem("Ianium Plate", "body_armor",
+             inherent={"physical_defense": (10, 15), "magical_defense": (10, 15)},
+             implicit={"LUK": {1: (1, 2)}},
+             requirements={1: {"STR": 20, "INT": 20}}),
+    BaseItem("Reinforced Ianium Plate", "body_armor",
+             inherent={"physical_defense": (18, 27), "magical_defense": (18, 27)},
+             implicit={"LUK": {1: (9, 14)}},
+             requirements={1: {"STR": 50, "INT": 40}}, level=15),
+    BaseItem("Mythril-Ianium Alloy Plate", "body_armor",
+             inherent={"physical_defense": (30, 42), "magical_defense": (30, 42)},
+             implicit={"LUK": {1: (6, 10)}, "VIT": {1: (2, 4)}},
+             requirements={1: {"STR": 80, "INT": 70}}, level=29),
+    BaseItem("Disanium-Reinforced Mythril-Ianium Alloy Plate", "body_armor",
+             inherent={"physical_defense": (50, 72), "magical_defense": (50, 72)},
+             implicit={"LUK": {1: (10, 15)}, "VIT": {1: (15, 20)}, "AGI": {1: (5, 8)}},
+             requirements={1: {"STR": 130, "INT": 160}}, level=45),
     # DEX armors (EVA, Initiative) and INT robes (MP, MATK).
     BaseItem("Thief's Shirt", "body_armor",
              inherent={"physical_defense": (7, 12)},

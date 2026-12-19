@@ -150,7 +150,17 @@ class DesignerBasesTest(unittest.TestCase):
         robes = by["Student Robes"].create(1, "normal", rng=Fixed())
         self.assertEqual(robes.implicits, {"magical_damage_percent": 5, "magical_damage": 10})
         self.assertEqual(by["Top Student Robes"].requirements_for(1), {"INT": 150})
-        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "body_armor"]), 16)
+        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "body_armor"]), 20)
+
+    def test_hybrid_plates(self):
+        from rpg.base_items import BASE_ITEMS
+        by = dict((b.name, b) for b in BASE_ITEMS)
+        self.assertEqual(by["Ianium Plate"].card(), "Ianium Plate\n10-15 PDEF/MDEF\n1-2 LUK\n"
+                         "Requires: 20 STR, 20 INT, Level: 1")
+        plate = by["Disanium-Reinforced Mythril-Ianium Alloy Plate"].create(
+            1, "normal", rng=Fixed())
+        self.assertEqual(plate.inherent, {"physical_defense": 72, "magical_defense": 72})
+        self.assertEqual(plate.implicits, {"LUK": 15, "VIT": 20, "AGI": 8})
 
     def test_the_five_weapons(self):
         from rpg.base_items import BASE_ITEMS, item_card

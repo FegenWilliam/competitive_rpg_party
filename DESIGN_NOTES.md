@@ -2160,7 +2160,14 @@ specializes in:
       **Student Robes** 20-34 MDEF, +3-5% MATK and +8-10 MATK, 120 INT,
       Lv 28; **Top Student Robes** 25-40 MDEF, +6-8% MATK and +35-60 MP,
       150 INT, Lv 37.
-      That's all body armor for now (16).
+      Hybrids (PDEF and MDEF, one range, each rolled on its own; the card
+      shows "PDEF/MDEF"): **Ianium Plate** 10-15, +1-2 LUK, 20 STR 20 INT,
+      Lv 1; **Reinforced Ianium Plate** 18-27, +9-14 LUK, 50 STR 40 INT,
+      Lv 15; **Mythril-Ianium Alloy Plate** 30-42, +6-10 LUK and +2-4 VIT,
+      80 STR 70 INT, Lv 29; **Disanium-Reinforced Mythril-Ianium Alloy
+      Plate** 50-72, +10-15 LUK, +15-20 VIT and +5-8 AGI, 130 STR 160 INT,
+      Lv 45.
+      That's all body armor for now (20).
       A very early game item: fine early, "crystal fodder" later
       (implicits only scale by difficulty, so they fade late - fine).
       **Plate Armor** - 45-55 PDEF Inherent, +3-4% PDEF (Global)
