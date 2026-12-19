@@ -2191,8 +2191,11 @@ specializes in:
       **% Skill Damage** (new): a skill damage boost for every damaging
       skill (Weapon Arts and spells), added to the other skill boosts.
       **Finisher** (new): after a hit from a character with it, an enemy
-      (bosses included) at or below 5% of its max HP dies. Built as: checked
-      after every hit, any hit (attacks, skills, spells, counters).
+      (bosses included) at or below 5% of its max HP dies. Confirmed: checked
+      after every hit, any hit (attacks, every Barrage hit, skills, spells,
+      counters) - if that proves too much, fall back to the last hit of a
+      Barrage / long repeating attack. A fixed 5% threshold check: it
+      never stacks or goes up.
 
       Starters, +1-2 LUK, Lv 1: **Iron Bucket** 5-10 PDEF, 5 STR; **Hat**
       1-3 PDEF, 5 DEX; **Pointy Hat** 1-4 MDEF, 5 INT.
