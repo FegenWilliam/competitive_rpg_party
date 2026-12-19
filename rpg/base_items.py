@@ -166,9 +166,16 @@ class BaseItem(object):
         if self.implicit:
             parts = []
             for key, ranges in self.implicit.items():
+                twin = _TWINS.get(key)
+                if twin in self.implicit and ranges == self.implicit[twin]:
+                    if key.startswith("magical"):
+                        continue           # shown once, with its PDEF twin
+                    name = _short(key).replace("PDEF", "PDEF/MDEF")
+                else:
+                    name = _short(key)
                 for low, high in _rolls(ranges[_closest(ranges, difficulty)]):
-                    parts.append(_short(key) if key in FLAG_IMPLICITS
-                                 else _join(_range(low, high), _short(key)))
+                    parts.append(name if key in FLAG_IMPLICITS
+                                 else _join(_range(low, high), name))
             lines.append(", ".join(parts))
         lines.extend(_extra_lines(self.extra))
         reqs = self.requirements_for(difficulty)
@@ -223,6 +230,12 @@ SHORT_NAMES.update(("{}_percent".format(a), "% " + a)
 # Implicits shown by name only (Finisher: its % is fixed at 5).
 FLAG_IMPLICITS = ("finisher",)
 FINISHER_PERCENT = 5
+
+
+# Same ranges on PDEF and MDEF show as one "PDEF/MDEF" (each still rolls).
+_TWINS = {"physical_defense": "magical_defense", "magical_defense": "physical_defense",
+          "physical_defense_percent": "magical_defense_percent",
+          "magical_defense_percent": "physical_defense_percent"}
 
 
 def _short(stat):
@@ -347,6 +360,61 @@ BASE_ITEMS = [
              inherent={"physical_defense": (30, 45)},
              implicit={"thorns": {1: (8, 8)}},
              requirements={1: {"STR": 75, "INT": 50}}, level=32),
+    # --- Boots ------------------------------------------------------------
+    # Boots have no rolled inherent: Movement is fixed by item level.
+    # STR boots (PDEF)
+    BaseItem("Plated Boots", "boots",
+             implicit={"physical_defense": {1: (5, 10)}},
+             requirements={1: {"STR": 15}}),
+    BaseItem("Iron Greaves", "boots",
+             implicit={"physical_defense": {1: (15, 20)}},
+             requirements={1: {"STR": 40}}, level=12),
+    BaseItem("Steel Greaves", "boots",
+             implicit={"physical_defense": {1: (30, 40)}},
+             requirements={1: {"STR": 70}}, level=29),
+    BaseItem("Disanium Greaves", "boots",
+             implicit={"physical_defense": {1: (25, 35)}, "magical_defense": {1: (25, 35)}, "AGI": {1: (20, 30)}},
+             requirements={1: {"STR": 90, "DEX": 45}}, level=39),
+    BaseItem("Grounded Boots", "boots",
+             implicit={"physical_defense_percent": {1: (15, 15)}, "movement": {1: (-1, -1)}},
+             requirements={1: {"STR": 120}}, level=41),
+    # DEX boots (EVA)
+    BaseItem("Leather Boots", "boots",
+             implicit={"evasion": {1: (2, 4)}},
+             requirements={1: {"DEX": 15}}),
+    BaseItem("Hide Boots", "boots",
+             implicit={"evasion": {1: (3, 6)}},
+             requirements={1: {"DEX": 35}}, level=13),
+    BaseItem("Harusian's Threads", "boots",
+             implicit={"evasion": {1: (10, 15)}, "physical_defense": {1: (-20, -20)}},
+             requirements={1: {"DEX": 60}}, level=29),
+    BaseItem("Curia's Shoes", "boots",
+             implicit={"movement": {1: (2, 2)}, "physical_defense_percent": {1: (-25, -20)}, "magical_defense_percent": {1: (-25, -20)}},
+             requirements={1: {"DEX": 70, "INT": 70}}, level=35),
+    BaseItem("Junassi Boots", "boots",
+             implicit={"evasion": {1: (10, 15)}, "VIT": {1: (20, 25)}},
+             requirements={1: {"DEX": 80, "STR": 30}}, level=38),
+    # INT boots (MP)
+    BaseItem("Old Woven Boots", "boots",
+             implicit={"mp": {1: (10, 15)}},
+             requirements={1: {"INT": 15}}),
+    BaseItem("Apprentice's Shoes", "boots",
+             implicit={"mp": {1: (35, 50)}},
+             requirements={1: {"INT": 40}}, level=18),
+    BaseItem("Student's Shoes", "boots",
+             implicit={"mp": {1: (40, 70)}},
+             requirements={1: {"INT": 80}}, level=28),
+    BaseItem("Instructor's Shoes", "boots",
+             implicit={"mp": {1: (50, 90)}},
+             requirements={1: {"INT": 110}}, level=39),
+    # Endgame boots
+    BaseItem("Caera's Earth", "boots",
+             implicit={"movement": {1: (-3, -3)}, "skill_damage_percent": {1: (50, 50)}, "physical_damage_percent": {1: (50, 50)}},
+             requirements={1: {"STR": 180, "INT": 30}}, level=55),
+    # TEMPORARY: meant to be Level 70 - set to 60 so it can drop in playtest 1.
+    BaseItem("Fortima Alloy Plated Junassi Greaves", "boots",
+             implicit={"VIT": {1: (60, 90)}, "movement": {1: (-2, -2)}, "physical_defense_percent": {1: (20, 20)}},
+             requirements={1: {"STR": 200, "INT": 60}}, level=60),
     # --- Gloves -----------------------------------------------------------
     # STR gloves (Extra Attack)
     BaseItem("Iron Gloves", "gloves",

@@ -577,7 +577,7 @@ class Character(object):
         if self.dual_wielding():           # Dual Wielding: -1 Movement, -1 Initiative
             for stat in DUAL_WIELD_PENALTY:
                 stats[stat] = stats.get(stat, 0) - DUAL_WIELD_PENALTY[stat]
-            stats["movement"] = max(0, stats["movement"])
+        stats["movement"] = max(0, stats["movement"])   # -Movement gear can't go below 0
         from .attributes import MP_COST_PERCENT_CAP
         stats["mp_cost_percent"] = min(stats.get("mp_cost_percent", 0), MP_COST_PERCENT_CAP)
         # Defense never goes below 0 (0 = no damage reduction at all).

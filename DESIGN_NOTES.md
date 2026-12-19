@@ -158,7 +158,9 @@ don't keep bringing it up.
   end with the Co-Authored-By / Claude-Session lines.
 
 **Temporary changes to undo later:** Number 1 Belt is Level 60, **meant
-to be 65** (back once Area Levels go past 55).
+to be 65** (back once Area Levels go past 55); Fortima Alloy Plated
+Junassi Greaves is Level 60, **meant to be 70** (back once Area Levels go
+past 60).
 
 **Open questions waiting on the designer** (see the sections below too):
 rank-up test (which stat check) and gold cost (economy); 
@@ -2172,7 +2174,27 @@ specializes in:
       1 at item level 1-4, 2 at 5-9, 3 at 10-14, +1 every 5 item levels.
       Not rolled, rarity doesn't change it, and boot bases don't list it
       (cards show "Movement (by item level)").
-    - Gloves (17, 2026-12-19):
+    - Boots (16, 2026-12-19) - no rolled inherent (Movement by item
+      level), so every line is the implicit, added to the character:
+      STR: **Plated Boots** +5-10 PDEF, 15 STR, Lv 1; **Iron Greaves**
+      15-20 PDEF, 40 STR, Lv 12; **Steel Greaves** 30-40 PDEF, 70 STR,
+      Lv 29; **Disanium Greaves** 25-35 PDEF/MDEF and +20-30 AGI, 90 STR
+      45 DEX, Lv 39; **Grounded Boots** +15% PDEF (Global) and -1
+      Movement, 120 STR, Lv 41.
+      DEX: **Leather Boots** +2-4% EVA, 15 DEX, Lv 1; **Hide Boots** +3-6%
+      EVA, 35 DEX, Lv 13; **Harusian's Threads** +10-15% EVA and -20 PDEF,
+      60 DEX, Lv 29; **Curia's Shoes** +2 Movement and -20-25% PDEF/MDEF
+      (Global - boots have no defense of their own; PDEF and MDEF roll
+      separately), 70 DEX 70 INT, Lv 35; **Junassi Boots** +10-15% EVA and
+      +20-25 VIT, 80 DEX 30 STR, Lv 38.
+      INT (MP): **Old Woven Boots** +10-15, 15 INT, Lv 1; **Apprentice's
+      Shoes** +35-50, 40 INT, Lv 18; **Student's Shoes** +40-70, 80 INT,
+      Lv 28; **Instructor's Shoes** +50-90, 110 INT, Lv 39.
+      Endgame: **Caera's Earth** -3 Movement, +50% Skill Damage and +50%
+      PATK, 180 STR 30 INT, Lv 55; **Fortima Alloy Plated Junassi
+      Greaves** +60-90 VIT, -2 Movement and +20% PDEF (Global), 200 STR
+      60 INT, Lv 60 (**meant to be 70**, temporary).
+
       STR (Extra Attack): **Iron Gloves** 10-12 PDEF, +0-1, 15 STR, Lv 1;
       **Steel Gloves** 20-25 PDEF, +0-1, 30 STR, Lv 9; **Plate Gloves**
       30-35 PDEF, +1-2, 50 STR, Lv 21; **Spiky Gloves** 30-40 PDEF, +4-10%

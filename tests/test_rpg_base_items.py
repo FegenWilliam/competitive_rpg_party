@@ -209,6 +209,20 @@ class DesignerBasesTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             BaseItem("Bad", "boots", inherent={"movement": (1, 2)})
 
+    def test_boots(self):
+        from rpg.base_items import BASE_ITEMS
+        by = dict((b.name, b) for b in BASE_ITEMS)
+        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "boots"]), 16)
+        self.assertEqual(by["Curia's Shoes"].card(), "Curia's Shoes\nMovement (by item level)\n"
+                         "+2 Movement, -20-25% PDEF/MDEF (Global)\n"
+                         "Requires: 70 DEX, 70 INT, Level: 35")
+        greaves = by["Disanium Greaves"].create(5, "legendary", rng=Fixed())
+        self.assertEqual(greaves.inherent, {"movement": 2})
+        self.assertEqual(greaves.implicits, {"physical_defense": 35, "magical_defense": 35,
+                                             "AGI": 30})
+        earth = by["Caera's Earth"].create(1, "normal", rng=Fixed())
+        self.assertEqual(earth.total_stat_bonuses()["movement"], 1 - 3)
+
     def test_item_only_percent_pdef_implicit(self):
         """A +% PDEF implicit without "Global" buffs only its own inherent,
         like the +% PDEF mod (none of the designer's bases use it yet)."""
