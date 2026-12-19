@@ -146,6 +146,8 @@ EFFECTS = {
                    "stacking; every stack comes off at the end of the Cycle",
     "shatter": "Armor Break for MDEF: every hit reduces the enemy's magical "
                "defense by this, stacking; every stack comes off at Cycle End",
+    "finisher": "a hit that leaves an enemy (bosses too) at or below this % "
+                "of its max HP kills it (battle.finisher)",
     "thorns": "this % of the damage taken (after defense) is dealt back to "
               "the attacker as true damage, melee attacks only (battle.thorns)",
     "poison": "deal this much true damage at the start of the enemy's "

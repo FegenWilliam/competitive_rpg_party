@@ -367,11 +367,13 @@ def _innate_effects(skill, weapon, name):
 def gear_skill_boost(skill, stats):
     """Skill damage boost from gear mods: +% Weapon Arts damage on Weapon
     Arts; +% Spell damage and +% <element> Spell damage on spells (innate
-    spells included). Adds to the other skill damage boosts."""
+    spells included); +% Skill Damage on both. Adds to the other skill
+    damage boosts."""
+    every = stats.get("skill_damage_percent", 0)
     if skill.category == WEAPON_ART:
-        return stats.get("arts_damage_percent", 0)
+        return every + stats.get("arts_damage_percent", 0)
     if skill.category == SPELL:
-        boost = stats.get("spell_damage_percent", 0)
+        boost = every + stats.get("spell_damage_percent", 0)
         if skill.element:
             boost += stats.get("{}_spell_damage_percent".format(skill.element), 0)
         return boost

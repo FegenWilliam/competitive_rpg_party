@@ -472,6 +472,28 @@ class ThornsTest(unittest.TestCase):
         self.assertEqual(g.hp, 500)
 
 
+class FinisherTest(unittest.TestCase):
+    def setup(self, hp):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "aggressive", Weapon("Sword", "sword", attack=10))
+        ann.equip(Equipment("Grip", "gloves", inherent={"physical_defense": 1},
+                            implicits={"finisher": 5}))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=1000), (ENEMY_ROW, 3))])
+        a, g = b.units
+        g.hp = hp
+        return b, a, g
+
+    def test_kills_at_or_below_5_percent_after_the_hit(self):
+        b, a, g = self.setup(60)           # 60 - 10 = 50 = 5% of 1000
+        b.strike(a, g, None, "attack")
+        self.assertFalse(g.alive)
+
+    def test_above_5_percent_lives(self):
+        b, a, g = self.setup(61)           # 51 left: above 5%
+        b.strike(a, g, None, "attack")
+        self.assertEqual(g.hp, 51)
+
+
 class SoarTest(unittest.TestCase):
     def staff(self):
         return Weapon("Soaring Staff", "staff", attack=40, element="wind", innate_spell="Soar")

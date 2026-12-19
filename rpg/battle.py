@@ -791,6 +791,17 @@ class Battle(object):
             return False
         return evades(target.stats().get("evasion", 0), self.rng)
 
+    def finisher(self, attacker, target):
+        """Finisher: after a hit from a character with it, an enemy (bosses
+        included) at or below that % of its max HP dies."""
+        if attacker is None or attacker.character is None or not target.alive \
+                or target.enemy is None:
+            return
+        pct = max([v for item in attacker.character.equipment.values() if item is not None
+                   for v in item.effects("finisher")] or [0])
+        if pct and target.hp * 100 <= target.max_hp * pct:
+            self.damage(attacker, target, target.hp, "Finisher")
+
     def thorns(self, unit, attacker, taken, skill=None):
         """Thorns: unit's gear deals this % of the damage it took (after
         defense, Block and Parry) back to the attacker, as true damage
@@ -1206,6 +1217,7 @@ class Battle(object):
             if tick > 0:
                 self.damage(attacker, target, tick, source)
         self.thorns(target, attacker, amount, skill)
+        self.finisher(attacker, target)
         if parry and attacker is not None and target.character is not None:
             self.counterattack(target, attacker, parry[1])
         if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):

@@ -2168,7 +2168,29 @@ specializes in:
       Plate** 50-72, +10-15 LUK, +15-20 VIT and +5-8 AGI, 130 STR 160 INT,
       Lv 45.
       That's all body armor for now (20).
-    - Helmets (15, 2026-12-19):
+    - Gloves (16 of 17, 2026-12-19; Sama's Gloves waits on a question):
+      STR (Extra Attack): **Iron Gloves** 10-12 PDEF, +0-1, 15 STR, Lv 1;
+      **Steel Gloves** 20-25 PDEF, +0-1, 30 STR, Lv 9; **Plate Gloves**
+      30-35 PDEF, +1-2, 50 STR, Lv 21; **Spiky Gloves** 30-40 PDEF, +4-10%
+      PATK, 80 STR, Lv 34; **Heavy Gloves** 40-50 PDEF, +1-2, 100 STR, Lv 36.
+      DEX (Extra Attack): **Leather Gloves** 4-6 PDEF, +1-2, 20 DEX, Lv 1;
+      **Beast Hide Gloves** 8-10 PDEF, +1-2, 35 DEX, Lv 9; **Monster Skin
+      Gloves** 12-14 PDEF, +1-3, 60 DEX, Lv 24; **Fast Hide Gloves** 16-18
+      PDEF, +1-3 and +10-15 AGI, 90 DEX, Lv 35.
+      INT (% Skill Damage): **Old Gloves** 2-4 MDEF, +10-30%, 25 INT, Lv 1;
+      **Apprentice Gloves** 5-8 MDEF, +20-45%, 50 INT, Lv 15; **Student
+      Gloves** 10-15 MDEF, +40-70%, 80 INT, Lv 29; **Instructor Gloves**
+      15-23 MDEF, +50-100%, 120 INT, Lv 38.
+      Mixed / hybrid: **Shatterer's Gloves** 25-30 PDEF, Shatter 10-30,
+      50 STR 20 INT, Lv 28; **Disanium Gloves** 25-35 PDEF/MDEF, +2-3
+      Extra Attack and +20-30 AGI, 60 STR 60 DEX, Lv 37; **Caera's Grip**
+      40-50 PDEF/MDEF, Finisher, 80 STR 20 INT 50 DEX, Lv 50.
+      **% Skill Damage** (new): a skill damage boost for every damaging
+      skill (Weapon Arts and spells), added to the other skill boosts.
+      **Finisher** (new): after a hit from a character with it, an enemy
+      (bosses included) at or below 5% of its max HP dies. Built as: checked
+      after every hit, any hit (attacks, skills, spells, counters).
+
       Starters, +1-2 LUK, Lv 1: **Iron Bucket** 5-10 PDEF, 5 STR; **Hat**
       1-3 PDEF, 5 DEX; **Pointy Hat** 1-4 MDEF, 5 INT.
       STR (VIT): **Iron Helmet** 10-20 PDEF, +3-5 VIT, 30 STR, Lv 12;

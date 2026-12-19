@@ -181,6 +181,18 @@ class DesignerBasesTest(unittest.TestCase):
                                           "physical_defense_percent": 10})
         self.assertEqual(helm.level_requirement, 60)
 
+    def test_gloves(self):
+        from rpg.base_items import BASE_ITEMS
+        from rpg.skills import SKILLS, gear_skill_boost
+        by = dict((b.name, b) for b in BASE_ITEMS)
+        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "gloves"]), 16)
+        grip = by["Caera's Grip"].create(1, "normal", rng=Fixed())
+        self.assertEqual(grip.effects("finisher"), [5])
+        self.assertEqual(by["Shatterer's Gloves"].create(1, "normal", rng=Fixed())
+                         .effects("shatter"), [30])
+        spell = [k for k in SKILLS.values() if k.category == "spell"][0]
+        self.assertEqual(gear_skill_boost(spell, {"skill_damage_percent": 40}), 40)
+
     def test_item_only_percent_pdef_implicit(self):
         """A +% PDEF implicit without "Global" buffs only its own inherent,
         like the +% PDEF mod (none of the designer's bases use it yet)."""

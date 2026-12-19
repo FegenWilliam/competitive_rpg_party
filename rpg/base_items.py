@@ -145,7 +145,8 @@ class BaseItem(object):
             parts = []
             for key, ranges in self.implicit.items():
                 low, high = ranges[_closest(ranges, difficulty)]
-                parts.append(_join(_range(low, high), _short(key)))
+                parts.append(_short(key) if key in FLAG_IMPLICITS
+                             else _join(_range(low, high), _short(key)))
             lines.append(", ".join(parts))
         lines.extend(_extra_lines(self.extra))
         reqs = self.requirements_for(difficulty)
@@ -189,11 +190,17 @@ SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
                "physical_damage_percent": "% PATK", "magical_damage_percent": "% MATK",
                "item_physical_defense_percent": "% PDEF",
                "item_magical_defense_percent": "% MDEF",
-               "thorns": "Thorns", "initiative": "Initiative",
+               "thorns": "Thorns", "finisher": "Finisher", "shatter": "Shatter",
+               "skill_damage_percent": "% Skill Damage", "initiative": "Initiative",
                "cleave": "Cleave", "armor_break": "Armor Break",
                "attacks_per_turn": "Attacks per turn"}
 SHORT_NAMES.update(("{}_percent".format(a), "% " + a)
                    for a in ("STR", "INT", "DEX", "VIT", "AGI", "LUK"))
+
+
+# Implicits shown by name only (Finisher: its % is fixed at 5).
+FLAG_IMPLICITS = ("finisher",)
+FINISHER_PERCENT = 5
 
 
 def _short(stat):
@@ -217,7 +224,8 @@ def item_card(item):
         for stat, n in inherent.items():
             lines.append(_join(n, _short(stat)))
     if item.implicits:
-        lines.append(", ".join(_join(n, _short(k)) for k, n in item.implicits.items()))
+        lines.append(", ".join(_short(k) if k in FLAG_IMPLICITS else _join(n, _short(k))
+                               for k, n in item.implicits.items()))
     lines.extend(_extra_lines({"element": getattr(item, "element", None),
                                "innate_spell": getattr(item, "innate_spell", None)}))
     reqs = "".join("{} {}, ".format(v, k) for k, v in item.requirements.items())
@@ -317,6 +325,75 @@ BASE_ITEMS = [
              inherent={"physical_defense": (30, 45)},
              implicit={"thorns": {1: (8, 8)}},
              requirements={1: {"STR": 75, "INT": 50}}, level=32),
+    # --- Gloves -----------------------------------------------------------
+    # STR gloves (Extra Attack)
+    BaseItem("Iron Gloves", "gloves",
+             inherent={"physical_defense": (10, 12)},
+             implicit={"extra_attack": {1: (0, 1)}},
+             requirements={1: {"STR": 15}}),
+    BaseItem("Steel Gloves", "gloves",
+             inherent={"physical_defense": (20, 25)},
+             implicit={"extra_attack": {1: (0, 1)}},
+             requirements={1: {"STR": 30}}, level=9),
+    BaseItem("Plate Gloves", "gloves",
+             inherent={"physical_defense": (30, 35)},
+             implicit={"extra_attack": {1: (1, 2)}},
+             requirements={1: {"STR": 50}}, level=21),
+    BaseItem("Spiky Gloves", "gloves",
+             inherent={"physical_defense": (30, 40)},
+             implicit={"physical_damage_percent": {1: (4, 10)}},
+             requirements={1: {"STR": 80}}, level=34),
+    BaseItem("Heavy Gloves", "gloves",
+             inherent={"physical_defense": (40, 50)},
+             implicit={"extra_attack": {1: (1, 2)}},
+             requirements={1: {"STR": 100}}, level=36),
+    # DEX gloves (Extra Attack)
+    BaseItem("Leather Gloves", "gloves",
+             inherent={"physical_defense": (4, 6)},
+             implicit={"extra_attack": {1: (1, 2)}},
+             requirements={1: {"DEX": 20}}),
+    BaseItem("Beast Hide Gloves", "gloves",
+             inherent={"physical_defense": (8, 10)},
+             implicit={"extra_attack": {1: (1, 2)}},
+             requirements={1: {"DEX": 35}}, level=9),
+    BaseItem("Monster Skin Gloves", "gloves",
+             inherent={"physical_defense": (12, 14)},
+             implicit={"extra_attack": {1: (1, 3)}},
+             requirements={1: {"DEX": 60}}, level=24),
+    BaseItem("Fast Hide Gloves", "gloves",
+             inherent={"physical_defense": (16, 18)},
+             implicit={"extra_attack": {1: (1, 3)}, "AGI": {1: (10, 15)}},
+             requirements={1: {"DEX": 90}}, level=35),
+    # INT gloves (% Skill Damage)
+    BaseItem("Old Gloves", "gloves",
+             inherent={"magical_defense": (2, 4)},
+             implicit={"skill_damage_percent": {1: (10, 30)}},
+             requirements={1: {"INT": 25}}),
+    BaseItem("Apprentice Gloves", "gloves",
+             inherent={"magical_defense": (5, 8)},
+             implicit={"skill_damage_percent": {1: (20, 45)}},
+             requirements={1: {"INT": 50}}, level=15),
+    BaseItem("Student Gloves", "gloves",
+             inherent={"magical_defense": (10, 15)},
+             implicit={"skill_damage_percent": {1: (40, 70)}},
+             requirements={1: {"INT": 80}}, level=29),
+    BaseItem("Instructor Gloves", "gloves",
+             inherent={"magical_defense": (15, 23)},
+             implicit={"skill_damage_percent": {1: (50, 100)}},
+             requirements={1: {"INT": 120}}, level=38),
+    # Mixed and hybrid gloves
+    BaseItem("Shatterer's Gloves", "gloves",
+             inherent={"physical_defense": (25, 30)},
+             implicit={"shatter": {1: (10, 30)}},
+             requirements={1: {"STR": 50, "INT": 20}}, level=28),
+    BaseItem("Disanium Gloves", "gloves",
+             inherent={"physical_defense": (25, 35), "magical_defense": (25, 35)},
+             implicit={"extra_attack": {1: (2, 3)}, "AGI": {1: (20, 30)}},
+             requirements={1: {"STR": 60, "DEX": 60}}, level=37),
+    BaseItem("Caera's Grip", "gloves",
+             inherent={"physical_defense": (40, 50), "magical_defense": (40, 50)},
+             implicit={"finisher": {1: (FINISHER_PERCENT, FINISHER_PERCENT)}},
+             requirements={1: {"STR": 80, "INT": 20, "DEX": 50}}, level=50),
     # --- Helmets -----------------------------------------------------------
     # Starter helmets (+1-2 LUK), one per attribute
     BaseItem("Iron Bucket", "helmet",

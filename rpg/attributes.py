@@ -36,6 +36,7 @@ STATS = (
     "mp_percent",          # +% MP (gear mods): joins the MP % pool
     "item_physical_defense_percent",  # armor mod: +% of that item's own PDEF
     "item_magical_defense_percent",   # armor mod: +% of that item's own MDEF
+    "skill_damage_percent",      # skill damage boost: every damaging skill
     "arts_damage_percent",       # skill damage boost: Weapon Arts
     "spell_damage_percent",      # skill damage boost: every spell
     "fire_spell_damage_percent", "wind_spell_damage_percent",
