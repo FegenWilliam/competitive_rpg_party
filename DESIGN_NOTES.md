@@ -2184,7 +2184,8 @@ specializes in:
       Hybrid: **Disanium Hood** 20-30 PDEF/MDEF, +5-10% EVA and +30-40 AGI,
       80 DEX 60 STR, Lv 39; **Fortima Alloy Helmet** 50-60 PDEF/MDEF,
       +60-80 VIT, -1 Movement and +10% PDEF (Global), 160 STR 80 INT,
-      Lv 60 (drops only from Bundle level 50: floors 99-100).
+      Lv 60 (drops only from Bundle level 50: floors 99-100 - on purpose:
+      the strongest helmet in playtest 1, meant to be rare).
     - Pants (15, 2026-12-19):
       STR: **Leather Pants** 5-10 PDEF, +1-2 AGI, 11 STR, Lv 1;
       **Plated Pants** 15-20 PDEF, +1-2% PDEF (Global), 48 STR, Lv 14;
