@@ -333,7 +333,7 @@ BASE_ITEMS = [
              requirements={1: {"STR": 80}}, level=29),
     BaseItem("Layered Steel Pants", "pants",
              inherent={"physical_defense": (35, 45)},
-             implicit={"movement": {1: (-1, -1)}, "item_physical_defense_percent": {1: (4, 5)}},
+             implicit={"movement": {1: (-1, -1)}, "physical_defense_percent": {1: (4, 5)}},
              requirements={1: {"STR": 120}}, level=38),
     # DEX pants
     BaseItem("Cloth Pants", "pants",

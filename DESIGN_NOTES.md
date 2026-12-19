@@ -2173,8 +2173,9 @@ specializes in:
       **Plated Pants** 15-20 PDEF, +1-2% PDEF (Global), 48 STR, Lv 14;
       **Layered Pants** 25-40 PDEF, +2-3% PDEF (Global) and -3-5 AGI,
       80 STR, Lv 29; **Layered Steel Pants** 35-45 PDEF, -1 Movement and
-      +4-5% PDEF (not Global: buffs only its own inherent, like the mod -
-      guess, confirm), 120 STR, Lv 38.
+      +4-5% PDEF (Global), 120 STR, Lv 38. (A non-Global +% PDEF / MDEF
+      implicit, buffing only the item's own inherent, is supported but no
+      base uses one.)
       DEX: **Cloth Pants** 3-6 PDEF, +3-6% EVA, 11 DEX, Lv 1; **Scout's
       Shorts** 5-10 PDEF, +1-2 Initiative, 30 DEX, Lv 16; **Thief's
       Shorts** 5-10 PDEF, +5-10% EVA, 35 DEX, Lv 18; **Enchanted Nimble

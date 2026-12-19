@@ -169,11 +169,11 @@ class DesignerBasesTest(unittest.TestCase):
         layered = by["Layered Pants"].create(1, "normal", rng=Fixed())
         self.assertEqual(layered.implicits, {"physical_defense_percent": 3, "AGI": -3})
         self.assertEqual(by["Layered Steel Pants"].card(), "Layered Steel Pants\n35-45 PDEF\n"
-                         "-1 Movement, 4-5% PDEF\nRequires: 120 STR, Level: 38")
+                         "-1 Movement, 4-5% PDEF (Global)\nRequires: 120 STR, Level: 38")
 
     def test_item_only_percent_pdef_implicit(self):
-        """Layered Steel Pants: +4-5% PDEF (not Global) buffs only its own
-        inherent, like the +% PDEF mod."""
+        """A +% PDEF implicit without "Global" buffs only its own inherent,
+        like the +% PDEF mod (none of the designer's bases use it yet)."""
         from rpg.base_items import BASE_ITEMS
         base = [b for b in BASE_ITEMS if b.name == "Layered Steel Pants"][0]
         pants = base.create(1, "normal", rng=Fixed())
