@@ -2042,10 +2042,10 @@ specializes in:
     fixed as they are.
 - **Confirmed 2026-12-17 (round 2):**
   - Armor with two defenses buffs **both** in one step.
-  - **Boots:** +1 Movement only **after a number of buff steps**, that
-    number set by item level and rarity (designer decides). No more than
-    +5 from enhancement, and +5 only on the best boots. (Mod steps don't
-    count toward it.)
+  - **Boots:** +1 Movement **every 10 buff steps** (2026-12-19), any rarity
+    and item level: up to +5 at +50 with every step a buff. On top of the
+    base Movement fixed by item level. Massive Movement is fine if it's
+    invested in. (Mod steps don't count toward it.)
   - **Reforge:** 1 Reforging Crystal **and a lot of gold**. The player
     picks the slot; the new mod isn't one the item already has.
   - **How much an improvement adds** is a mods topic: it can depend on

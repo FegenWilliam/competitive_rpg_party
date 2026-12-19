@@ -122,11 +122,11 @@ class BuffTest(unittest.TestCase):
                           mods=[{"stat": "STR", "value": 2, "level": 3}], enhancement=3)
         self.assertEqual(buff_steps_taken(boots), 0)
 
-    def test_boots_at_most_5_movement(self):
+    def test_boots_every_10_buff_steps_any_rarity(self):
         for rarity in ("normal", "rare", "epic", "legendary"):
             for level in (1, 5, 25):
                 boots = Equipment("Boots", "boots", rarity=rarity, item_level=level)
-                self.assertLessEqual(50 // boots_steps_per_movement(boots), 5)
+                self.assertEqual(boots_steps_per_movement(boots), 10)   # +5 at +50
 
     def test_armor_with_two_defenses_buffs_both(self):
         plate = Equipment("Plate", "body_armor",

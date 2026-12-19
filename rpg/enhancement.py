@@ -6,8 +6,7 @@ picks one of two steps, and both add 1 to +N:
 - **Buff:** the item's **Inherent** stat goes up (never the Implicit -
   that's a planned crystal). Weapons: their PATK or MATK. Armor and belts:
   their PDEF and/or MDEF (a hybrid: both, in one step). Boots: +1 Movement
-  after a number of buff steps (set by item level and rarity; at most
-  about +5, on the best boots). Amulets: their attribute. Rings: nothing
+  every 10 buff steps (up to +5 at +50, all buffs). Amulets: their attribute. Rings: nothing
   (mod carriers). Daggers and quivers: ATK. Orbs: MP. Aggression and
   Turtle marks: a little of their stack bonus as a passive (PATK + PDEF /
   PDEF + MDEF). Nimble marks: slowly lose their downside (the defense
@@ -119,16 +118,14 @@ MARK_PASSIVE_BUFFS = {
 # DRAFT: doesn't grow with item level.
 FLAT_BUFFS = {"evasion": (1, 1)}
 
-# Boots: +1 Movement every this many buff steps. DRAFT numbers - the
-# designer sets them by item level and rarity; no more than +5 from
-# enhancement, and +5 only on the best boots (10 steps x 5 = all 50).
-BOOTS_STEPS_PER_MOVEMENT = {"normal": 25, "rare": 20, "epic": 15, "legendary": 12}
-BOOTS_MIN_STEPS_PER_MOVEMENT = 10
+# Boots: +1 Movement every 10 buff steps, any rarity and item level (the
+# designer, 2026-12-19: massive Movement is fine if it's invested in).
+# On top of the base Movement fixed by item level (base_items).
+BOOTS_STEPS_PER_MOVEMENT = 10
 
 
 def boots_steps_per_movement(item):
-    base = BOOTS_STEPS_PER_MOVEMENT[item.rarity]
-    return max(BOOTS_MIN_STEPS_PER_MOVEMENT, base - (item.item_level - 1))
+    return BOOTS_STEPS_PER_MOVEMENT
 
 
 def buff_steps_taken(item):
