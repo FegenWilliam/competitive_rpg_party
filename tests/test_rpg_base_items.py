@@ -139,6 +139,19 @@ class DesignerBasesTest(unittest.TestCase):
         self.assertEqual(by["Worn-Out Robe"].card(), "Worn-Out Robe\n10-20 MDEF\n10-15 MATK\n"
                          "Requires: 25 INT, Level: 1")
 
+    def test_dex_armors_and_robes(self):
+        from rpg.base_items import BASE_ITEMS
+        by = dict((b.name, b) for b in BASE_ITEMS)
+        self.assertEqual(by["Scout's Garb"].card(), "Scout's Garb\n6-10 PDEF\n2-3 Initiative\n"
+                         "Requires: 45 DEX, Level: 18")
+        garb = by["Enchanted Nimble Garb"].create(1, "normal", rng=Fixed())
+        self.assertEqual(garb.inherent, {"magical_defense": 15})
+        self.assertEqual(garb.implicits, {"evasion": 10, "movement": 1})
+        robes = by["Student Robes"].create(1, "normal", rng=Fixed())
+        self.assertEqual(robes.implicits, {"magical_damage_percent": 5, "magical_damage": 10})
+        self.assertEqual(by["Top Student Robes"].requirements_for(1), {"INT": 150})
+        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "body_armor"]), 16)
+
     def test_the_five_weapons(self):
         from rpg.base_items import BASE_ITEMS, item_card
         by = dict((b.name, b) for b in BASE_ITEMS)

@@ -2149,6 +2149,18 @@ specializes in:
       changed from 4-6 flat PDEF, 2026-12-19, to match Plate Armor);
       **Light Vest** - 5-8 PDEF, +5-10% EVA, 25 DEX;
       **Worn-Out Robe** - 10-20 MDEF, +10-15 MATK, 25 INT.
+      DEX armors: **Thief's Shirt** 7-12 PDEF, +8-13% EVA, 50 DEX, Lv 14;
+      **Scout's Garb** 6-10 PDEF, +2-3 Initiative, 45 DEX, Lv 18;
+      **Thief's Garb** 10-15 PDEF, +10-15% EVA, 65 DEX, Lv 21;
+      **Enchanted Nimble Garb** 10-15 MDEF, +5-10% EVA and +1 Movement,
+      75 DEX, Lv 34.
+      INT robes: **Cloth Robe** 12-21 MDEF, +30-50 MP, 35 INT, Lv 9;
+      **Apprentice Robes** 15-28 MDEF, +20-28 MATK, 60 INT, Lv 16;
+      **Silk Robe** 15-26 MDEF, +40-80 MP, 60 INT, Lv 23;
+      **Student Robes** 20-34 MDEF, +3-5% MATK and +8-10 MATK, 120 INT,
+      Lv 28; **Top Student Robes** 25-40 MDEF, +6-8% MATK and +35-60 MP,
+      150 INT, Lv 37.
+      That's all body armor for now (16).
       A very early game item: fine early, "crystal fodder" later
       (implicits only scale by difficulty, so they fade late - fine).
       **Plate Armor** - 45-55 PDEF Inherent, +3-4% PDEF (Global)
