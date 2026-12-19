@@ -146,6 +146,8 @@ EFFECTS = {
                    "stacking; every stack comes off at the end of the Cycle",
     "shatter": "Armor Break for MDEF: every hit reduces the enemy's magical "
                "defense by this, stacking; every stack comes off at Cycle End",
+    "thorns": "this % of the damage taken (after defense) is dealt back to "
+              "the attacker as true damage (battle.thorns)",
     "poison": "deal this much true damage at the start of the enemy's "
                       "turn (damage over time can't be defended)",
     # Innate spell rules (skills.skill_mp_cost / skill_damage).

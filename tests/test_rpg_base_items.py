@@ -172,6 +172,16 @@ class GlobalDefensePercentTest(unittest.TestCase):
         self.assertEqual(c.stats()["physical_defense"], (before + 100) * 104 // 100)
 
 
+    def test_spiky_plate_and_the_vests(self):
+        from rpg.base_items import BASE_ITEMS
+        by = dict((b.name, b) for b in BASE_ITEMS)
+        self.assertEqual(by["Spiky Plate"].card(), "Spiky Plate\n25-35 PDEF\n4-8% PATK\n"
+                         "Requires: 60 STR, 20 DEX, Level: 15")
+        vest = by["Bramble Vest"].create(1, "normal", rng=random.Random(1))
+        self.assertEqual(vest.effects("thorns"), [8])
+        self.assertEqual(by["Thorny Vest"].level, 22)
+
+
 if __name__ == "__main__":
     unittest.main()
 

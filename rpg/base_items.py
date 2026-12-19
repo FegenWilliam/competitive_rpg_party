@@ -181,6 +181,8 @@ SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
                "hp_percent": "% HP", "mp_percent": "% MP", "damage_percent": "% Damage",
                "physical_defense_percent": "% PDEF (Global)",
                "magical_defense_percent": "% MDEF (Global)",
+               "physical_damage_percent": "% PATK", "magical_damage_percent": "% MATK",
+               "thorns": "Thorns",
                "cleave": "Cleave", "armor_break": "Armor Break",
                "attacks_per_turn": "Attacks per turn"}
 SHORT_NAMES.update(("{}_percent".format(a), "% " + a)
@@ -233,6 +235,19 @@ BASE_ITEMS = [
              inherent={"physical_defense": (45, 55)},
              implicit={"physical_defense_percent": {1: (3, 4)}},
              requirements={1: {"STR": 45}}, level=10),
+    BaseItem("Spiky Plate", "body_armor",
+             inherent={"physical_defense": (25, 35)},
+             implicit={"physical_damage_percent": {1: (4, 8)}},
+             requirements={1: {"STR": 60, "DEX": 20}}, level=15),
+    # Thorns: % of the damage taken (after defense) back to the attacker.
+    BaseItem("Thorny Vest", "body_armor",
+             inherent={"physical_defense": (15, 25)},
+             implicit={"thorns": {1: (5, 5)}},
+             requirements={1: {"STR": 50, "INT": 40}}, level=22),
+    BaseItem("Bramble Vest", "body_armor",
+             inherent={"physical_defense": (30, 45)},
+             implicit={"thorns": {1: (8, 8)}},
+             requirements={1: {"STR": 75, "INT": 50}}, level=32),
     # --- Amulets: the starter series (Inherent attribute, a small
     # attribute downside as the Implicit), no requirements, Level 1 -------
     BaseItem("Glass Amulet", "amulet", inherent={"AGI": (7, 10)},

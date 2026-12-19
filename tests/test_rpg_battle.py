@@ -436,6 +436,28 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class ThornsTest(unittest.TestCase):
+    def test_thorns_returns_a_percent_of_damage_taken(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "guardian")
+        ann.equip(Equipment("Vest", "body_armor", inherent={"physical_defense": 10},
+                            implicits={"thorns": 8}))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=500, dmg=110), (ENEMY_ROW, 3))])
+        a, g = b.units
+        before = a.hp
+        b.strike(g, a, None, "attack")
+        taken = before - a.hp
+        self.assertGreater(taken, 0)
+        self.assertEqual(500 - g.hp, taken * 8 // 100)      # true damage, after defense
+
+    def test_no_thorns_no_damage_back(self):
+        ann = hero("Ann", "guardian")
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=500, dmg=110), (ENEMY_ROW, 3))])
+        a, g = b.units
+        b.strike(g, a, None, "attack")
+        self.assertEqual(g.hp, 500)
+
+
 class SoarTest(unittest.TestCase):
     def staff(self):
         return Weapon("Soaring Staff", "staff", attack=40, element="wind", innate_spell="Soar")

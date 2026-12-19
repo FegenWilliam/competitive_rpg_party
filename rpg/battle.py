@@ -791,6 +791,20 @@ class Battle(object):
             return False
         return evades(target.stats().get("evasion", 0), self.rng)
 
+    def thorns(self, unit, attacker, taken):
+        """Thorns: unit's gear deals this % of the damage it took (after
+        defense) back to the attacker, as true damage (rounded down). Every
+        hit, melee or ranged, spells included. Thorns damage doesn't
+        trigger Thorns."""
+        if (attacker is None or attacker is unit or unit.character is None
+                or not attacker.alive or taken <= 0):
+            return
+        pct = sum(v for item in unit.character.equipment.values() if item is not None
+                  for v in item.effects("thorns"))
+        back = true_damage(taken * pct // 100)
+        if back:
+            self.damage(unit, attacker, back, "Thorns")
+
     def counterattack(self, unit, attacker, percent):
         """Parry's counterattack: percent% of PATK (weapon ATK included) on
         the attacker, whatever its range. A Special Attack: it can crit and
@@ -1161,6 +1175,7 @@ class Battle(object):
             lost = evaded_damage(sum(ticks))
             if lost:
                 self.damage(attacker, target, lost, source)
+                self.thorns(target, attacker, lost)
             return lost
         reductions = []
         parry = getattr(target, "parry", None)
@@ -1189,6 +1204,7 @@ class Battle(object):
         for tick in ticks:
             if tick > 0:
                 self.damage(attacker, target, tick, source)
+        self.thorns(target, attacker, amount)
         if parry and attacker is not None and target.character is not None:
             self.counterattack(target, attacker, parry[1])
         if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):
