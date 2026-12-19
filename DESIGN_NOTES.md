@@ -2168,6 +2168,23 @@ specializes in:
       Plate** 50-72, +10-15 LUK, +15-20 VIT and +5-8 AGI, 130 STR 160 INT,
       Lv 45.
       That's all body armor for now (20).
+    - Helmets (15, 2026-12-19):
+      Starters, +1-2 LUK, Lv 1: **Iron Bucket** 5-10 PDEF, 5 STR; **Hat**
+      1-3 PDEF, 5 DEX; **Pointy Hat** 1-4 MDEF, 5 INT.
+      STR (VIT): **Iron Helmet** 10-20 PDEF, +3-5 VIT, 30 STR, Lv 12;
+      **Steel Helmet** 20-35 PDEF, +9-15 VIT, 50 STR, Lv 20; **Junassi
+      Helmet** 30-50 PDEF, +20-35 VIT, 80 STR, Lv 34.
+      DEX: **Bear Hood** 5-8 PDEF, +2-4 AGI, 30 DEX, Lv 11; **Thick Hood**
+      9-14 PDEF, +9-12 AGI, 50 DEX, Lv 19; **Watcher's Hood** 5-10 PDEF,
+      +10-12% EVA, 120 DEX, Lv 37.
+      INT: **Apprentice's Hat** 10-15 MDEF, +12-20 MATK, 30 INT, Lv 15;
+      **Student's Hat** 20-25 MDEF, +24-30 MATK, 60 INT, Lv 28; **Silk
+      Hat** 10-15 MDEF, +50-100 MP, 80 INT, Lv 31; **Instructor's Hat**
+      30-40 MDEF, +40-50 MATK, 120 INT, Lv 40.
+      Hybrid: **Disanium Hood** 20-30 PDEF/MDEF, +5-10% EVA and +30-40 AGI,
+      80 DEX 60 STR, Lv 39; **Fortima Alloy Helmet** 50-60 PDEF/MDEF,
+      +60-80 VIT, -1 Movement and +10% PDEF (Global), 160 STR 80 INT,
+      Lv 60 (drops only from Bundle level 50: floors 99-100).
     - Pants (15, 2026-12-19):
       STR: **Leather Pants** 5-10 PDEF, +1-2 AGI, 11 STR, Lv 1;
       **Plated Pants** 15-20 PDEF, +1-2% PDEF (Global), 48 STR, Lv 14;
