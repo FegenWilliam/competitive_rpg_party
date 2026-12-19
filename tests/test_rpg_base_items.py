@@ -117,19 +117,27 @@ class DesignerBasesTest(unittest.TestCase):
         item = plate.create(1, "normal", rng=Fixed())
         self.assertEqual(item.kind, "body_armor")
         self.assertEqual(item.inherent, {"physical_defense": 25})
-        self.assertEqual(item.implicits, {"physical_defense": 6})
+        self.assertEqual(item.implicits, {"physical_defense_percent": 2})
         self.assertEqual(item.requirements, {"STR": 25})
-        self.assertEqual(item.total_stat_bonuses()["physical_defense"], 31)
+        self.assertEqual(item.total_stat_bonuses()["physical_defense"], 25)
 
     def test_cards(self):
         from rpg.base_items import BASE_ITEMS, item_card
         plate = [b for b in BASE_ITEMS if b.name == "Iron Plate"][0]
         self.assertEqual(plate.card(), "Iron Plate\n15-25 PDEF\n"
-                         "4-6 PDEF\nRequires: 25 STR, Level: 1")
+                         "1-2% PDEF (Global)\nRequires: 25 STR, Level: 1")
         card = item_card(plate.create(1, "normal", rng=Fixed()))
         self.assertIn("25 PDEF", card)
         self.assertIn("Rarity: Normal", card)
         self.assertEqual(card.count("Empty"), 3)
+
+    def test_basic_armors(self):
+        from rpg.base_items import BASE_ITEMS
+        by = dict((b.name, b) for b in BASE_ITEMS)
+        self.assertEqual(by["Light Vest"].card(), "Light Vest\n5-8 PDEF\n5-10% EVA\n"
+                         "Requires: 25 DEX, Level: 1")
+        self.assertEqual(by["Worn-Out Robe"].card(), "Worn-Out Robe\n10-20 MDEF\n10-15 MATK\n"
+                         "Requires: 25 INT, Level: 1")
 
     def test_the_five_weapons(self):
         from rpg.base_items import BASE_ITEMS, item_card

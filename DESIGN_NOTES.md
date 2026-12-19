@@ -2144,8 +2144,11 @@ specializes in:
     (Level = character level), then on a real item Rarity and the mod
     slots (Empty). A downside range is written -3-5 (= -3 to -5).
   - **The list so far (difficulty 1):**
-    - Body armor: **Iron Plate** (the baseline) - 15-25 PDEF Inherent,
-      4-6 PDEF Implicit, 25 STR, level 1.
+    - Body armor - **the basic armors**, one per attribute, Level 1:
+      **Iron Plate** - 15-25 PDEF, 1-2% PDEF (Global), 25 STR (implicit
+      changed from 4-6 flat PDEF, 2026-12-19, to match Plate Armor);
+      **Light Vest** - 5-8 PDEF, +5-10% EVA, 25 DEX;
+      **Worn-Out Robe** - 10-20 MDEF, +10-15 MATK, 25 INT.
       A very early game item: fine early, "crystal fodder" later
       (implicits only scale by difficulty, so they fade late - fine).
       **Plate Armor** - 45-55 PDEF Inherent, +3-4% PDEF (Global)

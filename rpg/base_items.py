@@ -225,11 +225,19 @@ def item_card(item):
 # The designer's base items (no limit; probably 200+). Difficulty 1.
 BASE_ITEMS = [
     # --- Body armor -------------------------------------------------------
-    # The baseline body armor.
+    # The basic armors, one per attribute (STR, DEX, INT), Level 1.
     BaseItem("Iron Plate", "body_armor",
              inherent={"physical_defense": (15, 25)},
-             implicit={"physical_defense": {1: (4, 6)}},
+             implicit={"physical_defense_percent": {1: (1, 2)}},
              requirements={1: {"STR": 25}}),
+    BaseItem("Light Vest", "body_armor",
+             inherent={"physical_defense": (5, 8)},
+             implicit={"evasion": {1: (5, 10)}},
+             requirements={1: {"DEX": 25}}),
+    BaseItem("Worn-Out Robe", "body_armor",
+             inherent={"magical_defense": (10, 20)},
+             implicit={"magical_damage": {1: (10, 15)}},
+             requirements={1: {"INT": 25}}),
     # Implicit is Global: % of the character's total PDEF, not the item's.
     BaseItem("Plate Armor", "body_armor",
              inherent={"physical_defense": (45, 55)},
