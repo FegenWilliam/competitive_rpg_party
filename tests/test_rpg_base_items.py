@@ -199,6 +199,16 @@ class DesignerBasesTest(unittest.TestCase):
         spell = [k for k in SKILLS.values() if k.category == "spell"][0]
         self.assertEqual(gear_skill_boost(spell, {"skill_damage_percent": 40}), 40)
 
+    def test_boots_movement_by_item_level(self):
+        from rpg.base_items import boots_movement
+        self.assertEqual([boots_movement(n) for n in (1, 4, 5, 9, 10, 15)], [1, 1, 2, 2, 3, 4])
+        boots = BaseItem("Test Boots", "boots", implicit={"evasion": {1: (1, 2)}})
+        for rarity in ("normal", "legendary"):
+            self.assertEqual(boots.create(5, rarity, rng=Fixed()).inherent, {"movement": 2})
+        self.assertTrue(boots.card().startswith("Test Boots\nMovement (by item level)\n"))
+        with self.assertRaises(ValueError):
+            BaseItem("Bad", "boots", inherent={"movement": (1, 2)})
+
     def test_item_only_percent_pdef_implicit(self):
         """A +% PDEF implicit without "Global" buffs only its own inherent,
         like the +% PDEF mod (none of the designer's bases use it yet)."""

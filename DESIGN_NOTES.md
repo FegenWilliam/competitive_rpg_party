@@ -2168,6 +2168,10 @@ specializes in:
       Plate** 50-72, +10-15 LUK, +15-20 VIT and +5-8 AGI, 130 STR 160 INT,
       Lv 45.
       That's all body armor for now (20).
+    - **Boots' Movement is fixed by item level** (2026-12-19, balance):
+      1 at item level 1-4, 2 at 5-9, 3 at 10-14, +1 every 5 item levels.
+      Not rolled, rarity doesn't change it, and boot bases don't list it
+      (cards show "Movement (by item level)").
     - Gloves (17, 2026-12-19):
       STR (Extra Attack): **Iron Gloves** 10-12 PDEF, +0-1, 15 STR, Lv 1;
       **Steel Gloves** 20-25 PDEF, +0-1, 30 STR, Lv 9; **Plate Gloves**

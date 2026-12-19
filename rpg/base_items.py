@@ -29,6 +29,15 @@ def _closest(by_difficulty, difficulty):
     return max(under) if under else min(by_difficulty)
 
 
+# Boots: every boot's Movement is fixed by item level (balance): 1 at item
+# level 1-4, 2 at 5-9, 3 at 10-14, ... (+1 every 5 item levels).
+BOOTS_MOVEMENT_STEP = 5
+
+
+def boots_movement(item_level):
+    return 1 + item_level // BOOTS_MOVEMENT_STEP
+
+
 def _rolls(entry):
     """An implicit's ranges at one difficulty: one (low, high), or a list of
     them rolled separately and added together."""
@@ -57,6 +66,8 @@ class BaseItem(object):
         damage_type, mark_type...)."""
         if level < 1:
             raise ValueError("Level requirements start at 1.")
+        if slot == "boots" and inherent:
+            raise ValueError("Boots' Movement is fixed by item level: give no inherent.")
         for stat, (low, high) in (inherent or {}).items():
             if low > high:
                 raise ValueError("{}: {} range is backwards.".format(name, stat))
@@ -77,6 +88,8 @@ class BaseItem(object):
         return True        # every base drops at any item level (for now)
 
     def roll_inherent(self, item_level, rarity, rng=random):
+        if self.slot == "boots":           # fixed, not rolled; rarity doesn't change it
+            return {"movement": boots_movement(item_level)}
         pct = RARITY_INHERENT_PERCENT[rarity]
         out = {}
         for stat, (low, high) in self.inherent.items():
@@ -142,6 +155,8 @@ class BaseItem(object):
         """The base item as the designer writes it (ranges)."""
         lines = [self.name]
         inherent = self.inherent
+        if self.slot == "boots":
+            lines.append("Movement (by item level)")
         pdef, mdef = inherent.get("physical_defense"), inherent.get("magical_defense")
         if pdef is not None and pdef == mdef:     # hybrid, one range: PDEF/MDEF
             lines.append(_join(_range(*pdef), "PDEF/MDEF"))
