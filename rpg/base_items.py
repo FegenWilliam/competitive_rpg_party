@@ -179,6 +179,8 @@ SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
                "crit_damage": "CRIT DMG", "extra_attack": "Extra Attack",
                "exp": "% EXP", "gold": "% Gold", "loot": "% Loot",
                "hp_percent": "% HP", "mp_percent": "% MP", "damage_percent": "% Damage",
+               "physical_defense_percent": "% PDEF (Global)",
+               "magical_defense_percent": "% MDEF (Global)",
                "cleave": "Cleave", "armor_break": "Armor Break",
                "attacks_per_turn": "Attacks per turn"}
 SHORT_NAMES.update(("{}_percent".format(a), "% " + a)
@@ -226,6 +228,11 @@ BASE_ITEMS = [
              inherent={"physical_defense": (15, 25)},
              implicit={"physical_defense": {1: (4, 6)}},
              requirements={1: {"STR": 25}}),
+    # Implicit is Global: % of the character's total PDEF, not the item's.
+    BaseItem("Plate Armor", "body_armor",
+             inherent={"physical_defense": (45, 55)},
+             implicit={"physical_defense_percent": {1: (3, 4)}},
+             requirements={1: {"STR": 45}}, level=10),
     # --- Amulets: the starter series (Inherent attribute, a small
     # attribute downside as the Implicit), no requirements, Level 1 -------
     BaseItem("Glass Amulet", "amulet", inherent={"AGI": (7, 10)},

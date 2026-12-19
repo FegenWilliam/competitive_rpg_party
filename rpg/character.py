@@ -533,7 +533,9 @@ class Character(object):
             for pct in weapon.effects("magical_damage_to_attack"):
                 atk += stats["magical_damage"] * pct // 100
             stats[dtype + "_damage"] += atk
-        for key, stat in (("hp_percent", "hp"), ("mp_percent", "mp")):
+        for key, stat in (("hp_percent", "hp"), ("mp_percent", "mp"),
+                          ("physical_defense_percent", "physical_defense"),
+                          ("magical_defense_percent", "magical_defense")):
             pct = self.implicit_total(key)
             if pct:
                 add_percent(stat, pct)

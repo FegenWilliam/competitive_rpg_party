@@ -314,6 +314,9 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Implicit** (redefined 2026-12-18) - the stat **the base item type
   adds**, separate from the Inherent (an armor with EVA, boots with Extra
   Attack). One per item; not raised by enhancement (a planned crystal).
+- **Global** (2026-12-19) - marks a +% stat that applies to the
+  **character's** total (Plate Armor: +3-4% PDEF (Global)). Without
+  "Global", +% PDEF / +% MDEF **mods** buff only that item's inherent.
 - **Mod Rarity** - a mod's own rarity (N, R, E, L), at most one step above
   the item's rarity. Sets the mod's roll range. Unique items' mods are U.
 - **Exceptional Mod** - a mod that improves its own way when upgraded
@@ -2145,6 +2148,8 @@ specializes in:
       4-6 PDEF Implicit, 25 STR, level 1.
       A very early game item: fine early, "crystal fodder" later
       (implicits only scale by difficulty, so they fade late - fine).
+      **Plate Armor** - 45-55 PDEF Inherent, +3-4% PDEF (Global)
+      Implicit, 45 STR, Level 10.
     - Amulets - **the starter series**, no requirements, Level 1: +7-10 of
       one attribute (Inherent), -1-2 of another (Implicit): **Glass**
       (AGI / -VIT), **Meaty** (VIT / -AGI), **Red** (STR / -INT), **Dot**

@@ -153,6 +153,25 @@ class DesignerBasesTest(unittest.TestCase):
         self.assertIn("50-60 MATK", by["Bardainn's Bow"].card())
 
 
+
+class GlobalDefensePercentTest(unittest.TestCase):
+    def test_plate_armor(self):
+        from rpg.base_items import BASE_ITEMS
+        from rpg.character import Character
+        base = [b for b in BASE_ITEMS if b.name == "Plate Armor"][0]
+        self.assertEqual(base.card(), "Plate Armor\n45-55 PDEF\n3-4% PDEF (Global)\n"
+                         "Requires: 45 STR, Level: 10")
+        armor = base.create(1, "normal", rng=random.Random(1))
+        armor.inherent = {"physical_defense": 50}
+        armor.implicits = {"physical_defense_percent": 4}
+        c = Character("A")
+        before = c.stats()["physical_defense"]
+        c.equip(Equipment("Belt", "belt", inherent={"physical_defense": 50}))
+        c.equip(armor)
+        # Global: 4% of the whole PDEF (belt included), not only the armor's
+        self.assertEqual(c.stats()["physical_defense"], (before + 100) * 104 // 100)
+
+
 if __name__ == "__main__":
     unittest.main()
 

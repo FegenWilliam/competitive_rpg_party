@@ -83,7 +83,12 @@ INHERENT_MAX = {"belt": 1, "amulet": 1, "boots": 1}
 # Implicits that aren't plain stats or attributes. exp / gold / loot work
 # like Floor Trial rewards (% more); the rest are %.
 SPECIAL_IMPLICITS = ("exp", "gold", "loot", "hp_percent", "mp_percent",
-                     "damage_percent")
+                     "damage_percent", "physical_defense_percent",
+                     "magical_defense_percent")
+# Global +% PDEF / MDEF (Plate Armor): % of the character's total PDEF /
+# MDEF. Not the +% PDEF / MDEF mods, which buff only that item's inherent.
+GLOBAL_DEFENSE_PERCENT_IMPLICITS = {"physical_defense_percent": "physical_defense",
+                                    "magical_defense_percent": "magical_defense"}
 MAX_IMPLICITS = 1           # lines (2+ is a future plan)
 # Implicits that change a weapon's own field instead of a stat.
 IMPLICIT_FIELDS = ("cleave",)
