@@ -185,7 +185,13 @@ class DesignerBasesTest(unittest.TestCase):
         from rpg.base_items import BASE_ITEMS
         from rpg.skills import SKILLS, gear_skill_boost
         by = dict((b.name, b) for b in BASE_ITEMS)
-        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "gloves"]), 16)
+        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "gloves"]), 17)
+        sama = by["Sama's Gloves"]
+        self.assertEqual(sama.card(), "Sama's Gloves\n5-10 PDEF\n"
+                         "0-6 Extra Attack, 0-4 Extra Attack\nRequires: 150 DEX, Level: 48")
+        self.assertEqual(sama.create(1, "normal", rng=Fixed()).implicits, {"extra_attack": 10})
+        rolls = set(sama.roll_implicit(1, random.Random(i))["extra_attack"] for i in range(300))
+        self.assertEqual(rolls, set(range(11)))
         grip = by["Caera's Grip"].create(1, "normal", rng=Fixed())
         self.assertEqual(grip.effects("finisher"), [5])
         self.assertEqual(by["Shatterer's Gloves"].create(1, "normal", rng=Fixed())

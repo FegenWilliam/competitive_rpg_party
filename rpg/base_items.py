@@ -29,6 +29,12 @@ def _closest(by_difficulty, difficulty):
     return max(under) if under else min(by_difficulty)
 
 
+def _rolls(entry):
+    """An implicit's ranges at one difficulty: one (low, high), or a list of
+    them rolled separately and added together."""
+    return entry if isinstance(entry, list) else [entry]
+
+
 # Each item level above 1 adds this % of another inherent roll.
 INHERENT_PERCENT_PER_LEVEL = 20
 
@@ -85,8 +91,9 @@ class BaseItem(object):
             return {}
         out = {}
         for key, ranges in self.implicit.items():
-            low, high = ranges[_closest(ranges, difficulty)]
-            out[key] = rng.randint(low, high)
+            # A list of ranges = split rolls added together (Sama's Gloves).
+            for low, high in _rolls(ranges[_closest(ranges, difficulty)]):
+                out[key] = out.get(key, 0) + rng.randint(low, high)
         return out
 
     def requirements_for(self, difficulty):
@@ -144,9 +151,9 @@ class BaseItem(object):
         if self.implicit:
             parts = []
             for key, ranges in self.implicit.items():
-                low, high = ranges[_closest(ranges, difficulty)]
-                parts.append(_short(key) if key in FLAG_IMPLICITS
-                             else _join(_range(low, high), _short(key)))
+                for low, high in _rolls(ranges[_closest(ranges, difficulty)]):
+                    parts.append(_short(key) if key in FLAG_IMPLICITS
+                                 else _join(_range(low, high), _short(key)))
             lines.append(", ".join(parts))
         lines.extend(_extra_lines(self.extra))
         reqs = self.requirements_for(difficulty)
@@ -394,6 +401,11 @@ BASE_ITEMS = [
              inherent={"physical_defense": (40, 50), "magical_defense": (40, 50)},
              implicit={"finisher": {1: (FINISHER_PERCENT, FINISHER_PERCENT)}},
              requirements={1: {"STR": 80, "INT": 20, "DEX": 50}}, level=50),
+    # Two split rolls, added together: 0-10 total, most often near 5.
+    BaseItem("Sama's Gloves", "gloves",
+             inherent={"physical_defense": (5, 10)},
+             implicit={"extra_attack": {1: [(0, 6), (0, 4)]}},
+             requirements={1: {"DEX": 150}}, level=48),
     # --- Helmets -----------------------------------------------------------
     # Starter helmets (+1-2 LUK), one per attribute
     BaseItem("Iron Bucket", "helmet",

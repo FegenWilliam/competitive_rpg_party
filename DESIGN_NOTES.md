@@ -2168,7 +2168,7 @@ specializes in:
       Plate** 50-72, +10-15 LUK, +15-20 VIT and +5-8 AGI, 130 STR 160 INT,
       Lv 45.
       That's all body armor for now (20).
-    - Gloves (16 of 17, 2026-12-19; Sama's Gloves waits on a question):
+    - Gloves (17, 2026-12-19):
       STR (Extra Attack): **Iron Gloves** 10-12 PDEF, +0-1, 15 STR, Lv 1;
       **Steel Gloves** 20-25 PDEF, +0-1, 30 STR, Lv 9; **Plate Gloves**
       30-35 PDEF, +1-2, 50 STR, Lv 21; **Spiky Gloves** 30-40 PDEF, +4-10%
@@ -2184,7 +2184,10 @@ specializes in:
       Mixed / hybrid: **Shatterer's Gloves** 25-30 PDEF, Shatter 10-30,
       50 STR 20 INT, Lv 28; **Disanium Gloves** 25-35 PDEF/MDEF, +2-3
       Extra Attack and +20-30 AGI, 60 STR 60 DEX, Lv 37; **Caera's Grip**
-      40-50 PDEF/MDEF, Finisher, 80 STR 20 INT 50 DEX, Lv 50.
+      40-50 PDEF/MDEF, Finisher, 80 STR 20 INT 50 DEX, Lv 50;
+      **Sama's Gloves** 5-10 PDEF, +0-6 Extra Attack, +0-4 Extra Attack,
+      150 DEX, Lv 48. **Split rolls** (new): the two lines roll separately
+      and are added together (0-10, most often near 5), not one 0-10 roll.
       **% Skill Damage** (new): a skill damage boost for every damaging
       skill (Weapon Arts and spells), added to the other skill boosts.
       **Finisher** (new): after a hit from a character with it, an enemy
