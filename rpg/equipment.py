@@ -397,15 +397,16 @@ class Equipment(object):
         return dict(self.implicits)
 
     def total_inherent(self):
-        """Inherent + buff steps, with +% PDEF / MDEF mods applied (they only
-        buff the inherent; rounded down)."""
+        """Inherent + buff steps, with +% PDEF / MDEF mods and a non-Global
+        +% PDEF / MDEF implicit applied (they only buff the inherent;
+        rounded down)."""
         from .attributes import ITEM_PERCENT_STATS
         total = dict(self.inherent)
         for stat, n in self.enhancement_stats.items():
             total[stat] = total.get(stat, 0) + n
         for key, stat in ITEM_PERCENT_STATS.items():
             pct = sum(m.value for m in self.mods if m is not None and m.stat == key
-                      and not m.is_skill_mod)
+                      and not m.is_skill_mod) + self.total_implicits().get(key, 0)
             if pct and total.get(stat, 0) > 0:
                 total[stat] = total[stat] * (100 + pct) // 100
         return total
@@ -453,7 +454,7 @@ class Equipment(object):
             if stat in STATS:
                 total[stat] = total.get(stat, 0) + n
         for key, n in self.total_implicits().items():
-            if key in STATS and key not in SPECIAL_IMPLICITS:
+            if key in STATS and key not in SPECIAL_IMPLICITS and key not in ITEM_PERCENT_STATS:
                 total[key] = total.get(key, 0) + n
         for m in self.mods:
             if m is not None and m.is_stat and m.stat not in ITEM_PERCENT_STATS:

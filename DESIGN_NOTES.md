@@ -2168,6 +2168,25 @@ specializes in:
       Plate** 50-72, +10-15 LUK, +15-20 VIT and +5-8 AGI, 130 STR 160 INT,
       Lv 45.
       That's all body armor for now (20).
+    - Pants (15, 2026-12-19):
+      STR: **Leather Pants** 5-10 PDEF, +1-2 AGI, 11 STR, Lv 1;
+      **Plated Pants** 15-20 PDEF, +1-2% PDEF (Global), 48 STR, Lv 14;
+      **Layered Pants** 25-40 PDEF, +2-3% PDEF (Global) and -3-5 AGI,
+      80 STR, Lv 29; **Layered Steel Pants** 35-45 PDEF, -1 Movement and
+      +4-5% PDEF (not Global: buffs only its own inherent, like the mod -
+      guess, confirm), 120 STR, Lv 38.
+      DEX: **Cloth Pants** 3-6 PDEF, +3-6% EVA, 11 DEX, Lv 1; **Scout's
+      Shorts** 5-10 PDEF, +1-2 Initiative, 30 DEX, Lv 16; **Thief's
+      Shorts** 5-10 PDEF, +5-10% EVA, 35 DEX, Lv 18; **Enchanted Nimble
+      Shorts** 15-20 MDEF, +1 Movement and +3-6% EVA, 60 DEX, Lv 30.
+      INT: **Barely-Enchanted Pants** 5-10 MDEF, +10-14 MATK, 11 INT, Lv 1;
+      **Apprentice Pants** 6-12 MDEF, +15-20 MATK, 35 INT, Lv 14;
+      **Student Pants** 8-15 MDEF, +20-25 MATK, 50 INT, Lv 23; **Silk
+      Pants** 10-20 MDEF, +30-50 MP, 40 INT, Lv 23; **Top Student Pants**
+      10-18 MDEF, +25-30 MATK, 70 INT, Lv 31.
+      Hybrid: **Junassi Leggings** 20-30 PDEF/MDEF, +10-20 VIT, 50 STR 50
+      DEX, Lv 27; **Disanium Leggings** 50-70 PDEF/MDEF, +30-40 AGI,
+      100 DEX 50 STR, Lv 49.
       A very early game item: fine early, "crystal fodder" later
       (implicits only scale by difficulty, so they fade late - fine).
       **Plate Armor** - 45-55 PDEF Inherent, +3-4% PDEF (Global)

@@ -162,6 +162,29 @@ class DesignerBasesTest(unittest.TestCase):
         self.assertEqual(plate.inherent, {"physical_defense": 72, "magical_defense": 72})
         self.assertEqual(plate.implicits, {"LUK": 15, "VIT": 20, "AGI": 8})
 
+    def test_pants(self):
+        from rpg.base_items import BASE_ITEMS
+        by = dict((b.name, b) for b in BASE_ITEMS)
+        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "pants"]), 15)
+        layered = by["Layered Pants"].create(1, "normal", rng=Fixed())
+        self.assertEqual(layered.implicits, {"physical_defense_percent": 3, "AGI": -3})
+        self.assertEqual(by["Layered Steel Pants"].card(), "Layered Steel Pants\n35-45 PDEF\n"
+                         "-1 Movement, 4-5% PDEF\nRequires: 120 STR, Level: 38")
+
+    def test_item_only_percent_pdef_implicit(self):
+        """Layered Steel Pants: +4-5% PDEF (not Global) buffs only its own
+        inherent, like the +% PDEF mod."""
+        from rpg.base_items import BASE_ITEMS
+        base = [b for b in BASE_ITEMS if b.name == "Layered Steel Pants"][0]
+        pants = base.create(1, "normal", rng=Fixed())
+        pants.inherent = {"physical_defense": 40}
+        pants.implicits = {"movement": -1, "item_physical_defense_percent": 5}
+        self.assertEqual(pants.total_inherent(), {"physical_defense": 42})
+        bonuses = pants.total_stat_bonuses()
+        self.assertEqual(bonuses["physical_defense"], 42)
+        self.assertNotIn("item_physical_defense_percent", bonuses)
+        self.assertEqual(bonuses["movement"], -1)
+
     def test_the_five_weapons(self):
         from rpg.base_items import BASE_ITEMS, item_card
         by = dict((b.name, b) for b in BASE_ITEMS)
