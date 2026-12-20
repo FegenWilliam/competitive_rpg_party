@@ -487,12 +487,15 @@ class BeltTest(unittest.TestCase):
         one = by["Number 1 Belt"].create(5, "legendary", rng=Fixed())
         self.assertEqual(one.inherent, {"magical_defense": 1})
         self.assertEqual(one.total_stat_bonuses()["attacks_per_turn"], 1)
-        from rpg.enhancement import Purse, enhance
-        before = c.total_attributes()["VIT"]
-        enhance(belt, "buff", Purse(gold=10 ** 9, enhancement_crystals=10 ** 6), Fixed())
-        self.assertEqual(c.total_attributes()["VIT"], before + 2)  # buff: the VIT inherent
-        odd = Equipment("Odd Belt", "belt", inherent={"crit_rate": 5})
-        self.assertEqual(enhance(odd, "buff", Purse(gold=10 ** 9, enhancement_crystals=10 ** 6),
-                                 Fixed()), {"crit_rate": 1})          # DRAFT: +1
+        from rpg.enhancement import Purse, buff_stats, can_enhance, enhance, max_enhancement
+        self.assertEqual(buff_stats(belt), ())                       # belts: no buff steps
+        with self.assertRaises(ValueError):
+            enhance(belt, "buff", Purse(gold=10 ** 9, enhancement_crystals=10 ** 6), Fixed())
+        over = by["Over-Capacity Belt"].create(1, "normal", rng=Fixed())
+        self.assertEqual(over.inherent, {"movement": -2})
+        self.assertEqual((max_enhancement(over), max_enhancement(belt)), (200, 50))
+        over.enhancement = 199
+        self.assertTrue(can_enhance(over))
+        self.assertFalse(by["Over-Capacity Belt"].in_bundles)        # Lv 95: the chest
         self.assertEqual(by["Number 1 Belt"].card(), "Number 1 Belt\n+1 MDEF\n"
                          "+1 Attacks per turn\nRequires: 111 STR, 111 DEX, 111 INT, Level: 65")

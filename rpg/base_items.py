@@ -238,7 +238,7 @@ SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
                "bloodthirst": "Bloodthirst", "unmovable": "Unmovable",
                "magical_suppression": "Magical Suppression",
                "physical_suppression": "Physical Suppression",
-               "all_equipping": "All-Equipping",
+               "all_equipping": "All-Equipping", "over_limit": "Over-Limit",
                "heavy_hitter_bonus": "% Heavy Hitter Bonus",
                "spell_damage_percent": "% Spell Damage",
                "barrage_cap_bonus": "Barrage Cap",
@@ -255,7 +255,7 @@ SHORT_NAMES.update(("{}_percent".format(a), "% " + a)
 # Implicits shown by name only (Finisher: its % is fixed at 5).
 FLAG_IMPLICITS = ("finisher", "lords_presence", "vengeance_parry", "immortality",
                   "bloodthirst", "unmovable", "magical_suppression",
-                  "physical_suppression", "all_equipping")
+                  "physical_suppression", "all_equipping", "over_limit")
 # Implicits stored as a reduction but shown with a minus (-1-2 MP Cost).
 NEGATED_IMPLICITS = ("mp_cost_reduction", "mp_cost_percent")
 FINISHER_PERCENT = 5
@@ -777,6 +777,9 @@ BASE_ITEMS = [
              inherent={"magical_defense": (1, 1)},
              implicit={"attacks_per_turn": {1: (1, 1)}},
              requirements={1: {"STR": 111, "DEX": 111, "INT": 111}}, level=65),
+    BaseItem("Over-Capacity Belt", "belt",
+             inherent={"movement": (-2, -2)},
+             implicit={"over_limit": {1: (1, 1)}}, level=95),
     # --- Rings (no Inherent: the line is the Implicit) --------------------
     BaseItem("Nimble Ring", "ring",
              implicit={"movement": {1: (1, 1)}},

@@ -38,6 +38,11 @@ from .equipment import (ACCESSORY_KINDS, MOD_RARITIES, Modifier, Subweapon, Weap
                         max_mod_rarity)
 
 MAX_ENHANCEMENT = 50          # may be lowered later
+OVER_LIMIT_ENHANCEMENT = 200  # Over-Limit (Over-Capacity Belt): this item goes to +200
+
+
+def max_enhancement(item):
+    return OVER_LIMIT_ENHANCEMENT if item.effects("over_limit") else MAX_ENHANCEMENT
 FLOORS_PER_SECTION = 20
 
 
@@ -117,8 +122,6 @@ MARK_PASSIVE_BUFFS = {
 }
 # DRAFT: doesn't grow with item level.
 FLAT_BUFFS = {"evasion": (1, 1)}
-# DRAFT: a buff step on any other inherent (belts can have any stat): +1.
-OTHER_INHERENT_BUFF = (1, 1)
 
 # Boots: +1 Movement every 10 buff steps, any rarity and item level (the
 # designer, 2026-12-19: massive Movement is fine if it's invested in).
@@ -162,6 +165,8 @@ def buff_stats(item):
         return ()
     if item.kind == "boots":
         return ("movement",)
+    if item.kind == "belt":    # belts: the inherent can't be enhanced (mod steps only)
+        return ()
     return tuple(sorted(s for s, v in item.inherent.items() if v > 0))
 
 
@@ -173,8 +178,6 @@ def buff_range(item, stat):
         low, high = MARK_BUFF_PER_ITEM_LEVEL
     elif stat in FLAT_BUFFS:
         return FLAT_BUFFS[stat]
-    elif stat not in BUFF_PER_ITEM_LEVEL:
-        return OTHER_INHERENT_BUFF          # a belt's odd inherent (DRAFT)
     else:
         low, high = BUFF_PER_ITEM_LEVEL[stat]
     pct = RARITY_BUFF_PERCENT[item.rarity]
@@ -711,7 +714,7 @@ MOD = "mod"
 
 
 def can_enhance(item):
-    return not item.is_unique and item.enhancement < MAX_ENHANCEMENT
+    return not item.is_unique and item.enhancement < max_enhancement(item)
 
 
 def enhance(item, step, purse, rng=None, pool=None):
@@ -721,8 +724,8 @@ def enhance(item, step, purse, rng=None, pool=None):
     rng = rng or random
     if item.is_unique:
         raise ValueError("Unique items are fixed as they are.")
-    if item.enhancement >= MAX_ENHANCEMENT:
-        raise ValueError("Already +{}.".format(MAX_ENHANCEMENT))
+    if item.enhancement >= max_enhancement(item):
+        raise ValueError("Already +{}.".format(max_enhancement(item)))
     if step == BUFF:
         stats = buff_stats(item)
         if not stats:

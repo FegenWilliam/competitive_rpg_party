@@ -168,6 +168,7 @@ EFFECTS = {
                             "more magical damage (damage.suppress)",
     "all_equipping": "All-Equipping: ignore the STR / DEX / INT requirements of all gear "
                      "while equipped (Character.unmet_requirements)",
+    "over_limit": "Over-Limit: this item can be enhanced to +200 (enhancement.max_enhancement)",
     "thorns": "this % of the damage taken (after defense) is dealt back to "
               "the attacker as true damage, melee attacks only (battle.thorns)",
     "poison": "deal this much true damage at the start of the enemy's "

@@ -565,9 +565,10 @@ feeds Heavy Hitter.
       Attributes). **Belt: no fixed inherent** (changed 2026-12-20 - "it's
       fun"): **any one stat or attribute**, so a belt almost looks like it
       has 2 implicits. Still only one (only helmet, body armor, gloves and
-      pants can be hybrid). Buff steps raise whatever it is (PDEF / MDEF /
-      MP as usual, attributes like amulets; **any other stat +1 a step -
-      DRAFT**). The +% PDEF / MDEF mods roll only on a PDEF / MDEF belt. **Rings: no inherent** - pure mod carriers (2 ring
+      pants can be hybrid). **A belt's inherent can't be enhanced**
+      (2026-12-20): belts take **mod steps only**, like rings - otherwise
+      every belt would need its own buff rule. The +% PDEF / MDEF mods roll
+      only on a PDEF / MDEF belt. **Rings: no inherent** - pure mod carriers (2 ring
       slots).
     - marks: max stacks (Aggression / Turtle), or Nimble's Movement and
       defense reduction.
@@ -2356,6 +2357,10 @@ specializes in:
         2026-12-20); +40-50 STR, +4-5% STR (one
         implicit line, two upsides); 110 STR, 40 DEX, Level 39 (updated
         2026-12-20, was 80 STR / Level 35).
+      - **Over-Capacity Belt** - -2 Movement; **Over-Limit**; no
+        requirements, Level 95 (playtest 1: Dungeon Reward Chest).
+        **Over-Limit** (new): the item can be enhanced to **+200** (normally
+        +50). On a belt that's 200 mod steps.
       - **Number 1 Belt** - 1 MDEF; **+1 Attacks per turn** ("that
         forbidden stat"); 111 STR / DEX / INT, **Level 65** (drops as if
         Lv 60 for now: highest Bundle level 50, +-10 window).
