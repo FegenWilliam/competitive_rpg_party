@@ -558,6 +558,11 @@ class Character(object):
         # % Damage: the accessory implicit and Multi-Weapon Boost.
         stats["damage_bonus"] = (stats.get("damage_bonus", 0) + self.implicit_total("damage_percent")
                                  + self.multi_weapon_boost())
+        if self.implicit_total("bloodthirst"):     # this run's kills (Caera's Bloody Trinket)
+            from .battle import BLOODTHIRST_DAMAGE, BLOODTHIRST_MAX_HP
+            stacks = getattr(self, "bloodthirst_stacks", 0)
+            stats["damage_bonus"] += stacks * BLOODTHIRST_DAMAGE
+            stats["hp"] = max(0, stats["hp"] - stacks * BLOODTHIRST_MAX_HP)
         if wtype == "axe":
             # Axe rules last: attacks over the cap become Extra Attack, then
             # Heavy Hitter from the final Extra Attack (Complex Hits: a % of

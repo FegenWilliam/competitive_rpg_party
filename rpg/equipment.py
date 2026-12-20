@@ -156,6 +156,8 @@ EFFECTS = {
                        "against every attack, paid in HP (battle.vengeance_parry)",
     "immortality": "Immortality: fatal damage leaves the wearer at 1 HP and it can't "
                    "die for the rest of the Cycle; cooldown 1 floor (battle.immortality)",
+    "bloodthirst": "Bloodthirst: locked to the Aggressive strategy; every kill this "
+                   "run: +1% Damage and -2 max HP, up to 250 stacks (battle.bloodthirst)",
     "thorns": "this % of the damage taken (after defense) is dealt back to "
               "the attacker as true damage, melee attacks only (battle.thorns)",
     "poison": "deal this much true damage at the start of the enemy's "

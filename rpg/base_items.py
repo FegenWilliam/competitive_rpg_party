@@ -231,6 +231,7 @@ SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
                "physical_defense_ignore": "% Ignore PDEF",
                "magical_defense_ignore": "% Ignore MDEF",
                "all_attributes": "ALL Attributes", "immortality": "Immortality",
+               "bloodthirst": "Bloodthirst",
                "weapon_mastery_exp": "% Weapon Mastery EXP",
                "element_mastery_exp": "% Element Mastery EXP",
                "lords_presence": "Lord's Presence", "vengeance_parry": "Vengeance Parry", "finisher": "Finisher", "shatter": "Shatter",
@@ -242,7 +243,8 @@ SHORT_NAMES.update(("{}_percent".format(a), "% " + a)
 
 
 # Implicits shown by name only (Finisher: its % is fixed at 5).
-FLAG_IMPLICITS = ("finisher", "lords_presence", "vengeance_parry", "immortality")
+FLAG_IMPLICITS = ("finisher", "lords_presence", "vengeance_parry", "immortality",
+                  "bloodthirst")
 # Implicits stored as a reduction but shown with a minus (-1-2 MP Cost).
 NEGATED_IMPLICITS = ("mp_cost_reduction", "mp_cost_percent")
 FINISHER_PERCENT = 5
@@ -653,6 +655,11 @@ BASE_ITEMS = [
              implicit={"DEX": {1: (-2, -1)}}),
     BaseItem("Finger Amulet", "amulet", inherent={"DEX": (7, 10)},
              implicit={"LUK": {1: (-2, -1)}}),
+    # TEMPORARY? Level 66 can't drop in playtest 1 (top Bundle level 50).
+    BaseItem("Caera's Bloody Trinket", "amulet",
+             inherent={"STR": (20, 26)},
+             implicit={"bloodthirst": {1: (1, 1)}},
+             requirements={1: {"STR": 120, "DEX": 120}}, level=66),
     # Amulets can roll ALL attributes as the inherent (one roll, all 6).
     BaseItem("7 Colored Amulet", "amulet",
              inherent={"all_attributes": (10, 16)},

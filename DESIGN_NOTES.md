@@ -2291,6 +2291,14 @@ specializes in:
     - **Amulets can roll ALL Attributes** as the inherent (2026-12-20): one
       roll for all 6; a buff step raises all 6. **7 Colored Amulet** -
       +10-16 ALL Attributes, +5-10% Damage, no requirements, Level 28.
+    - **Caera's Bloody Trinket** - +20-26 STR, Bloodthirst, 120 STR 120 DEX,
+      Level 66 (can't drop in playtest 1 yet - ask).
+      **Bloodthirst** (new): the wearer is **locked to the Aggressive
+      strategy** while it's equipped. Every kill **this run** adds a stack:
+      **+1% Damage and -2 max HP** each, up to **250** (+250%, -500 max HP).
+      The max HP loss can kill (max HP 0). Built as: stacks reset when a run
+      starts; any kill by the wearer counts (attacks, skills, counters,
+      Thorns, Finisher).
     - Belts:
       - **Belt of Strength** - 30-35 PDEF; +40-50 STR, +4-5% STR (one
         implicit line, two upsides); 110 STR, 40 DEX, Level 39 (updated

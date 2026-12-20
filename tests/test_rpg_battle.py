@@ -586,6 +586,40 @@ class ImmortalityTest(unittest.TestCase):
         self.assertFalse(a.character.immortality_ready)
 
 
+class BloodthirstTest(unittest.TestCase):
+    def setup(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "kiting", Weapon("Sword", "sword", attack=100))
+        ann.equip(Equipment("Trinket", "amulet", implicits={"bloodthirst": 1}))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)],
+                  [(goblin(hp=10), (ENEMY_ROW, c)) for c in (3, 4)])
+        return b, b.units[0]
+
+    def test_locked_to_aggressive(self):
+        b, a = self.setup()
+        self.assertEqual(a.strategy, "aggressive")
+
+    def test_kill_adds_a_stack(self):
+        b, a = self.setup()
+        before_hp, before_dmg = a.max_hp, a.stats()["damage_bonus"]
+        b.damage(a, b.units[1], 10, "attack")
+        self.assertEqual(a.character.bloodthirst_stacks, 1)
+        self.assertEqual(a.max_hp, before_hp - 2)
+        self.assertEqual(a.stats()["damage_bonus"], before_dmg + 1)
+        self.assertEqual(a.character.stats()["hp"], before_hp - 2)   # carries to the next battle
+
+    def test_caps_at_250_and_max_hp_0_kills(self):
+        b, a = self.setup()
+        a.character.bloodthirst_stacks = 250
+        hp = a.max_hp
+        b.damage(a, b.units[1], 10, "attack")
+        self.assertEqual(a.max_hp, hp)
+        a.character.bloodthirst_stacks = 0
+        a.max_hp = a.hp = 2
+        b.damage(a, b.units[2], 10, "attack")
+        self.assertFalse(a.alive)
+
+
 class SoarTest(unittest.TestCase):
     def staff(self):
         return Weapon("Soaring Staff", "staff", attack=40, element="wind", innate_spell="Soar")

@@ -70,6 +70,12 @@ PARRY_RANGED_REDUCTION = 50      # % off ranged attacks while in Parry Stance
 # Each trigger (once per attack) costs this % of max HP from current HP
 # (HP can't go below 1 this way), then this much max HP for the battle
 # (max HP can reach 0, which kills).
+# Bloodthirst (Caera's Bloody Trinket): locked to Aggressive; each kill this
+# run adds a stack: +1% Damage and -2 max HP each, up to 250 (max HP 0
+# kills). Stacks live on the character for the run (DungeonRun resets them).
+BLOODTHIRST_DAMAGE = 1
+BLOODTHIRST_MAX_HP = 2
+BLOODTHIRST_MAX_STACKS = 250
 VENGEANCE_HP_COST_PERCENT = 10
 VENGEANCE_MAX_HP_COST = 50
 MELEE_RANGES = (WEAPON_RANGE["sword"], WEAPON_RANGE["axe"], WEAPON_RANGE["spear"])
@@ -187,6 +193,8 @@ class Unit(object):
     def strategy(self):
         if self.enemy is not None:
             return self.enemy.strategy
+        if self.character.implicit_total("bloodthirst"):
+            return "aggressive"                 # Bloodthirst locks it
         return self.character.strategy or DEFAULT_STRATEGY
 
     @property
@@ -845,6 +853,20 @@ class Battle(object):
         from .skills import SKILLS as _SKILLS
         self.counterattack(target, attacker, _SKILLS["Parry"].parry[1])
 
+    def bloodthirst(self, unit):
+        """A kill by a Bloodthirst wearer: +1 stack (to 250), -2 max HP now."""
+        c = unit.character
+        if c is None or not unit.alive or not c.implicit_total("bloodthirst"):
+            return
+        stacks = getattr(c, "bloodthirst_stacks", 0)
+        if stacks >= BLOODTHIRST_MAX_STACKS:
+            return
+        c.bloodthirst_stacks = stacks + 1
+        unit.max_hp = max(0, unit.max_hp - BLOODTHIRST_MAX_HP)
+        unit.hp = min(unit.hp, unit.max_hp)
+        if unit.max_hp == 0:
+            self.damage(None, unit, unit.hp, "Bloodthirst")
+
     def immortality(self, unit):
         """Immortality: fatal damage leaves the wearer at 1 HP, and it can't
         die for the rest of the Cycle. Cooldown 1 floor: the character's
@@ -1238,6 +1260,8 @@ class Battle(object):
         if not target.alive:
             killer = attacker.uid if attacker else source
             self.summary.death(target.uid, killer, source)
+            if attacker is not None and attacker is not target:
+                self.bloodthirst(attacker)
             if attacker is not None and is_near(attacker.tile, target.tile):
                 attacker.killed_next_to = True
 
