@@ -1477,7 +1477,7 @@ class Battle(object):
                             if unit.weapon is not None and skill.innate else []):
                     if mod.stat:
                         victim.stat_mods[mod.stat] = victim.stat_mods.get(mod.stat, 0) + mod.value
-                if skill.knockback:
+                if skill.knockback and not self.has_gear_effect(victim, "unmovable"):
                     victim.tile = knockback(unit.tile, victim.tile, skill.knockback,
                                             self.occupied(exclude=victim))
                     if (skill.category == SPELL and skill.element == "water"

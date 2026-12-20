@@ -2302,6 +2302,23 @@ specializes in:
     - **Amulets can roll ALL Attributes** as the inherent (2026-12-20): one
       roll for all 6; a buff step raises all 6. **7 Colored Amulet** -
       +10-16 ALL Attributes, +5-10% Damage, no requirements, Level 28.
+    - 17 more amulets (2026-12-20): Vigor / Magical Amulet (+6-12 VIT /
+      INT, +30-50 HP / +20-40 MP; 30 STR / 30 INT; Lv 11); weapon amulets,
+      Lv 25: Sword (+10-15 STR, +0-1 Cleave, 50 STR), Spear (+10-15 DEX,
+      +1-2 Extra Attack, 50 DEX), Axe (+5-20 STR, +20-50% Heavy Hitter
+      Bonus, 60 STR), Staff (+10-15 INT, +20-40% Spell Damage, 50 INT), Bow
+      (+10-15 DEX, +0-1 Barrage Cap, 50 DEX); Kratina's Gilded Amulet
+      (+10-20 LUK, +50-60% Gold Gain, 80 DEX, Lv 32); Gem amulets, Lv 38:
+      Blue INT, White AGI, Red STR, Green DEX, Rainbow LUK, Yellow VIT -
+      +20-26 and +2-4% of it, with a 20-point requirement in another
+      attribute; Unmovable Amulet (+20-25 VIT, Unmovable, 80 STR, Lv 38);
+      Dragon's Blood Amulet (+30-35 VIT, +100-150 HP and +5-10% HP, 100
+      STR, Lv 45); Transcendant Mage Amulet (+40-50 INT, +50-100 MP,
+      +40-60% Spell Damage, +10-15% MATK, 200 INT, Lv 75 - **Dungeon Reward
+      Chest pool**, never from Bundles).
+      **Cleave and Barrage Cap on non-weapons** count too (Sword Amulet's
+      Cleave adds to the sword's; Bow Amulet's Barrage Cap to the bow's).
+      **Unmovable** (new): immune to knockback. That's all.
     - **Caera's Bloody Trinket** - +20-26 STR, Bloodthirst, 120 STR 120 DEX,
       Level 66 (drops as if Lv 60 for now).
       **Bloodthirst** (new): the wearer is **locked to the Aggressive

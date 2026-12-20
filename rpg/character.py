@@ -105,7 +105,10 @@ class Character(object):
         c = self.class_info()
         if c is not None:
             base += c.cleave_bonus(weapon.cleave, self.class_rank(), "sword")
-        return base + sum(weapon.effects("cleave_bonus"))        # Cleave mods
+        others = sum(item.total_implicits().get("cleave", 0)       # Sword Amulet...
+                     for slot, item in self.equipment.items()
+                     if item is not None and item is not weapon)
+        return base + sum(weapon.effects("cleave_bonus")) + others       # Cleave mods
 
     def relentless(self):
         """Relentless Stabbing (% of PATK, times per turn), or None."""
@@ -436,7 +439,7 @@ class Character(object):
                 perks[k] = perks.get(k, 0) + v
         gain += perks.get("gain", 0)
         cap = weapon.barrage_cap + bonus.get("cap", 0) + perks.get("cap", 0)
-        for item in (weapon, self.equipment.get("subweapon")):
+        for item in self.equipment.values():       # bow, quiver, Bow Amulet...
             if item is not None:
                 cap += sum(item.effects("barrage_cap_bonus"))
         return (gain, cap, weapon.barrage_save + bonus.get("save", 0) + perks.get("save", 0)

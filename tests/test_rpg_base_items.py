@@ -277,6 +277,19 @@ class DesignerBasesTest(unittest.TestCase):
             self.assertIn(base, bases_for(base.kind, 50))           # drops on floors 99-100
             self.assertEqual(base.create(1, "normal", rng=Fixed()).level_requirement, real)
 
+    def test_weapon_amulets(self):
+        from rpg.base_items import BASE_ITEMS
+        from rpg.character import Character
+        from rpg.equipment import Weapon
+        by = dict((b.name, b) for b in BASE_ITEMS)
+        self.assertEqual(len([b for b in BASE_ITEMS if b.kind == "amulet"]), 25)
+        c = Character("A", attributes={"STR": 200, "INT": 0, "DEX": 200, "VIT": 0,
+                                       "AGI": 0, "LUK": 0})
+        c.equip(Weapon("Sword", "sword", attack=10, cleave=1))
+        c.equip(by["Sword Amulet"].create(1, "normal", rng=Fixed()))
+        self.assertEqual(c.cleave(), 2)                     # sword 1 + amulet 1
+        self.assertFalse(by["Transcendant Mage Amulet"].in_bundles)
+
     def test_item_only_percent_pdef_implicit(self):
         """A +% PDEF implicit without "Global" buffs only its own inherent,
         like the +% PDEF mod (none of the designer's bases use it yet)."""

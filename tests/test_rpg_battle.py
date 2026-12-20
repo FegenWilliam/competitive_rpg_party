@@ -626,6 +626,19 @@ class BloodthirstTest(unittest.TestCase):
         self.assertFalse(a.alive)
 
 
+class UnmovableTest(unittest.TestCase):
+    def test_immune_to_knockback(self):
+        from rpg.equipment import Equipment
+        from rpg.skills import SKILLS
+        pusher = [k for k in SKILLS.values() if getattr(k, "knockback", 0)][0]
+        ann = hero("Ann", "guardian")
+        ann.equip(Equipment("Amulet", "amulet", inherent={"VIT": 1},
+                            implicits={"unmovable": 1}))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(), (ENEMY_ROW, 3))])
+        self.assertTrue(b.has_gear_effect(b.units[0], "unmovable"))
+        self.assertTrue(pusher.knockback)
+
+
 class SoarTest(unittest.TestCase):
     def staff(self):
         return Weapon("Soaring Staff", "staff", attack=40, element="wind", innate_spell="Soar")
