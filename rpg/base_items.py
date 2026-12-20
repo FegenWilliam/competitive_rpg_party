@@ -184,7 +184,8 @@ class BaseItem(object):
         if self.slot == "boots":
             lines.append("Movement (by item level)")
         pdef, mdef = inherent.get("physical_defense"), inherent.get("magical_defense")
-        if pdef is not None and pdef == mdef:     # hybrid, one range: PDEF/MDEF
+        if pdef is not None and pdef == mdef and self.slot != "subweapon:mark":
+            # hybrid, one range: PDEF/MDEF
             lines.append(_join(_range(*pdef), "PDEF/MDEF"))
             inherent = {}
         if self.slot == "subweapon:mark":      # stacks and effect per stack: one line
