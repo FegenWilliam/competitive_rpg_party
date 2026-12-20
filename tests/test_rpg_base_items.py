@@ -523,6 +523,20 @@ class BeltTest(unittest.TestCase):
         self.assertIsNone(nimble.mark_cap)                   # no stacks, no Legendary stack
         self.assertEqual(nimble.mark_bonus, {"movement": 5, "physical_defense": -90,
                                              "magical_defense": -90})
+        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "subweapon:quiver"]), 10)
+        self.assertEqual(by["Sama's Quiver"].card(), "Sama's Quiver\n10-15 ATK to Bow\n"
+                         "+1 Barrage Gain, +4 Barrage Cap, +1 Barrage Save\n"
+                         "Requires: 120 DEX, Level: 56")
+        self.assertEqual(by["Blazing Quiver"].create(1, "normal").element, "fire")
+        from rpg.character import Character
+        from rpg.equipment import Weapon
+        c = Character("A")
+        c.equip(Weapon("Bow", "bow", attack=10))
+        before = c.barrage()
+        c.equipment["subweapon"] = by["Sama's Quiver"].create(1, "normal")
+        after = c.barrage()
+        self.assertEqual((after[0] - before[0], after[1] - before[1], after[2] - before[2]),
+                         (1, 4, 1))
         daggers = [b for b in BASE_ITEMS if b.slot == "subweapon:dagger"]
         self.assertEqual(len(daggers), 8)
         self.assertEqual(by["Vantanium Dagger"].card(), "Vantanium Dagger\n50-65 PATK\n"

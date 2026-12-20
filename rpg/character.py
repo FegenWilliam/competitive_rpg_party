@@ -435,7 +435,10 @@ class Character(object):
         if weapon is None or weapon.acts_as != "bow":
             return None
         bonus = getattr(self.equipment.get("subweapon"), "barrage_bonus", {}) or {}
-        gain = weapon.barrage_gain + bonus.get("gain", 0) + sum(weapon.effects("barrage_gain_bonus"))
+        gear = [item for item in self.equipment.values() if item is not None]
+        # Gain / Save / Cap bonuses count from any gear (bow mods, quiver implicits...).
+        gain = (weapon.barrage_gain + bonus.get("gain", 0)
+                + sum(sum(item.effects("barrage_gain_bonus")) for item in gear))
         for limit in weapon.effects("max_barrage_gain"):
             gain = min(gain, limit)
         perks = {}
@@ -448,7 +451,7 @@ class Character(object):
             if item is not None:
                 cap += sum(item.effects("barrage_cap_bonus"))
         return (gain, cap, weapon.barrage_save + bonus.get("save", 0) + perks.get("save", 0)
-                + sum(weapon.effects("barrage_save_bonus")))
+                + sum(sum(item.effects("barrage_save_bonus")) for item in gear))
 
     def weapon_attack_bonus(self):
         """ATK the subweapon adds to the main weapon ("+12 ATK to Bow")."""

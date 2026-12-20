@@ -2546,6 +2546,18 @@ specializes in:
         | (Beating) II | +3 Movement, -60 PDEF, -60 MDEF | +70-85 AGI | 47 |
         | (Agility) | +2 Movement, -75 PDEF, -75 MDEF | +100-130 AGI | 56 |
         | (Movement) | +4 Movement, -90 PDEF, -90 MDEF | +40-60 AGI | 58 |
+    - Quivers (2026-12-20; Inherent **ATK to Bow**; DEX requirement, the
+      elemental ones DEX + INT). **Barrage Gain / Save / Cap implicits count
+      from any gear** (before: Gain and Save only from the bow itself):
+      | Quiver | ATK to Bow | Implicit | Element | Requires | Lv |
+      |---|---|---|---|---|---|
+      | Leather | 5-10 | +4-8 VIT | - | 20 DEX | 1 |
+      | Junassi | 10-14 | +1 Barrage Cap | - | 45 DEX | 12 |
+      | Nikalium | 20-32 | +1 Barrage Cap, +20-30 MP | - | 70 DEX | 28 |
+      | Blazing / Windy / Splashing / Stony | 15-20 | +1 Barrage Cap | Fire / Wind / Water / Earth | 60 DEX, 40 INT | 32 |
+      | Vantanium | 30-45 | +2 Barrage Cap | - | 100 DEX | 40 |
+      | Sama's | 10-15 | +1 Barrage Gain, +4 Barrage Cap, +1 Barrage Save | - | 120 DEX | 56 |
+      | Fortima-Mythril-Vantanium Mix Alloy | 50-70 | +2 Barrage Cap, +1 Barrage Save, -1 Movement | - | 150 DEX | 60 |
     - Weapons, all **Level 30**:
       - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
         Attack (one implicit with a downside, balancing the sword); 150 STR.
