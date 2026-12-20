@@ -499,6 +499,12 @@ class BeltTest(unittest.TestCase):
             orb = by["Rainbow Kaleidoscope"].create(5, "legendary")
             self.assertIn(orb.total_stat_bonuses()["magical_defense"], range(-15, -9))
         self.assertEqual(by["The White Flash"].requirements_for(1), {"INT": 160, "DEX": 60})
+        mark = by["Mark of Aggression (Trace) I"]
+        self.assertEqual(mark.card(), "Mark of Aggression (Trace) I\n5 Stacks, +1 PATK, +1 PDEF\n"
+                         "1-5 VIT\nRequires: Level: 1")
+        made = mark.create(5, "legendary")        # tiers: no level or rarity growth
+        self.assertEqual((made.mark_type, made.mark_cap, made.mark_bonus),
+                         ("aggression", 5, {"physical_damage": 1, "physical_defense": 1}))
         daggers = [b for b in BASE_ITEMS if b.slot == "subweapon:dagger"]
         self.assertEqual(len(daggers), 8)
         self.assertEqual(by["Vantanium Dagger"].card(), "Vantanium Dagger\n50-65 PATK\n"

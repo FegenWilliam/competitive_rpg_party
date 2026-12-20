@@ -98,6 +98,9 @@ class BaseItem(object):
     def roll_inherent(self, item_level, rarity, rng=random):
         if self.slot == "boots":           # fixed, not rolled; rarity doesn't change it
             return {"movement": boots_movement(item_level)}
+        if self.slot == "subweapon:mark":  # marks come in tiers: their inherent is fixed
+            return dict((stat, rng.randint(low, high))
+                        for stat, (low, high) in self.inherent.items())
         pct = RARITY_INHERENT_PERCENT[rarity]
         out = {}
         for stat, (low, high) in self.inherent.items():
@@ -149,6 +152,10 @@ class BaseItem(object):
                 fields["bow_attack"] = inherent.pop("attack", 0)
             elif sub == "orb":
                 fields["stat_bonuses"] = inherent
+            elif sub == "mark":            # "5 Stacks, +1 PATK, +1 PDEF"
+                if "stacks" in inherent:
+                    fields["mark_cap"] = inherent.pop("stacks")
+                fields["mark_bonus"] = inherent
             return Subweapon(self.name, sub, **fields)
         return Equipment(self.name, kind, inherent=inherent, **dict(common, **self.extra))
 
@@ -171,6 +178,11 @@ class BaseItem(object):
         pdef, mdef = inherent.get("physical_defense"), inherent.get("magical_defense")
         if pdef is not None and pdef == mdef:     # hybrid, one range: PDEF/MDEF
             lines.append(_join(_range(*pdef), "PDEF/MDEF"))
+            inherent = {}
+        if self.slot == "subweapon:mark":      # stacks and effect per stack: one line
+            lines.append(", ".join(
+                _join(lo if (s == "stacks" and lo == hi) else _range(lo, hi), _mark_name(s))
+                for s, (lo, hi) in inherent.items()))
             inherent = {}
         if self.slot == "belt" and len(inherent) > 1:     # a belt's first line: one line
             ranges = set(inherent.values())
@@ -293,6 +305,10 @@ _TWINS = {"physical_defense": "magical_defense", "magical_defense": "physical_de
           "magical_defense_ignore": "physical_defense_ignore"}
 
 
+def _mark_name(stat):
+    return "Stacks" if stat == "stacks" else _short(stat)
+
+
 def _short(stat):
     return SHORT_NAMES.get(stat, stat)
 
@@ -311,6 +327,11 @@ def item_card(item):
         inherent = item.total_inherent()
         if getattr(item, "subweapon_type", None) == "orb":
             inherent = item.total_stat_bonuses()
+        if getattr(item, "subweapon_type", None) == "mark":
+            parts = ["{} Stacks".format(item.mark_cap)] if item.mark_cap else []
+            lines.append(", ".join(parts + [_join(n, _short(s))
+                                            for s, n in item.mark_bonus.items()]))
+            inherent = {}
         for stat, n in inherent.items():
             lines.append(_join(n, _short(stat)))
     if item.implicits:
@@ -1089,6 +1110,13 @@ BASE_ITEMS = [
              inherent={"mp": (160, 200), "magical_defense": (-15, -10)},
              implicit={"all_attributes": {1: (30, 50)}},
              requirements={1: {"INT": 190}}, level=58),
+    # --- Subweapons: marks (Inherent: stacks + effect per stack, or Nimble's
+    # Movement + defense cut; fixed - marks come in tiers; no requirements) ---
+    BaseItem("Mark of Aggression (Trace) I", "subweapon:mark",
+             inherent={"stacks": (5, 5), "physical_damage": (1, 1),
+                       "physical_defense": (1, 1)},
+             implicit={"VIT": {1: (1, 5)}},
+             extra={"mark_type": "aggression"}, level=1),
     # --- Weapons (character level 30) -----------------------------------
     BaseItem("Greatsword", "weapon:sword",
              inherent={"attack": (60, 70)},

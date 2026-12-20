@@ -2494,6 +2494,12 @@ specializes in:
         AGI, +10-15% EVA; 160 INT 60 DEX; Lv 48
       - **Rainbow Kaleidoscope** - 160-200 MP, **-10-15 MDEF**; +30-50 ALL
         Attributes; 190 INT; Lv 58
+    - Marks (2026-12-20; **come in tiers**). **Inherent = stacks + effect
+      per stack** on one line ("5 Stacks, +1 PATK, +1 PDEF"); **fixed** - no
+      item level or rarity growth (the tiers are the growth). No
+      requirements, only Level:
+      - **Mark of Aggression (Trace) I** - 5 Stacks, +1 PATK, +1 PDEF; +1-5
+        VIT; Lv 1
     - Weapons, all **Level 30**:
       - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
         Attack (one implicit with a downside, balancing the sword); 150 STR.
