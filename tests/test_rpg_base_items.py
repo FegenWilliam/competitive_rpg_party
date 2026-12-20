@@ -506,6 +506,10 @@ class BeltTest(unittest.TestCase):
         self.assertEqual((made.mark_type, made.mark_cap, made.mark_bonus),
                          ("aggression", 6, {"physical_damage": 1, "physical_defense": 1}))
         self.assertEqual(mark.create(5, "epic").mark_cap, 5)
+        self.assertEqual(len([b for b in BASE_ITEMS if b.extra.get("mark_type") == "aggression"]), 8)
+        self.assertEqual(by["Mark of Aggression (Durability)"].card(),
+                         "Mark of Aggression (Durability)\n5 Stacks, +2 PATK, +7 PDEF\n"
+                         "15-20 VIT, 3-5% PDEF (Global)\nRequires: Level: 50")
         daggers = [b for b in BASE_ITEMS if b.slot == "subweapon:dagger"]
         self.assertEqual(len(daggers), 8)
         self.assertEqual(by["Vantanium Dagger"].card(), "Vantanium Dagger\n50-65 PATK\n"

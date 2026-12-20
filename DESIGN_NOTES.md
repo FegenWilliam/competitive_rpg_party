@@ -2512,8 +2512,18 @@ specializes in:
       buffs clear it**; after that each step adds the same 5% as a positive
       (-50 PDEF: 0 at +20, +75 at +50). Counted from the total, so 20 lands
       exactly on 0. Item level growth: none for now. No requirements, only Level:
-      - **Mark of Aggression (Trace) I** - 5 Stacks, +1 PATK, +1 PDEF; +1-5
-        VIT; Lv 1
+      - Aggression (2026-12-20), all **5 Stacks**; per stack PATK / PDEF;
+        implicit; Level:
+        | Mark | Per stack | Implicit | Lv |
+        |---|---|---|---|
+        | (Trace) I | +1 PATK, +1 PDEF | +1-5 VIT | 1 |
+        | (Trace) II | +2 PATK, +1 PDEF | +2-7 VIT | 8 |
+        | (Faint) I | +3 PATK, +1 PDEF | +3-9 VIT | 18 |
+        | (Faint) II | +3 PATK, +2 PDEF | +5-10 VIT | 26 |
+        | (Beating) I | +4 PATK, +3 PDEF | +8-15 VIT | 34 |
+        | (Beating) II | +5 PATK, +3 PDEF | +10-18 VIT | 40 |
+        | (Power) | +8 PATK, +1 PDEF | +15-20 STR, +3-5% PATK | 50 |
+        | (Durability) | +2 PATK, +7 PDEF | +15-20 VIT, +3-5% PDEF (Global) | 50 |
     - Weapons, all **Level 30**:
       - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
         Attack (one implicit with a downside, balancing the sword); 150 STR.
