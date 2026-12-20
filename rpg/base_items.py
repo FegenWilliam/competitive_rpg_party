@@ -443,10 +443,10 @@ BASE_ITEMS = [
     BaseItem("Caera's Earth", "boots",
              implicit={"movement": {1: (-3, -3)}, "skill_damage_percent": {1: (50, 50)}, "physical_damage_percent": {1: (50, 50)}},
              requirements={1: {"STR": 180, "INT": 30}}, level=55),
-    # TEMPORARY: drops as if Level 60 (playtest 1); equipping needs 70.
+    # Level 70: playtest 1 Dungeon Reward Chest (see the playtest 1 rule).
     BaseItem("Fortima Alloy Plated Junassi Greaves", "boots",
              implicit={"VIT": {1: (60, 90)}, "movement": {1: (-2, -2)}, "physical_defense_percent": {1: (20, 20)}},
-             requirements={1: {"STR": 200, "INT": 60}}, level=70, bundle_level=60),
+             requirements={1: {"STR": 200, "INT": 60}}, level=70),
     # --- Gloves -----------------------------------------------------------
     # STR gloves (Extra Attack)
     BaseItem("Iron Gloves", "gloves",
@@ -739,7 +739,7 @@ BASE_ITEMS = [
              implicit={"mp": {1: (50, 100)}, "spell_damage_percent": {1: (40, 60)}, "magical_damage_percent": {1: (10, 15)}},
              requirements={1: {"INT": 200}}, level=75,
              in_bundles=False),
-    # Odd amulets (2026-12-20). Levels 67 / 80 can't drop yet: pending.
+    # Odd amulets (2026-12-20). Level 61-69 / 70+: the playtest 1 rule.
     BaseItem("Reckless Strike Amulet", "amulet",
              inherent={"STR": (10, 15)},
              implicit={"crit_damage": {1: (50, 100)}, "crit_rate": {1: (-25, -20)}},
@@ -757,11 +757,11 @@ BASE_ITEMS = [
     BaseItem("Empty Headed", "amulet",
              inherent={"LUK": (10, 15)},
              implicit={"all_equipping": {1: (1, 1)}}, level=80),
-    # TEMPORARY: drops as if Level 60 (playtest 1); equipping needs 66.
+    # Level 66: drops as if Level 60 in playtest 1 (see the rule below).
     BaseItem("Caera's Bloody Trinket", "amulet",
              inherent={"STR": (20, 26)},
              implicit={"bloodthirst": {1: (1, 1)}},
-             requirements={1: {"STR": 120, "DEX": 120}}, level=66, bundle_level=60),
+             requirements={1: {"STR": 120, "DEX": 120}}, level=66),
     # Amulets can roll ALL attributes as the inherent (one roll, all 6).
     BaseItem("7 Colored Amulet", "amulet",
              inherent={"all_attributes": (10, 16)},
@@ -776,8 +776,7 @@ BASE_ITEMS = [
     BaseItem("Number 1 Belt", "belt",
              inherent={"magical_defense": (1, 1)},
              implicit={"attacks_per_turn": {1: (1, 1)}},
-             requirements={1: {"STR": 111, "DEX": 111, "INT": 111}}, level=65,
-             bundle_level=60),     # TEMPORARY: drops as if Level 60 (playtest 1)
+             requirements={1: {"STR": 111, "DEX": 111, "INT": 111}}, level=65),
     # --- Rings (no Inherent: the line is the Implicit) --------------------
     BaseItem("Nimble Ring", "ring",
              implicit={"movement": {1: (1, 1)}},
@@ -866,12 +865,11 @@ BASE_ITEMS = [
     BaseItem("Old Ivan's Ring", "ring",
              implicit={"exp": {1: (50, 60)}, "gold": {1: (50, 60)}},
              requirements={1: {"STR": 80, "DEX": 80, "INT": 80}}, level=55),
-    # Above Level 60: Caera's Ring is lowered for now; the other two never
-    # come from Bundles.
-    # TEMPORARY: drops as if Level 60 (playtest 1); equipping needs 70.
+    # Level 70+: playtest 1 Dungeon Reward Chest (the playtest 1 rule); the
+    # Replica is bought with a token instead.
     BaseItem("Caera's Ring", "ring",
              implicit={"vengeance_parry": {1: (1, 1)}},
-             requirements={1: {"DEX": 180, "STR": 100}}, level=70, bundle_level=60),
+             requirements={1: {"DEX": 180, "STR": 100}}, level=70),
     BaseItem("Transcendant Flash Ring", "ring",
              implicit={"evasion": {1: (25, 35)}, "evasion_cap": {1: (5, 10)}, "AGI": {1: (50, 100)}},
              requirements={1: {"DEX": 300, "INT": 50}}, level=74,
@@ -967,13 +965,34 @@ BASE_ITEMS = [
 BUNDLE_LEVEL_WINDOW = 10
 
 
-# Playtest 1: what the Dungeon Reward Chest (floor 100's final reward) can
-# hold, so far. How the chest picks is still undesigned.
-DUNGEON_REWARD_CHEST_POOL = (
-    "Transcendant Flash Ring", "Ring of Immortality",
-    "Disanium-Mythril-Ianium-Fortima-Junassi-Nikalium-Vantanium 7-Way-Alloy Masterpiece Ring",
-    "Transcendant Mage Amulet",
-)
+# --- Playtest 1 rule (designer, 2026-12-20) -----------------------------------
+# Bundles stop at level 50 (+-10 window = Level 60), so for playtest 1:
+# Level 61-69 bases drop as if Level 60 (equipping still needs the real
+# Level); Level 70+ bases never come from Bundles - they go into the
+# Dungeon Reward Chest (floor 100's final reward; how it picks is still
+# undesigned). Remove once Area Levels go higher.
+PLAYTEST_1_DROP_LEVEL = 60
+PLAYTEST_1_CHEST_LEVEL = 70
+# Never from Bundles and not in the chest either.
+PLAYTEST_1_OTHER_SOURCE = {
+    "Demon Lord's Ring(Replica)": "bought with one Demon Lord's Token (shop, later)",
+}
+
+
+def _apply_playtest_1_rule(bases):
+    for b in bases:
+        if b.name in PLAYTEST_1_OTHER_SOURCE:
+            b.in_bundles = False
+        elif b.level >= PLAYTEST_1_CHEST_LEVEL:
+            b.in_bundles = False
+        elif b.level > PLAYTEST_1_DROP_LEVEL:
+            b.bundle_level = PLAYTEST_1_DROP_LEVEL
+
+
+_apply_playtest_1_rule(BASE_ITEMS)
+DUNGEON_REWARD_CHEST_POOL = tuple(b.name for b in BASE_ITEMS
+                                  if b.level >= PLAYTEST_1_CHEST_LEVEL
+                                  and b.name not in PLAYTEST_1_OTHER_SOURCE)
 
 
 def bases_for(kind, level=None, bases=None):

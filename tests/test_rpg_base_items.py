@@ -266,16 +266,23 @@ class DesignerBasesTest(unittest.TestCase):
         enhance(amulet, "buff", Purse(gold=10 ** 9, enhancement_crystals=10 ** 6), Fixed())
         self.assertEqual(set(c.total_attributes().values()), {18})      # one buff, all 6
 
-    def test_temporary_bundle_levels_keep_the_real_requirement(self):
-        from rpg.base_items import BASE_ITEMS, bases_for
+    def test_playtest_1_rule(self):
+        """Level 61-69: drops as if Level 60 (equip needs the real Level);
+        70+: Dungeon Reward Chest, never from Bundles."""
+        from rpg.base_items import BASE_ITEMS, DUNGEON_REWARD_CHEST_POOL, bases_for
         by = dict((b.name, b) for b in BASE_ITEMS)
-        for name, real in (("Number 1 Belt", 65), ("Caera's Ring", 70),
-                           ("Fortima Alloy Plated Junassi Greaves", 70),
-                           ("Caera's Bloody Trinket", 66)):
+        for name, real in (("Number 1 Belt", 65), ("Caera's Bloody Trinket", 66),
+                           ("Ghastly Amulet", 67)):
             base = by[name]
             self.assertEqual((base.level, base.bundle_level), (real, 60))
             self.assertIn(base, bases_for(base.kind, 50))           # drops on floors 99-100
             self.assertEqual(base.create(1, "normal", rng=Fixed()).level_requirement, real)
+        for b in BASE_ITEMS:
+            if b.level >= 70:
+                self.assertFalse(b.in_bundles, b.name)
+                self.assertEqual(b.name in DUNGEON_REWARD_CHEST_POOL,
+                                 b.name != "Demon Lord's Ring(Replica)")
+        self.assertIn("Caera's Ring", DUNGEON_REWARD_CHEST_POOL)
 
     def test_weapon_amulets(self):
         from rpg.base_items import BASE_ITEMS

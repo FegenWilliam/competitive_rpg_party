@@ -157,11 +157,13 @@ don't keep bringing it up.
 - Commit and push after every confirmed change (branch above), messages
   end with the Co-Authored-By / Claude-Session lines.
 
-**Temporary changes to undo later:** some items **drop as if Level 60**
-in playtest 1 (`BaseItem.bundle_level`) - **only for Bundles; equipping
-still needs the real Level**: Number 1 Belt (65), Fortima Alloy Plated
-Junassi Greaves (70), Caera's Ring (70), Caera's Bloody Trinket (66).
-Remove the stand-in once Area Levels go higher.
+**Temporary changes to undo later - the playtest 1 rule** (2026-12-20,
+`base_items._apply_playtest_1_rule`, applied to every base automatically):
+bases of **Level 61-69 drop as if Level 60** (only for Bundles; equipping
+still needs the real Level); bases of **Level 70+ never come from
+Bundles and go into the Dungeon Reward Chest** pool. Exception: Demon
+Lord's Ring(Replica) is bought with a token. Remove once Area Levels go
+higher.
 
 **Open questions waiting on the designer** (see the sections below too):
 rank-up test (which stat check) and gold cost (economy); 
@@ -339,9 +341,12 @@ Confirmed 2026-12-16. Code names follow these where it matters
   merged into Unique).
 - **Dungeon Reward Chest** (2026-12-20) - the final reward for clearing
   floor 100 (the dungeon's special clear reward). How it picks is
-  undesigned. Playtest 1 pool so far (`base_items.DUNGEON_REWARD_CHEST_POOL`,
-  none of them from Bundles): Transcendant Flash Ring, Ring of
-  Immortality, the 7-Way-Alloy Masterpiece Ring.
+  undesigned. Playtest 1 pool (`base_items.DUNGEON_REWARD_CHEST_POOL`,
+  built by the playtest 1 rule): **every base of Level 70+** except the
+  Demon Lord's Ring(Replica) - Fortima Alloy Plated Junassi Greaves,
+  Caera's Ring, Transcendant Flash Ring, Ring of Immortality, the
+  Masterpiece Ring, Transcendant Mage Amulet, Left / Right-Side of the
+  World, Empty Headed.
 - **Innate Spell** - the spell a staff or tome comes with (Gale,
   Volcano). Always a spell; can be outside the normal spell pool.
 - **Arts** - all weapon skills (Axe Arts...). **Spells = Magic**
@@ -2214,7 +2219,7 @@ specializes in:
       Endgame: **Caera's Earth** -3 Movement, +50% Skill Damage and +50%
       PATK, 180 STR 30 INT, Lv 55; **Fortima Alloy Plated Junassi
       Greaves** +60-90 VIT, -2 Movement and +20% PDEF (Global), 200 STR
-      60 INT, Lv 70 (drops as if Lv 60 for now).
+      60 INT, Lv 70 (playtest 1: Dungeon Reward Chest).
 
       STR (Extra Attack): **Iron Gloves** 10-12 PDEF, +0-1, 15 STR, Lv 1;
       **Steel Gloves** 20-25 PDEF, +0-1, 30 STR, Lv 9; **Plate Gloves**
@@ -2325,8 +2330,8 @@ specializes in:
       (Global); 100 DEX 20 INT; Lv 67); **Left-Side of the World** (+10-15
       ALL Attributes; Magical Suppression; Lv 80); **Right-Side of the
       World** (+10-15 ALL Attributes; Physical Suppression; Lv 80); **Empty
-      Headed** (+10-15 LUK; All-Equipping; Lv 80). Levels 67 / 80 can't
-      drop in playtest 1 yet - how they're obtained is pending.
+      Headed** (+10-15 LUK; All-Equipping; Lv 80). Playtest 1 rule: Ghastly
+      drops as if Lv 60; the three Lv 80s are in the Dungeon Reward Chest.
       **Suppression** (new): immune to the named damage type, takes **200%
       more** (x3) from the other. Built as: true damage (Poison, Burn,
       Thorns...) is untouched.
@@ -2334,7 +2339,7 @@ specializes in:
       requirements of all gear are ignored, including at the dungeon door.
       The Level requirement still counts.
     - **Caera's Bloody Trinket** - +20-26 STR, Bloodthirst, 120 STR 120 DEX,
-      Level 66 (drops as if Lv 60 for now).
+      Level 66 (playtest 1: drops as if Lv 60).
       **Bloodthirst** (new): the wearer is **locked to the Aggressive
       strategy** while it's equipped. Every kill **this run** adds a stack:
       **+1% Damage and -2 max HP** each, up to **250** (+250%, -500 max HP).
@@ -2374,7 +2379,7 @@ specializes in:
         Mastery / Ring of Elemental Mastery (+20-40% Weapon / Element
         Mastery EXP, Lv 45), Old Ivan's Ring (+50-60% Character EXP and
         +50-60% Gold Gain, rolled separately - confirmed), Caera's Ring
-        (Vengeance Parry, Lv 70, drops as if Lv 60 for now), Transcendant
+        (Vengeance Parry, Lv 70, playtest 1: Dungeon Reward Chest), Transcendant
         Flash Ring (+25-35% EVA, +5-10% MAX EVA, +50-100 AGI, Lv 74;
         **playtest 1: only from the Dungeon Reward Chest** (floor 100's
         final reward) - never from a Bundle; outside playtest 1 it drops
