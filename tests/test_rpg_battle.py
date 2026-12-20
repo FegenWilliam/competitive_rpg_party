@@ -608,6 +608,12 @@ class BloodthirstTest(unittest.TestCase):
         self.assertEqual(a.stats()["damage_bonus"], before_dmg + 1)
         self.assertEqual(a.character.stats()["hp"], before_hp - 2)   # carries to the next battle
 
+    def test_thorns_kills_dont_count(self):
+        b, a = self.setup()
+        b.damage(a, b.units[1], 10, "Thorns")
+        self.assertFalse(b.units[1].alive)
+        self.assertEqual(getattr(a.character, "bloodthirst_stacks", 0), 0)
+
     def test_caps_at_250_and_max_hp_0_kills(self):
         b, a = self.setup()
         a.character.bloodthirst_stacks = 250

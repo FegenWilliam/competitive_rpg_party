@@ -160,7 +160,8 @@ don't keep bringing it up.
 **Temporary changes to undo later:** Number 1 Belt is Level 60, **meant
 to be 65** (back once Area Levels go past 55); Fortima Alloy Plated
 Junassi Greaves and Caera's Ring are Level 60, **meant to be 70** (back
-once Area Levels go past 60).
+once Area Levels go past 60); Caera's Bloody Trinket is Level 60, **meant
+to be 66**.
 
 **Open questions waiting on the designer** (see the sections below too):
 rank-up test (which stat check) and gold cost (economy); 
@@ -2292,13 +2293,14 @@ specializes in:
       roll for all 6; a buff step raises all 6. **7 Colored Amulet** -
       +10-16 ALL Attributes, +5-10% Damage, no requirements, Level 28.
     - **Caera's Bloody Trinket** - +20-26 STR, Bloodthirst, 120 STR 120 DEX,
-      Level 66 (can't drop in playtest 1 yet - ask).
+      Level 60 for now (**meant to be 66**, temporary).
       **Bloodthirst** (new): the wearer is **locked to the Aggressive
       strategy** while it's equipped. Every kill **this run** adds a stack:
       **+1% Damage and -2 max HP** each, up to **250** (+250%, -500 max HP).
-      The max HP loss can kill (max HP 0). Built as: stacks reset when a run
+      The max HP loss can kill (max HP 0). Confirmed: stacks last the
+      whole dungeon run (between battles and floors) and reset when a run
       starts; any kill by the wearer counts (attacks, skills, counters,
-      Thorns, Finisher).
+      Finisher) **except Thorns**.
     - Belts:
       - **Belt of Strength** - 30-35 PDEF; +40-50 STR, +4-5% STR (one
         implicit line, two upsides); 110 STR, 40 DEX, Level 39 (updated

@@ -655,11 +655,11 @@ BASE_ITEMS = [
              implicit={"DEX": {1: (-2, -1)}}),
     BaseItem("Finger Amulet", "amulet", inherent={"DEX": (7, 10)},
              implicit={"LUK": {1: (-2, -1)}}),
-    # TEMPORARY? Level 66 can't drop in playtest 1 (top Bundle level 50).
+    # TEMPORARY: meant to be Level 66 - set to 60 so it can drop in playtest 1.
     BaseItem("Caera's Bloody Trinket", "amulet",
              inherent={"STR": (20, 26)},
              implicit={"bloodthirst": {1: (1, 1)}},
-             requirements={1: {"STR": 120, "DEX": 120}}, level=66),
+             requirements={1: {"STR": 120, "DEX": 120}}, level=60),
     # Amulets can roll ALL attributes as the inherent (one roll, all 6).
     BaseItem("7 Colored Amulet", "amulet",
              inherent={"all_attributes": (10, 16)},

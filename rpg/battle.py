@@ -1260,8 +1260,8 @@ class Battle(object):
         if not target.alive:
             killer = attacker.uid if attacker else source
             self.summary.death(target.uid, killer, source)
-            if attacker is not None and attacker is not target:
-                self.bloodthirst(attacker)
+            if attacker is not None and attacker is not target and source != "Thorns":
+                self.bloodthirst(attacker)        # Thorns kills don't count
             if attacker is not None and is_near(attacker.tile, target.tile):
                 attacker.killed_next_to = True
 
