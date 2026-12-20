@@ -722,8 +722,9 @@ class QuiverElementTest(unittest.TestCase):
 
     def test_wind_hits_one_enemy_beside_the_target(self):
         b, a, (g, side, far) = self.setup("wind", ((ENEMY_ROW, 3), (ENEMY_ROW, 4), (ENEMY_ROW, 6)))
+        a.character.equipment["weapon"] = Weapon("Bow", "bow", attack=100)
         b.strike(a, g, None, "attack")
-        self.assertEqual((g.hp, side.hp, far.hp), (990, 990, 1000))
+        self.assertEqual((g.hp, side.hp, far.hp), (900, 975, 1000))   # splash: 25%
 
     def test_earth_crit_staggers_2(self):
         b, a, (g,) = self.setup("earth")

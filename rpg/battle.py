@@ -137,6 +137,7 @@ MAX_EXTRA_ATTACKS_IN_A_ROW = 25
 # fire damage (Burn). Wind: each hit also hits 1 enemy beside the target.
 # Water: a crit knocks the target back 1. Earth: a crit Staggers 2, not 1.
 WIND_ARROW = "Wind Arrow"
+WIND_ARROW_PERCENT = 25        # "for now" (2026-12-20)
 WATER_QUIVER_KNOCKBACK = 1
 EARTH_QUIVER_STAGGER = 2
 
@@ -1390,16 +1391,17 @@ class Battle(object):
 
     def wind_arrow(self, attacker, target):
         """Wind quiver: each bow hit also hits 1 enemy right beside the target
-        (up, down, left, right; the first found). Its own calculation, like
-        Cleave; can't be evaded."""
+        (up, down, left, right; the first found) for 25% of its own
+        calculation (like Cleave, then 25%); can't be evaded."""
         r, c = target.tile
         for tile in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
             other = self.unit_at(tile)
             if other is not None and other.side == target.side and other is not target:
                 crit_pct = self.roll_crit(attacker, other)
+                ticks = self.hit_ticks(attacker, other, None, crit_pct)
+                ticks = [t * WIND_ARROW_PERCENT // 100 for t in ticks]
                 self.strike(attacker, other, None, WIND_ARROW, dodgeable=False,
-                            amount=self.hit_ticks(attacker, other, None, crit_pct),
-                            crit=crit_pct is not None)
+                            amount=ticks, crit=crit_pct is not None)
                 return
 
     def execute(self, unit, plan, extra_attack=False):
