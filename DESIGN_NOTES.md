@@ -2301,6 +2301,35 @@ specializes in:
         (100 + %), rounded down; counts toward requirements (assumed).
       - **Ring of Swiftness** - +13-15% EVA; 90 DEX, Level 25. **Flat
         EVA** (EVA and CRIT are chances, so "%" on them = flat points).
+      - 27 more (2026-12-20), all in `rpg/base_items.py`: Metal Ring
+        (+5-10 PDEF, Lv 1), Ornament Ring (+5-10 MDEF, Lv 1), Offensive Ring
+        (+12-20 PATK, Lv 9), Slightly-Magical Ring (+12-20 MATK, Lv 9),
+        Gilded Ring (+10-20% Gold Gain, Lv 12), Study Ring (+10-20%
+        Character EXP, Lv 12), Rings of Vitality / Agility (+8-10%, Lv 21)
+        and Luck (Lv 29), Weakpoint Strike Ring (+20-40 CRIT DMG, Lv 22),
+        Ring of Thorns (Thorns 3-5, Lv 23), Armor Breaker Ring and
+        Shattering Ring (15-30, Lv 27), Weakpoint Ring (+10-15% CRIT,
+        Lv 27), Ring of Weakpoint Detection (+15-20% CRIT and +30-50 CRIT
+        DMG, Lv 52), Ring of Magic / Prowess (+30-40 MATK / PATK and +5-10%,
+        Lv 56), Gold Ring / Research Ring (+30-40%, Lv 29), Ring of the
+        Golden King / Academic Ring (+50-70%, Lv 38), Ring of Weapon
+        Mastery / Ring of Elemental Mastery (+20-40% Weapon / Element
+        Mastery EXP, Lv 45), Old Ivan's Ring (+50-60% Character EXP and
+        +50-60% Gold Gain, rolled separately - guess), Caera's Ring
+        (Vengeance Parry, Lv 70), Transcendant Flash Ring (+25-35% EVA,
+        +5-10% MAX EVA, +50-100 AGI, Lv 74), Demon Lord's Ring(Replica)
+        (Lord's Presence, -50% VIT, -25% HP, -25% MP, Lv 85).
+      - **+% Weapon Mastery EXP / +% Element Mastery EXP** (new): applied
+        after the class multiplier; Healing Magic gets neither (guess).
+      - **Lord's Presence** and **Vengeance Parry** (new passives): the
+        designer's text, battle rules not built yet (questions pending).
+        Lord's Presence: randomly stuns 1 enemy on the map, no range limit;
+        not with only 1 enemy; never the same enemy twice in a row.
+        Vengeance Parry: like Parry but against every attack, always on;
+        melee weapon: move into range of your attack ignoring Movement;
+        Parry's melee / ranged reductions apply; each parry costs 10% max
+        HP and lowers max HP for the battle by 50 (back after battle).
+      - Levels 70, 74 and 85 can't drop in playtest 1 (top Bundle level 50).
     - Weapons, all **Level 30**:
       - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
         Attack (one implicit with a downside, balancing the sword); 150 STR.

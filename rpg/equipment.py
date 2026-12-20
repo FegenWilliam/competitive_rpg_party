@@ -84,7 +84,8 @@ INHERENT_MAX = {"belt": 1, "amulet": 1, "boots": 1}
 # like Floor Trial rewards (% more); the rest are %.
 SPECIAL_IMPLICITS = ("exp", "gold", "loot", "hp_percent", "mp_percent",
                      "damage_percent", "physical_defense_percent",
-                     "magical_defense_percent")
+                     "magical_defense_percent", "weapon_mastery_exp",
+                     "element_mastery_exp")
 # Global +% PDEF / MDEF (Plate Armor): % of the character's total PDEF /
 # MDEF. Not the +% PDEF / MDEF mods, which buff only that item's inherent.
 GLOBAL_DEFENSE_PERCENT_IMPLICITS = {"physical_defense_percent": "physical_defense",
@@ -148,6 +149,10 @@ EFFECTS = {
                "defense by this, stacking; every stack comes off at Cycle End",
     "finisher": "a hit that leaves an enemy (bosses too) at or below this % "
                 "of its max HP kills it (battle.finisher)",
+    "lords_presence": "Lord's Presence (Demon Lord's Ring): randomly stuns 1 enemy "
+                      "on the map - battle rules pending",
+    "vengeance_parry": "Vengeance Parry (Caera's Ring): Parry against every attack - "
+                       "battle rules pending",
     "thorns": "this % of the damage taken (after defense) is dealt back to "
               "the attacker as true damage, melee attacks only (battle.thorns)",
     "poison": "deal this much true damage at the start of the enemy's "

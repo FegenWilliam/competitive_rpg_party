@@ -258,10 +258,19 @@ class Character(object):
         return amount * (100 + self.personal_exp_bonus()) // 100
 
     def mastery_exp_with_bonus(self, arts_type, amount):
-        """Weapon Mastery EXP for an arts type after class perks (e.g.
-        Axe Learner 2x). Mastery exp gain itself is not designed yet."""
+        """Weapon / Element Mastery EXP for an arts type after class perks
+        (e.g. Axe Learner 2x), then the +% Weapon Mastery EXP / +% Element
+        Mastery EXP implicits (rings). Mastery exp gain itself is not
+        designed yet."""
+        from .classes import HEALING_MAGIC
         c = self.class_info()
-        return amount * c.mastery_exp_multiplier(arts_type, self.class_rank()) if c else amount
+        if c:
+            amount = amount * c.mastery_exp_multiplier(arts_type, self.class_rank())
+        if arts_type.endswith(" magic"):
+            pct = 0 if arts_type == HEALING_MAGIC else self.implicit_total("element_mastery_exp")
+        else:
+            pct = self.implicit_total("weapon_mastery_exp")
+        return amount * (100 + pct) // 100
 
     @property
     def at_cap(self):

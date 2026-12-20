@@ -223,6 +223,24 @@ class DesignerBasesTest(unittest.TestCase):
         earth = by["Caera's Earth"].create(1, "normal", rng=Fixed())
         self.assertEqual(earth.total_stat_bonuses()["movement"], 1 - 3)
 
+    def test_rings(self):
+        from rpg.base_items import BASE_ITEMS
+        from rpg.character import Character
+        by = dict((b.name, b) for b in BASE_ITEMS)
+        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "ring"]), 32)
+        ivan = by["Old Ivan's Ring"].create(1, "normal", rng=Fixed())
+        self.assertEqual(ivan.implicits, {"exp": 60, "gold": 60})
+        c = Character("A")
+        c.equip(by["Ring of Weapon Mastery"].create(1, "normal", rng=Fixed()))
+        c.equip(by["Ring of Elemental Mastery"].create(1, "normal", rng=Fixed()), slot="ring_2")
+        self.assertEqual(c.mastery_exp_with_bonus("axe", 100), 140)
+        self.assertEqual(c.mastery_exp_with_bonus("fire magic", 100), 140)
+        self.assertEqual(c.mastery_exp_with_bonus("healing magic", 100), 100)
+        replica = by["Demon Lord's Ring(Replica)"].create(1, "normal", rng=Fixed())
+        self.assertEqual(replica.implicits["lords_presence"], 1)
+        self.assertEqual(by["Caera's Ring"].card(), "Caera's Ring\nVengeance Parry\n"
+                         "Requires: 180 DEX, 100 STR, Level: 70")
+
     def test_item_only_percent_pdef_implicit(self):
         """A +% PDEF implicit without "Global" buffs only its own inherent,
         like the +% PDEF mod (none of the designer's bases use it yet)."""
