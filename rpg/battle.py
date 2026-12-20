@@ -151,6 +151,7 @@ class Unit(object):
         self.mark = (MarkTracker(mark_type, sub.mark_cap)
                      if mark_type in ("aggression", "turtle") else None)
         self.lock = None            # target kept until it dies (focus, heat-seeking)
+        self.immortal_cycle = None  # Immortality: can't die during this Cycle
         cut = getattr(enemy, "skill_every_cut", 0) if enemy is not None else 0
         self.skill_timer = EnemySkillTimer(every=ENEMY_SKILL_EVERY - cut)
         self.skill_turn = False     # enemies: this turn uses the skill
@@ -844,6 +845,21 @@ class Battle(object):
         from .skills import SKILLS as _SKILLS
         self.counterattack(target, attacker, _SKILLS["Parry"].parry[1])
 
+    def immortality(self, unit):
+        """Immortality: fatal damage leaves the wearer at 1 HP, and it can't
+        die for the rest of the Cycle. Cooldown 1 floor: the character's
+        immortality_ready is spent here and refreshed by the dungeon run
+        when the next floor starts."""
+        if unit.character is None:
+            return
+        if unit.immortal_cycle == self.cycles:
+            unit.hp = 1
+        elif (getattr(unit.character, "immortality_ready", True)
+              and self.has_gear_effect(unit, "immortality")):
+            unit.character.immortality_ready = False
+            unit.immortal_cycle = self.cycles
+            unit.hp = 1
+
     def finisher(self, attacker, target):
         """Finisher: after a hit from a character with it, an enemy (bosses
         included) at or below that % of its max HP dies."""
@@ -1214,6 +1230,8 @@ class Battle(object):
         if not target.alive:
             return
         target.hp = max(0, target.hp - amount)
+        if target.hp == 0:
+            self.immortality(target)
         if source != STALL_SOURCE:
             self.real_hits += 1
         self.summary.hit(attacker.uid if attacker else source, target.uid, amount, source)

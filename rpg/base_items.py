@@ -177,6 +177,8 @@ class BaseItem(object):
                 else:
                     name = _short(key)
                 for low, high in _rolls(ranges[_closest(ranges, difficulty)]):
+                    if key in NEGATED_IMPLICITS:
+                        low, high = -high, -low
                     parts.append(name if key in FLAG_IMPLICITS
                                  else _join(_range(low, high), name))
             lines.append(", ".join(parts))
@@ -223,6 +225,12 @@ SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
                "item_physical_defense_percent": "% PDEF",
                "item_magical_defense_percent": "% MDEF",
                "thorns": "Thorns", "evasion_cap": "% MAX EVA",
+               "hp_regen": "HP Regen", "mp_regen": "MP Regen",
+               "healing_percent": "% Healing", "healing_efficiency": "Healing Efficiency",
+               "mp_cost_reduction": "MP Cost", "mp_cost_percent": "% MP Cost",
+               "physical_defense_ignore": "% Ignore PDEF",
+               "magical_defense_ignore": "% Ignore MDEF",
+               "all_attributes": "to ALL Attributes", "immortality": "Immortality",
                "weapon_mastery_exp": "% Weapon Mastery EXP",
                "element_mastery_exp": "% Element Mastery EXP",
                "lords_presence": "Lord's Presence", "vengeance_parry": "Vengeance Parry", "finisher": "Finisher", "shatter": "Shatter",
@@ -234,14 +242,18 @@ SHORT_NAMES.update(("{}_percent".format(a), "% " + a)
 
 
 # Implicits shown by name only (Finisher: its % is fixed at 5).
-FLAG_IMPLICITS = ("finisher", "lords_presence", "vengeance_parry")
+FLAG_IMPLICITS = ("finisher", "lords_presence", "vengeance_parry", "immortality")
+# Implicits stored as a reduction but shown with a minus (-1-2 MP Cost).
+NEGATED_IMPLICITS = ("mp_cost_reduction", "mp_cost_percent")
 FINISHER_PERCENT = 5
 
 
 # Same ranges on PDEF and MDEF show as one "PDEF/MDEF" (each still rolls).
 _TWINS = {"physical_defense": "magical_defense", "magical_defense": "physical_defense",
           "physical_defense_percent": "magical_defense_percent",
-          "magical_defense_percent": "physical_defense_percent"}
+          "magical_defense_percent": "physical_defense_percent",
+          "physical_defense_ignore": "magical_defense_ignore",
+          "magical_defense_ignore": "physical_defense_ignore"}
 
 
 def _short(stat):
@@ -265,7 +277,8 @@ def item_card(item):
         for stat, n in inherent.items():
             lines.append(_join(n, _short(stat)))
     if item.implicits:
-        lines.append(", ".join(_short(k) if k in FLAG_IMPLICITS else _join(n, _short(k))
+        lines.append(", ".join(_short(k) if k in FLAG_IMPLICITS
+                               else _join(-n if k in NEGATED_IMPLICITS else n, _short(k))
                                for k, n in item.implicits.items()))
     lines.extend(_extra_lines({"element": getattr(item, "element", None),
                                "innate_spell": getattr(item, "innate_spell", None)}))
@@ -754,6 +767,61 @@ BASE_ITEMS = [
              implicit={"lords_presence": {1: (1, 1)}, "VIT_percent": {1: (-50, -50)}, "hp_percent": {1: (-25, -25)}, "mp_percent": {1: (-25, -25)}},
              requirements={1: {"STR": 150, "DEX": 150, "INT": 150}}, level=85,
              in_bundles=False),     # playtest 1: bought with a Demon Lord's Token (shop, later)
+    # Regen, healing, HP / MP and MP cost rings
+    BaseItem("Health Ring", "ring",
+             implicit={"hp": {1: (10, 15)}}, level=12),
+    BaseItem("Mana Ring", "ring",
+             implicit={"mp": {1: (20, 25)}}, level=12),
+    BaseItem("Healer Ring", "ring",
+             implicit={"healing_percent": {1: (10, 15)}},
+             requirements={1: {"INT": 40}}, level=21),
+    BaseItem("Reinvigorating Ring", "ring",
+             implicit={"hp_regen": {1: (4, 5)}},
+             requirements={1: {"STR": 60, "INT": 30}}, level=22),
+    BaseItem("Wizard's Ring", "ring",
+             implicit={"mp_regen": {1: (5, 10)}},
+             requirements={1: {"INT": 80}}, level=28),
+    BaseItem("Vigor Ring", "ring",
+             implicit={"hp_percent": {1: (5, 10)}}, level=32),
+    BaseItem("Surging Ring", "ring",
+             implicit={"mp_percent": {1: (5, 10)}}, level=32),
+    BaseItem("Cleric's Ring", "ring",
+             implicit={"healing_percent": {1: (15, 20)}, "healing_efficiency": {1: (1, 3)}},
+             requirements={1: {"INT": 90}}, level=38),
+    BaseItem("Nikalium Ring", "ring",
+             implicit={"mp_cost_reduction": {1: (1, 2)}, "mp_cost_percent": {1: (5, 10)}},
+             requirements={1: {"INT": 80}}, level=40),
+    BaseItem("Ring of the Source", "ring",
+             implicit={"mp_regen": {1: (20, 30)}, "mp": {1: (100, 150)}},
+             requirements={1: {"INT": 200}}, level=59),
+    # Initiative, Extra Attack and damage rings
+    BaseItem("Scout's Ring", "ring",
+             implicit={"initiative": {1: (1, 2)}},
+             requirements={1: {"DEX": 30}}, level=18),
+    BaseItem("Attacker's Ring", "ring",
+             implicit={"extra_attack": {1: (1, 2)}},
+             requirements={1: {"DEX": 40}}, level=21),
+    BaseItem("Spy's Ring", "ring",
+             implicit={"initiative": {1: (2, 3)}},
+             requirements={1: {"DEX": 70}}, level=43),
+    BaseItem("Weaponmaster's Ring", "ring",
+             implicit={"damage_percent": {1: (40, 40)}, "skill_damage_percent": {1: (20, 20)}},
+             requirements={1: {"INT": 70, "STR": 70}}, level=43),
+    BaseItem("Ignorant's Ring", "ring",
+             implicit={"physical_defense_ignore": {1: (5, 10)}, "magical_defense_ignore": {1: (5, 10)}, "physical_defense": {1: (-20, -10)}, "magical_defense": {1: (-20, -10)}},
+             requirements={1: {"INT": 60, "DEX": 100}}, level=48),
+    BaseItem("Ring of the Relentless", "ring",
+             implicit={"extra_attack": {1: (3, 5)}},
+             requirements={1: {"DEX": 120}}, level=55),
+    BaseItem("Ring of a Certain Goddess", "ring",
+             implicit={"LUK": {1: (0, 100)}, "loot": {1: (0, 100)}}, level=58),
+    # Above Level 60 (Bundle levels stop at 50): levels pending
+    BaseItem("Ring of Immortality", "ring",
+             implicit={"immortality": {1: (1, 1)}},
+             requirements={1: {"INT": 120, "STR": 120}}, level=72),
+    BaseItem("Disanium-Mythril-Ianium-Fortima-Junassi-Nikalium-Vantanium 7-Way-Alloy Masterpiece Ring", "ring",
+             implicit={"all_attributes": {1: (50, 80)}},
+             requirements={1: {"STR": 100, "DEX": 100, "INT": 100}}, level=90),
     # --- Weapons (character level 30) -----------------------------------
     BaseItem("Greatsword", "weapon:sword",
              inherent={"attack": (60, 70)},

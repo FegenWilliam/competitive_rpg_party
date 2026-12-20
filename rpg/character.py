@@ -298,6 +298,9 @@ class Character(object):
                 for attr, n in item.total_attribute_bonuses().items():
                     total[attr] = total.get(attr, 0) + n
                 for key, n in item.total_implicits().items():
+                    if key == "all_attributes":       # +N to every attribute
+                        for attr in total:
+                            total[attr] = total[attr] + n
                     if key in ATTRIBUTE_PERCENT_IMPLICITS:
                         attr = ATTRIBUTE_PERCENT_IMPLICITS[key]
                         percent[attr] = percent.get(attr, 0) + n

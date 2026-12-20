@@ -560,6 +560,32 @@ class VengeanceParryTest(unittest.TestCase):
         self.assertFalse(b.evades(a))
 
 
+class ImmortalityTest(unittest.TestCase):
+    def setup(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "guardian")
+        ann.equip(Equipment("Immortal", "ring", implicits={"immortality": 1}))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=500, dmg=1000), (ENEMY_ROW, 3))])
+        return b, b.units[0], b.units[1]
+
+    def test_stays_at_1_hp_for_the_cycle(self):
+        b, a, g = self.setup()
+        b.cycles = 1
+        b.damage(g, a, 10000, "attack")
+        self.assertEqual(a.hp, 1)
+        b.damage(g, a, 10000, "attack")          # same Cycle: still can't die
+        self.assertEqual(a.hp, 1)
+        b.cycles = 2
+        b.damage(g, a, 10000, "attack")          # next Cycle, on cooldown: dies
+        self.assertFalse(a.alive)
+
+    def test_ready_again_next_floor_only(self):
+        b, a, g = self.setup()
+        self.assertFalse(getattr(a.character, "immortality_ready", True) is False)
+        b.damage(g, a, 10000, "attack")
+        self.assertFalse(a.character.immortality_ready)
+
+
 class SoarTest(unittest.TestCase):
     def staff(self):
         return Weapon("Soaring Staff", "staff", attack=40, element="wind", innate_spell="Soar")

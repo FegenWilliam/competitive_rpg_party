@@ -2329,6 +2329,28 @@ specializes in:
       - **+% Weapon Mastery EXP / +% Element Mastery EXP** (new): applied
         after the class multiplier. Healing Magic gets neither (confirmed;
         more stats like healing coming for new rings).
+      - 19 more (2026-12-20): Health Ring (+10-15 HP) and Mana Ring
+        (+20-25 MP), Lv 12; Healer Ring (+10-15% Healing, Lv 21);
+        Reinvigorating Ring (+4-5 HP Regen, Lv 22); Wizard's Ring (+5-10
+        MP Regen, Lv 28); Vigor / Surging Ring (+5-10% HP / MP, Lv 32);
+        Cleric's Ring (+15-20% Healing, +1-3 Healing Efficiency, Lv 38);
+        Nikalium Ring (-1-2 MP Cost, -5-10% MP Cost, Lv 40); Ring of the
+        Source (+20-30 MP Regen, +100-150 MP, Lv 59); Scout's Ring (+1-2
+        Initiative, Lv 18); Attacker's Ring (+1-2 Extra Attack, Lv 21);
+        Spy's Ring (+2-3 Initiative, Lv 43); Weaponmaster's Ring (+40%
+        Damage, +20% Skill Damage, Lv 43); Ignorant's Ring (5-10% Ignore
+        PDEF/MDEF, -10-20 PDEF/MDEF, Lv 48); Ring of the Relentless (+3-5
+        Extra Attack, Lv 55); Ring of a Certain Goddess (+0-100 LUK, +0-100%
+        Loot, Lv 58); Ring of Immortality (Immortality, Lv 72); the
+        7-Way-Alloy Masterpiece Ring (+50-80 to ALL Attributes - one roll
+        for all six, guess; Lv 90).
+        Built as: HP Regen = the existing % of max HP per turn (guess);
+        PDEF/MDEF pairs roll separately.
+      - **Immortality** (passive): fatal damage leaves the wearer at 1 HP,
+        and it can't die for the rest of that Cycle; the effect ends at
+        Cycle End. **Cooldown 1 floor** - built as: once used, ready again
+        when the next floor starts (a floor is 5 battles); ready at the
+        start of every run.
       - **Lord's Presence** (passive): at **Cycle Start**, 1 random enemy
         anywhere on the map is **Stunned for the Cycle** (skips its turn).
         Not with only 1 enemy left (so in practice never a lone boss);

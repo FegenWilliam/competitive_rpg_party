@@ -215,6 +215,8 @@ class DungeonRun(object):
         if problems:
             raise EntryBlocked(problems)
         self.party = list(members)
+        for c in self.party:                  # Immortality is ready when a run starts
+            c.immortality_ready = True
         self.dungeon = dungeon
         if formation is None:
             formation = dict((c.name, 1 + 2 * i) for i, c in enumerate(self.party))
@@ -297,6 +299,8 @@ class DungeonRun(object):
             self.levels_gained = self.finish()
         elif boss_room:
             self.heal_floor()
+            for c in self.party:              # Immortality's cooldown: 1 floor
+                c.immortality_ready = True
             self.offer_trial(floor + 1)
         return record
 

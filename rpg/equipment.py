@@ -85,7 +85,7 @@ INHERENT_MAX = {"belt": 1, "amulet": 1, "boots": 1}
 SPECIAL_IMPLICITS = ("exp", "gold", "loot", "hp_percent", "mp_percent",
                      "damage_percent", "physical_defense_percent",
                      "magical_defense_percent", "weapon_mastery_exp",
-                     "element_mastery_exp")
+                     "element_mastery_exp", "all_attributes")
 # Global +% PDEF / MDEF (Plate Armor): % of the character's total PDEF /
 # MDEF. Not the +% PDEF / MDEF mods, which buff only that item's inherent.
 GLOBAL_DEFENSE_PERCENT_IMPLICITS = {"physical_defense_percent": "physical_defense",
@@ -153,6 +153,8 @@ EFFECTS = {
                       "random enemy anywhere for the Cycle (battle.lords_presence)",
     "vengeance_parry": "Vengeance Parry (Caera's Ring): an always-up Parry Stance "
                        "against every attack, paid in HP (battle.vengeance_parry)",
+    "immortality": "Immortality: fatal damage leaves the wearer at 1 HP and it can't "
+                   "die for the rest of the Cycle; cooldown 1 floor (battle.immortality)",
     "thorns": "this % of the damage taken (after defense) is dealt back to "
               "the attacker as true damage, melee attacks only (battle.thorns)",
     "poison": "deal this much true damage at the start of the enemy's "

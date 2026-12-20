@@ -227,7 +227,7 @@ class DesignerBasesTest(unittest.TestCase):
         from rpg.base_items import BASE_ITEMS
         from rpg.character import Character
         by = dict((b.name, b) for b in BASE_ITEMS)
-        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "ring"]), 32)
+        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "ring"]), 51)
         ivan = by["Old Ivan's Ring"].create(1, "normal", rng=Fixed())
         self.assertEqual(ivan.implicits, {"exp": 60, "gold": 60})
         c = Character("A")
@@ -238,6 +238,13 @@ class DesignerBasesTest(unittest.TestCase):
         self.assertEqual(c.mastery_exp_with_bonus("healing magic", 100), 100)
         replica = by["Demon Lord's Ring(Replica)"].create(1, "normal", rng=Fixed())
         self.assertEqual(replica.implicits["lords_presence"], 1)
+        c2 = Character("B", attributes={"STR": 10, "INT": 0, "DEX": 0, "VIT": 0,
+                                        "AGI": 0, "LUK": 0})
+        c2.equip(by["Disanium-Mythril-Ianium-Fortima-Junassi-Nikalium-Vantanium "
+                    "7-Way-Alloy Masterpiece Ring"].create(1, "normal", rng=Fixed()))
+        self.assertEqual(c2.total_attributes()["STR"], 90)
+        self.assertEqual(c2.total_attributes()["LUK"], 80)
+        self.assertEqual(by["Nikalium Ring"].card().split("\n")[1], "-1-2 MP Cost, -5-10% MP Cost")
         self.assertEqual(by["Caera's Ring"].card(), "Caera's Ring\nVengeance Parry\n"
                          "Requires: 180 DEX, 100 STR, Level: 60")
 
