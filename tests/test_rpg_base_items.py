@@ -515,6 +515,14 @@ class BeltTest(unittest.TestCase):
                          "Mark of the Turtle (Unmoving)\n10 Stacks, +2 PDEF, +2 MDEF\n"
                          "30-40 VIT\nRequires: Level: 50")
         self.assertEqual(by["Mark of the Turtle (Quick)"].create(1, "legendary").mark_cap, 4)
+        self.assertEqual(len([b for b in BASE_ITEMS if b.extra.get("mark_type") == "nimble"]), 8)
+        self.assertEqual(by["Mark of the Nimble (Movement)"].card(),
+                         "Mark of the Nimble (Movement)\n+4 Movement, -90 PDEF, -90 MDEF\n"
+                         "40-60 AGI\nRequires: Level: 58")
+        nimble = by["Mark of the Nimble (Movement)"].create(5, "legendary")
+        self.assertIsNone(nimble.mark_cap)                   # no stacks, no Legendary stack
+        self.assertEqual(nimble.mark_bonus, {"movement": 4, "physical_defense": -90,
+                                             "magical_defense": -90})
         daggers = [b for b in BASE_ITEMS if b.slot == "subweapon:dagger"]
         self.assertEqual(len(daggers), 8)
         self.assertEqual(by["Vantanium Dagger"].card(), "Vantanium Dagger\n50-65 PATK\n"

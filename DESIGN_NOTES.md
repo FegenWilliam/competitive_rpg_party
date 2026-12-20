@@ -2535,6 +2535,17 @@ specializes in:
         | (Beating) II | 5 | +4 PDEF, +4 MDEF | +15-20 VIT | 41 |
         | (Unmoving) | **10** | +2 PDEF, +2 MDEF | +30-40 VIT | 50 |
         | (Quick) | **3** | +10 PDEF, +10 MDEF | +10-15 AGI | 55 |
+      - Nimble (2026-12-20); no stacks; Movement and the PDEF / MDEF cut:
+        | Mark | Inherent | Implicit | Lv |
+        |---|---|---|---|
+        | (Trace) I | +1 Movement, -10 PDEF, -10 MDEF | +5-10 AGI | 1 |
+        | (Trace) II | +1 Movement, -15 PDEF, -15 MDEF | +10-15 AGI | 8 |
+        | (Faint) I | +2 Movement, -25 PDEF, -25 MDEF | +20-25 AGI | 16 |
+        | (Faint) II | +2 Movement, -30 PDEF, -30 MDEF | +30-40 AGI | 24 |
+        | (Beating) I | +3 Movement, -50 PDEF, -50 MDEF | +50-60 AGI | 38 |
+        | (Beating) II | +3 Movement, -60 PDEF, -60 MDEF | +70-85 AGI | 47 |
+        | (Agility) | +2 Movement, -75 PDEF, -75 MDEF | +100-130 AGI | 56 |
+        | (Movement) | +4 Movement, -90 PDEF, -90 MDEF | +40-60 AGI | 58 |
     - Weapons, all **Level 30**:
       - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
         Attack (one implicit with a downside, balancing the sword); 150 STR.
