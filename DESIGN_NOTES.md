@@ -2596,7 +2596,8 @@ specializes in:
           latest roll is kept. Gone while no wearer is alive.
       - **Bardainn's Bow** (magical bow) - 50-60 MATK; 40-60 MP; 80 DEX,
         35 INT.
-      - **Shining Spear** - 40-45 PATK; +10-15% CRIT; 50 DEX, 50 STR.
+      - **Shining Spear** (revamped) - 45-55 PATK; +15-20% CRIT, +1-2 Extra
+        Attack; 70 DEX, 70 STR; **Lv 34**.
       - **Crushing Axe** - 90-100 PATK; Armor Break 25-30; 200 STR.
       - **Soaring Staff** - 40-55 MATK; 20-35 MP; 80 INT, 20 DEX; Wind;
         Innate Spell **Soar** (15 MP: the user can pass over enemies for
