@@ -336,6 +336,9 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Rarity** - Normal, Rare, Epic, Legendary, Unique. **Unique** - no
   duplicates, **only rare loot, never starting gear** ("Rare Special" is
   merged into Unique).
+- **Dungeon Reward Chest** (2026-12-20) - the final reward for clearing
+  floor 100 (the dungeon's special clear reward). Contents mostly
+  undesigned; playtest 1: it's the only source of Transcendant Flash Ring.
 - **Innate Spell** - the spell a staff or tome comes with (Gale,
   Volcano). Always a spell; can be outside the normal spell pool.
 - **Arts** - all weapon skills (Axe Arts...). **Spells = Magic**
@@ -2318,8 +2321,9 @@ specializes in:
         +50-60% Gold Gain, rolled separately - confirmed), Caera's Ring
         (Vengeance Parry, Lv 60 for now, **meant to be 70**), Transcendant
         Flash Ring (+25-35% EVA, +5-10% MAX EVA, +50-100 AGI, Lv 74;
-        **Floor 100 only** - never from a normal Bundle; how it drops is
-        pending), Demon Lord's Ring(Replica) (Lord's Presence, -50% VIT,
+        **playtest 1: only from the Dungeon Reward Chest** (floor 100's
+        final reward) - never from a Bundle; outside playtest 1 it drops
+        normally), Demon Lord's Ring(Replica) (Lord's Presence, -50% VIT,
         -25% HP, -25% MP, Lv 85; **playtest 1: bought with one Demon Lord's
         Token in the shop, later** - never from a Bundle).
       - **+% Weapon Mastery EXP / +% Element Mastery EXP** (new): applied
@@ -2423,7 +2427,9 @@ specializes in:
   are placeholders: 60 HP, 10 ATK, 2 PDEF, 2 MDEF). Probably Floor Trials.
 - **Dungeon run placeholders** (built in `rpg/dungeon.py`): rewards are 0
   until the rewards session. Default formation: columns 1, 3, 5, 7.
-- **Dungeon clear reward:** what each dungeon's special reward is.
+- **Dungeon clear reward (Dungeon Reward Chest):** what each dungeon's
+  chest holds. Known: playtest 1, Transcendant Flash Ring (always, or a
+  chance? - ask).
 - **Modifiers**: which mods exist, value ranges, how they roll.
 - **Skills follow-ups:** revival spell (later); when each strategy uses
   which skill (strategy decision file, battle loop session).

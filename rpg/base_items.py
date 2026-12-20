@@ -749,7 +749,7 @@ BASE_ITEMS = [
     BaseItem("Transcendant Flash Ring", "ring",
              implicit={"evasion": {1: (25, 35)}, "evasion_cap": {1: (5, 10)}, "AGI": {1: (50, 100)}},
              requirements={1: {"DEX": 300, "INT": 50}}, level=74,
-             in_bundles=False),     # Floor 100 only (how it drops: pending)
+             in_bundles=False),     # playtest 1: Dungeon Reward Chest only (floor 100)
     BaseItem("Demon Lord's Ring(Replica)", "ring",
              implicit={"lords_presence": {1: (1, 1)}, "VIT_percent": {1: (-50, -50)}, "hp_percent": {1: (-25, -25)}, "mp_percent": {1: (-25, -25)}},
              requirements={1: {"STR": 150, "DEX": 150, "INT": 150}}, level=85,
