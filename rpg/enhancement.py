@@ -117,6 +117,8 @@ MARK_PASSIVE_BUFFS = {
 }
 # DRAFT: doesn't grow with item level.
 FLAT_BUFFS = {"evasion": (1, 1)}
+# DRAFT: a buff step on any other inherent (belts can have any stat): +1.
+OTHER_INHERENT_BUFF = (1, 1)
 
 # Boots: +1 Movement every 10 buff steps, any rarity and item level (the
 # designer, 2026-12-19: massive Movement is fine if it's invested in).
@@ -171,6 +173,8 @@ def buff_range(item, stat):
         low, high = MARK_BUFF_PER_ITEM_LEVEL
     elif stat in FLAT_BUFFS:
         return FLAT_BUFFS[stat]
+    elif stat not in BUFF_PER_ITEM_LEVEL:
+        return OTHER_INHERENT_BUFF          # a belt's odd inherent (DRAFT)
     else:
         low, high = BUFF_PER_ITEM_LEVEL[stat]
     pct = RARITY_BUFF_PERCENT[item.rarity]

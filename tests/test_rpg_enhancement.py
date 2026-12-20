@@ -275,8 +275,9 @@ class AccessoryImplicitTest(unittest.TestCase):
 
     def test_inherent_by_slot(self):
         Equipment("Robe", "body_armor", inherent={"physical_defense": 5, "magical_defense": 5})
-        with self.assertRaises(ValueError):          # belts: PDEF or MDEF
+        with self.assertRaises(ValueError):          # belts: any one inherent, not two
             Equipment("Belt", "belt", inherent={"physical_defense": 5, "magical_defense": 5})
+        Equipment("Belt", "belt", inherent={"VIT": 5})
         with self.assertRaises(ValueError):          # rings: none
             Equipment("Ring", "ring", inherent={"physical_defense": 5})
         with self.assertRaises(ValueError):          # boots: Movement

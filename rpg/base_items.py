@@ -766,9 +766,9 @@ BASE_ITEMS = [
     BaseItem("7 Colored Amulet", "amulet",
              inherent={"all_attributes": (10, 16)},
              implicit={"damage_percent": {1: (5, 10)}}, level=28),
-    # --- Belts (Inherent: PDEF or MDEF, never both) -----------------------
+    # --- Belts (Inherent: any one stat or attribute) ------------------------
     BaseItem("Belt of Strength", "belt",
-             inherent={"physical_defense": (30, 35)},
+             inherent={"VIT": (10, 15)},
              implicit={"STR": {1: (40, 50)}, "STR_percent": {1: (4, 5)}},
              requirements={1: {"STR": 110, "DEX": 40}}, level=39),
     # "That forbidden stat": +1 Attacks per turn. Level 65; Bundles treat it

@@ -59,7 +59,7 @@ ACCESSORY_KINDS = ("belt", "ring", "amulet")
 # Every item has two lines on top (2026-12-18):
 # - Inherent: the stat its slot type has; the one enhancement buffs.
 #   Weapons: PATK or MATK (their ATK and damage type). Armor: PDEF, MDEF
-#   or both (hybrid: weaker on each). Belt: PDEF or MDEF. Boots: Movement.
+#   or both (hybrid: weaker on each). Belt: any one stat. Boots: Movement.
 #   Amulet: one attribute. Rings: none (mod carriers). Subweapons: dagger
 #   ATK, quiver ATK to the bow, orb MP / MDEF, marks their stacks / Nimble.
 # - Implicit: what the base item type adds, separate from the inherent
@@ -70,7 +70,9 @@ INHERENT_STATS = {
     "body_armor": ("physical_defense", "magical_defense"),
     "gloves": ("physical_defense", "magical_defense"),
     "pants": ("physical_defense", "magical_defense"),
-    "belt": ("physical_defense", "magical_defense"),
+    # Belts are special (2026-12-20): no fixed inherent - any one stat or
+    # attribute (almost a second implicit). Set after STATS is known.
+    "belt": (),
     "boots": ("movement",),
     "amulet": ATTRIBUTES + ("all_attributes",),   # one attribute, or all 6 (one roll)
     "ring": (),
@@ -113,7 +115,8 @@ def check_implicits(implicits):
 
 
 def check_inherent(kind, inherent):
-    allowed = INHERENT_STATS.get(kind, ())
+    allowed = (tuple(STATS) + tuple(ATTRIBUTES) if kind == "belt"
+               else INHERENT_STATS.get(kind, ()))
     for key in inherent:
         if key not in allowed:
             raise ValueError("A {} can't have {} as its inherent.".format(kind, key))

@@ -478,7 +478,7 @@ class BeltTest(unittest.TestCase):
         from rpg.base_items import BASE_ITEMS
         by = dict((b.name, b) for b in BASE_ITEMS)
         belt = by["Belt of Strength"].create(1, "normal", rng=Fixed())
-        self.assertEqual(belt.inherent, {"physical_defense": 35})
+        self.assertEqual(belt.inherent, {"VIT": 15})          # belts: any one inherent
         self.assertEqual(belt.implicits, {"STR": 50, "STR_percent": 5})
         from rpg.character import Character
         c = Character("A", attributes={"STR": 100})
@@ -487,5 +487,12 @@ class BeltTest(unittest.TestCase):
         one = by["Number 1 Belt"].create(5, "legendary", rng=Fixed())
         self.assertEqual(one.inherent, {"magical_defense": 1})
         self.assertEqual(one.total_stat_bonuses()["attacks_per_turn"], 1)
+        from rpg.enhancement import Purse, enhance
+        before = c.total_attributes()["VIT"]
+        enhance(belt, "buff", Purse(gold=10 ** 9, enhancement_crystals=10 ** 6), Fixed())
+        self.assertEqual(c.total_attributes()["VIT"], before + 2)  # buff: the VIT inherent
+        odd = Equipment("Odd Belt", "belt", inherent={"crit_rate": 5})
+        self.assertEqual(enhance(odd, "buff", Purse(gold=10 ** 9, enhancement_crystals=10 ** 6),
+                                 Fixed()), {"crit_rate": 1})          # DRAFT: +1
         self.assertEqual(by["Number 1 Belt"].card(), "Number 1 Belt\n+1 MDEF\n"
                          "+1 Attacks per turn\nRequires: 111 STR, 111 DEX, 111 INT, Level: 65")

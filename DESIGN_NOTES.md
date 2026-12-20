@@ -561,9 +561,13 @@ feeds Heavy Hitter.
     - armor: **PDEF, MDEF or both** (3 types; hybrid is weaker on each but
       has both - specialize or go hybrid; a hybrid can roll both % mods,
       but that's 2 mods to invest in).
-    - boots: **Movement**. Amulet: **one of the 6 attributes**. Belt:
-      **PDEF or MDEF** (never both; only helmet, body armor, gloves and
-      pants can be hybrid). **Rings: no inherent** - pure mod carriers (2 ring
+    - boots: **Movement**. Amulet: **one of the 6 attributes** (or ALL
+      Attributes). **Belt: no fixed inherent** (changed 2026-12-20 - "it's
+      fun"): **any one stat or attribute**, so a belt almost looks like it
+      has 2 implicits. Still only one (only helmet, body armor, gloves and
+      pants can be hybrid). Buff steps raise whatever it is (PDEF / MDEF /
+      MP as usual, attributes like amulets; **any other stat +1 a step -
+      DRAFT**). The +% PDEF / MDEF mods roll only on a PDEF / MDEF belt. **Rings: no inherent** - pure mod carriers (2 ring
       slots).
     - marks: max stacks (Aggression / Turtle), or Nimble's Movement and
       defense reduction.
@@ -2096,7 +2100,7 @@ specializes in:
   **+% HP, +% MP, +% Damage**. Which one to wear is the party leader's
   choice. ~~Buffing an accessory buffs its implicit.~~ **Outdated
   (2026-12-18):** see Inherent + Implicit under Items - amulets buff their
-  attribute Inherent, belts their PDEF/MDEF, rings nothing; implicits are
+  attribute Inherent, belts whatever their inherent is, rings nothing; implicits are
   never buffed.
   - **% Damage** = a multiplier in the damage calculation, basically an
     ATK buff: (weapon ATK + PATK/MATK) x skill % x (100 + % Damage), before
@@ -2348,7 +2352,8 @@ specializes in:
       starts; any kill by the wearer counts (attacks, skills, counters,
       Finisher) **except Thorns**.
     - Belts:
-      - **Belt of Strength** - 30-35 PDEF; +40-50 STR, +4-5% STR (one
+      - **Belt of Strength** - +10-15 VIT (was 30-35 PDEF; changed
+        2026-12-20); +40-50 STR, +4-5% STR (one
         implicit line, two upsides); 110 STR, 40 DEX, Level 39 (updated
         2026-12-20, was 80 STR / Level 35).
       - **Number 1 Belt** - 1 MDEF; **+1 Attacks per turn** ("that
