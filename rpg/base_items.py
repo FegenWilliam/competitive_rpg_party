@@ -154,7 +154,7 @@ class BaseItem(object):
             return _short(stat)
         kind, _, sub = self.slot.partition(":")
         if kind == "subweapon":
-            return "ATK to Bow" if sub == "quiver" else "ATK"
+            return "ATK to Bow" if sub == "quiver" else "PATK"   # daggers: PATK
         magical = self.extra.get("damage_type") == "magical" or sub == "staff"
         return "MATK" if magical else "PATK"
 
@@ -293,8 +293,8 @@ def item_card(item):
         lines.append(_join(item.attack, _short(item.inherent_stat)))
     elif getattr(item, "subweapon_type", None) in ("dagger", "quiver"):
         atk = item.attack if item.subweapon_type == "dagger" else item.bow_attack
-        lines.append("{} ATK{}".format(
-            atk, " to Bow" if item.subweapon_type == "quiver" else ""))
+        lines.append("{} {}".format(
+            atk, "ATK to Bow" if item.subweapon_type == "quiver" else "PATK"))
     else:
         inherent = item.total_inherent()
         if getattr(item, "subweapon_type", None) == "orb":
