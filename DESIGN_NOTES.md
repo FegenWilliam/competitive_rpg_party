@@ -483,6 +483,9 @@ feeds Heavy Hitter.
 - **Spear - Long Range.** Also hits diagonally. "Not that good on paper,
   but very funny once built" - the weapon with the most planned extra
   attack. Diagonal-block spear spam is expected to be fun.
+  **Built in: 1 Extra Attack Extra Attack** (2026-12-20): every spear's
+  Extra Attacks add 1 to the Extra Attack Meter, so it can spam more. The
+  Extra Attack Extra Attack mod still exists and adds on top.
 - **Axe - Heavy Hitter.** The "unga bunga" big-hit weapon. Attacks per turn
   hard-capped at 1; **no Extra Attack Meter**. Every extra attack point
   becomes bonus damage: **extra attack x 0.5 x STR** (rounded down). Expect

@@ -74,6 +74,10 @@ PERCENT_STATS = {"physical_damage_percent": "physical_damage",
 ITEM_PERCENT_STATS = {"item_physical_defense_percent": "physical_defense",
                       "item_magical_defense_percent": "magical_defense"}
 
+# Every spear has this much Extra Attack Extra Attack built in (2026-12-20),
+# on top of the mod.
+SPEAR_EXTRA_ATTACK_EXTRA_ATTACK = 1
+
 # % MP cost reduction can never go above this.
 MP_COST_PERCENT_CAP = 80
 

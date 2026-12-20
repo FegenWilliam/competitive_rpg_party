@@ -563,6 +563,10 @@ class Character(object):
             stacks = getattr(self, "bloodthirst_stacks", 0)
             stats["damage_bonus"] += stacks * BLOODTHIRST_DAMAGE
             stats["hp"] = max(0, stats["hp"] - stacks * BLOODTHIRST_MAX_HP)
+        if wtype == "spear":     # built in: Extra Attacks feed the meter (spam more)
+            from .attributes import SPEAR_EXTRA_ATTACK_EXTRA_ATTACK
+            stats["extra_attack_extra_attack"] = (stats.get("extra_attack_extra_attack", 0)
+                                                  + SPEAR_EXTRA_ATTACK_EXTRA_ATTACK)
         if wtype == "axe":
             # Axe rules last: attacks over the cap become Extra Attack, then
             # Heavy Hitter from the final Extra Attack (Complex Hits: a % of
