@@ -639,6 +639,31 @@ class UnmovableTest(unittest.TestCase):
         self.assertTrue(pusher.knockback)
 
 
+class WorldsCenterTest(unittest.TestCase):
+    def setup(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "guardian")
+        ann.equip(Equipment("Center", "belt", inherent={"movement": -1},
+                            implicits={"dual_suppression": 1, "worlds_time": 1}))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=10 ** 6, dmg=500), (ENEMY_ROW, 3))])
+        return b, b.units[0], b.units[1]
+
+    def test_dual_suppression_takes_no_hits(self):
+        b, a, g = self.setup()
+        b.strike(g, a, None, "attack")
+        self.assertEqual(a.hp, a.max_hp)
+
+    def test_dies_at_turn_end_after_3_cycles_and_cant_be_revived(self):
+        b, a, g = self.setup()
+        b.cycles = 2
+        b.take_turn(a)
+        self.assertTrue(a.alive)
+        b.cycles = 3
+        b.take_turn(a)
+        self.assertFalse(a.alive)
+        self.assertTrue(a.no_revive)
+
+
 class SoarTest(unittest.TestCase):
     def staff(self):
         return Weapon("Soaring Staff", "staff", attack=40, element="wind", innate_spell="Soar")

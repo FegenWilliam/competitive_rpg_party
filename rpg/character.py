@@ -566,7 +566,9 @@ class Character(object):
         # % Damage: the accessory implicit and Multi-Weapon Boost.
         stats["damage_bonus"] = (stats.get("damage_bonus", 0) + self.implicit_total("damage_percent")
                                  + self.multi_weapon_boost())
-        if self.implicit_total("magical_suppression"):       # Left-Side of the World
+        if self.implicit_total("dual_suppression"):          # The World's Center
+            stats["suppressed"] = "both"
+        elif self.implicit_total("magical_suppression"):     # Left-Side of the World
             stats["suppressed"] = "magical"
         elif self.implicit_total("physical_suppression"):    # Right-Side of the World
             stats["suppressed"] = "physical"

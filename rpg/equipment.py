@@ -115,7 +115,7 @@ def check_implicits(implicits):
 
 
 def check_inherent(kind, inherent):
-    allowed = (tuple(STATS) + tuple(ATTRIBUTES) if kind == "belt"
+    allowed = (tuple(STATS) + tuple(ATTRIBUTES) + tuple(EFFECTS) if kind == "belt"
                else INHERENT_STATS.get(kind, ()))
     for key in inherent:
         if key not in allowed:
@@ -169,6 +169,9 @@ EFFECTS = {
     "all_equipping": "All-Equipping: ignore the STR / DEX / INT requirements of all gear "
                      "while equipped (Character.unmet_requirements)",
     "over_limit": "Over-Limit: this item can be enhanced to +200 (enhancement.max_enhancement)",
+    "dual_suppression": "Dual Suppression: immune to physical and magical damage",
+    "worlds_time": "The World's Time: the wearer dies after 3 Cycles (checked at its Turn "
+                   "End, every battle) and can't be revived (battle.worlds_time)",
     "thorns": "this % of the damage taken (after defense) is dealt back to "
               "the attacker as true damage, melee attacks only (battle.thorns)",
     "poison": "deal this much true damage at the start of the enemy's "
@@ -493,6 +496,8 @@ class Equipment(object):
         values = [m.value for m in self.mods if m is not None and m.effect == name]
         if name in self.implicits:
             values.insert(0, self.implicits[name])
+        if name in getattr(self, "inherent", {}):     # a belt's effect inherent (Piercer Belt)
+            values.insert(0, self.inherent[name])
         return values
 
     def skill_mods(self, applies_to):

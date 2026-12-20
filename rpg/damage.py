@@ -125,7 +125,7 @@ def suppress(ticks, defender_stats, damage_type):
     immune = defender_stats.get("suppressed")
     if not immune:
         return ticks
-    if immune == damage_type:
+    if immune in (damage_type, "both"):        # Dual Suppression: immune to both
         return [0 for _ in ticks]
     return [t * (100 + SUPPRESSION_MORE_PERCENT) // 100 for t in ticks]
 

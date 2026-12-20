@@ -2357,6 +2357,31 @@ specializes in:
         2026-12-20); +40-50 STR, +4-5% STR (one
         implicit line, two upsides); 110 STR, 40 DEX, Level 39 (updated
         2026-12-20, was 80 STR / Level 35).
+      - 13 more (2026-12-20), inherent first: **Leather Belt** (+10-15 HP;
+        +5-10 PDEF; 10 STR; Lv 1), **Rope Belt** (+2-5 AGI; +2-5% EVA; 10
+        DEX; Lv 1), **Chain Belt** (+2-5 INT; +10-15 MP; 10 INT; Lv 1),
+        **Belt of Magic Power** (+20-24 MATK; +2-4% INT; 30 DEX 50 INT; Lv
+        15), **Steel Belt** (+30-40 PDEF; +3-5% PDEF (Global); 60 STR; Lv
+        26), **Belt of Evasion** (+15-20 AGI; +10-15% EVA; 65 DEX; Lv 28),
+        **Belt of Mana** (+20-25 INT; +50-100 MP; 80 INT; Lv 29), **Cleric's
+        Belt** (+1-4 Healing Efficiency; +20-25% Healing; 80 INT 30 DEX; Lv
+        32), **Belt of Dexterity** (+10-15 AGI; +40-50 DEX, +4-5% DEX; 110
+        DEX 40 INT; Lv 35), **Belt of Intelligence** (+10-15 LUK; +40-50
+        INT, +4-5% INT; 110 INT 40 STR; Lv 35), **Piercer Belt** (Armor
+        Break 20-25; Shatter 20-25; 80 DEX 80 INT; Lv 44 - **an effect can
+        be a belt's inherent**), **Caera's Brutal Belt** (-1 Movement; +100%
+        PATK, -100% MATK; 120 STR; Lv 55), **Fortima Alloy Belt** (-2
+        Movement; +60-80 PDEF/MDEF, +1-2% PDEF/MDEF (Global), +100 VIT; 160
+        STR; Lv 69, drops as if 60), **The World's Center** (-1 Movement;
+        Dual Suppression, The World's Time; Lv 100, Dungeon Reward Chest).
+        **Witch Doctor's Belt** waits on a question ("+10-15 INT/DEX").
+      - **Dual Suppression** (new): immune to physical **and** magical
+        damage (only true damage hurts).
+      - **The World's Time** (new): the wearer **dies once 3 Cycles have
+        passed**, checked at its Turn End (a stunned turn too); the timer
+        starts over every battle. Dying this way **can't be revived** (no
+        revival spell; `Unit.no_revive` - revival isn't built yet).
+        Immortality doesn't save it.
       - **Over-Capacity Belt** - -2 Movement; **Over-Limit**; no
         requirements, Level 95 (playtest 1: Dungeon Reward Chest).
         **Over-Limit** (new): the item can be enhanced to **+200** (normally

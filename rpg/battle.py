@@ -76,6 +76,8 @@ PARRY_RANGED_REDUCTION = 50      # % off ranged attacks while in Parry Stance
 BLOODTHIRST_DAMAGE = 1
 BLOODTHIRST_MAX_HP = 2
 BLOODTHIRST_MAX_STACKS = 250
+# The World's Time (The World's Center): dies in this many Cycles.
+WORLDS_TIME_CYCLES = 3
 VENGEANCE_HP_COST_PERCENT = 10
 VENGEANCE_MAX_HP_COST = 50
 MELEE_RANGES = (WEAPON_RANGE["sword"], WEAPON_RANGE["axe"], WEAPON_RANGE["spear"])
@@ -158,6 +160,7 @@ class Unit(object):
                      if mark_type in ("aggression", "turtle") else None)
         self.lock = None            # target kept until it dies (focus, heat-seeking)
         self.immortal_cycle = None  # Immortality: can't die during this Cycle
+        self.no_revive = False      # The World's Time: can't be revived
         cut = getattr(enemy, "skill_every_cut", 0) if enemy is not None else 0
         self.skill_timer = EnemySkillTimer(every=ENEMY_SKILL_EVERY - cut)
         self.skill_turn = False     # enemies: this turn uses the skill
@@ -867,6 +870,17 @@ class Battle(object):
         if unit.max_hp == 0:
             self.damage(None, unit, unit.hp, "Bloodthirst")
 
+    def worlds_time(self, unit):
+        """The World's Time: the wearer dies once 3 Cycles have passed,
+        checked at its Turn End; the timer starts over every battle. A unit
+        that dies this way can't be revived (no_revive)."""
+        if (unit.alive and self.cycles >= WORLDS_TIME_CYCLES
+                and self.has_gear_effect(unit, "worlds_time")):
+            unit.no_revive = True
+            unit.immortal_cycle = None        # nothing saves it
+            unit.hp = 0
+            self.summary.death(unit.uid, "The World's Time", "The World's Time")
+
     def immortality(self, unit):
         """Immortality: fatal damage leaves the wearer at 1 HP, and it can't
         die for the rest of the Cycle. Cooldown 1 floor: the character's
@@ -1567,6 +1581,7 @@ class Battle(object):
         if unit.stunned:
             unit.stunned -= 1
             unit.earth_marked = 0             # its Staggered turn is over
+            self.worlds_time(unit)            # Turn End check
             return
         unit.follow_up.new_turn()
         unit.relentless_used = 0
@@ -1603,6 +1618,7 @@ class Battle(object):
         if self.winner() is None:
             self.leftover(unit)
         # Turn End
+        self.worlds_time(unit)
         unit.earth_marked = 0                 # the Staggered turn is over
         if unit.stealth_turns > 0:
             if unit.stealth_cast:
