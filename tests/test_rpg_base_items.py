@@ -245,6 +245,10 @@ class DesignerBasesTest(unittest.TestCase):
         self.assertEqual(c2.total_attributes()["STR"], 90)
         self.assertEqual(c2.total_attributes()["LUK"], 80)
         self.assertEqual(by["Nikalium Ring"].card().split("\n")[1], "-1-2 MP Cost, -5-10% MP Cost")
+        from rpg.base_items import DUNGEON_REWARD_CHEST_POOL, bases_for
+        for name in DUNGEON_REWARD_CHEST_POOL:
+            self.assertFalse(by[name].in_bundles)
+            self.assertNotIn(by[name], bases_for("ring"))
         self.assertEqual(by["Caera's Ring"].card(), "Caera's Ring\nVengeance Parry\n"
                          "Requires: 180 DEX, 100 STR, Level: 60")
 

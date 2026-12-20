@@ -337,8 +337,10 @@ Confirmed 2026-12-16. Code names follow these where it matters
   duplicates, **only rare loot, never starting gear** ("Rare Special" is
   merged into Unique).
 - **Dungeon Reward Chest** (2026-12-20) - the final reward for clearing
-  floor 100 (the dungeon's special clear reward). Contents mostly
-  undesigned; playtest 1: it's the only source of Transcendant Flash Ring.
+  floor 100 (the dungeon's special clear reward). How it picks is
+  undesigned. Playtest 1 pool so far (`base_items.DUNGEON_REWARD_CHEST_POOL`,
+  none of them from Bundles): Transcendant Flash Ring, Ring of
+  Immortality, the 7-Way-Alloy Masterpiece Ring.
 - **Innate Spell** - the spell a staff or tome comes with (Gale,
   Volcano). Always a spell; can be outside the normal spell pool.
 - **Arts** - all weapon skills (Axe Arts...). **Spells = Magic**
@@ -2342,15 +2344,16 @@ specializes in:
         PDEF/MDEF, -10-20 PDEF/MDEF, Lv 48); Ring of the Relentless (+3-5
         Extra Attack, Lv 55); Ring of a Certain Goddess (+0-100 LUK, +0-100%
         Loot, Lv 58); Ring of Immortality (Immortality, Lv 72); the
-        7-Way-Alloy Masterpiece Ring (+50-80 to ALL Attributes - one roll
-        for all six, guess; Lv 90).
-        Built as: HP Regen = the existing % of max HP per turn (guess);
-        PDEF/MDEF pairs roll separately.
+        7-Way-Alloy Masterpiece Ring (+50-80 to ALL Attributes - **one roll
+        for all six**, confirmed; Lv 90). Immortality and Masterpiece:
+        **playtest 1, Dungeon Reward Chest pool only** (never from Bundles).
+        HP Regen = % of max HP per turn (confirmed). PDEF/MDEF pairs roll
+        separately.
       - **Immortality** (passive): fatal damage leaves the wearer at 1 HP,
         and it can't die for the rest of that Cycle; the effect ends at
-        Cycle End. **Cooldown 1 floor** - built as: once used, ready again
-        when the next floor starts (a floor is 5 battles); ready at the
-        start of every run.
+        Cycle End. **Cooldown 1 floor** (confirmed): once used, it's ready
+        again after the party beats the floor's boss and goes to the next
+        floor; ready at the start of every run.
       - **Lord's Presence** (passive): at **Cycle Start**, 1 random enemy
         anywhere on the map is **Stunned for the Cycle** (skips its turn).
         Not with only 1 enemy left (so in practice never a lone boss);

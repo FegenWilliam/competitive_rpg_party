@@ -815,13 +815,15 @@ BASE_ITEMS = [
              requirements={1: {"DEX": 120}}, level=55),
     BaseItem("Ring of a Certain Goddess", "ring",
              implicit={"LUK": {1: (0, 100)}, "loot": {1: (0, 100)}}, level=58),
-    # Above Level 60 (Bundle levels stop at 50): levels pending
+    # Playtest 1: Dungeon Reward Chest pool only (never from Bundles).
     BaseItem("Ring of Immortality", "ring",
              implicit={"immortality": {1: (1, 1)}},
-             requirements={1: {"INT": 120, "STR": 120}}, level=72),
+             requirements={1: {"INT": 120, "STR": 120}}, level=72,
+             in_bundles=False),
     BaseItem("Disanium-Mythril-Ianium-Fortima-Junassi-Nikalium-Vantanium 7-Way-Alloy Masterpiece Ring", "ring",
              implicit={"all_attributes": {1: (50, 80)}},
-             requirements={1: {"STR": 100, "DEX": 100, "INT": 100}}, level=90),
+             requirements={1: {"STR": 100, "DEX": 100, "INT": 100}}, level=90,
+             in_bundles=False),
     # --- Weapons (character level 30) -----------------------------------
     BaseItem("Greatsword", "weapon:sword",
              inherent={"attack": (60, 70)},
@@ -850,6 +852,14 @@ BASE_ITEMS = [
 
 # A Bundle only gives a base whose Level is within this of the Bundle's.
 BUNDLE_LEVEL_WINDOW = 10
+
+
+# Playtest 1: what the Dungeon Reward Chest (floor 100's final reward) can
+# hold, so far. How the chest picks is still undesigned.
+DUNGEON_REWARD_CHEST_POOL = (
+    "Transcendant Flash Ring", "Ring of Immortality",
+    "Disanium-Mythril-Ianium-Fortima-Junassi-Nikalium-Vantanium 7-Way-Alloy Masterpiece Ring",
+)
 
 
 def bases_for(kind, level=None, bases=None):
