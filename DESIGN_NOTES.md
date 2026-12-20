@@ -2502,8 +2502,8 @@ specializes in:
         Attributes; 190 INT; Lv 58
     - Marks (2026-12-20; **come in tiers**). **Inherent = stacks + effect
       per stack** on one line ("5 Stacks, +1 PATK, +1 PDEF"). **They grow, but not
-      the normal way** (2026-12-20): **Legendary = +1 max stack** (not
-      Nimble); no % rarity boost. **Enhancement: +1 max stack every 12 buff
+      the normal way** (2026-12-20): **Legendary = +1 max stack** (Nimble:
+      **+1 Movement** instead); no % rarity boost. **Enhancement: +1 max stack every 12 buff
       steps** (2026-12-20, "for now"; Aggression / Turtle), and **each buff
       step adds one stack's worth of the effect as a flat passive** (Trace I:
       +1 PATK, +1 PDEF per step - +3 = +3 PATK, +3 PDEF; doesn't stack up

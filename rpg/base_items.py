@@ -50,6 +50,8 @@ INHERENT_PERCENT_PER_LEVEL = 20
 
 # Legendary Aggression / Turtle marks: +1 max stack (no other rarity growth).
 LEGENDARY_MARK_STACKS = 1
+# Legendary Nimble marks: +1 Movement instead (2026-12-20).
+LEGENDARY_NIMBLE_MOVEMENT = 1
 
 # DRAFT: Inherent boost by rarity, %.
 RARITY_INHERENT_PERCENT = {"normal": 0, "rare": 5, "epic": 10, "legendary": 20}
@@ -104,8 +106,10 @@ class BaseItem(object):
         if self.slot == "subweapon:mark":  # marks grow their own way (2026-12-20)
             out = dict((stat, rng.randint(low, high))
                        for stat, (low, high) in self.inherent.items())
-            if rarity == "legendary" and "stacks" in out:    # not Nimble
+            if rarity == "legendary" and "stacks" in out:
                 out["stacks"] += LEGENDARY_MARK_STACKS
+            elif rarity == "legendary" and "movement" in out:   # Nimble
+                out["movement"] += LEGENDARY_NIMBLE_MOVEMENT
             return out
         pct = RARITY_INHERENT_PERCENT[rarity]
         out = {}

@@ -521,7 +521,7 @@ class BeltTest(unittest.TestCase):
                          "40-60 AGI\nRequires: Level: 58")
         nimble = by["Mark of the Nimble (Movement)"].create(5, "legendary")
         self.assertIsNone(nimble.mark_cap)                   # no stacks, no Legendary stack
-        self.assertEqual(nimble.mark_bonus, {"movement": 4, "physical_defense": -90,
+        self.assertEqual(nimble.mark_bonus, {"movement": 5, "physical_defense": -90,
                                              "magical_defense": -90})
         daggers = [b for b in BASE_ITEMS if b.slot == "subweapon:dagger"]
         self.assertEqual(len(daggers), 8)
