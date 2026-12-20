@@ -207,8 +207,13 @@ Confirmed 2026-12-16. Code names follow these where it matters
 (`physical_damage` = PATK...).
 
 - **Weapon Mastery** - the level and exp bar of an **arts type** (Axe
-  Arts, Wind Magic, Healing Magic...). **Weapon Mastery EXP** fills it.
+  Arts, Sword Arts...). **Weapon Mastery EXP** fills it.
   (Code still says `arts_levels` / `arts_level`.)
+- **Element Mastery** (2026-12-20) - the same for magic: each element has
+  its own, named for it (**Fire Mastery**, Wind Mastery...); "Element
+  Mastery" means all of them. Healing Magic: Healing Mastery (assumed).
+  The full rules come with the character & weapon exp talk, after the
+  base items. (Code still treats them as arts levels.)
 - **Character Level / Character EXP** - the character's own level and exp.
 - **Class** - picked at the start (a **beginner class**); has **Perks**
   (named upsides, sometimes downsides). **Rank** - a class's rank, 1 to 5.
@@ -1587,8 +1592,8 @@ specializes in:
     Axe Learner: 2x Axe Weapon Mastery EXP
     Studious: +25% Character EXP
   ```
-  **Sword, Axe, Spear, Bow Trainee; Mage Trainee** (2x Weapon Mastery EXP
-  for **every element's Magic**, each still levels on its own); **Cleric
+  **Sword, Axe, Spear, Bow Trainee; Mage Trainee** (2x **Element Mastery**
+  EXP - every element's, each still levels on its own); **Cleric
   Trainee** (2x Healing Magic - designer's "maybe"). **No Tome Trainee:**
   tomes are legendary artifacts of the world; nobody trains with one.
 - **All-Rounder** (beginner, "I want to try it all"):
