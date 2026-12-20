@@ -120,6 +120,19 @@ class BuffTest(unittest.TestCase):
         c.equip(boots)
         self.assertEqual(c.stats()["movement"], base + 2)
 
+    def test_marks_gain_a_stack_every_12_buff_steps(self):
+        from rpg.equipment import Subweapon
+        mark = Subweapon("M", "mark", mark_type="aggression",
+                         mark_bonus={"physical_damage": 1, "physical_defense": 1})
+        nimble = Subweapon("N", "mark", mark_type="nimble",
+                           mark_bonus={"movement": 1, "physical_defense": -20})
+        purse = rich()
+        for _ in range(24):
+            enhance(mark, "buff", purse)
+            enhance(nimble, "buff", purse)
+        self.assertEqual(mark.mark_cap, 5 + 2)
+        self.assertIsNone(nimble.mark_cap)
+
     def test_boots_mod_steps_dont_count(self):
         boots = Equipment("Boots", "boots", stat_bonuses={"movement": 1},
                           mods=[{"stat": "STR", "value": 2, "level": 3}], enhancement=3)

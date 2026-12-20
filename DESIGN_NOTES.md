@@ -2503,8 +2503,9 @@ specializes in:
     - Marks (2026-12-20; **come in tiers**). **Inherent = stacks + effect
       per stack** on one line ("5 Stacks, +1 PATK, +1 PDEF"). **They grow, but not
       the normal way** (2026-12-20): **Legendary = +1 max stack** (not
-      Nimble); no % rarity boost. Item level growth: not decided yet (none
-      for now). No requirements, only Level:
+      Nimble); no % rarity boost. **Enhancement: +1 max stack every 12 buff
+      steps** (2026-12-20, "for now"; Aggression / Turtle), on top of the
+      buff's small passive. Item level growth: none for now. No requirements, only Level:
       - **Mark of Aggression (Trace) I** - 5 Stacks, +1 PATK, +1 PDEF; +1-5
         VIT; Lv 1
     - Weapons, all **Level 30**:

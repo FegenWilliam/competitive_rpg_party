@@ -121,6 +121,9 @@ FLAT_BUFFS = {"evasion": (1, 1)}
 # designer, 2026-12-19: massive Movement is fine if it's invested in).
 # On top of the base Movement fixed by item level (base_items).
 BOOTS_STEPS_PER_MOVEMENT = 10
+# Aggression / Turtle marks: +1 max stack every 12 buff steps (2026-12-20,
+# "for now"), on top of the buff's small passive.
+MARK_STEPS_PER_STACK = 12
 
 
 def boots_steps_per_movement(item):
@@ -774,10 +777,15 @@ def enhance(item, step, purse, rng=None, pool=None):
             amounts = {"movement": 1} if steps % boots_steps_per_movement(item) == 0 else {}
         else:
             amounts = dict((s, buff_roll(item, s, rng)) for s in stats)
+        stacks_up = (getattr(item, "subweapon_type", None) == "mark" and item.mark_cap
+                     and (buff_steps_taken(item) + 1) % MARK_STEPS_PER_STACK == 0)
         if "attack" in amounts:
             item.enhance_attack(amounts["attack"])
         else:
             item.enhance_stats(amounts)
+        if stacks_up:
+            item.mark_cap += 1
+            amounts = dict(amounts, mark_cap=1)
         return amounts
 
     index = None
