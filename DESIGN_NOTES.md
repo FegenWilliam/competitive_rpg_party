@@ -1256,6 +1256,14 @@ specializes in:
   bow attack with a fire quiver** (a fire quiver makes all bow attacks
   fire, skills too). **Bolt never has an element**, even from a fire
   staff. Burn hits the party too: **enemy skills can have an element.**
+- **Quiver elements on bow hits** (2026-12-20; basic attacks and Bow
+  Arts, not spells or a dagger's Follow Up):
+  - **Fire:** every bow hit is fire damage (Burn), as before.
+  - **Wind:** each bow hit **also hits 1 enemy right beside the target**
+    (up, down, left, right; the first found) - its own calculation, like
+    Cleave, can't be evaded. Every barrage hit does it.
+  - **Water:** a **crit knocks the target back 1** (Unmovable ignores it).
+  - **Earth:** a **crit Staggers 2** instead of 1.
 - **Wind = AOE.** Other elements get AOE too; wind's is usually bigger.
   **Each spell sets its own shape**, **placed from where the caster
   stands and pointed toward the target - exactly like knockback's

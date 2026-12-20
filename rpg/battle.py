@@ -133,6 +133,13 @@ def _path(seen, tile):
 # ever chains forever).
 MAX_EXTRA_ATTACKS_IN_A_ROW = 25
 
+# Quiver elements on bow hits (designer, 2026-12-20). Fire: every bow hit is
+# fire damage (Burn). Wind: each hit also hits 1 enemy beside the target.
+# Water: a crit knocks the target back 1. Earth: a crit Staggers 2, not 1.
+WIND_ARROW = "Wind Arrow"
+WATER_QUIVER_KNOCKBACK = 1
+EARTH_QUIVER_STAGGER = 2
+
 class Unit(object):
     """A character or an enemy on the battlefield."""
 
@@ -1328,11 +1335,19 @@ class Battle(object):
             from .classes import DEEP_WOUNDS_PERCENT     # its own true damage tick
             ticks.append(true_damage(ticks[0] * DEEP_WOUNDS_PERCENT // 100))
         amount = sum(ticks)
-        if crit_pct is not None or crit:
-            target.movement.stagger(CRIT_STAGGER)
+        quiver = self.quiver_element(attacker, skill, weapon)
+        is_crit = crit_pct is not None or crit
+        if is_crit:                           # Earth quiver: crits Stagger 2
+            target.movement.stagger(EARTH_QUIVER_STAGGER if quiver == "earth" else CRIT_STAGGER)
         for tick in ticks:
             if tick > 0:
                 self.damage(attacker, target, tick, source)
+        if (quiver == "water" and is_crit and target.alive
+                and not self.has_gear_effect(target, "unmovable")):
+            target.tile = knockback(attacker.tile, target.tile, WATER_QUIVER_KNOCKBACK,
+                                    self.occupied(exclude=target))
+        if quiver == "wind" and source != WIND_ARROW:
+            self.wind_arrow(attacker, target)
         self.thorns(target, attacker, amount, skill)
         self.finisher(attacker, target)
         if parry and attacker is not None and target.character is not None:
@@ -1363,6 +1378,29 @@ class Battle(object):
             self.burn.fire_hit(target.uid, amount, pct)
             self.burner[target.uid] = attacker.uid
         return amount
+
+    def quiver_element(self, attacker, skill, weapon=None):
+        """The quiver's element on a bow hit (basic attacks and Bow Arts, not
+        spells or a dagger's Follow Up), or None."""
+        if (attacker.character is None or weapon is not None
+                or attacker.character.weapon_type() != "bow"
+                or (skill is not None and skill.category == SPELL)):
+            return None
+        return attacker.character.quiver_element()
+
+    def wind_arrow(self, attacker, target):
+        """Wind quiver: each bow hit also hits 1 enemy right beside the target
+        (up, down, left, right; the first found). Its own calculation, like
+        Cleave; can't be evaded."""
+        r, c = target.tile
+        for tile in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
+            other = self.unit_at(tile)
+            if other is not None and other.side == target.side and other is not target:
+                crit_pct = self.roll_crit(attacker, other)
+                self.strike(attacker, other, None, WIND_ARROW, dodgeable=False,
+                            amount=self.hit_ticks(attacker, other, None, crit_pct),
+                            crit=crit_pct is not None)
+                return
 
     def execute(self, unit, plan, extra_attack=False):
         """Do the plan's action. Returns how many Extra Attacks it earned."""

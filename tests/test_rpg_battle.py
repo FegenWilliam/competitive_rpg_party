@@ -707,3 +707,37 @@ class SoarTest(unittest.TestCase):
     def test_aggressive_never(self):
         b, kit = self.boxed("aggressive", hp=1)
         self.assertIsNone(b.soar_plan(kit))
+
+
+class QuiverElementTest(unittest.TestCase):
+    """Wind: each bow hit also hits 1 enemy beside the target. Water: a crit
+    knocks the target back 1. Earth: a crit Staggers 2, not 1."""
+
+    def setup(self, element, goblins=((ENEMY_ROW, 3),), dice=None):
+        quiver = Subweapon("Q", "quiver", requirements={}, bow_attack=0, element=element)
+        ann = hero("Ann", "aggressive", Weapon("Bow", "bow", attack=10), quiver)
+        b = fight([(ann, (PARTY_ROW, 3), None, None)],
+                  [(goblin(hp=1000), tile) for tile in goblins], dice)
+        return b, b.units[0], b.units[1:]
+
+    def test_wind_hits_one_enemy_beside_the_target(self):
+        b, a, (g, side, far) = self.setup("wind", ((ENEMY_ROW, 3), (ENEMY_ROW, 4), (ENEMY_ROW, 6)))
+        b.strike(a, g, None, "attack")
+        self.assertEqual((g.hp, side.hp, far.hp), (990, 990, 1000))
+
+    def test_earth_crit_staggers_2(self):
+        b, a, (g,) = self.setup("earth")
+        b.strike(a, g, None, "attack", amount=10, crit=True)
+        self.assertEqual(g.movement.staggered, 2)
+        b, a, (g,) = self.setup(None)
+        b.strike(a, g, None, "attack", amount=10, crit=True)
+        self.assertEqual(g.movement.staggered, 1)
+
+    def test_water_crit_knocks_back_1(self):
+        b, a, (g,) = self.setup("water", ((FRONT_ROW, 3),))
+        start = g.tile
+        b.strike(a, g, None, "attack", amount=10)          # no crit: stays
+        self.assertEqual(g.tile, start)
+        b.strike(a, g, None, "attack", amount=10, crit=True)
+        self.assertNotEqual(g.tile, start)
+        self.assertEqual(abs(g.tile[0] - start[0]) + abs(g.tile[1] - start[1]), 1)
