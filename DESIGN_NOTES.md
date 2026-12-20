@@ -2524,6 +2524,17 @@ specializes in:
         | (Beating) II | +5 PATK, +3 PDEF | +10-18 VIT | 40 |
         | (Power) | +8 PATK, +1 PDEF | +15-20 STR, +3-5% PATK | 50 |
         | (Durability) | +2 PATK, +7 PDEF | +15-20 VIT, +3-5% PDEF (Global) | 50 |
+      - Turtle (2026-12-20); per stack PDEF / MDEF:
+        | Mark | Stacks | Per stack | Implicit | Lv |
+        |---|---|---|---|---|
+        | (Trace) I | 5 | +1 PDEF, +1 MDEF | +2-5 VIT | 1 |
+        | (Trace) II | 5 | +2 PDEF, +1 MDEF | +3-8 VIT | 8 |
+        | (Faint) I | 5 | +2 PDEF, +2 MDEF | +5-10 VIT | 18 |
+        | (Faint) II | 5 | +3 PDEF, +2 MDEF | +8-15 VIT | 27 |
+        | (Beating) I | 5 | +3 PDEF, +3 MDEF | +12-18 VIT | 35 |
+        | (Beating) II | 5 | +4 PDEF, +4 MDEF | +15-20 VIT | 41 |
+        | (Unmoving) | **10** | +2 PDEF, +2 MDEF | +30-40 VIT | 50 |
+        | (Quick) | **3** | +10 PDEF, +10 MDEF | +10-15 AGI | 55 |
     - Weapons, all **Level 30**:
       - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
         Attack (one implicit with a downside, balancing the sword); 150 STR.
