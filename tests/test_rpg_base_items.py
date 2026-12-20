@@ -337,8 +337,8 @@ class DesignerBasesTest(unittest.TestCase):
         from rpg.base_items import BASE_ITEMS, item_card
         by = dict((b.name, b) for b in BASE_ITEMS)
         gs = by["Greatsword"].create(1, "normal", rng=Fixed())
-        self.assertEqual((gs.attack, gs.cleave, gs.level_requirement), (70, 2, 30))
-        self.assertEqual(gs.total_stat_bonuses()["extra_attack"], -3)
+        self.assertEqual((gs.attack, gs.cleave, gs.level_requirement), (90, 4, 45))
+        self.assertEqual(gs.total_stat_bonuses()["extra_attack"], -5)
         bow = by["Bardainn's Bow"].create(1, "normal", rng=Fixed())
         self.assertEqual((bow.damage_type, bow.total_stat_bonuses()["mp"]), ("magical", 60))
         spear = by["Shining Spear"].create(1, "normal", rng=Fixed())
@@ -349,8 +349,8 @@ class DesignerBasesTest(unittest.TestCase):
         staff = by["Soaring Staff"].create(1, "normal", rng=Fixed())
         self.assertEqual((staff.element, staff.innate_spell), ("wind", "Soar"))
         self.assertEqual(by["Greatsword"].card(),
-                         "Greatsword\n60-70 PATK\n1-2 Cleave, -3-5 Extra Attack\n"
-                         "Requires: 150 STR, Level: 30")
+                         "Greatsword\n70-90 PATK\n2-4 Cleave, -5-10 Extra Attack\n"
+                         "Requires: 150 STR, Level: 45")
         self.assertIn("Innate Spell: Soar", item_card(staff))
         self.assertIn("50-60 MATK", by["Bardainn's Bow"].card())
 

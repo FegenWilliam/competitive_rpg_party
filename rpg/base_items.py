@@ -1288,10 +1288,10 @@ BASE_ITEMS = [
              implicit={"barrage_cap_bonus": {1: (2, 2)}, "barrage_save_bonus": {1: (1, 1)}, "movement": {1: (-1, -1)}},
              requirements={1: {"DEX": 150}}, level=60),
     # --- Weapons (character level 30) -----------------------------------
-    BaseItem("Greatsword", "weapon:sword",
-             inherent={"attack": (60, 70)},
-             implicit={"cleave": {1: (1, 2)}, "extra_attack": {1: (-5, -3)}},
-             requirements={1: {"STR": 150}}, level=30),
+    BaseItem("Greatsword", "weapon:sword",          # revamped 2026-12-20
+             inherent={"attack": (70, 90)},
+             implicit={"cleave": {1: (2, 4)}, "extra_attack": {1: (-10, -5)}},
+             requirements={1: {"STR": 150}}, level=45),
     BaseItem("Bardainn's Bow", "weapon:bow",
              inherent={"attack": (50, 60)},
              implicit={"mp": {1: (40, 60)}},

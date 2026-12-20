@@ -2566,9 +2566,10 @@ specializes in:
       | Vantanium | 30-45 | +2 Barrage Cap | - | 100 DEX | 40 |
       | Sama's | 10-15 | +1 Barrage Gain, +4 Barrage Cap, +1 Barrage Save | - | 120 DEX | 56 |
       | Fortima-Mythril-Vantanium Mix Alloy | 50-70 | +2 Barrage Cap, +1 Barrage Save, -1 Movement | - | 150 DEX | 60 |
-    - Weapons, all **Level 30**:
-      - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
-        Attack (one implicit with a downside, balancing the sword); 150 STR.
+    - Weapons (the first 5 were all Level 30; **being revamped** 2026-12-20,
+      "every example before gets the same treatment"):
+      - **Greatsword** (sword; revamped) - 70-90 PATK; 2-4 Cleave, -5-10
+        Extra Attack (one implicit with a downside); 150 STR; **Lv 45**.
       - **Bardainn's Bow** (magical bow) - 50-60 MATK; 40-60 MP; 80 DEX,
         35 INT.
       - **Shining Spear** - 40-45 PATK; +10-15% CRIT; 50 DEX, 50 STR.
