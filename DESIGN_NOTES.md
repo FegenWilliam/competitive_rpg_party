@@ -2479,8 +2479,9 @@ specializes in:
         Lv 46
     - Orbs (2026-12-20; Inherent **MP and MDEF**, both buffed; INT
       requirement, **DEX allowed too** for The White Flash). A **negative
-      inherent** (Rainbow Kaleidoscope's MDEF) grows with item level and
-      rarity like any other (about -150 MDEF at Lv 58):
+      inherent** (Rainbow Kaleidoscope's MDEF) **stays fixed** (2026-12-20):
+      one roll, no item level or rarity growth, and enhancement never
+      buffs it:
       - **Cracked Orb** - 10-25 MP, 2-5 MDEF; -1 LUK; 25 INT; Lv 1
       - **Non-Cracked Orb** - 40-50 MP, 5-10 MDEF; +1 VIT; 45 INT; Lv 11
       - **Cyan Orb** - 70-90 MP, 10-12 MDEF; +10-12 INT; 80 INT; Lv 24

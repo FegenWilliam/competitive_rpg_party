@@ -102,6 +102,9 @@ class BaseItem(object):
         out = {}
         for stat, (low, high) in self.inherent.items():
             first = rng.randint(low, high)
+            if high < 0:                   # a penalty stays fixed: no level or rarity growth
+                out[stat] = first
+                continue
             extra = sum(rng.randint(low, high) for _ in range(item_level - 1))
             total = first + extra * INHERENT_PERCENT_PER_LEVEL // 100
             out[stat] = total * (100 + pct) // 100
