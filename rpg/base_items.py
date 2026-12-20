@@ -220,7 +220,7 @@ def _extra_lines(extra):
 SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
                "physical_damage": "PATK", "magical_damage": "MATK", "evasion": "% EVA",
                "movement": "Movement", "hp": "HP", "mp": "MP", "crit_rate": "% CRIT",
-               "crit_damage": "CRIT DMG", "extra_attack": "Extra Attack",
+               "crit_damage": "% CRIT DMG", "extra_attack": "Extra Attack",
                "exp": "% Character EXP", "gold": "% Gold Gain", "loot": "% Loot",
                "hp_percent": "% HP", "mp_percent": "% MP", "damage_percent": "% Damage",
                "physical_defense_percent": "% PDEF (Global)",
@@ -236,6 +236,9 @@ SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
                "magical_defense_ignore": "% Ignore MDEF",
                "all_attributes": "ALL Attributes", "immortality": "Immortality",
                "bloodthirst": "Bloodthirst", "unmovable": "Unmovable",
+               "magical_suppression": "Magical Suppression",
+               "physical_suppression": "Physical Suppression",
+               "all_equipping": "All-Equipping",
                "heavy_hitter_bonus": "% Heavy Hitter Bonus",
                "spell_damage_percent": "% Spell Damage",
                "barrage_cap_bonus": "Barrage Cap",
@@ -251,7 +254,8 @@ SHORT_NAMES.update(("{}_percent".format(a), "% " + a)
 
 # Implicits shown by name only (Finisher: its % is fixed at 5).
 FLAG_IMPLICITS = ("finisher", "lords_presence", "vengeance_parry", "immortality",
-                  "bloodthirst", "unmovable")
+                  "bloodthirst", "unmovable", "magical_suppression",
+                  "physical_suppression", "all_equipping")
 # Implicits stored as a reduction but shown with a minus (-1-2 MP Cost).
 NEGATED_IMPLICITS = ("mp_cost_reduction", "mp_cost_percent")
 FINISHER_PERCENT = 5
@@ -735,6 +739,24 @@ BASE_ITEMS = [
              implicit={"mp": {1: (50, 100)}, "spell_damage_percent": {1: (40, 60)}, "magical_damage_percent": {1: (10, 15)}},
              requirements={1: {"INT": 200}}, level=75,
              in_bundles=False),
+    # Odd amulets (2026-12-20). Levels 67 / 80 can't drop yet: pending.
+    BaseItem("Reckless Strike Amulet", "amulet",
+             inherent={"STR": (10, 15)},
+             implicit={"crit_damage": {1: (50, 100)}, "crit_rate": {1: (-25, -20)}},
+             requirements={1: {"STR": 100, "DEX": 50}}, level=45),
+    BaseItem("Ghastly Amulet", "amulet",
+             inherent={"AGI": (15, 20)},
+             implicit={"evasion_cap": {1: (25, 25)}, "evasion": {1: (75, 75)}, "physical_defense_percent": {1: (-100, -100)}, "magical_defense_percent": {1: (-100, -100)}},
+             requirements={1: {"DEX": 100, "INT": 20}}, level=67),
+    BaseItem("Left-Side of the World", "amulet",
+             inherent={"all_attributes": (10, 15)},
+             implicit={"magical_suppression": {1: (1, 1)}}, level=80),
+    BaseItem("Right-Side of the World", "amulet",
+             inherent={"all_attributes": (10, 15)},
+             implicit={"physical_suppression": {1: (1, 1)}}, level=80),
+    BaseItem("Empty Headed", "amulet",
+             inherent={"LUK": (10, 15)},
+             implicit={"all_equipping": {1: (1, 1)}}, level=80),
     # TEMPORARY: drops as if Level 60 (playtest 1); equipping needs 66.
     BaseItem("Caera's Bloody Trinket", "amulet",
              inherent={"STR": (20, 26)},

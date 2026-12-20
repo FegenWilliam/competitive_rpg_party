@@ -2319,6 +2319,20 @@ specializes in:
       **Cleave and Barrage Cap on non-weapons** count too (Sword Amulet's
       Cleave adds to the sword's; Bow Amulet's Barrage Cap to the bow's).
       **Unmovable** (new): immune to knockback. That's all.
+    - 5 odd amulets (2026-12-20): **Reckless Strike Amulet** (+10-15 STR;
+      +50-100% CRIT DMG, -20-25% CRIT; 100 STR 50 DEX; Lv 45); **Ghastly
+      Amulet** (+15-20 AGI; +25% MAX EVA, +75% EVA, -100% PDEF/MDEF
+      (Global); 100 DEX 20 INT; Lv 67); **Left-Side of the World** (+10-15
+      ALL Attributes; Magical Suppression; Lv 80); **Right-Side of the
+      World** (+10-15 ALL Attributes; Physical Suppression; Lv 80); **Empty
+      Headed** (+10-15 LUK; All-Equipping; Lv 80). Levels 67 / 80 can't
+      drop in playtest 1 yet - how they're obtained is pending.
+      **Suppression** (new): immune to the named damage type, takes **200%
+      more** (x3) from the other. Built as: true damage (Poison, Burn,
+      Thorns...) is untouched.
+      **All-Equipping** (new): while it's equipped, the STR / DEX / INT
+      requirements of all gear are ignored, including at the dungeon door.
+      The Level requirement still counts.
     - **Caera's Bloody Trinket** - +20-26 STR, Bloodthirst, 120 STR 120 DEX,
       Level 66 (drops as if Lv 60 for now).
       **Bloodthirst** (new): the wearer is **locked to the Aggressive

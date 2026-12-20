@@ -159,6 +159,12 @@ EFFECTS = {
     "bloodthirst": "Bloodthirst: locked to the Aggressive strategy; every kill this "
                    "run: +1% Damage and -2 max HP, up to 250 stacks (battle.bloodthirst)",
     "unmovable": "Unmovable: immune to knockback",
+    "magical_suppression": "Magical Suppression: immune to magical damage, takes 200% "
+                           "more physical damage (damage.suppress)",
+    "physical_suppression": "Physical Suppression: immune to physical damage, takes 200% "
+                            "more magical damage (damage.suppress)",
+    "all_equipping": "All-Equipping: ignore the STR / DEX / INT requirements of all gear "
+                     "while equipped (Character.unmet_requirements)",
     "thorns": "this % of the damage taken (after defense) is dealt back to "
               "the attacker as true damage, melee attacks only (battle.thorns)",
     "poison": "deal this much true damage at the start of the enemy's "

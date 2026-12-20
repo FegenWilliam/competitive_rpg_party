@@ -412,9 +412,14 @@ class Character(object):
         can't use yet. Empty means they can enter a dungeon."""
         attributes = self.total_attributes()
         problems = {}
+        from .equipment import EITHER_REQUIREMENTS
+        ignore = ("STR", "DEX", "INT") if self.implicit_total("all_equipping") else ()
         for slot, item in self.equipment.items():
             if item is not None:
                 unmet = item.unmet_requirements(attributes, self.level)
+                for key in list(unmet):           # All-Equipping (Empty Headed)
+                    if key in ignore or set(EITHER_REQUIREMENTS.get(key, ())) & set(ignore):
+                        del unmet[key]
                 needs = getattr(item, "needs_weapon", lambda: None)()
                 if needs and self.weapon_type() not in needs:
                     # e.g. the bow was swapped out while a quiver stayed on
@@ -561,6 +566,10 @@ class Character(object):
         # % Damage: the accessory implicit and Multi-Weapon Boost.
         stats["damage_bonus"] = (stats.get("damage_bonus", 0) + self.implicit_total("damage_percent")
                                  + self.multi_weapon_boost())
+        if self.implicit_total("magical_suppression"):       # Left-Side of the World
+            stats["suppressed"] = "magical"
+        elif self.implicit_total("physical_suppression"):    # Right-Side of the World
+            stats["suppressed"] = "physical"
         if self.implicit_total("bloodthirst"):     # this run's kills (Caera's Bloody Trinket)
             from .battle import BLOODTHIRST_DAMAGE, BLOODTHIRST_MAX_HP
             stacks = getattr(self, "bloodthirst_stacks", 0)

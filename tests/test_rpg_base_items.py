@@ -282,13 +282,35 @@ class DesignerBasesTest(unittest.TestCase):
         from rpg.character import Character
         from rpg.equipment import Weapon
         by = dict((b.name, b) for b in BASE_ITEMS)
-        self.assertEqual(len([b for b in BASE_ITEMS if b.kind == "amulet"]), 25)
+        self.assertEqual(len([b for b in BASE_ITEMS if b.kind == "amulet"]), 30)
         c = Character("A", attributes={"STR": 200, "INT": 0, "DEX": 200, "VIT": 0,
                                        "AGI": 0, "LUK": 0})
         c.equip(Weapon("Sword", "sword", attack=10, cleave=1))
         c.equip(by["Sword Amulet"].create(1, "normal", rng=Fixed()))
         self.assertEqual(c.cleave(), 2)                     # sword 1 + amulet 1
         self.assertFalse(by["Transcendant Mage Amulet"].in_bundles)
+
+    def test_suppression(self):
+        from rpg.damage import hit_ticks
+        atk = {"physical_damage": 100, "magical_damage": 100}
+        plain = {"physical_defense": 0, "magical_defense": 0}
+        left = dict(plain, suppressed="magical")         # Left-Side of the World
+        self.assertEqual(sum(hit_ticks(atk, left, "magical")), 0)
+        self.assertEqual(sum(hit_ticks(atk, left, "physical")),
+                         sum(hit_ticks(atk, plain, "physical")) * 3)   # 200% more
+
+    def test_all_equipping(self):
+        from rpg.base_items import BASE_ITEMS
+        from rpg.character import Character
+        by = dict((b.name, b) for b in BASE_ITEMS)
+        c = Character("A", level=100)
+        c.equip(by["Crushing Axe"].create(1, "normal", rng=Fixed()))       # 200 STR
+        self.assertIn("weapon", c.unmet_requirements())
+        c.equip(by["Empty Headed"].create(1, "normal", rng=Fixed()))
+        self.assertEqual(c.unmet_requirements(), {})
+        low = Character("B", level=10)
+        low.equip(by["Empty Headed"].create(1, "normal", rng=Fixed()))
+        self.assertIn("amulet", low.unmet_requirements())                  # Level still counts
 
     def test_item_only_percent_pdef_implicit(self):
         """A +% PDEF implicit without "Global" buffs only its own inherent,

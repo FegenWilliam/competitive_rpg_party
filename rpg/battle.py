@@ -1302,9 +1302,11 @@ class Battle(object):
         blocked = self.block(target)
         if blocked:
             reductions.append(blocked)
+        immune = ticks[0] == 0                # Suppression: immune to this type
         for pct in reductions:                # multiplicative, always
             ticks = [t * (100 - pct) // 100 for t in ticks]
-        ticks[0] = max(MIN_DAMAGE, ticks[0])  # a reduced hit still deals 1
+        if not immune:
+            ticks[0] = max(MIN_DAMAGE, ticks[0])  # a reduced hit still deals 1
         if (skill is not None and skill.backstab_percent and attacker.character is not None
                 and attacker.character.class_info().has(
                     "deep_wounds", attacker.character.class_rank())
