@@ -2507,8 +2507,11 @@ specializes in:
       steps** (2026-12-20, "for now"; Aggression / Turtle), and **each buff
       step adds one stack's worth of the effect as a flat passive** (Trace I:
       +1 PATK, +1 PDEF per step - +3 = +3 PATK, +3 PDEF; doesn't stack up
-      like the mark). Replaces the old 1-2 x item level passive. Nimble:
-      as before (its downside shrinks). Item level growth: none for now. No requirements, only Level:
+      like the mark). Replaces the old 1-2 x item level passive. **Nimble:
+      each buff step takes 5% of the downside away** (2026-12-20), so **20
+      buffs clear it**; after that each step adds the same 5% as a positive
+      (-50 PDEF: 0 at +20, +75 at +50). Counted from the total, so 20 lands
+      exactly on 0. Item level growth: none for now. No requirements, only Level:
       - **Mark of Aggression (Trace) I** - 5 Stacks, +1 PATK, +1 PDEF; +1-5
         VIT; Lv 1
     - Weapons, all **Level 30**:

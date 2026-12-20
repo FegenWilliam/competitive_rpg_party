@@ -106,7 +106,8 @@ class Purse(object):
 # --- Buff step ----------------------------------------------------------------
 ARMOR_KINDS = ("helmet", "body_armor", "gloves", "pants")
 
-# DRAFT: Nimble's penalty shrinking, per item level.
+# DRAFT: the small range a mark buff rolls (unused now: Aggression / Turtle
+# add one stack's worth, Nimble 5% of its downside).
 MARK_BUFF_PER_ITEM_LEVEL = (1, 2)
 # Marks: which stats a buff gives as a passive.
 MARK_PASSIVE_BUFFS = {
@@ -200,8 +201,30 @@ def _stack_passive(item, stat):
     return None
 
 
+# Nimble marks: each buff step takes 5% of the downside away, so 20 buffs
+# clear it; after that each step keeps adding the same 5% as a positive
+# (2026-12-20: "if they invest that much, then it's fair").
+NIMBLE_PERCENT_PER_STEP = 5
+
+
+def _nimble_step(item, stat, step):
+    """What buff step `step` (1st, 2nd...) adds to a Nimble downside. Counted
+    from the total so 20 steps land exactly on 0."""
+    down = -item.mark_bonus[stat]
+    total = lambda n: down * n * NIMBLE_PERCENT_PER_STEP // 100
+    return total(step) - total(step - 1)
+
+
+def _is_nimble(item):
+    return getattr(item, "subweapon_type", None) == "mark" and item.mark_type == "nimble"
+
+
 def buff_range(item, stat):
     """(low, high) a buff step to `stat` adds on this item."""
+    if _is_nimble(item):
+        down = -item.mark_bonus[stat]
+        return (down * NIMBLE_PERCENT_PER_STEP // 100,
+                -(-down * NIMBLE_PERCENT_PER_STEP // 100))
     one = _stack_passive(item, stat)
     if one is not None:
         return one, one
@@ -218,6 +241,8 @@ def buff_range(item, stat):
 
 def buff_roll(item, stat, rng):
     """One buff step's amount for `stat`."""
+    if _is_nimble(item):
+        return _nimble_step(item, stat, buff_steps_taken(item) + 1)
     one = _stack_passive(item, stat)
     if one is not None:
         return one

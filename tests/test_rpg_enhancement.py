@@ -205,10 +205,14 @@ class SubweaponBuffTest(unittest.TestCase):
         mark = create_item("Mark of The Nimble III")     # +3 Move, -50 PDEF, -50 MDEF
         rng, purse = random.Random(1), rich()
         enhance(mark, "buff", purse, rng)
-        self.assertTrue(0 < mark.enhancement_stats["physical_defense"] < 50)
+        self.assertIn(mark.enhancement_stats["physical_defense"], (2, 3))   # 5% of 50
+        while mark.enhancement < 20:
+            enhance(mark, "buff", purse, rng)
+        self.assertEqual(mark.enhancement_stats, {"physical_defense": 50,
+                                                  "magical_defense": 50})  # 20 buffs: gone
         while mark.enhancement < 50:
             enhance(mark, "buff", purse, rng)
-        self.assertGreater(mark.enhancement_stats["physical_defense"], 50)  # can go positive
+        self.assertEqual(mark.enhancement_stats["physical_defense"], 125)   # then +75
         c = Character("A")
         before = c.stats()
         c.equipment["subweapon"] = mark
