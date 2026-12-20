@@ -168,6 +168,15 @@ class BaseItem(object):
         if pdef is not None and pdef == mdef:     # hybrid, one range: PDEF/MDEF
             lines.append(_join(_range(*pdef), "PDEF/MDEF"))
             inherent = {}
+        if self.slot == "belt" and len(inherent) > 1:     # a belt's first line: one line
+            ranges = set(inherent.values())
+            if len(ranges) == 1:                         # same range: "10-15 INT/DEX"
+                lines.append(_join(_range(*ranges.pop()),
+                                   "/".join(self._stat_name(s) for s in inherent)))
+            else:
+                lines.append(", ".join(_join(_range(lo, hi), self._stat_name(s))
+                                       for s, (lo, hi) in inherent.items()))
+            inherent = {}
         for stat, (low, high) in inherent.items():
             lines.append(_join(_range(low, high), self._stat_name(stat)))
         if self.implicit:
@@ -769,7 +778,8 @@ BASE_ITEMS = [
     BaseItem("7 Colored Amulet", "amulet",
              inherent={"all_attributes": (10, 16)},
              implicit={"damage_percent": {1: (5, 10)}}, level=28),
-    # --- Belts (Inherent: any one stat or attribute) ------------------------
+    # --- Belts: effectively 2 implicits (the first line can be anything,
+    # several stats too, and is never buffed) ----------------------------------
     # Starter belts, Level 1
     BaseItem("Leather Belt", "belt",
              inherent={"hp": (10, 15)},
@@ -811,6 +821,10 @@ BASE_ITEMS = [
              inherent={"LUK": (10, 15)},
              implicit={"INT": {1: (40, 50)}, "INT_percent": {1: (4, 5)}},
              requirements={1: {"INT": 110, "STR": 40}}, level=35),
+    BaseItem("Witch Doctor's Belt", "belt",
+             inherent={"INT": (10, 15), "DEX": (10, 15)},
+             implicit={"poison": {1: (10, 20)}},
+             requirements={1: {"STR": 50, "DEX": 80}}, level=38),
     BaseItem("Piercer Belt", "belt",
              inherent={"armor_break": (20, 25)},
              implicit={"shatter": {1: (20, 25)}},

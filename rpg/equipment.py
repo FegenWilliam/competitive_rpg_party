@@ -79,7 +79,7 @@ INHERENT_STATS = {
 }
 ALL_ATTRIBUTES = "all_attributes"
 # How many inherent stats a kind can have at most (armor: both = hybrid).
-INHERENT_MAX = {"belt": 1, "amulet": 1, "boots": 1}
+INHERENT_MAX = {"amulet": 1, "boots": 1}   # belts: their first line can hold several
 
 # One implicit is one line, but the line can hold several stats: an upside
 # with a downside to balance it (Greatsword: +Cleave, -Extra Attack).

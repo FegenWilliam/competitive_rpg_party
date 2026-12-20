@@ -563,9 +563,10 @@ feeds Heavy Hitter.
       but that's 2 mods to invest in).
     - boots: **Movement**. Amulet: **one of the 6 attributes** (or ALL
       Attributes). **Belt: no fixed inherent** (changed 2026-12-20 - "it's
-      fun"): **any one stat or attribute**, so a belt almost looks like it
-      has 2 implicits. Still only one (only helmet, body armor, gloves and
-      pants can be hybrid). **A belt's inherent can't be enhanced**
+      fun"): **a belt effectively has 2 implicits** (2026-12-20: "easier to
+      think about"). Its first line can be any stats, attributes or effects,
+      **several allowed** (e.g. Witch Doctor's "+10-15 INT/DEX" gives both).
+      **A belt's inherent can't be enhanced**
       (2026-12-20): belts take **mod steps only**, like rings - otherwise
       every belt would need its own buff rule. The +% PDEF / MDEF mods roll
       only on a PDEF / MDEF belt. **Rings: no inherent** - pure mod carriers (2 ring
@@ -2101,7 +2102,7 @@ specializes in:
   **+% HP, +% MP, +% Damage**. Which one to wear is the party leader's
   choice. ~~Buffing an accessory buffs its implicit.~~ **Outdated
   (2026-12-18):** see Inherent + Implicit under Items - amulets buff their
-  attribute Inherent, belts whatever their inherent is, rings nothing; implicits are
+  attribute Inherent, belts nothing (their first line is never buffed), rings nothing; implicits are
   never buffed.
   - **% Damage** = a multiplier in the damage calculation, basically an
     ATK buff: (weapon ATK + PATK/MATK) x skill % x (100 + % Damage), before
@@ -2374,7 +2375,8 @@ specializes in:
         Movement; +60-80 PDEF/MDEF, +1-2% PDEF/MDEF (Global), +100 VIT; 160
         STR; Lv 69, drops as if 60), **The World's Center** (-1 Movement;
         Dual Suppression, The World's Time; Lv 100, Dungeon Reward Chest).
-        **Witch Doctor's Belt** waits on a question ("+10-15 INT/DEX").
+        **Witch Doctor's Belt** (+10-15 INT/DEX - both; Poison 10-20; 50 STR
+        80 DEX; Lv 38).
       - **Dual Suppression** (new): immune to physical **and** magical
         damage (only true damage hurts).
       - **The World's Time** (new): the wearer **dies once 3 Cycles have

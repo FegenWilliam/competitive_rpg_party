@@ -491,7 +491,9 @@ class BeltTest(unittest.TestCase):
         self.assertEqual(buff_stats(belt), ())                       # belts: no buff steps
         with self.assertRaises(ValueError):
             enhance(belt, "buff", Purse(gold=10 ** 9, enhancement_crystals=10 ** 6), Fixed())
-        self.assertEqual(len([b for b in BASE_ITEMS if b.kind == "belt"]), 17)
+        self.assertEqual(len([b for b in BASE_ITEMS if b.kind == "belt"]), 18)
+        self.assertEqual(by["Witch Doctor's Belt"].card(), "Witch Doctor's Belt\n10-15 INT/DEX\n"
+                         "10-20 Poison\nRequires: 50 STR, 80 DEX, Level: 38")
         piercer = by["Piercer Belt"].create(1, "normal", rng=Fixed())
         self.assertEqual((piercer.effects("armor_break"), piercer.effects("shatter")), ([25], [25]))
         over = by["Over-Capacity Belt"].create(1, "normal", rng=Fixed())
