@@ -584,7 +584,8 @@ feeds Heavy Hitter.
   **Unique items have no duplicates** (an Iron Sword can exist many times).
   **A Unique item is built on one of the base items** (2026-12-20): it
   takes that base's inherent and implicit; **its uniqueness is in its
-  mods** (fixed, named, very specific).
+  mods** (fixed, named, very specific). **Tomes are the exception:** no
+  base item; each tome is its own thing.
 - **Modifier slots** hold mods (a bonus to an attribute or stat, e.g.
   +2 Extra Attack). Attribute mods count toward requirements.
 - Gear can give attribute bonuses and flat stat bonuses.
