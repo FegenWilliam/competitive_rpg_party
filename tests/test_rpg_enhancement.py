@@ -88,12 +88,15 @@ class BuffTest(unittest.TestCase):
         self.assertEqual(sword.enhancement, 10)
         self.assertEqual(sword.display_name, "A+10")
 
-    def test_range_grows_with_item_level_and_rarity(self):
-        lo = buff_range(Weapon("A", "sword", attack=1), "attack")
-        hi_level = buff_range(Weapon("A", "sword", attack=1, item_level=4), "attack")
-        hi_rarity = buff_range(Weapon("A", "sword", attack=1, rarity="epic"), "attack")
-        self.assertGreater(hi_level, lo)
-        self.assertGreater(hi_rarity, lo)
+    def test_buff_is_12_to_15_percent_of_an_inherent_reroll(self):
+        from rpg.base_items import BASE_ITEMS
+        base = [b for b in BASE_ITEMS if b.name == "Greatsword"][0]     # 60-70 PATK
+        for rarity, pct in (("normal", 12), ("rare", 13), ("epic", 14), ("legendary", 15)):
+            sword = base.create(5, rarity)
+            self.assertEqual(buff_range(sword, "attack"), (60 * pct // 100, 70 * pct // 100))
+        # By hand (no base item): its own base value; at least 1.
+        self.assertEqual(buff_range(Weapon("A", "sword", attack=100), "attack"), (12, 12))
+        self.assertEqual(buff_range(Weapon("A", "sword", attack=1), "attack"), (1, 1))
 
     def test_armor_buffs_its_inherent_not_its_implicit(self):
         robe = Equipment("Robe", "body_armor", inherent={"magical_defense": 20},

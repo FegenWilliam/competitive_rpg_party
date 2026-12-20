@@ -264,7 +264,7 @@ class DesignerBasesTest(unittest.TestCase):
         c.equip(amulet)
         self.assertEqual(set(c.total_attributes().values()), {16})
         enhance(amulet, "buff", Purse(gold=10 ** 9, enhancement_crystals=10 ** 6), Fixed())
-        self.assertEqual(set(c.total_attributes().values()), {18})      # one buff, all 6
+        self.assertEqual(set(c.total_attributes().values()), {17})      # one buff (12% of 16), all 6
 
     def test_playtest_1_rule(self):
         """Level 61-69: drops as if Level 60 (equip needs the real Level);

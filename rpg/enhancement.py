@@ -10,8 +10,9 @@ picks one of two steps, and both add 1 to +N:
   (mod carriers). Daggers and quivers: ATK. Orbs: MP. Aggression and
   Turtle marks: a little of their stack bonus as a passive (PATK + PDEF /
   PDEF + MDEF). Nimble marks: slowly lose their downside (the defense
-  penalty shrinks, and can go positive). Each buff rolls in a range set by
-  the item's level and rarity; every step rolls that same range again.
+  penalty shrinks, and can go positive). Each buff **re-rolls the item's
+  own inherent range and adds 12% of it** (+1% per rarity: Legendary 15%),
+  at least 1 (2026-12-20). Marks still roll their own small range.
 - **Mod:** one random mod from the pool for the item's level and rarity.
   It rolls its own Mod Rarity (at most one above the item's), then a value
   in that mod's range for its rarity and the item level.
@@ -105,13 +106,6 @@ class Purse(object):
 # --- Buff step ----------------------------------------------------------------
 ARMOR_KINDS = ("helmet", "body_armor", "gloves", "pants")
 
-# DRAFT: (low, high) per item level, then the rarity percent.
-BUFF_PER_ITEM_LEVEL = {
-    "attack": (4, 6),
-    "physical_defense": (4, 6),
-    "magical_defense": (4, 6),
-    "mp": (15, 25),
-}
 # DRAFT: marks get "just a little" (Aggression/Turtle passive, Nimble's
 # penalty shrinking).
 MARK_BUFF_PER_ITEM_LEVEL = (1, 2)
@@ -144,8 +138,6 @@ def nimble_downsides(item):
     return tuple(sorted(s for s, v in item.mark_bonus.items() if v < 0))
 
 
-# DRAFT: an amulet's attribute inherent, per item level, then rarity.
-ATTRIBUTE_INHERENT_BUFF = (1, 2)
 
 
 def buff_stats(item):
@@ -170,19 +162,50 @@ def buff_stats(item):
     return tuple(sorted(s for s, v in item.inherent.items() if v > 0))
 
 
-def buff_range(item, stat):
-    """(low, high) a buff step to `stat` rolls on this item."""
-    if stat in ATTRIBUTES or stat == "all_attributes":
-        low, high = ATTRIBUTE_INHERENT_BUFF
-    elif getattr(item, "subweapon_type", None) == "mark":
-        low, high = MARK_BUFF_PER_ITEM_LEVEL
-    elif stat in FLAT_BUFFS:
-        return FLAT_BUFFS[stat]
+# A buff step re-rolls the item's own inherent range (its base item's) and
+# adds this % of the roll, rounded down, at least 1 (designer, 2026-12-20).
+# +1 per rarity: Normal 12%, Rare 13%, Epic 14%, Legendary 15%.
+INHERENT_BUFF_PERCENT = {"normal": 12, "rare": 13, "epic": 14, "legendary": 15}
+MIN_INHERENT_BUFF = 1
+
+
+def inherent_range(item, stat):
+    """The (low, high) the item's inherent `stat` was rolled from: its base
+    item's range, or (for items made by hand) its own base value."""
+    ranges = getattr(item, "inherent_ranges", None) or {}
+    if stat in ranges:
+        return tuple(ranges[stat])
+    if stat == "attack":
+        value = item.base_bow_attack if getattr(item, "subweapon_type", None) == "quiver" \
+            else item.base_attack
     else:
-        low, high = BUFF_PER_ITEM_LEVEL[stat]
-    pct = RARITY_BUFF_PERCENT[item.rarity]
-    level = item.item_level
-    return low * level * pct // 100, high * level * pct // 100
+        value = item.inherent.get(stat, item.stat_bonuses.get(stat,
+                                  item.attribute_bonuses.get(stat, 0)))
+    return value, value
+
+
+def _inherent_buff(item, stat, roll):
+    return max(MIN_INHERENT_BUFF, roll * INHERENT_BUFF_PERCENT[item.rarity] // 100)
+
+
+def buff_range(item, stat):
+    """(low, high) a buff step to `stat` adds on this item."""
+    if getattr(item, "subweapon_type", None) == "mark":
+        low, high = MARK_BUFF_PER_ITEM_LEVEL
+        pct = RARITY_BUFF_PERCENT[item.rarity]
+        level = item.item_level
+        return low * level * pct // 100, high * level * pct // 100
+    if stat in FLAT_BUFFS:
+        return FLAT_BUFFS[stat]
+    low, high = inherent_range(item, stat)
+    return _inherent_buff(item, stat, low), _inherent_buff(item, stat, high)
+
+
+def buff_roll(item, stat, rng):
+    """One buff step's amount for `stat`."""
+    if getattr(item, "subweapon_type", None) == "mark" or stat in FLAT_BUFFS:
+        return rng.randint(*buff_range(item, stat))
+    return _inherent_buff(item, stat, rng.randint(*inherent_range(item, stat)))
 
 
 # --- Mod step -------------------------------------------------------------------
@@ -750,7 +773,7 @@ def enhance(item, step, purse, rng=None, pool=None):
             steps = buff_steps_taken(item) + 1
             amounts = {"movement": 1} if steps % boots_steps_per_movement(item) == 0 else {}
         else:
-            amounts = dict((s, rng.randint(*buff_range(item, s))) for s in stats)
+            amounts = dict((s, buff_roll(item, s, rng)) for s in stats)
         if "attack" in amounts:
             item.enhance_attack(amounts["attack"])
         else:

@@ -143,6 +143,8 @@ class BaseItem(object):
                       implicits=implicits)
         item = self._make(inherent, common)
         item.level_requirement = self.level
+        if self.slot not in ("boots", "belt", "subweapon:mark"):
+            item.inherent_ranges = dict(self.inherent)   # buff steps re-roll these
         return item
 
     def _make(self, inherent, common):

@@ -531,7 +531,9 @@ class Equipment(object):
                 "enhancement_stats": dict(self.enhancement_stats),
                 "implicits": dict(self.implicits),
                 "inherent": dict(self.inherent),
-                "level_requirement": self.level_requirement}
+                "level_requirement": self.level_requirement,
+                "inherent_ranges": dict((k, list(v)) for k, v in
+                                        (getattr(self, "inherent_ranges", None) or {}).items())}
 
 
 # Which damage a weapon's ATK counts toward.
@@ -756,6 +758,8 @@ def item_from_dict(d):
     item = _item_from_dict(d)
     if item is not None:
         item.level_requirement = d.get("level_requirement", 1)
+        if d.get("inherent_ranges"):
+            item.inherent_ranges = dict((k, tuple(v)) for k, v in d["inherent_ranges"].items())
     return item
 
 

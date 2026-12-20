@@ -2060,9 +2060,15 @@ specializes in:
     change a lot." Items keep it (`item_level`, default 1).
   - **The player picks the step:** **buff** the item, or **add a mod**.
     Both add 1 to +N.
-  - **Buff:** a range from the item's level and rarity; every step rolls
-    that same range again ("if the first is 20-30, each step is that
-    repeated"). Weapons: ATK. Armor: **the defense the item itself gives**
+  - **Buff:** ~~a range from the item's level and rarity~~ **Changed
+    2026-12-20 (with base items real): a buff step re-rolls the item's own
+    inherent range (its base item's, e.g. Greatsword 60-70) and adds 12% of
+    the roll, +1% per rarity** (Normal 12, Rare 13, Epic 14, Legendary 15%),
+    rounded down, **at least 1**. Item level doesn't change it. Better bases
+    stay better: +50 all buffs is about 7x a base roll on top. The old flat
+    numbers (4-6 ATK/DEF, 15-25 MP x item level x rarity %) ignored the base
+    and made it meaningless by +10. Marks keep their own small range;
+    boots, belts, rings as before. Weapons: ATK. Armor: **the defense the item itself gives**
     (PDEF, MDEF or even just EVA). Boots: Movement. Accessories:
     something else (not decided).
   - **Mod step is random:** 1 random mod from a pool for the item's level
