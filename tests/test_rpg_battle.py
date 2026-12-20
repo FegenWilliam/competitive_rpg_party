@@ -742,3 +742,69 @@ class QuiverElementTest(unittest.TestCase):
         b.strike(a, g, None, "attack", amount=10, crit=True)
         self.assertNotEqual(g.tile, start)
         self.assertEqual(abs(g.tile[0] - start[0]) + abs(g.tile[1] - start[1]), 1)
+
+
+class ConduitTest(unittest.TestCase):
+    """Conduit N: at Cycle Start spend the chosen % of max MP (normal / boss
+    setting), gain N% of it as PATK for 3 Cycles; stacks, no refresh."""
+
+    def setup(self, normal=10, boss=90, exact=False, mp=None, boss_battle=False):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "aggressive", Weapon("Sword", "sword", attack=10), INT=100)
+        ann.equip(Equipment("Ring", "ring", implicits={"conduit": 20}))
+        ann.conduit_settings = {"normal": normal, "boss": boss, "exact": exact}
+        foe = goblin(hp=10000)
+        foe.boss = boss_battle
+        b = fight([(ann, (PARTY_ROW, 3), None, mp)], [(foe, (ENEMY_ROW, 3))])
+        return b, b.units[0]
+
+    def test_spends_mp_and_gains_patk_for_3_cycles_stacking(self):
+        b, a = self.setup()
+        base = a.stats()["physical_damage"]
+        cost = a.max_mp * 10 // 100
+        start = a.mp
+        for cycle in range(1, 5):
+            b.cycles = cycle
+            b.conduit()
+        self.assertEqual(a.mp, start - 4 * cost)
+        self.assertEqual(a.stats()["physical_damage"] - base, 3 * (cost * 20 // 100))
+
+    def test_boss_setting(self):
+        b, a = self.setup(boss_battle=True)
+        start = a.mp
+        b.cycles = 1
+        b.conduit()
+        self.assertEqual(start - a.mp, a.max_mp * 90 // 100)
+
+    def test_short_of_mp_exact_skips_up_to_spends_the_rest(self):
+        b, a = self.setup(normal=90, exact=True)
+        a.mp = 5
+        b.cycles = 1
+        b.conduit()
+        self.assertEqual((a.mp, a.conduit_stacks), (5, []))
+        b, a = self.setup(normal=90, exact=False)
+        a.mp = 5
+        b.cycles = 1
+        b.conduit()
+        self.assertEqual((a.mp, a.conduit_stacks), (0, [(1, 3)]))
+
+
+class HerosPowerTest(unittest.TestCase):
+    def test_whole_party_all_attributes_replaced_each_cycle(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "aggressive")
+        ann.equip(Equipment("Ring", "ring", implicits={"heros_power_fake": 1}))
+        bob = hero("Bob", "aggressive")
+        b = fight([(ann, (PARTY_ROW, 3), None, None), (bob, (PARTY_ROW, 4), None, None)],
+                  [(goblin(), (ENEMY_ROW, 3))], Dice(0.0))
+        a, o, g = b.units
+        before = o.stats()
+        b.heros_power()
+        self.assertEqual(b.hero_power, 10)
+        b.rng = Dice(0.99)
+        b.heros_power()                          # replaced, not added
+        self.assertEqual(b.hero_power, 20)
+        self.assertGreater(o.stats()["hp"], before["hp"])
+        a.hp = 0
+        b.heros_power()                          # no wearer alive: gone
+        self.assertEqual(b.hero_power, 0)

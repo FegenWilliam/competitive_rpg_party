@@ -21,6 +21,10 @@ def exp_to_next(level):
 EQUIPPED = object()   # Character.stats: use the equipped weapon
 
 
+# Conduit settings: % of max MP spent at Cycle Start (normal / boss
+# battles), and exact (skip when short) or up to (spend what's left).
+CONDUIT_DEFAULTS = {"normal": 0, "boss": 0, "exact": False}
+
 class Character(object):
     def __init__(self, name, level=1, exp=0, attributes=None,
                  ability_points=STARTING_ABILITY_POINTS, equipment=None, strategy=None,
@@ -39,6 +43,10 @@ class Character(object):
         self.ability_points = ability_points
         self.equipment = equipment or dict((slot, None) for slot in EQUIPMENT_SLOTS)
         self.strategy = strategy   # combat.STRATEGIES key, picked during prep
+        # Conduit (picked before going in, if the character has it): the % of
+        # max MP spent at each Cycle Start, in normal and boss battles; exact:
+        # skip when short of MP (else spend what's left, "up to").
+        self.conduit_settings = dict(CONDUIT_DEFAULTS)
         # Level per arts type ("axe", "wind magic"...). Every type starts at
         # level 1, so only raised ones are stored. Each has its own exp bar
         # (progression - not designed yet).
@@ -651,6 +659,7 @@ class Character(object):
             "equipment": dict((slot, item.to_dict() if item else None)
                               for slot, item in self.equipment.items()),
             "strategy": self.strategy,
+            "conduit_settings": dict(self.conduit_settings),
             "arts_levels": dict(self.arts_levels),
             "character_class": self.character_class,
             "class_ranks": dict(self.class_ranks),
@@ -666,4 +675,5 @@ class Character(object):
                    d.get("arts_levels"), d.get("character_class"))
         c.class_ranks = dict(d.get("class_ranks", {}))
         c.class_choices = dict(d.get("class_choices", {}))
+        c.conduit_settings.update(d.get("conduit_settings", {}))
         return c

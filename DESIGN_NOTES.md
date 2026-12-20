@@ -2581,10 +2581,19 @@ specializes in:
         | Rieva's Cursed Sword | 20-25 | 2-3 Cleave, Poison 20-30, Armor Break 20-30, Shatter 20-30 | 60 STR/DEX/INT | 66 (drops as 60) |
         | Fortima Alloy Greatsword | 140-180 | 1-2 Cleave, -4 Movement, -5-10 Extra Attack | 250 STR | 72 (Chest) |
         | Sword of the Hero(Replica) | 100-110 | 2-4 Cleave, **Hero's Power (Fake)** | 140 STR, 60 INT | 85 (Chest) |
-        - **Conduit** (new, rules being confirmed): takes MP at Cycle Start,
-          gives PATK for 3 Cycles; stacks, each lasts 3 Cycles, no refresh.
-        - **Hero's Power (Fake)** (new, rules being confirmed): +10-20 to
-          all attributes for the whole party, rolled once per Cycle.
+        - **Conduit N** (2026-12-20): a **new setting picked before going
+          in** (if the character has Conduit): the **% of max MP spent at
+          each Cycle Start**, one for normal battles and one for **boss
+          battles** (e.g. 10% / 90%), and **exact** (short of MP: skip that
+          Cycle) or **up to** (spend what's left). Gain **N% of the MP spent
+          as PATK** (Conduit 20: 100 MP -> +20 PATK) **for 3 Cycles**.
+          Stacks; each stack lasts its own 3 Cycles, no refresh.
+          (`Character.conduit_settings`, `Battle.conduit`)
+        - **Hero's Power (Fake)** (2026-12-20): at each Cycle Start, roll
+          **+10-20 to all 6 attributes for the whole party** (wearer
+          included), **replacing** last Cycle's. **Doesn't stack:** two
+          wearers (Chest items can exist twice) give the same buff; the
+          latest roll is kept. Gone while no wearer is alive.
       - **Bardainn's Bow** (magical bow) - 50-60 MATK; 40-60 MP; 80 DEX,
         35 INT.
       - **Shining Spear** - 40-45 PATK; +10-15% CRIT; 50 DEX, 50 STR.

@@ -136,6 +136,8 @@ MAX_EXTRA_ATTACKS_IN_A_ROW = 25
 # Quiver elements on bow hits (designer, 2026-12-20). Fire: every bow hit is
 # fire damage (Burn). Wind: each hit also hits 1 enemy beside the target.
 # Water: a crit knocks the target back 1. Earth: a crit Staggers 2, not 1.
+CONDUIT_CYCLES = 3                # each Conduit stack lasts 3 Cycles, no refresh
+HEROS_POWER_RANGE = (10, 20)      # Hero's Power (Fake), rolled each Cycle
 WIND_ARROW = "Wind Arrow"
 WIND_ARROW_PERCENT = 25        # "for now" (2026-12-20)
 WATER_QUIVER_KNOCKBACK = 1
@@ -189,6 +191,7 @@ class Unit(object):
         self.shattered = 0          # MDEF lost to Shatter (a debuff)
         self.breaks = []            # [(stat, amount, source uid, cycle)] - off at Cycle End
         self.moved_by_choice = False
+        self.conduit_stacks = []     # Conduit: [(PATK, last Cycle)] - stack, no refresh
         self.killed_next_to = False
 
     # --- who is this --------------------------------------------------
@@ -241,11 +244,20 @@ class Unit(object):
                 pct = self.character.perk_total("proper_position")
                 if pct and not any(is_beside(self.tile, o.tile) for o in battle.opponents(self)):
                     extra = {"physical_damage": pct, "magical_damage": pct}  # Proper Position
+            attrs = self.attr_buffs
+            hero = battle.hero_power if battle is not None and self.side == ALLY else 0
+            if hero:                       # Hero's Power (Fake): +N to all 6
+                attrs = dict(attrs)
+                for a in ATTRIBUTES:
+                    attrs[a] = attrs.get(a, 0) + hero
             if weapon is not None and weapon is not self.weapon:
-                stats = self.character.stats(stacks, self.attr_buffs, attack_weapon=weapon,
+                stats = self.character.stats(stacks, attrs, attack_weapon=weapon,
                                              extra_percent=extra)
             else:
-                stats = self.character.stats(stacks, self.attr_buffs, extra_percent=extra)
+                stats = self.character.stats(stacks, attrs, extra_percent=extra)
+            if battle is not None and self.conduit_stacks:
+                stats["physical_damage"] = stats.get("physical_damage", 0) + sum(
+                    patk for patk, last in self.conduit_stacks if last >= battle.cycles)
         else:
             stats = dict(self.enemy.stats)
         for stat, value in self.stat_mods.items():
@@ -385,6 +397,8 @@ class Battle(object):
         self.summary = BattleSummary()
         self.cycles = 0
         self.attack_serial = 0      # one per action: Vengeance Parry is once per attack
+        self.hero_power = 0         # Hero's Power (Fake): this Cycle's roll, whole party
+        self.boss_battle = any(getattr(e, "boss", False) for e, _ in enemies)
         self.vengeance_seen = set()
         self.presence_last = {}     # Lord's Presence: wearer uid -> last enemy stunned
 
@@ -1380,6 +1394,41 @@ class Battle(object):
             self.burner[target.uid] = attacker.uid
         return amount
 
+    def conduit(self):
+        """Cycle Start: each character with Conduit N spends its chosen % of
+        max MP (normal or boss setting) and gains N% of the MP spent as PATK
+        for 3 Cycles. Stacks; each stack lasts its own 3 Cycles."""
+        for u in self.units:
+            if not u.alive or u.character is None:
+                continue
+            n = sum(sum(item.effects("conduit")) for item in u.character.equipment.values()
+                    if item is not None)
+            if not n:
+                continue
+            settings = u.character.conduit_settings
+            cost = u.max_mp * settings["boss" if self.boss_battle else "normal"] // 100
+            if cost <= 0:
+                continue
+            if u.mp < cost:
+                if settings["exact"]:
+                    continue                  # exact: not enough, skip this Cycle
+                cost = u.mp                   # up to: what's left
+            if cost <= 0:
+                continue
+            u.mp -= cost
+            u.conduit_stacks.append((cost * n // 100, self.cycles + CONDUIT_CYCLES - 1))
+
+    def heros_power(self):
+        """Cycle Start: Hero's Power (Fake) rolls +10-20 to all attributes for
+        the whole party, replacing last Cycle's. Two wearers don't stack:
+        the latest roll is kept. Gone while no wearer is alive."""
+        self.hero_power = 0
+        low, high = HEROS_POWER_RANGE
+        for u in self.units:
+            if (u.alive and u.side == ALLY and u.character is not None
+                    and self.has_gear_effect(u, "heros_power_fake")):
+                self.hero_power = low + int(self.rng.random() * (high - low + 1))
+
     def quiver_element(self, attacker, skill, weapon=None):
         """The quiver's element on a bow hit (basic attacks and Bow Arts, not
         spells or a dagger's Follow Up), or None."""
@@ -1689,6 +1738,8 @@ class Battle(object):
         while winner is None and self.cycles < MAX_CYCLES:
             self.cycles += 1
             self.lords_presence()                 # Cycle Start
+            self.conduit()
+            self.heros_power()
             hits_before = self.real_hits
             for side in order:
                 if side == ALLY:
