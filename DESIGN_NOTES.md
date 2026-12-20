@@ -2461,6 +2461,22 @@ specializes in:
         every hit is still reduced). Each trigger costs **10% of max HP**
         from current HP (can't go below 1), then **-50 max HP** for the
         battle (back after; max HP 0 kills).
+    - Daggers (2026-12-20; Inherent **PATK**, like main weapons; most need
+      one **STR/DEX** value, met by the higher - **some ask for STR or DEX
+      alone**). Same-range attributes print as one line ("14-20 VIT/AGI")
+      but each rolls on its own, like PDEF/MDEF:
+      - **Iron Dagger** - 10-12 PATK; +1-2% PATK; 25 STR/DEX; Lv 1
+      - **Ianium Dagger** - 15-21 PATK; +10-15 LUK; 40 STR/DEX; Lv 13
+      - **Mythril Dagger** - 28-36 PATK; +16-24 AGI; 60 STR/DEX; Lv 24
+      - **Disanium Dagger** - 34-48 PATK; +14-20 VIT/AGI; 75 STR/DEX; Lv 31
+      - **Nikalium-Junassi Alloy Dagger** - 40-54 PATK; +30-50 MP, +10-15
+        VIT; 90 STR/DEX; Lv 39
+      - **Fortima Alloy Dagger** - 38-46 PATK; -1 Movement, +30-40
+        PDEF/MDEF, +30-40 VIT; **130 STR**; Lv 44
+      - **Disanium-Vantanium Ghastly Alloy Dagger** - 45-60 PATK; +25% CRIT,
+        -20% CRIT DMG; **130 DEX**; Lv 45
+      - **Vantanium Dagger** - 50-65 PATK; +24-30 VIT/AGI/LUK; 110 STR/DEX;
+        Lv 46
     - Weapons, all **Level 30**:
       - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
         Attack (one implicit with a downside, balancing the sword); 150 STR.
