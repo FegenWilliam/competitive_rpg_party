@@ -2477,6 +2477,22 @@ specializes in:
         -20% CRIT DMG; **130 DEX**; Lv 45
       - **Vantanium Dagger** - 50-65 PATK; +24-30 VIT/AGI/LUK; 110 STR/DEX;
         Lv 46
+    - Orbs (2026-12-20; Inherent **MP and MDEF**, both buffed; INT
+      requirement, **DEX allowed too** for The White Flash). A **negative
+      inherent** (Rainbow Kaleidoscope's MDEF) grows with item level and
+      rarity like any other (about -150 MDEF at Lv 58):
+      - **Cracked Orb** - 10-25 MP, 2-5 MDEF; -1 LUK; 25 INT; Lv 1
+      - **Non-Cracked Orb** - 40-50 MP, 5-10 MDEF; +1 VIT; 45 INT; Lv 11
+      - **Cyan Orb** - 70-90 MP, 10-12 MDEF; +10-12 INT; 80 INT; Lv 24
+      - **Blue Orb** - 120-150 MP, 15-20 MDEF; +20-30 INT; 120 INT; Lv 36
+      - **The Red Coral** - 150-200 MP, 15-30 MDEF; +10-15% HP, +30-50 VIT;
+        180 INT; Lv 45
+      - **Of the Sea Blue** - 200-250 MP, 30-50 MDEF; +7-10% MATK; 200 INT;
+        Lv 47
+      - **The White Flash** - 100-120 MP, 14-20 MDEF; +1 Movement, +40-70
+        AGI, +10-15% EVA; 160 INT 60 DEX; Lv 48
+      - **Rainbow Kaleidoscope** - 160-200 MP, **-10-15 MDEF**; +30-50 ALL
+        Attributes; 190 INT; Lv 58
     - Weapons, all **Level 30**:
       - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
         Attack (one implicit with a downside, balancing the sword); 150 STR.

@@ -492,6 +492,12 @@ class BeltTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             enhance(belt, "buff", Purse(gold=10 ** 9, enhancement_crystals=10 ** 6), Fixed())
         self.assertEqual(len([b for b in BASE_ITEMS if b.kind == "belt"]), 18)
+        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "subweapon:orb"]), 8)
+        self.assertEqual(by["Rainbow Kaleidoscope"].card(), "Rainbow Kaleidoscope\n160-200 MP\n"
+                         "-10-15 MDEF\n30-50 ALL Attributes\nRequires: 190 INT, Level: 58")
+        orb = by["Rainbow Kaleidoscope"].create(58, "normal")
+        self.assertLess(orb.total_stat_bonuses()["magical_defense"], 0)
+        self.assertEqual(by["The White Flash"].requirements_for(1), {"INT": 160, "DEX": 60})
         daggers = [b for b in BASE_ITEMS if b.slot == "subweapon:dagger"]
         self.assertEqual(len(daggers), 8)
         self.assertEqual(by["Vantanium Dagger"].card(), "Vantanium Dagger\n50-65 PATK\n"

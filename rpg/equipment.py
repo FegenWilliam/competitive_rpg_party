@@ -765,7 +765,7 @@ SUBWEAPON_REQUIREMENTS = {
                                            # STR or DEX; some ask for one (2026-12-20)
     "quiver": None,
     "mark": (),               # marks never have requirements
-    "orb": ("INT",),          # decently high
+    "orb": ("INT", "DEX"),    # INT, decently high; DEX on a few (The White Flash)
 }
 
 # --- Orbs ---
