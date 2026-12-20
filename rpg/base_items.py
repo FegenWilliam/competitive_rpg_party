@@ -638,7 +638,7 @@ BASE_ITEMS = [
     BaseItem("Belt of Strength", "belt",
              inherent={"physical_defense": (30, 35)},
              implicit={"STR": {1: (40, 50)}, "STR_percent": {1: (4, 5)}},
-             requirements={1: {"STR": 80, "DEX": 40}}, level=35),
+             requirements={1: {"STR": 110, "DEX": 40}}, level=39),
     # "That forbidden stat": +1 Attacks per turn. MEANT TO BE LEVEL 65 -
     # lowered to 60 for playtest 1 (highest Bundle level 50 + 10 window).
     # Put it back to 65 once Area Levels go higher.
@@ -649,21 +649,21 @@ BASE_ITEMS = [
     # --- Rings (no Inherent: the line is the Implicit) --------------------
     BaseItem("Nimble Ring", "ring",
              implicit={"movement": {1: (1, 1)}},
-             requirements={1: {"DEX": 30}}, level=12),
+             requirements={1: {"DEX": 60}}, level=19),
     BaseItem("Ring of Strength", "ring",
              implicit={"STR_percent": {1: (8, 10)}},
-             requirements={1: {"STR": 20, "INT": 20}}, level=18),
+             requirements={1: {"STR": 60, "INT": 40}}, level=21),
     BaseItem("Ring of Dexterity", "ring",
              implicit={"DEX_percent": {1: (8, 10)}},
-             requirements={1: {"STR": 20, "DEX": 20}}, level=18),
+             requirements={1: {"STR": 40, "DEX": 60}}, level=21),
     # Requirements GUESSED (designer wrote "DEX STR, 20 INT").
     BaseItem("Ring of Intelligence", "ring",
              implicit={"INT_percent": {1: (8, 10)}},
-             requirements={1: {"DEX": 20, "INT": 20}}, level=18),
+             requirements={1: {"DEX": 40, "INT": 60}}, level=21),
     # "+15% EVA": EVA is a chance, so flat +15 (same for CRIT).
     BaseItem("Ring of Swiftness", "ring",
              implicit={"evasion": {1: (13, 15)}},
-             requirements={1: {"DEX": 60}}, level=25),
+             requirements={1: {"DEX": 90}}, level=25),
     # --- Weapons (character level 30) -----------------------------------
     BaseItem("Greatsword", "weapon:sword",
              inherent={"attack": (60, 70)},

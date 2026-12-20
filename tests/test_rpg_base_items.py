@@ -336,7 +336,7 @@ class RingTest(unittest.TestCase):
         ring = self.ring("Nimble Ring")
         self.assertEqual(ring.inherent, {})
         self.assertEqual(ring.total_stat_bonuses()["movement"], 1)
-        self.assertEqual(ring.level_requirement, 12)
+        self.assertEqual(ring.level_requirement, 19)
 
     def test_percent_attribute(self):
         from rpg.character import Character
@@ -351,7 +351,7 @@ class RingTest(unittest.TestCase):
         from rpg.base_items import BASE_ITEMS
         ring = [b for b in BASE_ITEMS if b.name == "Ring of Strength"][0]
         self.assertEqual(ring.card(), "Ring of Strength\n8-10% STR\n"
-                         "Requires: 20 STR, 20 INT, Level: 18")
+                         "Requires: 60 STR, 40 INT, Level: 21")
 
 
 class SwiftnessTest(unittest.TestCase):
@@ -361,7 +361,7 @@ class SwiftnessTest(unittest.TestCase):
         ring = base.create(1, "normal", rng=Fixed())
         self.assertEqual(ring.total_stat_bonuses(), {"evasion": 15})
         self.assertEqual(ring.level_requirement, 25)
-        self.assertEqual(base.card(), "Ring of Swiftness\n13-15% EVA\nRequires: 60 DEX, Level: 25")
+        self.assertEqual(base.card(), "Ring of Swiftness\n13-15% EVA\nRequires: 90 DEX, Level: 25")
 
 
 class StarterAmuletTest(unittest.TestCase):

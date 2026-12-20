@@ -2280,19 +2280,21 @@ specializes in:
       (INT / -STR), **Clover** (LUK / -DEX), **Finger** (DEX / -LUK).
     - Belts:
       - **Belt of Strength** - 30-35 PDEF; +40-50 STR, +4-5% STR (one
-        implicit line, two upsides); 80 STR, 40 DEX, Level 35.
+        implicit line, two upsides); 110 STR, 40 DEX, Level 39 (updated
+        2026-12-20, was 80 STR / Level 35).
       - **Number 1 Belt** - 1 MDEF; **+1 Attacks per turn** ("that
         forbidden stat"); 111 STR / DEX / INT, **Level 60 for now - MEANT
         TO BE 65** (lowered so it can drop in playtest 1: highest Bundle
         level 50, +-10 window). Back to 65 once Area Levels go higher.
     - Rings (no Inherent; the line is the Implicit):
-      - **Nimble Ring** - +1 Movement; 30 DEX, Level 12.
+      (Requirements and Levels updated 2026-12-20.)
+      - **Nimble Ring** - +1 Movement; 60 DEX, Level 19.
       - **Ring of Strength / Dexterity / Intelligence** - +8-10% STR / DEX /
-        INT; Level 18; 20 STR + 20 INT / 20 STR + 20 DEX / **20 DEX + 20
-        INT (GUESS - designer wrote "DEX STR, 20 INT")**. **+% attribute**
+        INT; Level 21; 60 STR + 40 INT / 40 STR + 60 DEX / 40 DEX + 60
+        INT. **+% attribute**
         = the character's total of it (points + every flat gear bonus) x
         (100 + %), rounded down; counts toward requirements (assumed).
-      - **Ring of Swiftness** - +13-15% EVA; 60 DEX, Level 25. **Flat
+      - **Ring of Swiftness** - +13-15% EVA; 90 DEX, Level 25. **Flat
         EVA** (EVA and CRIT are chances, so "%" on them = flat points).
     - Weapons, all **Level 30**:
       - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
