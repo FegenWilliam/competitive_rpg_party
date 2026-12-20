@@ -21,6 +21,7 @@ Every item made from a base is +0.
 import random
 
 from .equipment import Equipment, Subweapon, Weapon
+from .constants import ATTRIBUTES
 
 def _closest(by_difficulty, difficulty):
     """The highest difficulty given at or under this one (else the lowest):
@@ -181,9 +182,17 @@ class BaseItem(object):
             lines.append(_join(_range(low, high), self._stat_name(stat)))
         if self.implicit:
             parts = []
+            shown = set()
             for key, ranges in self.implicit.items():
+                if key in shown:
+                    continue
                 twin = _TWINS.get(key)
-                if twin in self.implicit and ranges == self.implicit[twin]:
+                same = [k for k in self.implicit if k in ATTRIBUTES and k != key
+                        and self.implicit[k] == ranges] if key in ATTRIBUTES else []
+                if same:                   # same-range attributes: "14-20 VIT/AGI"
+                    shown.update(same)     # (each still rolls on its own)
+                    name = "/".join(_short(k) for k in [key] + same)
+                elif twin in self.implicit and ranges == self.implicit[twin]:
                     if key.startswith("magical"):
                         continue           # shown once, with its PDEF twin
                     name = _short(key).replace("PDEF", "PDEF/MDEF")
@@ -1011,6 +1020,39 @@ BASE_ITEMS = [
              implicit={"all_attributes": {1: (50, 80)}},
              requirements={1: {"STR": 100, "DEX": 100, "INT": 100}}, level=90,
              in_bundles=False),
+    # --- Subweapons: daggers (Inherent: PATK; most need one STR/DEX value) ----
+    BaseItem("Iron Dagger", "subweapon:dagger",
+             inherent={"attack": (10, 12)},
+             implicit={"physical_damage_percent": {1: (1, 2)}},
+             requirements={1: {"STR/DEX": 25}}, level=1),
+    BaseItem("Ianium Dagger", "subweapon:dagger",
+             inherent={"attack": (15, 21)},
+             implicit={"LUK": {1: (10, 15)}},
+             requirements={1: {"STR/DEX": 40}}, level=13),
+    BaseItem("Mythril Dagger", "subweapon:dagger",
+             inherent={"attack": (28, 36)},
+             implicit={"AGI": {1: (16, 24)}},
+             requirements={1: {"STR/DEX": 60}}, level=24),
+    BaseItem("Disanium Dagger", "subweapon:dagger",
+             inherent={"attack": (34, 48)},
+             implicit={"VIT": {1: (14, 20)}, "AGI": {1: (14, 20)}},
+             requirements={1: {"STR/DEX": 75}}, level=31),
+    BaseItem("Nikalium-Junassi Alloy Dagger", "subweapon:dagger",
+             inherent={"attack": (40, 54)},
+             implicit={"mp": {1: (30, 50)}, "VIT": {1: (10, 15)}},
+             requirements={1: {"STR/DEX": 90}}, level=39),
+    BaseItem("Fortima Alloy Dagger", "subweapon:dagger",
+             inherent={"attack": (38, 46)},
+             implicit={"movement": {1: (-1, -1)}, "physical_defense": {1: (30, 40)}, "magical_defense": {1: (30, 40)}, "VIT": {1: (30, 40)}},
+             requirements={1: {"STR": 130}}, level=44),
+    BaseItem("Disanium-Vantanium Ghastly Alloy Dagger", "subweapon:dagger",
+             inherent={"attack": (45, 60)},
+             implicit={"crit_rate": {1: (25, 25)}, "crit_damage": {1: (-20, -20)}},
+             requirements={1: {"DEX": 130}}, level=45),
+    BaseItem("Vantanium Dagger", "subweapon:dagger",
+             inherent={"attack": (50, 65)},
+             implicit={"VIT": {1: (24, 30)}, "AGI": {1: (24, 30)}, "LUK": {1: (24, 30)}},
+             requirements={1: {"STR/DEX": 110}}, level=46),
     # --- Weapons (character level 30) -----------------------------------
     BaseItem("Greatsword", "weapon:sword",
              inherent={"attack": (60, 70)},

@@ -761,7 +761,8 @@ def item_from_dict(d):
 
 # Which requirements each subweapon type may have (None = not decided yet).
 SUBWEAPON_REQUIREMENTS = {
-    "dagger": ("STR/DEX",),   # one value, met by the higher of STR or DEX
+    "dagger": ("STR/DEX", "STR", "DEX"),   # usually one value, met by the higher of
+                                           # STR or DEX; some ask for one (2026-12-20)
     "quiver": None,
     "mark": (),               # marks never have requirements
     "orb": ("INT",),          # decently high

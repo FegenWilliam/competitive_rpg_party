@@ -492,6 +492,15 @@ class BeltTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             enhance(belt, "buff", Purse(gold=10 ** 9, enhancement_crystals=10 ** 6), Fixed())
         self.assertEqual(len([b for b in BASE_ITEMS if b.kind == "belt"]), 18)
+        daggers = [b for b in BASE_ITEMS if b.slot == "subweapon:dagger"]
+        self.assertEqual(len(daggers), 8)
+        self.assertEqual(by["Vantanium Dagger"].card(), "Vantanium Dagger\n50-65 PATK\n"
+                         "24-30 VIT/AGI/LUK\nRequires: 110 STR/DEX, Level: 46")
+        self.assertEqual(by["Fortima Alloy Dagger"].requirements_for(1), {"STR": 130})
+        dagger = by["Disanium Dagger"].create(31, "normal")
+        self.assertEqual(dagger.subweapon_type, "dagger")
+        self.assertIn("VIT", dagger.implicits)
+        self.assertIn("AGI", dagger.implicits)
         self.assertEqual(by["Witch Doctor's Belt"].card(), "Witch Doctor's Belt\n10-15 INT/DEX\n"
                          "10-20 Poison\nRequires: 50 STR, 80 DEX, Level: 38")
         piercer = by["Piercer Belt"].create(1, "normal", rng=Fixed())
