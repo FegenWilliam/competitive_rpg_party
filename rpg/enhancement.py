@@ -165,7 +165,7 @@ def buff_stats(item):
 
 def buff_range(item, stat):
     """(low, high) a buff step to `stat` rolls on this item."""
-    if stat in ATTRIBUTES:
+    if stat in ATTRIBUTES or stat == "all_attributes":
         low, high = ATTRIBUTE_INHERENT_BUFF
     elif getattr(item, "subweapon_type", None) == "mark":
         low, high = MARK_BUFF_PER_ITEM_LEVEL

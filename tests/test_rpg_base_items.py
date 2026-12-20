@@ -252,6 +252,20 @@ class DesignerBasesTest(unittest.TestCase):
         self.assertEqual(by["Caera's Ring"].card(), "Caera's Ring\nVengeance Parry\n"
                          "Requires: 180 DEX, 100 STR, Level: 60")
 
+    def test_all_attributes_amulet(self):
+        from rpg.base_items import BASE_ITEMS
+        from rpg.character import Character
+        from rpg.enhancement import Purse, enhance
+        base = [b for b in BASE_ITEMS if b.name == "7 Colored Amulet"][0]
+        self.assertEqual(base.card(), "7 Colored Amulet\n10-16 ALL Attributes\n5-10% Damage\n"
+                         "Requires: Level: 28")
+        amulet = base.create(1, "normal", rng=Fixed())
+        c = Character("A")
+        c.equip(amulet)
+        self.assertEqual(set(c.total_attributes().values()), {16})
+        enhance(amulet, "buff", Purse(gold=10 ** 9, enhancement_crystals=10 ** 6), Fixed())
+        self.assertEqual(set(c.total_attributes().values()), {18})      # one buff, all 6
+
     def test_item_only_percent_pdef_implicit(self):
         """A +% PDEF implicit without "Global" buffs only its own inherent,
         like the +% PDEF mod (none of the designer's bases use it yet)."""

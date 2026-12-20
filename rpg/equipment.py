@@ -72,9 +72,10 @@ INHERENT_STATS = {
     "pants": ("physical_defense", "magical_defense"),
     "belt": ("physical_defense", "magical_defense"),
     "boots": ("movement",),
-    "amulet": ATTRIBUTES,
+    "amulet": ATTRIBUTES + ("all_attributes",),   # one attribute, or all 6 (one roll)
     "ring": (),
 }
+ALL_ATTRIBUTES = "all_attributes"
 # How many inherent stats a kind can have at most (armor: both = hybrid).
 INHERENT_MAX = {"belt": 1, "amulet": 1, "boots": 1}
 
@@ -448,6 +449,9 @@ class Equipment(object):
         for key, n in lines:
             if key in ATTRIBUTES:
                 total[key] = total.get(key, 0) + n
+            elif key == ALL_ATTRIBUTES:          # one roll, all 6 attributes
+                for attr in ATTRIBUTES:
+                    total[attr] = total.get(attr, 0) + n
         for m in self.mods:
             if m is not None and m.is_attribute:
                 total[m.stat] = total.get(m.stat, 0) + m.value
