@@ -53,7 +53,7 @@ RARITY_INHERENT_PERCENT = {"normal": 0, "rare": 5, "epic": 10, "legendary": 20}
 
 class BaseItem(object):
     def __init__(self, name, slot, inherent=None, implicit=None, requirements=None,
-                 level=1, extra=None):
+                 level=1, extra=None, in_bundles=True):
         """slot: an item kind ("body_armor", "ring"...), "weapon:<type>" or
         "subweapon:<type>".
         inherent: {stat: (low, high)} at item level 1 (weapons, daggers,
@@ -62,10 +62,13 @@ class BaseItem(object):
         downside count as one line), or None.
         requirements: {difficulty: {"STR": 20, ...}}.
         level: character level needed to use it.
+        in_bundles: False = never from a Bundle (comes some other way: a
+        token shop, one specific floor...).
         extra: fixed fields for the item (innate_spell, element,
         damage_type, mark_type...)."""
         if level < 1:
             raise ValueError("Level requirements start at 1.")
+        self.in_bundles = in_bundles
         if slot == "boots" and inherent:
             raise ValueError("Boots' Movement is fixed by item level: give no inherent.")
         for stat, (low, high) in (inherent or {}).items():
@@ -737,16 +740,20 @@ BASE_ITEMS = [
     BaseItem("Old Ivan's Ring", "ring",
              implicit={"exp": {1: (50, 60)}, "gold": {1: (50, 60)}},
              requirements={1: {"STR": 80, "DEX": 80, "INT": 80}}, level=55),
-    # Above Level 60: can't drop in playtest 1 yet (highest Bundle level 50).
+    # Above Level 60: Caera's Ring is lowered for now; the other two never
+    # come from Bundles.
+    # TEMPORARY: meant to be Level 70 - set to 60 so it can drop in playtest 1.
     BaseItem("Caera's Ring", "ring",
              implicit={"vengeance_parry": {1: (1, 1)}},
-             requirements={1: {"DEX": 180, "STR": 100}}, level=70),
+             requirements={1: {"DEX": 180, "STR": 100}}, level=60),
     BaseItem("Transcendant Flash Ring", "ring",
              implicit={"evasion": {1: (25, 35)}, "evasion_cap": {1: (5, 10)}, "AGI": {1: (50, 100)}},
-             requirements={1: {"DEX": 300, "INT": 50}}, level=74),
+             requirements={1: {"DEX": 300, "INT": 50}}, level=74,
+             in_bundles=False),     # Floor 100 only (how it drops: pending)
     BaseItem("Demon Lord's Ring(Replica)", "ring",
              implicit={"lords_presence": {1: (1, 1)}, "VIT_percent": {1: (-50, -50)}, "hp_percent": {1: (-25, -25)}, "mp_percent": {1: (-25, -25)}},
-             requirements={1: {"STR": 150, "DEX": 150, "INT": 150}}, level=85),
+             requirements={1: {"STR": 150, "DEX": 150, "INT": 150}}, level=85,
+             in_bundles=False),     # playtest 1: bought with a Demon Lord's Token (shop, later)
     # --- Weapons (character level 30) -----------------------------------
     BaseItem("Greatsword", "weapon:sword",
              inherent={"attack": (60, 70)},
@@ -781,7 +788,7 @@ def bases_for(kind, level=None, bases=None):
     """Base items of this Bundle slot whose Level is within +-10 of the
     Bundle's level (any Level when level is None)."""
     return [b for b in (BASE_ITEMS if bases is None else bases)
-            if b.kind == kind and (level is None
+            if b.kind == kind and b.in_bundles and (level is None
                                    or abs(b.level - level) <= BUNDLE_LEVEL_WINDOW)]
 
 
@@ -796,7 +803,8 @@ def pick_base(kind, level=None, rng=random, bases=None):
 def nearest_bases(kinds, level, bases=None):
     """Fallback when no slot has a base in the window: the bases of these
     slots with the closest Level, outside the window."""
-    pool = [b for b in (BASE_ITEMS if bases is None else bases) if b.kind in kinds]
+    pool = [b for b in (BASE_ITEMS if bases is None else bases)
+            if b.kind in kinds and b.in_bundles]
     if not pool:
         return []
     best = min(abs(b.level - level) for b in pool)

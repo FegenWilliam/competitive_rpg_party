@@ -239,7 +239,7 @@ class DesignerBasesTest(unittest.TestCase):
         replica = by["Demon Lord's Ring(Replica)"].create(1, "normal", rng=Fixed())
         self.assertEqual(replica.implicits["lords_presence"], 1)
         self.assertEqual(by["Caera's Ring"].card(), "Caera's Ring\nVengeance Parry\n"
-                         "Requires: 180 DEX, 100 STR, Level: 70")
+                         "Requires: 180 DEX, 100 STR, Level: 60")
 
     def test_item_only_percent_pdef_implicit(self):
         """A +% PDEF implicit without "Global" buffs only its own inherent,

@@ -494,6 +494,72 @@ class FinisherTest(unittest.TestCase):
         self.assertEqual(g.hp, 51)
 
 
+class LordsPresenceTest(unittest.TestCase):
+    def wearer(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "guardian")
+        ann.equip(Equipment("Replica", "ring", implicits={"lords_presence": 1}))
+        return ann
+
+    def test_stuns_one_enemy_never_the_same_twice_in_a_row(self):
+        b = fight([(self.wearer(), (PARTY_ROW, 0), None, None)],
+                  [(goblin(hp=500), (ENEMY_ROW, c)) for c in (0, 7)], Dice(0.0))
+        b.lords_presence()
+        first = [u for u in b.units[1:] if u.stunned]
+        self.assertEqual(len(first), 1)
+        for u in b.units:
+            u.stunned = 0
+        b.lords_presence()
+        second = [u for u in b.units[1:] if u.stunned]
+        self.assertEqual(len(second), 1)
+        self.assertIsNot(first[0], second[0])
+
+    def test_not_with_only_one_enemy(self):
+        b = fight([(self.wearer(), (PARTY_ROW, 0), None, None)], [(goblin(), (ENEMY_ROW, 0))])
+        b.lords_presence()
+        self.assertEqual(b.units[1].stunned, 0)
+
+
+class VengeanceParryTest(unittest.TestCase):
+    def setup(self, enemy_tile=(ENEMY_ROW, 3), ranged=False):
+        from rpg.equipment import Equipment, WEAPON_RANGE
+        ann = hero("Ann", "guardian", Weapon("Sword", "sword", attack=20))
+        ann.equip(Equipment("Caera", "ring", implicits={"vengeance_parry": 1}))
+        foe = Enemy("Foe", {"hp": 5000, "physical_damage": 100, "physical_defense": 0,
+                            "magical_defense": 0},
+                    attack_range=WEAPON_RANGE["bow"] if ranged else WEAPON_RANGE["sword"])
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(foe, enemy_tile)])
+        return b, b.units[0], b.units[1]
+
+    def test_melee_reduced_paid_in_hp_and_countered(self):
+        b, a, f = self.setup()
+        max_hp = a.max_hp
+        b.attack_serial += 1
+        b.strike(f, a, None, "attack")
+        self.assertEqual(a.max_hp, max_hp - 50)
+        self.assertLess(f.hp, 5000)                         # countered
+        b.strike(f, a, None, "attack")                      # same attack: no second cost
+        self.assertEqual(a.max_hp, max_hp - 50)
+
+    def test_ranged_attacker_far_away_melee_wearer_moves_in(self):
+        b, a, f = self.setup(enemy_tile=(0, 3), ranged=True)
+        b.attack_serial += 1
+        b.strike(f, a, None, "attack")
+        self.assertIn(f.tile, a.range_tiles(a.tile))        # moved next to it
+        self.assertLess(f.hp, 5000)
+
+    def test_hp_cost_floors_at_1_and_max_hp_0_kills(self):
+        b, a, f = self.setup()
+        a.hp, a.max_hp = 3, 50
+        b.attack_serial += 1
+        b.vengeance_parry(a, f)
+        self.assertFalse(a.alive)
+
+    def test_never_evades(self):
+        b, a, f = self.setup()
+        self.assertFalse(b.evades(a))
+
+
 class SoarTest(unittest.TestCase):
     def staff(self):
         return Weapon("Soaring Staff", "staff", attack=40, element="wind", innate_spell="Soar")

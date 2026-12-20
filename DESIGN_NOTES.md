@@ -159,8 +159,8 @@ don't keep bringing it up.
 
 **Temporary changes to undo later:** Number 1 Belt is Level 60, **meant
 to be 65** (back once Area Levels go past 55); Fortima Alloy Plated
-Junassi Greaves is Level 60, **meant to be 70** (back once Area Levels go
-past 60).
+Junassi Greaves and Caera's Ring are Level 60, **meant to be 70** (back
+once Area Levels go past 60).
 
 **Open questions waiting on the designer** (see the sections below too):
 rank-up test (which stat check) and gold cost (economy); 
@@ -2315,21 +2315,28 @@ specializes in:
         Golden King / Academic Ring (+50-70%, Lv 38), Ring of Weapon
         Mastery / Ring of Elemental Mastery (+20-40% Weapon / Element
         Mastery EXP, Lv 45), Old Ivan's Ring (+50-60% Character EXP and
-        +50-60% Gold Gain, rolled separately - guess), Caera's Ring
-        (Vengeance Parry, Lv 70), Transcendant Flash Ring (+25-35% EVA,
-        +5-10% MAX EVA, +50-100 AGI, Lv 74), Demon Lord's Ring(Replica)
-        (Lord's Presence, -50% VIT, -25% HP, -25% MP, Lv 85).
+        +50-60% Gold Gain, rolled separately - confirmed), Caera's Ring
+        (Vengeance Parry, Lv 60 for now, **meant to be 70**), Transcendant
+        Flash Ring (+25-35% EVA, +5-10% MAX EVA, +50-100 AGI, Lv 74;
+        **Floor 100 only** - never from a normal Bundle; how it drops is
+        pending), Demon Lord's Ring(Replica) (Lord's Presence, -50% VIT,
+        -25% HP, -25% MP, Lv 85; **playtest 1: bought with one Demon Lord's
+        Token in the shop, later** - never from a Bundle).
       - **+% Weapon Mastery EXP / +% Element Mastery EXP** (new): applied
-        after the class multiplier; Healing Magic gets neither (guess).
-      - **Lord's Presence** and **Vengeance Parry** (new passives): the
-        designer's text, battle rules not built yet (questions pending).
-        Lord's Presence: randomly stuns 1 enemy on the map, no range limit;
-        not with only 1 enemy; never the same enemy twice in a row.
-        Vengeance Parry: like Parry but against every attack, always on;
-        melee weapon: move into range of your attack ignoring Movement;
-        Parry's melee / ranged reductions apply; each parry costs 10% max
-        HP and lowers max HP for the battle by 50 (back after battle).
-      - Levels 70, 74 and 85 can't drop in playtest 1 (top Bundle level 50).
+        after the class multiplier. Healing Magic gets neither (confirmed;
+        more stats like healing coming for new rings).
+      - **Lord's Presence** (passive): at **Cycle Start**, 1 random enemy
+        anywhere on the map is **Stunned for the Cycle** (skips its turn).
+        Not with only 1 enemy left (so in practice never a lone boss);
+        never the same enemy twice in a row.
+      - **Vengeance Parry** (passive): a Parry Stance that's always up, for
+        no MP: every attack is reduced (melee -80%, ranged -50%) and
+        countered (200% PATK), and the wearer **can never evade**. A melee
+        wearer first moves into range of the attacker, ignoring Movement,
+        and stays there. **Once per attack** (a Barrage triggers it once;
+        every hit is still reduced). Each trigger costs **10% of max HP**
+        from current HP (can't go below 1), then **-50 max HP** for the
+        battle (back after; max HP 0 kills).
     - Weapons, all **Level 30**:
       - **Greatsword** (sword) - 60-70 PATK; 1-2 Cleave, -3-5 Extra
         Attack (one implicit with a downside, balancing the sword); 150 STR.

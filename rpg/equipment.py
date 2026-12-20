@@ -149,10 +149,10 @@ EFFECTS = {
                "defense by this, stacking; every stack comes off at Cycle End",
     "finisher": "a hit that leaves an enemy (bosses too) at or below this % "
                 "of its max HP kills it (battle.finisher)",
-    "lords_presence": "Lord's Presence (Demon Lord's Ring): randomly stuns 1 enemy "
-                      "on the map - battle rules pending",
-    "vengeance_parry": "Vengeance Parry (Caera's Ring): Parry against every attack - "
-                       "battle rules pending",
+    "lords_presence": "Lord's Presence (Demon Lord's Ring): at Cycle Start, stuns 1 "
+                      "random enemy anywhere for the Cycle (battle.lords_presence)",
+    "vengeance_parry": "Vengeance Parry (Caera's Ring): an always-up Parry Stance "
+                       "against every attack, paid in HP (battle.vengeance_parry)",
     "thorns": "this % of the damage taken (after defense) is dealt back to "
               "the attacker as true damage, melee attacks only (battle.thorns)",
     "poison": "deal this much true damage at the start of the enemy's "

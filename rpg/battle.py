@@ -66,6 +66,12 @@ def in_aggro_reach(skill, user_tile, tile):
 
 
 PARRY_RANGED_REDUCTION = 50      # % off ranged attacks while in Parry Stance
+# Vengeance Parry (Caera's Ring): Parry Stance that's always up, for no MP.
+# Each trigger (once per attack) costs this % of max HP from current HP
+# (HP can't go below 1 this way), then this much max HP for the battle
+# (max HP can reach 0, which kills).
+VENGEANCE_HP_COST_PERCENT = 10
+VENGEANCE_MAX_HP_COST = 50
 MELEE_RANGES = (WEAPON_RANGE["sword"], WEAPON_RANGE["axe"], WEAPON_RANGE["spear"])
 MELEE_WEAPONS = ("sword", "axe", "spear", "dagger")
 
@@ -358,6 +364,9 @@ class Battle(object):
         self.burner = {}              # unit uid -> who last dealt fire to it
         self.summary = BattleSummary()
         self.cycles = 0
+        self.attack_serial = 0      # one per action: Vengeance Parry is once per attack
+        self.vengeance_seen = set()
+        self.presence_last = {}     # Lord's Presence: wearer uid -> last enemy stunned
 
     # --- queries --------------------------------------------------------
     def side(self, side):
@@ -786,10 +795,54 @@ class Battle(object):
         return 0
 
     def evades(self, target):
-        """Evasion roll. No evading while in Parry Stance."""
-        if getattr(target, "parry", None):
+        """Evasion roll. No evading while in Parry Stance (Vengeance Parry
+        is a Parry Stance that's always up)."""
+        if getattr(target, "parry", None) or self.has_gear_effect(target, "vengeance_parry"):
             return False
         return evades(target.stats().get("evasion", 0), self.rng)
+
+    def has_gear_effect(self, unit, name):
+        return unit.character is not None and any(
+            item.effects(name) for item in unit.character.equipment.values() if item is not None)
+
+    def lords_presence(self):
+        """Cycle Start: each living wearer of Lord's Presence stuns 1 random
+        enemy for the Cycle, anywhere on the map. Not with only 1 enemy
+        left, and never the enemy it stunned last."""
+        for unit in [u for u in self.units if u.alive]:
+            if not self.has_gear_effect(unit, "lords_presence"):
+                continue
+            foes = [u for u in self.opponents(unit) if u.alive]
+            if len(foes) < 2:
+                continue
+            pool = [u for u in foes if u.uid != self.presence_last.get(unit.uid)]
+            victim = pool[min(len(pool) - 1, int(self.rng.random() * len(pool)))]
+            victim.stunned = max(victim.stunned, 1)       # skips its turn this Cycle
+            self.presence_last[unit.uid] = victim.uid
+
+    def vengeance_parry(self, target, attacker):
+        """Once per attack on a Vengeance Parry wearer: pay the HP cost, then
+        counterattack like Parry (moving into range first with a melee
+        weapon, ignoring Movement; it stays there)."""
+        key = (self.attack_serial, attacker.uid, target.uid)
+        if key in self.vengeance_seen or not target.alive or not attacker.alive:
+            return
+        self.vengeance_seen.add(key)
+        target.hp = max(1, target.hp - target.max_hp * VENGEANCE_HP_COST_PERCENT // 100)
+        target.max_hp = max(0, target.max_hp - VENGEANCE_MAX_HP_COST)
+        target.hp = min(target.hp, target.max_hp)
+        if target.max_hp == 0:
+            self.damage(None, target, target.hp, "Vengeance Parry")
+            return
+        if is_melee(target) and attacker.tile not in target.range_tiles(target.tile):
+            taken = self.occupied(exclude=target)
+            spots = [(r, c) for r in range(ROWS) for c in range(COLUMNS)
+                     if (r, c) not in taken and attacker.tile in target.range_tiles((r, c))]
+            if spots:
+                here = target.tile
+                target.tile = min(spots, key=lambda t: (abs(t[0] - here[0]) + abs(t[1] - here[1]), t))
+        from .skills import SKILLS as _SKILLS
+        self.counterattack(target, attacker, _SKILLS["Parry"].parry[1])
 
     def finisher(self, attacker, target):
         """Finisher: after a hit from a character with it, an enemy (bosses
@@ -1198,6 +1251,12 @@ class Battle(object):
             else:                             # ranged: -50%, the stance stays
                 reductions.append(PARRY_RANGED_REDUCTION)
                 parry = None
+        vengeance = (attacker is not None and target.character is not None
+                     and not parry and self.has_gear_effect(target, "vengeance_parry"))
+        if vengeance:                         # always-up Parry Stance, every attack
+            from .skills import SKILLS as _SKILLS
+            reductions.append(_SKILLS["Parry"].parry[0] if is_melee(attacker)
+                              else PARRY_RANGED_REDUCTION)
         blocked = self.block(target)
         if blocked:
             reductions.append(blocked)
@@ -1220,6 +1279,8 @@ class Battle(object):
         self.finisher(attacker, target)
         if parry and attacker is not None and target.character is not None:
             self.counterattack(target, attacker, parry[1])
+        elif vengeance and source not in ("Parry", "Vengeance Parry"):
+            self.vengeance_parry(target, attacker)
         if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):
             # Trial: Armor Breaker - the same Armor Break as gear (1 Cycle).
             self.apply_break(target, "physical_defense", attacker.enemy.armor_break, attacker)
@@ -1249,6 +1310,7 @@ class Battle(object):
         """Do the plan's action. Returns how many Extra Attacks it earned."""
         skill, target = plan.skill, plan.target
         bonus = 0
+        self.attack_serial += 1
         if skill is not None and not plan.is_basic:
             if unit.character is not None:
                 unit.mp -= unit.character.skill_mp_cost(skill)
@@ -1526,6 +1588,7 @@ class Battle(object):
         quiet = 0
         while winner is None and self.cycles < MAX_CYCLES:
             self.cycles += 1
+            self.lords_presence()                 # Cycle Start
             hits_before = self.real_hits
             for side in order:
                 if side == ALLY:
