@@ -2288,6 +2288,9 @@ specializes in:
       one attribute (Inherent), -1-2 of another (Implicit): **Glass**
       (AGI / -VIT), **Meaty** (VIT / -AGI), **Red** (STR / -INT), **Dot**
       (INT / -STR), **Clover** (LUK / -DEX), **Finger** (DEX / -LUK).
+    - **Amulets can roll ALL Attributes** as the inherent (2026-12-20): one
+      roll for all 6; a buff step raises all 6. **7 Colored Amulet** -
+      +10-16 ALL Attributes, +5-10% Damage, no requirements, Level 28.
     - Belts:
       - **Belt of Strength** - 30-35 PDEF; +40-50 STR, +4-5% STR (one
         implicit line, two upsides); 110 STR, 40 DEX, Level 39 (updated

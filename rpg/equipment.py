@@ -424,7 +424,7 @@ class Equipment(object):
     def enhance_stats(self, amounts):
         """One enhancement step that buffs stats, e.g. {"physical_defense": 12}."""
         for stat, n in amounts.items():
-            if stat not in STATS and stat not in ATTRIBUTES:
+            if stat not in STATS and stat not in ATTRIBUTES and stat != ALL_ATTRIBUTES:
                 raise ValueError("Unknown stat: {}".format(stat))
             self.enhancement_stats[stat] = self.enhancement_stats.get(stat, 0) + n
         self.enhancement += 1

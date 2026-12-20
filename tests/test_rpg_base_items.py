@@ -410,7 +410,8 @@ class SwiftnessTest(unittest.TestCase):
 class StarterAmuletTest(unittest.TestCase):
     def test_series(self):
         from rpg.base_items import BASE_ITEMS
-        amulets = dict((b.name, b) for b in BASE_ITEMS if b.kind == "amulet")
+        amulets = dict((b.name, b) for b in BASE_ITEMS
+                       if b.kind == "amulet" and b.level == 1)
         self.assertEqual(len(amulets), 6)
         glass = amulets["Glass Amulet"].create(1, "normal", rng=Fixed())
         self.assertEqual(glass.total_attribute_bonuses(), {"AGI": 10, "VIT": -1})
