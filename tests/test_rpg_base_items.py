@@ -352,6 +352,13 @@ class DesignerBasesTest(unittest.TestCase):
                          "Greatsword\n70-90 PATK\n2-4 Cleave, -5-10 Extra Attack\n"
                          "Requires: 150 STR, Level: 45")
         self.assertIn("Innate Spell: Soar", item_card(staff))
+        swords = [b for b in BASE_ITEMS if b.slot == "weapon:sword"]
+        self.assertEqual(len(swords), 10)
+        self.assertFalse(by["Sword of the Hero(Replica)"].in_bundles)     # Lv 85: chest
+        self.assertEqual(by["Rieva's Cursed Sword"].bundle_level, 60)
+        cursed = by["Rieva's Cursed Sword"].create(1, "normal")
+        self.assertEqual(sorted(cursed.effects("poison") + cursed.effects("shatter")
+                                + cursed.effects("armor_break")) != [], True)
         self.assertIn("50-60 MATK", by["Bardainn's Bow"].card())
 
 

@@ -170,6 +170,9 @@ EFFECTS = {
                      "while equipped (Character.unmet_requirements)",
     "over_limit": "Over-Limit: this item can be enhanced to +200 (enhancement.max_enhancement)",
     "dual_suppression": "Dual Suppression: immune to physical and magical damage",
+    "conduit": "Conduit N: takes MP at Cycle Start for 3 Cycles of PATK (rules pending)",
+    "heros_power_fake": "Hero's Power (Fake): +10-20 to all attributes for the whole "
+                        "party, rolled once per Cycle (rules pending)",
     "worlds_time": "The World's Time: the wearer dies after 3 Cycles (checked at its Turn "
                    "End, every battle) and can't be revived (battle.worlds_time)",
     "thorns": "this % of the damage taken (after defense) is dealt back to "

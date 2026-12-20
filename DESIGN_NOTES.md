@@ -2568,8 +2568,23 @@ specializes in:
       | Fortima-Mythril-Vantanium Mix Alloy | 50-70 | +2 Barrage Cap, +1 Barrage Save, -1 Movement | - | 150 DEX | 60 |
     - Weapons (the first 5 were all Level 30; **being revamped** 2026-12-20,
       "every example before gets the same treatment"):
-      - **Greatsword** (sword; revamped) - 70-90 PATK; 2-4 Cleave, -5-10
-        Extra Attack (one implicit with a downside); 150 STR; **Lv 45**.
+      - Swords (2026-12-20; Cleave is part of the implicit line):
+        | Sword | PATK | Implicit | Requires | Lv |
+        |---|---|---|---|---|
+        | Iron Sword | 15-20 | 0-1 Cleave | 25 STR | 1 |
+        | Ianium Sword | 24-32 | 0-1 Cleave, +5-10 VIT | 40 STR | 12 |
+        | Disanium Sword | 28-40 | 1-2 Cleave, +10-15 AGI | 65 STR | 24 |
+        | Vantanium Sword | 45-60 | 1-2 Cleave, +15-25 AGI | 90 STR | 36 |
+        | Greatsword (revamped) | 70-90 | 2-4 Cleave, -5-10 Extra Attack | 150 STR | 45 |
+        | Rieva's Ring Sword | 50-60 | 1-3 Cleave, +50% CRIT DMG | 90 STR, 40 DEX | 47 |
+        | Nikalium-Vantanium Conduit Sword | 10 | 1-2 Cleave, **Conduit 20** | 60 STR, 100 INT | 55 |
+        | Rieva's Cursed Sword | 20-25 | 2-3 Cleave, Poison 20-30, Armor Break 20-30, Shatter 20-30 | 60 STR/DEX/INT | 66 (drops as 60) |
+        | Fortima Alloy Greatsword | 140-180 | 1-2 Cleave, -4 Movement, -5-10 Extra Attack | 250 STR | 72 (Chest) |
+        | Sword of the Hero(Replica) | 100-110 | 2-4 Cleave, **Hero's Power (Fake)** | 140 STR, 60 INT | 85 (Chest) |
+        - **Conduit** (new, rules being confirmed): takes MP at Cycle Start,
+          gives PATK for 3 Cycles; stacks, each lasts 3 Cycles, no refresh.
+        - **Hero's Power (Fake)** (new, rules being confirmed): +10-20 to
+          all attributes for the whole party, rolled once per Cycle.
       - **Bardainn's Bow** (magical bow) - 50-60 MATK; 40-60 MP; 80 DEX,
         35 INT.
       - **Shining Spear** - 40-45 PATK; +10-15% CRIT; 50 DEX, 50 STR.
