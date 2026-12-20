@@ -106,8 +106,7 @@ class Purse(object):
 # --- Buff step ----------------------------------------------------------------
 ARMOR_KINDS = ("helmet", "body_armor", "gloves", "pants")
 
-# DRAFT: marks get "just a little" (Aggression/Turtle passive, Nimble's
-# penalty shrinking).
+# DRAFT: Nimble's penalty shrinking, per item level.
 MARK_BUFF_PER_ITEM_LEVEL = (1, 2)
 # Marks: which stats a buff gives as a passive.
 MARK_PASSIVE_BUFFS = {
@@ -122,7 +121,8 @@ FLAT_BUFFS = {"evasion": (1, 1)}
 # On top of the base Movement fixed by item level (base_items).
 BOOTS_STEPS_PER_MOVEMENT = 10
 # Aggression / Turtle marks: +1 max stack every 12 buff steps (2026-12-20,
-# "for now"), on top of the buff's small passive.
+# "for now"); every buff step also adds one stack's worth of the mark's
+# effect as a flat passive (+3 = +3 PATK, +3 PDEF on a +1/+1 mark).
 MARK_STEPS_PER_STACK = 12
 
 
@@ -155,8 +155,9 @@ def buff_stats(item):
             return ("mp",)
         if kind == "mark" and item.mark_type == "nimble":
             return nimble_downsides(item)
-        if kind == "mark":
-            return MARK_PASSIVE_BUFFS[item.mark_type]
+        if kind == "mark":         # one stack's worth of its effect, as a passive
+            return tuple(sorted(s for s, v in item.mark_bonus.items() if v > 0)) \
+                or MARK_PASSIVE_BUFFS[item.mark_type]
         return ()
     if item.kind == "boots":
         return ("movement",)
@@ -191,8 +192,19 @@ def _inherent_buff(item, stat, roll):
     return max(MIN_INHERENT_BUFF, roll * INHERENT_BUFF_PERCENT[item.rarity] // 100)
 
 
+def _stack_passive(item, stat):
+    """Aggression / Turtle: a buff step adds one stack's worth as a flat passive
+    (+1 PATK, +1 PDEF on a "+1 PATK, +1 PDEF" mark; doesn't stack up)."""
+    if getattr(item, "subweapon_type", None) == "mark" and item.mark_type in MARK_PASSIVE_BUFFS:
+        return item.mark_bonus.get(stat) or 1
+    return None
+
+
 def buff_range(item, stat):
     """(low, high) a buff step to `stat` adds on this item."""
+    one = _stack_passive(item, stat)
+    if one is not None:
+        return one, one
     if getattr(item, "subweapon_type", None) == "mark":
         low, high = MARK_BUFF_PER_ITEM_LEVEL
         pct = RARITY_BUFF_PERCENT[item.rarity]
@@ -206,6 +218,9 @@ def buff_range(item, stat):
 
 def buff_roll(item, stat, rng):
     """One buff step's amount for `stat`."""
+    one = _stack_passive(item, stat)
+    if one is not None:
+        return one
     if getattr(item, "subweapon_type", None) == "mark" or stat in FLAT_BUFFS:
         return rng.randint(*buff_range(item, stat))
     return _inherent_buff(item, stat, rng.randint(*inherent_range(item, stat)))

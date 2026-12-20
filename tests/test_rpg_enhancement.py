@@ -131,6 +131,7 @@ class BuffTest(unittest.TestCase):
             enhance(mark, "buff", purse)
             enhance(nimble, "buff", purse)
         self.assertEqual(mark.mark_cap, 5 + 2)
+        self.assertEqual(mark.enhancement_stats, {"physical_damage": 24, "physical_defense": 24})
         self.assertIsNone(nimble.mark_cap)
 
     def test_boots_mod_steps_dont_count(self):
@@ -186,13 +187,13 @@ class SubweaponBuffTest(unittest.TestCase):
         self.assertEqual(list(amounts), ["mp"])
         self.assertEqual(orb.total_stat_bonuses()["mp"], 250 + amounts["mp"])
 
-    def test_aggression_and_turtle_get_a_little_passive(self):
-        for mark_type, stats in (("aggression", ["physical_damage", "physical_defense"]),
-                                 ("turtle", ["magical_defense", "physical_defense"])):
-            mark = Subweapon("Mark", "mark", mark_type=mark_type,
-                             mark_bonus={"physical_defense": 5})
+    def test_aggression_and_turtle_get_one_stack_as_a_passive(self):
+        for mark_type, bonus in (("aggression", {"physical_damage": 2, "physical_defense": 1}),
+                                 ("turtle", {"magical_defense": 3, "physical_defense": 1})):
+            mark = Subweapon("Mark", "mark", mark_type=mark_type, mark_bonus=bonus)
             amounts = enhance(mark, "buff", rich(), random.Random(1))
-            self.assertEqual(sorted(amounts), stats)
+            self.assertEqual(amounts, bonus)
+            stats = list(bonus)
             c = Character("A")
             before = c.stats()
             c.equipment["subweapon"] = mark          # 0 stacks: passive only

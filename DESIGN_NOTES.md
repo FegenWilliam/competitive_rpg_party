@@ -2504,8 +2504,11 @@ specializes in:
       per stack** on one line ("5 Stacks, +1 PATK, +1 PDEF"). **They grow, but not
       the normal way** (2026-12-20): **Legendary = +1 max stack** (not
       Nimble); no % rarity boost. **Enhancement: +1 max stack every 12 buff
-      steps** (2026-12-20, "for now"; Aggression / Turtle), on top of the
-      buff's small passive. Item level growth: none for now. No requirements, only Level:
+      steps** (2026-12-20, "for now"; Aggression / Turtle), and **each buff
+      step adds one stack's worth of the effect as a flat passive** (Trace I:
+      +1 PATK, +1 PDEF per step - +3 = +3 PATK, +3 PDEF; doesn't stack up
+      like the mark). Replaces the old 1-2 x item level passive. Nimble:
+      as before (its downside shrinks). Item level growth: none for now. No requirements, only Level:
       - **Mark of Aggression (Trace) I** - 5 Stacks, +1 PATK, +1 PDEF; +1-5
         VIT; Lv 1
     - Weapons, all **Level 30**:
