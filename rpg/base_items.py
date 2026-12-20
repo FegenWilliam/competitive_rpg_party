@@ -48,6 +48,9 @@ def _rolls(entry):
 # Each item level above 1 adds this % of another inherent roll.
 INHERENT_PERCENT_PER_LEVEL = 20
 
+# Legendary Aggression / Turtle marks: +1 max stack (no other rarity growth).
+LEGENDARY_MARK_STACKS = 1
+
 # DRAFT: Inherent boost by rarity, %.
 RARITY_INHERENT_PERCENT = {"normal": 0, "rare": 5, "epic": 10, "legendary": 20}
 
@@ -98,9 +101,12 @@ class BaseItem(object):
     def roll_inherent(self, item_level, rarity, rng=random):
         if self.slot == "boots":           # fixed, not rolled; rarity doesn't change it
             return {"movement": boots_movement(item_level)}
-        if self.slot == "subweapon:mark":  # marks come in tiers: their inherent is fixed
-            return dict((stat, rng.randint(low, high))
-                        for stat, (low, high) in self.inherent.items())
+        if self.slot == "subweapon:mark":  # marks grow their own way (2026-12-20)
+            out = dict((stat, rng.randint(low, high))
+                       for stat, (low, high) in self.inherent.items())
+            if rarity == "legendary" and "stacks" in out:    # not Nimble
+                out["stacks"] += LEGENDARY_MARK_STACKS
+            return out
         pct = RARITY_INHERENT_PERCENT[rarity]
         out = {}
         for stat, (low, high) in self.inherent.items():

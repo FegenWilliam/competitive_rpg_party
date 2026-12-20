@@ -502,9 +502,10 @@ class BeltTest(unittest.TestCase):
         mark = by["Mark of Aggression (Trace) I"]
         self.assertEqual(mark.card(), "Mark of Aggression (Trace) I\n5 Stacks, +1 PATK, +1 PDEF\n"
                          "1-5 VIT\nRequires: Level: 1")
-        made = mark.create(5, "legendary")        # tiers: no level or rarity growth
+        made = mark.create(5, "legendary")        # Legendary: +1 max stack
         self.assertEqual((made.mark_type, made.mark_cap, made.mark_bonus),
-                         ("aggression", 5, {"physical_damage": 1, "physical_defense": 1}))
+                         ("aggression", 6, {"physical_damage": 1, "physical_defense": 1}))
+        self.assertEqual(mark.create(5, "epic").mark_cap, 5)
         daggers = [b for b in BASE_ITEMS if b.slot == "subweapon:dagger"]
         self.assertEqual(len(daggers), 8)
         self.assertEqual(by["Vantanium Dagger"].card(), "Vantanium Dagger\n50-65 PATK\n"

@@ -2495,9 +2495,10 @@ specializes in:
       - **Rainbow Kaleidoscope** - 160-200 MP, **-10-15 MDEF**; +30-50 ALL
         Attributes; 190 INT; Lv 58
     - Marks (2026-12-20; **come in tiers**). **Inherent = stacks + effect
-      per stack** on one line ("5 Stacks, +1 PATK, +1 PDEF"); **fixed** - no
-      item level or rarity growth (the tiers are the growth). No
-      requirements, only Level:
+      per stack** on one line ("5 Stacks, +1 PATK, +1 PDEF"). **They grow, but not
+      the normal way** (2026-12-20): **Legendary = +1 max stack** (not
+      Nimble); no % rarity boost. Item level growth: not decided yet (none
+      for now). No requirements, only Level:
       - **Mark of Aggression (Trace) I** - 5 Stacks, +1 PATK, +1 PDEF; +1-5
         VIT; Lv 1
     - Weapons, all **Level 30**:
