@@ -250,7 +250,7 @@ class DesignerBasesTest(unittest.TestCase):
             self.assertFalse(by[name].in_bundles)
             self.assertNotIn(by[name], bases_for("ring"))
         self.assertEqual(by["Caera's Ring"].card(), "Caera's Ring\nVengeance Parry\n"
-                         "Requires: 180 DEX, 100 STR, Level: 60")
+                         "Requires: 180 DEX, 100 STR, Level: 70")
 
     def test_all_attributes_amulet(self):
         from rpg.base_items import BASE_ITEMS
@@ -265,6 +265,17 @@ class DesignerBasesTest(unittest.TestCase):
         self.assertEqual(set(c.total_attributes().values()), {16})
         enhance(amulet, "buff", Purse(gold=10 ** 9, enhancement_crystals=10 ** 6), Fixed())
         self.assertEqual(set(c.total_attributes().values()), {18})      # one buff, all 6
+
+    def test_temporary_bundle_levels_keep_the_real_requirement(self):
+        from rpg.base_items import BASE_ITEMS, bases_for
+        by = dict((b.name, b) for b in BASE_ITEMS)
+        for name, real in (("Number 1 Belt", 65), ("Caera's Ring", 70),
+                           ("Fortima Alloy Plated Junassi Greaves", 70),
+                           ("Caera's Bloody Trinket", 66)):
+            base = by[name]
+            self.assertEqual((base.level, base.bundle_level), (real, 60))
+            self.assertIn(base, bases_for(base.kind, 50))           # drops on floors 99-100
+            self.assertEqual(base.create(1, "normal", rng=Fixed()).level_requirement, real)
 
     def test_item_only_percent_pdef_implicit(self):
         """A +% PDEF implicit without "Global" buffs only its own inherent,
@@ -435,4 +446,4 @@ class BeltTest(unittest.TestCase):
         self.assertEqual(one.inherent, {"magical_defense": 1})
         self.assertEqual(one.total_stat_bonuses()["attacks_per_turn"], 1)
         self.assertEqual(by["Number 1 Belt"].card(), "Number 1 Belt\n+1 MDEF\n"
-                         "+1 Attacks per turn\nRequires: 111 STR, 111 DEX, 111 INT, Level: 60")
+                         "+1 Attacks per turn\nRequires: 111 STR, 111 DEX, 111 INT, Level: 65")

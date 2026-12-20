@@ -157,11 +157,11 @@ don't keep bringing it up.
 - Commit and push after every confirmed change (branch above), messages
   end with the Co-Authored-By / Claude-Session lines.
 
-**Temporary changes to undo later:** Number 1 Belt is Level 60, **meant
-to be 65** (back once Area Levels go past 55); Fortima Alloy Plated
-Junassi Greaves and Caera's Ring are Level 60, **meant to be 70** (back
-once Area Levels go past 60); Caera's Bloody Trinket is Level 60, **meant
-to be 66**.
+**Temporary changes to undo later:** some items **drop as if Level 60**
+in playtest 1 (`BaseItem.bundle_level`) - **only for Bundles; equipping
+still needs the real Level**: Number 1 Belt (65), Fortima Alloy Plated
+Junassi Greaves (70), Caera's Ring (70), Caera's Bloody Trinket (66).
+Remove the stand-in once Area Levels go higher.
 
 **Open questions waiting on the designer** (see the sections below too):
 rank-up test (which stat check) and gold cost (economy); 
@@ -2214,7 +2214,7 @@ specializes in:
       Endgame: **Caera's Earth** -3 Movement, +50% Skill Damage and +50%
       PATK, 180 STR 30 INT, Lv 55; **Fortima Alloy Plated Junassi
       Greaves** +60-90 VIT, -2 Movement and +20% PDEF (Global), 200 STR
-      60 INT, Lv 60 (**meant to be 70**, temporary).
+      60 INT, Lv 70 (drops as if Lv 60 for now).
 
       STR (Extra Attack): **Iron Gloves** 10-12 PDEF, +0-1, 15 STR, Lv 1;
       **Steel Gloves** 20-25 PDEF, +0-1, 30 STR, Lv 9; **Plate Gloves**
@@ -2303,7 +2303,7 @@ specializes in:
       roll for all 6; a buff step raises all 6. **7 Colored Amulet** -
       +10-16 ALL Attributes, +5-10% Damage, no requirements, Level 28.
     - **Caera's Bloody Trinket** - +20-26 STR, Bloodthirst, 120 STR 120 DEX,
-      Level 60 for now (**meant to be 66**, temporary).
+      Level 66 (drops as if Lv 60 for now).
       **Bloodthirst** (new): the wearer is **locked to the Aggressive
       strategy** while it's equipped. Every kill **this run** adds a stack:
       **+1% Damage and -2 max HP** each, up to **250** (+250%, -500 max HP).
@@ -2316,9 +2316,8 @@ specializes in:
         implicit line, two upsides); 110 STR, 40 DEX, Level 39 (updated
         2026-12-20, was 80 STR / Level 35).
       - **Number 1 Belt** - 1 MDEF; **+1 Attacks per turn** ("that
-        forbidden stat"); 111 STR / DEX / INT, **Level 60 for now - MEANT
-        TO BE 65** (lowered so it can drop in playtest 1: highest Bundle
-        level 50, +-10 window). Back to 65 once Area Levels go higher.
+        forbidden stat"); 111 STR / DEX / INT, **Level 65** (drops as if
+        Lv 60 for now: highest Bundle level 50, +-10 window).
     - Rings (no Inherent; the line is the Implicit):
       (Requirements and Levels updated 2026-12-20.)
       - **Nimble Ring** - +1 Movement; 60 DEX, Level 19.
@@ -2344,7 +2343,7 @@ specializes in:
         Mastery / Ring of Elemental Mastery (+20-40% Weapon / Element
         Mastery EXP, Lv 45), Old Ivan's Ring (+50-60% Character EXP and
         +50-60% Gold Gain, rolled separately - confirmed), Caera's Ring
-        (Vengeance Parry, Lv 60 for now, **meant to be 70**), Transcendant
+        (Vengeance Parry, Lv 70, drops as if Lv 60 for now), Transcendant
         Flash Ring (+25-35% EVA, +5-10% MAX EVA, +50-100 AGI, Lv 74;
         **playtest 1: only from the Dungeon Reward Chest** (floor 100's
         final reward) - never from a Bundle; outside playtest 1 it drops

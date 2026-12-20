@@ -53,7 +53,7 @@ RARITY_INHERENT_PERCENT = {"normal": 0, "rare": 5, "epic": 10, "legendary": 20}
 
 class BaseItem(object):
     def __init__(self, name, slot, inherent=None, implicit=None, requirements=None,
-                 level=1, extra=None, in_bundles=True):
+                 level=1, extra=None, in_bundles=True, bundle_level=None):
         """slot: an item kind ("body_armor", "ring"...), "weapon:<type>" or
         "subweapon:<type>".
         inherent: {stat: (low, high)} at item level 1 (weapons, daggers,
@@ -62,6 +62,9 @@ class BaseItem(object):
         downside count as one line), or None.
         requirements: {difficulty: {"STR": 20, ...}}.
         level: character level needed to use it.
+        bundle_level: the Level Bundles treat it as (default: level). A
+        playtest-1 stand-in so high-Level items can drop; equipping still
+        needs the real level.
         in_bundles: False = never from a Bundle (comes some other way: a
         token shop, one specific floor...).
         extra: fixed fields for the item (innate_spell, element,
@@ -80,6 +83,7 @@ class BaseItem(object):
         self.implicit = implicit
         self.requirements = dict(requirements or {})
         self.level = level
+        self.bundle_level = level if bundle_level is None else bundle_level
         self.extra = dict(extra or {})
 
     @property
@@ -432,10 +436,10 @@ BASE_ITEMS = [
     BaseItem("Caera's Earth", "boots",
              implicit={"movement": {1: (-3, -3)}, "skill_damage_percent": {1: (50, 50)}, "physical_damage_percent": {1: (50, 50)}},
              requirements={1: {"STR": 180, "INT": 30}}, level=55),
-    # TEMPORARY: meant to be Level 70 - set to 60 so it can drop in playtest 1.
+    # TEMPORARY: drops as if Level 60 (playtest 1); equipping needs 70.
     BaseItem("Fortima Alloy Plated Junassi Greaves", "boots",
              implicit={"VIT": {1: (60, 90)}, "movement": {1: (-2, -2)}, "physical_defense_percent": {1: (20, 20)}},
-             requirements={1: {"STR": 200, "INT": 60}}, level=60),
+             requirements={1: {"STR": 200, "INT": 60}}, level=70, bundle_level=60),
     # --- Gloves -----------------------------------------------------------
     # STR gloves (Extra Attack)
     BaseItem("Iron Gloves", "gloves",
@@ -655,11 +659,11 @@ BASE_ITEMS = [
              implicit={"DEX": {1: (-2, -1)}}),
     BaseItem("Finger Amulet", "amulet", inherent={"DEX": (7, 10)},
              implicit={"LUK": {1: (-2, -1)}}),
-    # TEMPORARY: meant to be Level 66 - set to 60 so it can drop in playtest 1.
+    # TEMPORARY: drops as if Level 60 (playtest 1); equipping needs 66.
     BaseItem("Caera's Bloody Trinket", "amulet",
              inherent={"STR": (20, 26)},
              implicit={"bloodthirst": {1: (1, 1)}},
-             requirements={1: {"STR": 120, "DEX": 120}}, level=60),
+             requirements={1: {"STR": 120, "DEX": 120}}, level=66, bundle_level=60),
     # Amulets can roll ALL attributes as the inherent (one roll, all 6).
     BaseItem("7 Colored Amulet", "amulet",
              inherent={"all_attributes": (10, 16)},
@@ -669,13 +673,13 @@ BASE_ITEMS = [
              inherent={"physical_defense": (30, 35)},
              implicit={"STR": {1: (40, 50)}, "STR_percent": {1: (4, 5)}},
              requirements={1: {"STR": 110, "DEX": 40}}, level=39),
-    # "That forbidden stat": +1 Attacks per turn. MEANT TO BE LEVEL 65 -
-    # lowered to 60 for playtest 1 (highest Bundle level 50 + 10 window).
-    # Put it back to 65 once Area Levels go higher.
+    # "That forbidden stat": +1 Attacks per turn. Level 65; Bundles treat it
+    # as 60 for playtest 1 (highest Bundle level 50 + 10 window).
     BaseItem("Number 1 Belt", "belt",
              inherent={"magical_defense": (1, 1)},
              implicit={"attacks_per_turn": {1: (1, 1)}},
-             requirements={1: {"STR": 111, "DEX": 111, "INT": 111}}, level=60),
+             requirements={1: {"STR": 111, "DEX": 111, "INT": 111}}, level=65,
+             bundle_level=60),     # TEMPORARY: drops as if Level 60 (playtest 1)
     # --- Rings (no Inherent: the line is the Implicit) --------------------
     BaseItem("Nimble Ring", "ring",
              implicit={"movement": {1: (1, 1)}},
@@ -766,10 +770,10 @@ BASE_ITEMS = [
              requirements={1: {"STR": 80, "DEX": 80, "INT": 80}}, level=55),
     # Above Level 60: Caera's Ring is lowered for now; the other two never
     # come from Bundles.
-    # TEMPORARY: meant to be Level 70 - set to 60 so it can drop in playtest 1.
+    # TEMPORARY: drops as if Level 60 (playtest 1); equipping needs 70.
     BaseItem("Caera's Ring", "ring",
              implicit={"vengeance_parry": {1: (1, 1)}},
-             requirements={1: {"DEX": 180, "STR": 100}}, level=60),
+             requirements={1: {"DEX": 180, "STR": 100}}, level=70, bundle_level=60),
     BaseItem("Transcendant Flash Ring", "ring",
              implicit={"evasion": {1: (25, 35)}, "evasion_cap": {1: (5, 10)}, "AGI": {1: (50, 100)}},
              requirements={1: {"DEX": 300, "INT": 50}}, level=74,
@@ -878,7 +882,7 @@ def bases_for(kind, level=None, bases=None):
     Bundle's level (any Level when level is None)."""
     return [b for b in (BASE_ITEMS if bases is None else bases)
             if b.kind == kind and b.in_bundles and (level is None
-                                   or abs(b.level - level) <= BUNDLE_LEVEL_WINDOW)]
+                                   or abs(b.bundle_level - level) <= BUNDLE_LEVEL_WINDOW)]
 
 
 def pick_base(kind, level=None, rng=random, bases=None):
@@ -896,5 +900,5 @@ def nearest_bases(kinds, level, bases=None):
             if b.kind in kinds and b.in_bundles]
     if not pool:
         return []
-    best = min(abs(b.level - level) for b in pool)
-    return [b for b in pool if abs(b.level - level) == best]
+    best = min(abs(b.bundle_level - level) for b in pool)
+    return [b for b in pool if abs(b.bundle_level - level) == best]
