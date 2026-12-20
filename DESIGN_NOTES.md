@@ -1203,6 +1203,9 @@ specializes in:
 - **Each dungeon has 100 floors** (2026-12-16). A run ends when the
   party wipes **or clears floor 100**; clearing it grants that dungeon's
   **special clear reward**.
+- **Far future (nothing to design yet):** **Caera** is the **3rd
+  dungeon's floor 100 boss** (her gear: Caera's Grip, Caera's Earth,
+  Caera's Ring, Caera's Bloody Trinket).
 - **A run only ends in a wipe** (or a full clear) - no early exit ("no downside and it's all
   calculated in seconds - what's the point").
 - **Rewards:** exp, gold and loot (equipment).
