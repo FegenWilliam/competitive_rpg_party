@@ -1418,6 +1418,10 @@ specializes in:
   **level 20: the 2 tiles beside each line tile too** - a **3x3 block in
   front** (3 rows ahead x 3 columns). Level 20: 490% (590% in front), 68
   MP. (Code: `SLAM_LINE` / `SLAM_BLOCK`, `Skill(front_bonus_percent=)`.)
+  **Strategies (confirmed):** no new wiring - Aggressive adds up every
+  enemy hit and picks the tile where the line / block catches the most
+  (kills first); Focus counts its target only; Guardian, Turtle never;
+  Kiting, Support only to kill.
 - **Crits in strategy estimates (confirmed 2026-12-21): the average.**
   When a strategy ranks plans by damage (Aggressive, Focus), every hit
   counts as **no-crit damage + CRIT chance x what a crit adds** (CRIT =
