@@ -78,7 +78,8 @@ class Skill(object):
                  hit_break_max=0, hit_break_before=False,
                  repeat_divisor=0, repeat_max=0, single_double=False,
                  wave_from=0, disorient=False, slow=False, hit_shatter=0,
-                 after_break=0, skill_extra_attack=0,
+                 after_break=0, skill_extra_attack=0, attack_range=None, ranged=False,
+                 bleed_percent=0,
                  holy_cycles=0, holy_bonus_percent=0, holy_slowness=False,
                  holy_ignore_pdef=0, holy_cleave=0, holy_extra_attack=0,
                  holy_true_percent=0, requires_holy=False, landed_stun=0,
@@ -173,6 +174,14 @@ class Skill(object):
         # Meter on every use, an Extra Attack's too (an exception to "only
         # Basic Attacks fill it"). Adds to the Skill Extra Attack stat.
         self.skill_extra_attack = skill_extra_attack
+        # Spear Throw: the skill's own range (sides, depth) instead of the
+        # weapon's (plus the tiles beside, like any range); ranged = a ranged
+        # attack (Parry Stance: -50%, no counter; no dagger Follow Up).
+        self.attack_range = tuple(attack_range) if attack_range else None
+        self.ranged = ranged
+        # Bleed: this % of the damage dealt pools on the target (like Burn,
+        # its own pool); at its next Turn Start it takes it, PDEF reduces it.
+        self.bleed_percent = bleed_percent
         self.crit_rate_bonus = crit_rate_bonus    # +% CRIT for this skill's hits
         # Slam: +% damage scaling on the enemy on the tile directly in front
         # (melee range: next to the user, in the aim's direction).
@@ -420,6 +429,8 @@ SLAM_BLOCK = tuple((ahead, side) for ahead in (1, 2, 3) for side in (-1, 0, 1))
 DIVINE_CONE = tuple((ahead, side) for ahead in (1, 2, 3, 4)
                     for side in range(-(ahead - 1), ahead))
 
+WEAPON_RANGE_BOW = (2, 2)   # battlefield.WEAPON_RANGE['bow'] (Spear Throw)
+
 SKILLS = {
     "Heavy Strike": Skill(
         "Heavy Strike", WEAPON_ART, mp_cost=10, weapon_type="axe",
@@ -458,6 +469,20 @@ SKILLS = {
                    10: {"armor_break": 20},
                    15: {"defense_ignore_percent": 10},
                    20: {"skill_extra_attack": 2}}),
+    "Spear Throw": Skill(
+        "Spear Throw", WEAPON_ART, mp_cost=12, weapon_type="spear",
+        description="Deal 160% PATK to a target with the same range as a bow.",
+        level=3, damage_type="physical", damage_percent=160,
+        hit_count=1, damage_min=160, damage_max=160,
+        attack_range=WEAPON_RANGE_BOW, ranged=True,
+        # Skill Gains (2026-12-21): +1 MP and +4% PATK per level; Bleed 20%
+        # at 5; ignores 10% PDEF at 10; 1 repeat at 15, 2 at 20 (each its
+        # own throw at the same target).
+        per_level={"mp_cost": 1, "damage_min": 4, "damage_max": 4},
+        at_levels={5: {"bleed_percent": 20},
+                   10: {"defense_ignore_percent": 10},
+                   15: {"hit_count": 1},
+                   20: {"hit_count": 1}}),
     "Cross Swipe": Skill(
         "Cross Swipe", WEAPON_ART, mp_cost=35, weapon_type="spear", dual_wield=True,
         description="Dual Wield only. Deal 125%+125% of PATK as damage. Ignores "

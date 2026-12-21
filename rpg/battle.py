@@ -185,6 +185,8 @@ class Unit(object):
         self.disoriented = False       # Disoriented: deals 50% damage until Cycle End
         self.slowed = False            # Slowness: -50 EVA until Cycle End
         self.barrierless = False       # Barrierless: MDEF 0 until Cycle End
+        self.bleed = 0                 # Bleed pool (damage x %), ticks at Turn Start
+        self.bleeder = None            # who last made it bleed
         self.holy = None               # Holy Sword State: the (leveled) skill
         self.holy_until = 0            # its last Cycle
         # Stun immunity: after a stunned turn, it can't be stunned again for
@@ -1159,6 +1161,8 @@ class Battle(object):
             found.append("poison")
         if self.burn.pooled.get(unit.uid, 0) > 0:
             found.append("burn")
+        if unit.bleed:
+            found.append("bleed")
         if unit.movement.staggered:
             found.append("stagger")
         if unit.armor_broken:
@@ -1184,6 +1188,7 @@ class Battle(object):
         unit.disoriented = False
         unit.slowed = False
         unit.barrierless = False
+        unit.bleed = 0
         unit.poison = []
         self.burn.pooled.pop(unit.uid, None)
         self.burn.boosted.pop(unit.uid, None)
@@ -1507,6 +1512,13 @@ class Battle(object):
         in_range = unit.range_tiles(tile)
         targets = [o for o in opponents if o.tile in in_range]
         for s in skills:
+            if not s.attack_range:
+                continue                      # Spear Throw: its own (bow) range
+            reach = set(attack_tiles(None, tile, unit.facing, s.attack_range)) | set(_neighbours(tile))
+            for t in [o for o in opponents if o.tile in reach]:
+                plans.append(Plan(s, tile, path, t,
+                                  hits=[(t, self.rolled_hits_estimate(unit, t, s))]))
+        for s in skills:
             if not s.wave_from:
                 continue
             for step in ((-1, 0), (1, 0), (0, -1), (0, 1)):       # aimed, no diagonal
@@ -1550,7 +1562,7 @@ class Battle(object):
                     hits.append((v, own + self.focused_slash(unit, victims, own)))
             plans.append(Plan(basic, tile, path, t, hits=hits))
             for s in skills:
-                if s.all_enemies or s.centered_area or s.ring or s.wave_from:
+                if s.all_enemies or s.centered_area or s.ring or s.wave_from or s.attack_range:
                     continue
                 if s.is_self and not can_target(s, tile, t.tile):
                     continue
@@ -2031,8 +2043,10 @@ class Battle(object):
             return lost
         reductions = []
         parry = getattr(target, "parry", None)
+        melee = attacker is not None and is_melee(attacker) and not (
+            skill is not None and skill.ranged)       # Spear Throw is ranged
         if parry and attacker is not None and target.character is not None:
-            if is_melee(attacker):
+            if melee:
                 target.parry = None           # only the next melee attack taken
                 reductions.append(parry[0])
             else:                             # ranged: -50%, the stance stays
@@ -2042,7 +2056,7 @@ class Battle(object):
                      and not parry and self.has_gear_effect(target, "vengeance_parry"))
         if vengeance:                         # always-up Parry Stance, every attack
             from .skills import SKILLS as _SKILLS
-            reductions.append(_SKILLS["Parry"].parry[0] if is_melee(attacker)
+            reductions.append(_SKILLS["Parry"].parry[0] if melee
                               else PARRY_RANGED_REDUCTION)
         if attacker is not None and getattr(attacker, "disoriented", False):
             reductions.append(DISORIENTED_REDUCTION)    # deals 50% damage
@@ -2112,6 +2126,9 @@ class Battle(object):
             element = getattr(skill, "element", None)
         if skill is not None and skill.fire_damage:
             element = "fire"                  # True Meteor
+        if skill is not None and skill.bleed_percent and amount > 0:
+            target.bleed += amount * skill.bleed_percent   # Bleed: /100 at the tick
+            target.bleeder = attacker.uid
         if skill is not None and skill.black_flame_percent and amount > 0:
             # Black Flame: its own burn, not pooled; a stronger one replaces it.
             if amount > target.black_flame[0]:
@@ -2429,6 +2446,8 @@ class Battle(object):
             sub = OffHand(sub) if c is not None and c.has("second_weapon_follow_up") else None
         if c is not None and c.has("no_follow_up", unit.character.class_rank()):
             sub = None                        # Dagger Specialist: Follow Up is disabled
+        if skill is not None and skill.ranged:
+            sub = None                        # a ranged skill: no dagger Follow Up
         if (target is not None and target.alive and sub is not None and
                 unit.follow_up.try_follow_up(sub.subweapon_type, unit.own_weapon_type,
                                              unit.tile, target.tile)):
@@ -2478,6 +2497,10 @@ class Battle(object):
         burned = self.burn.start_turn(unit.uid, unit.stats().get("magical_defense", 0))
         if burned:
             self.damage(self._unit(self.burner.get(unit.uid)), unit, burned, "Burn")
+        if unit.bleed and unit.alive:         # Bleed: like Burn, PDEF reduces it
+            pooled, unit.bleed = unit.bleed // 100, 0
+            tick = max(MIN_DAMAGE, pooled - max(0, unit.stats().get("physical_defense", 0)))
+            self.damage(self._unit(unit.bleeder), unit, tick, "Bleed")
         flame, pct, source = unit.black_flame
         if flame and unit.alive:              # Black Flame: every turn, never goes out
             tick = max(MIN_DAMAGE, flame * pct // 100

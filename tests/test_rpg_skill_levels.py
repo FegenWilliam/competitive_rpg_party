@@ -1333,3 +1333,95 @@ class PunctureTest(unittest.TestCase):
         ann.stat_mods["skill_extra_attack"] = 10
         bonus = b._execute(ann, self.plan(b, ann, ogre, skill))
         self.assertEqual(bonus, 1)                       # a full meter = 1 Extra Attack
+
+
+class SpearThrowTest(unittest.TestCase):
+    def test_numbers(self):
+        s = get_skill("Spear Throw")
+        self.assertEqual((s.mp_cost, s.level, s.damage_percent, s.hit_count, s.attack_range,
+                          s.ranged, s.bleed_percent), (12, 3, 160, 1, (2, 2), True, 0))
+        got = lambda n: (s.at_level(n).bleed_percent, s.at_level(n).defense_ignore_percent,
+                         s.at_level(n).hit_count)
+        self.assertEqual([got(n) for n in (4, 5, 10, 15, 19, 20)],
+                         [(0, 0, 1), (20, 0, 1), (20, 10, 1), (20, 10, 2), (20, 10, 2),
+                          (20, 10, 3)])
+        lv20 = s.at_level(20)
+        self.assertEqual((lv20.mp_cost, lv20.damage_min, lv20.damage_max, lv20.damage_percent),
+                         (31, 236, 236, 236))
+
+    def setup(self, level=3, foe_tile=None, pdef=0, evade=False, dagger=False):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy="aggressive",
+                      arts_levels={"spear": 3})
+        c.equip(Weapon("Spear", "spear", attack=10))
+        if dagger:
+            from rpg.equipment import Subweapon
+            c.equip(Subweapon("Dagger", "dagger"))
+        if level > 1:
+            c.skill_uses["Spear Throw"] = get_skill("Spear Throw").uses_needed(level)
+        foe = Enemy("Ogre", {"hp": 10 ** 6, "physical_defense": pdef,
+                             "evasion": 100 if evade else 0, "evasion_cap": 100})
+        b = Battle([(c, (PARTY_ROW, 3), None, None)],
+                   [(foe, foe_tile or (PARTY_ROW - 2, 5))],
+                   type("D", (), {"random": lambda self: 0.0 if evade else 0.99})())
+        ann = [u for u in b.units if u.character is c][0]
+        ogre = [u for u in b.units if u.enemy is not None][0]
+        ann.mp = 10 ** 6
+        ann.movement.left = 0
+        return b, ann, ogre
+
+    def throws(self, b, ann):
+        return [p for p in b.plans(ann) if p.skill is not None and p.skill.name == "Spear Throw"]
+
+    def test_bow_range(self):
+        b, ann, ogre = self.setup(foe_tile=(PARTY_ROW - 2, 5))   # 2 ahead, 2 aside
+        self.assertTrue(self.throws(b, ann))
+        self.assertFalse([p for p in b.plans(ann) if p.skill is None])  # spear can't reach
+        b, ann, ogre = self.setup(foe_tile=(PARTY_ROW - 3, 3))   # 3 ahead: out of range
+        self.assertFalse(self.throws(b, ann))
+
+    def test_repeats_each_roll_and_estimate(self):
+        b, ann, ogre = self.setup(level=20)
+        plan = self.throws(b, ann)[0]
+        b._execute(ann, plan)
+        self.assertEqual(ogre.max_hp - ogre.hp, plan.hits[0][1])     # 3 throws, as estimated
+        self.assertEqual(plan.hits[0][1] % 3, 0)
+
+    def test_bleed_pools_and_ticks_minus_pdef(self):
+        b, ann, ogre = self.setup(level=5, pdef=10)
+        b._execute(ann, self.throws(b, ann)[0])
+        dealt = ogre.max_hp - ogre.hp
+        self.assertEqual(ogre.bleed // 100, dealt * 20 // 100)
+        self.assertIn("bleed", b.debuffs(ogre))
+        self.assertEqual(ogre.bleeder, ann.uid)
+
+    def test_bleed_tick_value(self):
+        b, ann, ogre = self.setup(level=5, pdef=10)
+        ogre.bleed = 500 * 20                  # 20% of 500 = 100, minus 10 PDEF
+        hp = ogre.hp
+        ogre.movement.left = 0
+        b.take_turn(ogre)
+        self.assertEqual(hp - ogre.hp, 90)
+
+    def test_no_bleed_when_evaded(self):
+        b, ann, ogre = self.setup(level=5, evade=True)
+        b._execute(ann, self.throws(b, ann)[0])
+        self.assertEqual(ogre.bleed, 0)
+
+    def test_purify_removes_bleed(self):
+        b, ann, ogre = self.setup(level=5)
+        ogre.bleed = 1000
+        b.purify(ogre)
+        self.assertEqual(ogre.bleed, 0)
+
+    def test_no_dagger_follow_up(self):
+        b, ann, ogre = self.setup(foe_tile=(PARTY_ROW - 1, 3), dagger=True)
+        plan = self.throws(b, ann)[0]
+        dealt_before = ogre.hp
+        b._execute(ann, plan)
+        self.assertEqual(dealt_before - ogre.hp, plan.hits[0][1])     # no Follow Up added
+        # (A Basic Attack does get one, so the dagger is set up right.)
+        b2, ann2, ogre2 = self.setup(foe_tile=(PARTY_ROW - 1, 3), dagger=True)
+        basic = [p for p in b2.plans(ann2) if p.skill is None and p.target is ogre2][0]
+        b2._execute(ann2, basic)
+        self.assertGreater(ogre2.max_hp - ogre2.hp, basic.hits[0][1])

@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 858 tests (with the old prototype's), all
+**Status (2026-12-21):** 866 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -334,6 +334,8 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Damage over Time (DoT):** **Poison** - true damage, not pooled, one
   tick per hit (Mythril Dagger; formerly "delayed damage"). **Burn** -
   20% of the pooled fire damage, fire only, magical (MDEF reduces it).
+  **Bleed** (2026-12-21) - Burn's physical twin: its own pool, PDEF
+  reduces it (Spear Throw).
 - **CRIT** (Critical Rate) - crit chance. **CRIT DMG** (Critical Damage)
   - a **direct multiplier** on the hit's damage. A crit has **Stagger 1** (base; mods may
   raise it later).
@@ -1593,6 +1595,24 @@ specializes in:
   hit, counting the before-hit Armor Break and PDEF ignore; Guardian /
   Turtle never; Kiting / Support only to kill). **Skill Extra Attack's
   meter points aren't counted when ranking** (kept simple).
+- **Spear Throw** - Spear Weapon Art, **Mastery 3, MP 12** (2026-12-21):
+  160% PATK to a target **with the bow's range** (2 deep, 2 to each side,
+  plus the tiles beside; this skill only - the spear's own range is
+  unchanged). **Ranged:** Parry Stance takes 50% off it with no counter,
+  and **no dagger Follow Up**. **Skill Gains:** +1 MP and +4% PATK per
+  level; **level 5: Bleed 20%**; **level 10: ignores 10% PDEF**; **level
+  15: repeats 1 time**, **level 20: 2 times** - each repeat a full throw at
+  the same target (own evasion and crit, own Bleed); a dead target loses
+  the rest; one action; doesn't fill the Extra Attack Meter, and gear's
+  Skill Extra Attack adds once per use. Level 20: 236% x 3, 31 MP.
+  **Strategies (confirmed):** as usual (Aggressive / Focus by biggest hit,
+  all throws counted, Bleed not; Kiting also to save movement; Guardian /
+  Turtle never; Support only to kill). (Code: `Skill(attack_range=,
+  ranged=, bleed_percent=)`, built on `hit_count`.)
+- **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
+  the damage dealt pools on the target (from every source); at **its next
+  Turn Start** it takes the pool as one tick, then it empties. **Physical:
+  PDEF reduces it** (at least 1). Purify removes it. (`Unit.bleed`)
 - **Barrierless** (debuff, 2026-12-21): **MDEF 0** - Unarmored's MDEF
   twin; after the hit, until Cycle End, Purify removes it.
   (`Unit.barrierless`)
