@@ -94,6 +94,13 @@ class BaseItem(object):
         self.level = level
         self.bundle_level = level if bundle_level is None else bundle_level
         self.extra = dict(extra or {})
+        if slot == "weapon:staff":        # 2026-12-21: Random element = no innate;
+            random_element = self.extra.get("element") == RANDOM_ELEMENT   # a set one = 1
+            if random_element and self.extra.get("innate_spell"):
+                raise ValueError("{}: a Random-element staff has no innate spell.".format(name))
+            if not random_element and not self.extra.get("innate_spell"):
+                raise ValueError("{}: a staff with its own element has an innate spell."
+                                 .format(name))
 
     @property
     def kind(self):

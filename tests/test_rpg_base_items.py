@@ -361,6 +361,11 @@ class DesignerBasesTest(unittest.TestCase):
         rolled = set(wooden.create(1, "normal", rng=_random.Random(s)).element for s in range(40))
         self.assertEqual(rolled, {"fire", "wind", "water", "earth"})
         self.assertEqual(wooden.create(1, "normal").innate_spell, None)
+        from rpg.base_items import BaseItem, RANDOM_ELEMENT
+        with self.assertRaises(ValueError):        # Random: no innate
+            BaseItem("S", "weapon:staff", extra={"element": RANDOM_ELEMENT, "innate_spell": "Soar"})
+        with self.assertRaises(ValueError):        # its own element: one innate
+            BaseItem("S", "weapon:staff", extra={"element": "wind"})
         swords = [b for b in BASE_ITEMS if b.slot == "weapon:sword"]
         self.assertEqual(len(swords), 10)
         self.assertFalse(by["Sword of the Hero(Replica)"].in_bundles)     # Lv 85: chest
