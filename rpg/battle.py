@@ -294,7 +294,7 @@ class Unit(object):
     def basic_skill(self):
         """Bolt for a staff, else None (the plain Basic Attack)."""
         if self.character is not None and self.character.basic_attack() == "Bolt":
-            return get_skill("Bolt")
+            return self.character.leveled_skill("Bolt")
         return None
 
     def usable_skills(self):
@@ -311,7 +311,7 @@ class Unit(object):
         for name in self.character.skills():
             if name not in SKILLS:
                 continue                  # not designed yet
-            skill = SKILLS[name]
+            skill = self.character.leveled_skill(name)   # at its Skill Level
             if skill.category == BASIC_ATTACK:
                 continue
             if only and skill.category == SPELL and skill.element not in only:
@@ -1520,6 +1520,7 @@ class Battle(object):
         if skill is not None and not plan.is_basic:
             if unit.character is not None:
                 unit.mp -= unit.character.skill_mp_cost(skill)
+                unit.character.record_skill_use(skill.name)   # Skill Level uses
         if skill is not None and skill.aggro and plan.aggro_targets:
             for victim in plan.aggro_targets:
                 if victim.alive:

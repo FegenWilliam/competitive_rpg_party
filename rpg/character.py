@@ -60,6 +60,22 @@ class Character(object):
         # level 1, so only raised ones are stored. Each has its own exp bar
         # (progression - not designed yet).
         self.arts_levels = dict(arts_levels or {})
+        # Skill uses ({skill name: times used}); the Skill Level comes from
+        # them (skills.Skill.level_for_uses).
+        self.skill_uses = {}
+
+    def skill_level(self, name):
+        from .skills import SKILLS
+        skill = SKILLS.get(name)
+        return skill.level_for_uses(self.skill_uses.get(name, 0)) if skill else 1
+
+    def leveled_skill(self, name):
+        """The skill at this character's Skill Level for it."""
+        from .skills import get_skill
+        return get_skill(name).at_level(self.skill_level(name))
+
+    def record_skill_use(self, name):
+        self.skill_uses[name] = self.skill_uses.get(name, 0) + 1
 
     def arts_level(self, arts_type):
         return self.arts_levels.get(arts_type, 1)
@@ -691,6 +707,7 @@ class Character(object):
             "blood_sacrifice": self.blood_sacrifice,
             "conduit_booster": list(self.conduit_booster),
             "arts_levels": dict(self.arts_levels),
+            "skill_uses": dict(self.skill_uses),
             "character_class": self.character_class,
             "class_ranks": dict(self.class_ranks),
             "class_choices": dict(self.class_choices),
@@ -705,6 +722,7 @@ class Character(object):
                    d.get("arts_levels"), d.get("character_class"))
         c.class_ranks = dict(d.get("class_ranks", {}))
         c.class_choices = dict(d.get("class_choices", {}))
+        c.skill_uses = dict(d.get("skill_uses", {}))
         c.conduit_settings.update(d.get("conduit_settings", {}))
         c.blood_sacrifice = d.get("blood_sacrifice", 0)
         c.conduit_booster = tuple(d.get("conduit_booster", (0, 0)))

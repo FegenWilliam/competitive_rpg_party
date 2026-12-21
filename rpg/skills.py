@@ -45,6 +45,13 @@ SKILL_CATEGORIES = (SPELL, WEAPON_ART, BASIC_ATTACK, ENEMY_SKILL)
 
 
 ALL_ELEMENTS = "all"     # Rainbow Staff's element: counts as every base element
+
+# Skill Levels (2026-12-21): every skill has its own level, 1 to 20, raised
+# by using it. SKILL_LEVEL_USES[i] = total uses to reach level i + 2.
+# DRAFT numbers (the designer only said "a use threshold"): 5 more uses
+# per level each time - 5, 15, 30, ... 950 uses for level 20.
+MAX_SKILL_LEVEL = 20
+SKILL_LEVEL_USES = tuple(5 * n * (n + 1) // 2 for n in range(1, MAX_SKILL_LEVEL))
 TIDAL_WAVE_PUSH = 10     # "to the farthest tile, if possible"
 
 class Skill(object):
@@ -58,7 +65,8 @@ class Skill(object):
                  defense_ignore_percent=0, fills_meter_once=False,
                  crit_damage_bonus=0, class_skill=False, parry=None,
                  aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
-                 cleanse=False, black_flame_percent=0, pass_over_enemies=False):
+                 cleanse=False, black_flame_percent=0, pass_over_enemies=False,
+                 per_level=None, at_levels=None, level_uses=None):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -138,6 +146,58 @@ class Skill(object):
         # Black Flame: the target burns for this % of the hit, every one of its
         # turns, for the battle (not pooled with Burn; a bigger one replaces it).
         self.black_flame_percent = black_flame_percent
+        # Skill Level bonuses (defined per skill): per_level = {attribute:
+        # amount} added for every level above 1; at_levels = {level:
+        # {attribute: amount}} added once that level is reached (the bigger
+        # threshold bonuses). Numbers add up; anything else (a tuple, a flag)
+        # is replaced. level_uses: this skill's own use thresholds, if any
+        # (else SKILL_LEVEL_USES).
+        self.per_level = dict(per_level or {})
+        self.at_levels = dict((lv, dict(b)) for lv, b in (at_levels or {}).items())
+        for lv in self.at_levels:
+            if not 2 <= lv <= MAX_SKILL_LEVEL:
+                raise ValueError("A Skill Level bonus needs a level from 2 to {}.".format(MAX_SKILL_LEVEL))
+        for bonus in [self.per_level] + list(self.at_levels.values()):
+            for attr in bonus:
+                if not hasattr(self, attr):
+                    raise ValueError("{} has no {} to raise.".format(name, attr))
+        self.level_uses = tuple(level_uses) if level_uses else None
+        self.skill_level = 1
+
+    def at_level(self, skill_level):
+        """This skill at a Skill Level: a copy with the per-level and
+        threshold bonuses added. Level 1 (or a skill with no bonuses) is
+        the skill itself."""
+        skill_level = max(1, min(MAX_SKILL_LEVEL, skill_level))
+        if skill_level == 1 or not (self.per_level or self.at_levels):
+            return self
+        import copy
+        leveled = copy.copy(self)
+        leveled.skill_level = skill_level
+        bonuses = [dict((a, v * (skill_level - 1)) for a, v in self.per_level.items())]
+        bonuses += [b for lv, b in sorted(self.at_levels.items()) if lv <= skill_level]
+        for bonus in bonuses:
+            for attr, value in bonus.items():
+                now = getattr(leveled, attr)
+                if (isinstance(value, (int, float)) and not isinstance(value, bool)
+                        and isinstance(now, (int, float)) and not isinstance(now, bool)):
+                    setattr(leveled, attr, now + value)
+                else:
+                    setattr(leveled, attr, value)
+        leveled.mp_cost = max(0, leveled.mp_cost)
+        return leveled
+
+    def uses_needed(self, skill_level):
+        """Total uses needed to reach this Skill Level."""
+        table = self.level_uses or SKILL_LEVEL_USES
+        return table[skill_level - 2] if skill_level >= 2 else 0
+
+    def level_for_uses(self, uses):
+        """The Skill Level a number of uses gives (1-20)."""
+        level = 1
+        while level < MAX_SKILL_LEVEL and uses >= self.uses_needed(level + 1):
+            level += 1
+        return level
 
     @property
     def arts_type(self):

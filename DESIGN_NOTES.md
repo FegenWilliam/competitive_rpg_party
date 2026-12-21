@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 753 tests (with the old prototype's), all
+**Status (2026-12-21):** 762 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1398,12 +1398,24 @@ specializes in:
     Healing Mastery). N = 1 means always unlocked. (Code: `Skill.level`.)
   - **Two lines per mastery:** the **main line** (unlocked by Mastery
     level) and **extras**, which unlock some other way (not designed yet).
-  - **Skills have their own Skill Level** (separate from the mastery
-    level that unlocks them): each level gives a **bonus defined per
-    skill**, and **certain level thresholds unlock bigger bonuses**.
+  - **Skills have their own Skill Level, 1 to 20** (separate from the
+    mastery level that unlocks them): each level gives a **bonus defined
+    per skill**, and **certain level thresholds unlock bigger bonuses**.
+    The designer writes these per skill, existing skills included.
+    Code: `Skill(per_level={attr: amount}, at_levels={level: {attr:
+    amount}})`; `Skill.at_level(n)` is the leveled copy (numbers add,
+    anything else replaces; MP never below 0). Battle uses the leveled
+    copy (`Character.leveled_skill`).
+  - **Skill Level comes from uses:** every use counts
+    (`Character.skill_uses`, saved), and a **use threshold** raises the
+    level. Thresholds are **DRAFT** (`SKILL_LEVEL_USES`: 5, 15, 30... 950
+    for level 20; a skill can have its own `level_uses`). Counted when the
+    skill's MP is paid (Extra Attacks too). Bolt is a Basic Attack, so it
+    isn't counted (ask).
   - An upgraded skill, if one ever exists, is **a separate skill**.
   - **No set max mastery level** and no fixed number of skills per mastery.
-  - **Loadout: at most 10 skills** per character (for now).
+  - **No loadout limit** (a 10 limit was dropped the same day): every
+    known, usable skill can be used.
   - Mastery EXP gain is its own topic (later).
 
 ### Battle loop (answered 2026-12-15, built 2026-12-16 in `rpg/battle.py`)
