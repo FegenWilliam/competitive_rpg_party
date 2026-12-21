@@ -817,3 +817,67 @@ class SpinSlashTest(unittest.TestCase):
         self.assertAlmostEqual(b.pool_bonus_estimate(ann, plan), pool * 4 * 0.75)
         self.assertAlmostEqual(b.aggressive_damage(ann, plan), per * 4 + pool * 3)
         self.assertEqual(plan.kills, 0)
+
+
+class SwordComboTest(unittest.TestCase):
+    NAME = "Sword Combo"
+
+    def test_numbers(self):
+        s = get_skill(self.NAME)
+        self.assertEqual((s.mp_cost, s.level, s.hit_count, s.damage_min, s.damage_max),
+                         (20, 3, 3, 60, 80))
+        lv = s.at_level
+        self.assertEqual((lv(20).mp_cost, lv(20).damage_min, lv(20).damage_max), (39, 79, 118))
+        self.assertEqual([lv(n).hit_count for n in (9, 10, 19, 20)], [3, 4, 4, 5])
+        self.assertEqual([(lv(n).hit_break_min, lv(n).hit_break_max) for n in (4, 5)],
+                         [(0, 0), (5, 10)])
+        self.assertEqual([lv(n).hit_break_before for n in (14, 15)], [False, True])
+        self.assertEqual(lv(20).damage_percent, (79 + 118) // 2)
+
+    def setup(self, level, rng=0.99, hp=10 ** 6, pdef=0):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy="aggressive",
+                      arts_levels={"sword": 3})
+        c.equip(Weapon("Sword", "sword", attack=10))
+        c.skill_uses[self.NAME] = get_skill(self.NAME).uses_needed(level)
+        foe = Enemy("Ogre", {"hp": hp, "physical_defense": pdef})
+        b = Battle([(c, (2, 3), None, None)], [(foe, (1, 3))],
+                   type("D", (), {"random": lambda self: rng})())
+        ann = [u for u in b.units if u.character is c][0]
+        ogre = [u for u in b.units if u.enemy is not None][0]
+        ann.mp = 10 ** 6
+        combo = [s for s in ann.usable_skills() if s.name == self.NAME][0]
+        return b, ann, ogre, combo
+
+    def test_rolls_and_hit_count(self):
+        import copy
+        for level, hits in ((1, 3), (10, 4), (20, 5)):
+            b, ann, ogre, combo = self.setup(level, rng=0.99)     # top roll, no crit/evade
+            top = copy.copy(combo)
+            top.hit_count, top.damage_percent = 0, combo.damage_max
+            one = b.hit_amount(ann, ogre, top)
+            b.rolled_hits(ann, ogre, combo, self.NAME)
+            self.assertEqual(10 ** 6 - ogre.hp, one * hits, level)
+
+    def test_armor_break_after_each_hit(self):
+        b, ann, ogre, combo = self.setup(5, rng=0.99, pdef=100)
+        b.rolled_hits(ann, ogre, combo, self.NAME)
+        self.assertEqual(ogre.armor_broken, 10 * 3)                # top roll 10, 3 hits
+
+    def test_break_before_helps_the_first_hit(self):
+        import copy
+        first = []
+        for level in (14, 15):
+            b, ann, ogre, combo = self.setup(level, rng=0.99, pdef=20)
+            one = copy.copy(combo)
+            one.hit_count = 1
+            b.rolled_hits(ann, ogre, one, self.NAME)
+            first.append(10 ** 6 - ogre.hp)
+        self.assertGreater(first[1], first[0])
+
+    def test_estimate_counts_the_breaks(self):
+        b, ann, ogre, combo = self.setup(5, pdef=20)
+        b0, ann0, ogre0, combo0 = self.setup(4, pdef=20)
+        self.assertGreater(b.rolled_hits_estimate(ann, ogre, combo),
+                           b0.rolled_hits_estimate(ann0, ogre0, combo0))
+        self.assertEqual(ogre.stat_mods.get("physical_defense", 0), 0)   # restored

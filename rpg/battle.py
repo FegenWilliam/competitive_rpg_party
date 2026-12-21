@@ -742,6 +742,55 @@ class Battle(object):
             part.defense_ignore_percent = skill.final_defense_ignore
         return part
 
+    # --- Sword Combo ----------------------------------------------------
+    def roll_between(self, low, high):
+        return low + min(high - low, int(self.rng.random() * (high - low + 1)))
+
+    def rolled_hits_estimate(self, unit, target, skill):
+        """Every hit at the average roll, each later hit with the average
+        Armor Break so far (one more when it lands before the hit)."""
+        import copy
+        part = copy.copy(skill)
+        part.hit_count = 0
+        part.damage_percent = (skill.damage_min + skill.damage_max) // 2
+        avg_break = (skill.hit_break_min + skill.hit_break_max) // 2
+        saved = target.stat_mods.get("physical_defense", 0)
+        total = 0
+        try:
+            for i in range(skill.hit_count):
+                stacks = i + (1 if skill.hit_break_before else 0)
+                target.stat_mods["physical_defense"] = saved - avg_break * stacks
+                total += self.hit_amount(unit, target, part)
+        finally:
+            target.stat_mods["physical_defense"] = saved
+        return total
+
+    def rolled_hits(self, unit, target, skill, name):
+        """Sword Combo: hit after hit on the target, each its own attack
+        with its own roll; Armor Break on each that lands."""
+        import copy
+        for _ in range(skill.hit_count):
+            if not target.alive:
+                break                         # the rest are lost
+            part = copy.copy(skill)
+            part.hit_count = 0
+            part.damage_percent = self.roll_between(skill.damage_min, skill.damage_max)
+            crit_pct = self.roll_crit(unit, target, part)
+            if self.evades(target):
+                lost = evaded_damage(sum(self.hit_ticks(unit, target, part, crit_pct)))
+                if lost:
+                    self.damage(unit, target, lost, name)
+                continue
+            armor_break = (self.roll_between(skill.hit_break_min, skill.hit_break_max)
+                           if skill.hit_break_max else 0)
+            if armor_break and skill.hit_break_before:
+                self.apply_break(target, "physical_defense", armor_break, unit)
+            ticks = self.hit_ticks(unit, target, part, crit_pct)
+            self.strike(unit, target, part, name, dodgeable=False, amount=ticks,
+                        crit=crit_pct is not None)
+            if armor_break and not skill.hit_break_before and target.alive:
+                self.apply_break(target, "physical_defense", armor_break, unit)
+
     def ring_radius(self, unit, skill):
         """Spin Slash's reach: its ring, +1 per cleave_ring_step Cleave (max
         cleave_ring_max)."""
@@ -1300,6 +1349,10 @@ class Battle(object):
                 if s.combo_hits:
                     plans.append(Plan(s, tile, path, t, hits=self.combo_estimate(
                         unit, tile, t, s, opponents)))
+                    continue
+                if s.hit_count:
+                    plans.append(Plan(s, tile, path, t,
+                                      hits=[(t, self.rolled_hits_estimate(unit, t, s))]))
                     continue
                 if s.area:
                     area = set(area_tiles(s, tile, t.tile))
@@ -1985,6 +2038,8 @@ class Battle(object):
             self.divine_combo(unit, target, skill, name)
         elif skill.ring:
             self.spin_slash(unit, skill, name)
+        elif skill.hit_count:
+            self.rolled_hits(unit, target, skill, name)
         elif skill.strikes and unit.character is not None:
             self.multi_strike(unit, [v for v, _ in plan.hits], skill, name)
             if skill.fills_meter_once and not extra_attack:

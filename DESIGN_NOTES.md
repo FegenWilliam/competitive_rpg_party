@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 821 tests (with the old prototype's), all
+**Status (2026-12-21):** 826 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1469,6 +1469,19 @@ specializes in:
   ring catches the most (`pool_bonus_estimate`). Focus: when it's the
   biggest hit on its target. Guardian, Turtle never; Kiting, Support only
   to kill.
+- **Sword Combo** - Sword Weapon Art, **Mastery 3, MP 20** (2026-12-21):
+  "Deal **60-80% PATK 3 times**." Each hit **rolls its own %** in the
+  range (even odds) and is **its own attack** (evasion, crit, on-hit) on
+  the one target; a dead target loses the rest (assumed - ask).
+  **Skill Gains:** +1 MP per level; **+1% min / +2% max per level**
+  (designer's dev note: "add min and max to min and max roll");
+  **level 5: Armor Break 5-10 per hit** (rolled per hit, on each hit
+  that lands, **after it** - so the next hits benefit); **level 10: 4
+  hits**; **level 15: the Armor Break lands before each hit** (that hit
+  benefits too, like Sunder); **level 20: 5 hits.** Level 20: 79-118%
+  x5, 39 MP. Estimates use the average roll and the average Armor Break
+  stacking up. (Code: `Skill(hit_count=, damage_min=, damage_max=,
+  hit_break_*=)`, `Battle.rolled_hits`.)
 - **Divine** (2026-12-21) - an **ultimate skill: usable once per floor**
   (`Skill.divine`, `Character.divine_used`; reset when a run starts).
   **Strategies (confirmed 2026-12-21):** **Aggressive and Focus save it

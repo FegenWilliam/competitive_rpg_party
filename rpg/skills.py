@@ -73,7 +73,9 @@ class Skill(object):
                  combo_hits=None, final_percent=0, final_undodgeable=False,
                  final_unarmored=False, final_defense_ignore=0, divine_form=False,
                  ring=0, cleave_ring_step=0, cleave_ring_max=0,
-                 pool_bonus_percent=0, pool_bonus_targets=0):
+                 pool_bonus_percent=0, pool_bonus_targets=0,
+                 hit_count=0, damage_min=0, damage_max=0, hit_break_min=0,
+                 hit_break_max=0, hit_break_before=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -194,6 +196,18 @@ class Skill(object):
         self.cleave_ring_max = cleave_ring_max
         self.pool_bonus_percent = pool_bonus_percent
         self.pool_bonus_targets = pool_bonus_targets
+        # Sword Combo: hit_count hits on the target, each its own attack
+        # rolling damage_min-damage_max % of PATK (even odds); each that
+        # lands applies Armor Break hit_break_min-max (rolled), after the hit
+        # - or before it with hit_break_before. A dead target loses the rest.
+        self.hit_count = hit_count
+        self.damage_min = damage_min
+        self.damage_max = damage_max
+        self.hit_break_min = hit_break_min
+        self.hit_break_max = hit_break_max
+        self.hit_break_before = hit_break_before
+        if hit_count:
+            self.damage_percent = (damage_min + damage_max) // 2
         # Skill Level bonuses (defined per skill): per_level = {attribute:
         # amount} added for every level above 1; at_levels = {level:
         # {attribute: amount}} added once that level is reached (the bigger
@@ -247,6 +261,8 @@ class Skill(object):
                 else:
                     setattr(leveled, attr, value)
         leveled.mp_cost = max(0, leveled.mp_cost)
+        if leveled.hit_count:
+            leveled.damage_percent = (leveled.damage_min + leveled.damage_max) // 2
         return leveled
 
     def chain_bonus(self, in_a_row):
@@ -448,6 +464,18 @@ SKILLS = {
                    10: {"pool_bonus_percent": 25, "pool_bonus_targets": 3},
                    15: {"cleave_ring_max": 1},
                    20: {"pool_bonus_percent": 25, "pool_bonus_targets": 2}}),
+    "Sword Combo": Skill(
+        "Sword Combo", WEAPON_ART, mp_cost=20, weapon_type="sword",
+        description="Deal 60-80% PATK 3 times.",
+        level=3, damage_type="physical", hit_count=3, damage_min=60, damage_max=80,
+        # Skill Gains (2026-12-21): +1 MP, +1 min / +2 max % per level;
+        # level 5: Armor Break 5-10 per hit; 10: 4 hits; 15: the Armor Break
+        # lands before each hit; 20: 5 hits.
+        per_level={"mp_cost": 1, "damage_min": 1, "damage_max": 2},
+        at_levels={5: {"hit_break_min": 5, "hit_break_max": 10},
+                   10: {"hit_count": 1},
+                   15: {"hit_break_before": True},
+                   20: {"hit_count": 1}}),
     "Spinning Strike": Skill(
         "Spinning Strike", WEAPON_ART, mp_cost=18, weapon_type="axe",
         description="Deal 240% PATK with +10% Heavy Hitter Bonus. The user spins on "
