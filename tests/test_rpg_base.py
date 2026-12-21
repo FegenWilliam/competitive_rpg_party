@@ -39,6 +39,14 @@ class BaseRulesTest(unittest.TestCase):
         self.assertGreater(gained["A"], 0)
         self.assertEqual(gained["A"], party[0].level - 1)
 
+    def test_dead_members_get_no_exp(self):
+        party = [Character("A"), Character("B")]
+        run = DungeonRun(party, Dungeon("Test", 1, []))
+        run.hp["B"] = 0
+        run.add_exp(exp_to_next(1) * 5)
+        self.assertGreater(party[0].level, 1)
+        self.assertEqual((party[1].level, party[1].exp), (1, 0))
+
     def test_no_attribute_points_spent_inside(self):
         a = Character("A")
         run = DungeonRun([a], Dungeon("Test", 1, []))

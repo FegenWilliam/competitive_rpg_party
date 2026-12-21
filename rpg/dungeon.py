@@ -357,10 +357,10 @@ class DungeonRun(object):
         self.loot.extend(loot)
 
     def add_exp(self, amount):
-        """Exp earned in a battle: every member gets it right away (with
-        their personal exp bonus)."""
+        """Exp earned in a battle: every member still alive gets it right
+        away (with their personal exp bonus). The dead get nothing."""
         self.exp_earned += amount
-        for c in self.party:
+        for c in self.alive():
             self.levels[c.name] += c.gain_exp(c.character_exp_with_bonus(amount))
 
     def finish(self):

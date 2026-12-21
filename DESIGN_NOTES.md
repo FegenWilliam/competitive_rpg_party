@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 765 tests (with the old prototype's), all
+**Status (2026-12-21):** 766 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -422,7 +422,8 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - Level cap **100**.
 - **Exp counts right away** (changed 2026-12-21; it used to be held
   until the run ended): each counting battle's exp goes to every member
-  at once, levels included. A level up only gives 5 Attribute Points, and
+  **still alive** at once, levels included. **The dead get no exp,
+  ever** (surviving is the point). A level up only gives 5 Attribute Points, and
   **they can't be spent inside a dungeon** (`Character.in_dungeon`). The
   idea may change. Extra exp at the cap is discarded. **Everything counts
   right away** now (skill uses too).
