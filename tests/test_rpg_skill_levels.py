@@ -244,3 +244,56 @@ class ChainEstimateTest(unittest.TestCase):
         self.assertEqual(pct(), 590)
         ann.skill_chain = ("Heavy Strike", 5)
         self.assertEqual(pct(), 430)
+
+
+class AggressiveChainTest(unittest.TestCase):
+    """Heavy Strike swapped for a 500% axe art: beats Spinning Strike's
+    first use at level 20 (430%), loses to its full spin (590%)."""
+
+    def setUp(self):
+        self.saved = dict(skills_module.SKILLS)
+        skills_module.SKILLS["Heavy Strike"] = Skill(
+            "Heavy Strike", WEAPON_ART, 10, "test", weapon_type="axe",
+            damage_type="physical", damage_percent=500, heavy_hitter_multiplier=1.1)
+
+    def tearDown(self):
+        skills_module.SKILLS.clear()
+        skills_module.SKILLS.update(self.saved)
+
+    def setup(self, boss, hp=10 ** 7, mp=10 ** 6):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy="aggressive",
+                      arts_levels={"axe": 3})
+        c.equip(Weapon("Axe", "axe", attack=10))
+        c.skill_uses["Spinning Strike"] = 10 ** 6          # level 20
+        foe = Enemy("Ogre", {"hp": hp, "physical_damage": 0}, boss=boss)
+        b = Battle([(c, (PARTY_ROW, 3), None, None)], [(foe, (PARTY_ROW - 1, 3))], Dice())
+        ann = [u for u in b.units if u.character is c][0]
+        ann.mp = mp
+        return b, ann
+
+    def test_plans_ahead_on_a_boss_only(self):
+        b, ann = self.setup(boss=True)
+        self.assertEqual(b.decide(ann).skill.name, "Spinning Strike")
+        b, ann = self.setup(boss=False)
+        self.assertEqual(b.decide(ann).skill.name, "Heavy Strike")
+
+    def test_not_without_mp_for_the_chain(self):
+        cost = Character("x").skill_mp_cost(get_skill("Spinning Strike").at_level(20))
+        b, ann = self.setup(boss=True, mp=cost * 2)    # 3 uses needed
+        self.assertEqual(b.decide(ann).skill.name, "Heavy Strike")
+
+    def test_keeps_the_chain(self):
+        b, ann = self.setup(boss=False)
+        ann.skill_chain = ("Spinning Strike", 1)       # next: 490%, Heavy is 500%
+        self.assertEqual(b.decide(ann).skill.name, "Spinning Strike")
+
+    def test_breaks_the_chain_only_for_a_kill(self):
+        b, ann = self.setup(boss=False)
+        ogre = [u for u in b.units if u.enemy is not None][0]
+        ann.skill_chain = ("Spinning Strike", 1)
+        spin = [s for s in ann.usable_skills() if s.name == "Spinning Strike"][0]
+        heavy = [s for s in ann.usable_skills() if s.name == "Heavy Strike"][0]
+        ogre.hp = (b.hit_amount(ann, ogre, spin) + b.hit_amount(ann, ogre, heavy)) // 2 + 1
+        self.assertGreater(b.hit_amount(ann, ogre, heavy), ogre.hp - 1)
+        self.assertEqual(b.decide(ann).skill.name, "Heavy Strike")

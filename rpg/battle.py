@@ -1162,11 +1162,64 @@ class Battle(object):
         plans = self.plans(unit)
         if not plans:
             return self.move_closer(unit, min(opponents, key=lambda o: (o.hp, -o.tile[1])))
-        options = [p.option() for p in plans]
-        best = aggressive_choice(options)
-        key = lambda o: (o.kills, o.total_damage, -o.main_target_hp, o.column)
-        matching = [p for p, o in zip(plans, options) if key(o) == key(best)]
+        plans = self.keep_chain(unit, plans)
+        # Most kills, then most damage (a chain skill on a boss: at its full
+        # spin), then the lowest-HP main target, then the rightmost.
+        def main(p):
+            return p.target if p.target is not None else (p.hits[0][0] if p.hits else None)
+        key = lambda p: (p.kills, self.aggressive_damage(unit, p),
+                         -(main(p).hp if main(p) is not None else 0),
+                         main(p).tile[1] if main(p) is not None else 0)
+        best = max(key(p) for p in plans)
+        matching = [p for p in plans if key(p) == best]
         return min(matching, key=lambda p: (p.moves, -p.tile[1]))
+
+    def keep_chain(self, unit, plans):
+        """Aggressive doesn't break a Consecutive chain (Spinning Strike):
+        while one is going, another skill or a Basic Attack is only an
+        option if it kills and the chain skill wouldn't."""
+        last, count = unit.skill_chain
+        if last is None or not getattr(SKILLS.get(last), "consecutive", None):
+            return plans
+        chain = [p for p in plans if p.skill is not None and p.skill.name == last]
+        if not chain:
+            return plans                      # can't continue it (MP, range)
+        if any(p.kills for p in chain):
+            return chain
+        return chain + [p for p in plans if p not in chain and p.kills]
+
+    def aggressive_damage(self, unit, plan):
+        """Damage Aggressive ranks a plan by. Against a boss, a chain skill
+        counts at its full spin if there's MP for the uses to get there
+        (kills still go by this use's real damage)."""
+        damage = plan.total_damage
+        target = plan.target
+        if (plan.skill is None or not plan.skill.consecutive or target is None
+                or target.enemy is None or not target.enemy.boss):
+            return damage
+        full = self.full_chain_skill(unit, plan.skill)
+        if full is None:
+            return damage
+        return max(damage, damage - dict((u.uid, d) for u, d in plan.hits).get(target.uid, 0)
+                   + self.hit_amount(unit, target, full))
+
+    def full_chain_skill(self, unit, skill):
+        """The chain skill at its biggest Consecutive bonus, if that's still
+        ahead and there's MP for every use to get there; else None."""
+        if unit.character is None:
+            return None
+        base = unit.character.leveled_skill(skill.name)
+        reached = [uses for level, uses, pct in base.consecutive if base.skill_level >= level]
+        if not reached:
+            return None
+        need = max(reached)
+        last, count = unit.skill_chain
+        remaining = need - (count if last == skill.name else 0)
+        if remaining <= 1:
+            return None                       # this use is already the full spin
+        if unit.mp < unit.character.skill_mp_cost(base) * remaining:
+            return None
+        return base.with_chain(need)
 
     def _kiting(self, unit, opponents, allow=None):
         plans = [p for p in self.plans(unit) if allow is None or allow(p)]

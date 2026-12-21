@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 774 tests (with the old prototype's), all
+**Status (2026-12-21):** 779 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1381,6 +1381,18 @@ specializes in:
   (Code: `Skill(consecutive=((level, in a row, +%), ...))`,
   `Unit.skill_chain`.) Axes have no Extra Attack Meter, so no Extra
   Attacks in the chain.
+  **Strategies (confirmed 2026-12-21):** every strategy's damage estimate
+  includes the next use's spin bonus. **Aggressive:** against a **boss**,
+  ranks Spinning Strike at its **full spin** (if it has the MP for every
+  use to get there; kills still go by this use's real damage), so it
+  starts the chain even when another skill hits harder now; and **it
+  never breaks a chain** unless another option kills and the chain skill
+  wouldn't (`keep_chain`, `aggressive_damage`). **Focus:** unchanged (the
+  biggest hit on its target). **Turtle, Guardian: never** (Guardian would
+  rather Heavy Strike once it Staggers). **Kiting, Support:** unchanged
+  (skills only to kill).
+- **Skill strategy wiring is done skill by skill** (designer, 2026-12-21):
+  each new skill gets talked through for how every strategy uses it.
 - **Push** - Water Spell, **MP 15**: "Deal 80% of MATK as damage and
   push the enemy 1 tile backwards" - away from the caster.
   (Examples from the 3-row field: top = enemy start row, middle = middle
