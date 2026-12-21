@@ -881,3 +881,83 @@ class SwordComboTest(unittest.TestCase):
         self.assertGreater(b.rolled_hits_estimate(ann, ogre, combo),
                            b0.rolled_hits_estimate(ann0, ogre0, combo0))
         self.assertEqual(ogre.stat_mods.get("physical_defense", 0), 0)   # restored
+
+
+class CycloneTest(unittest.TestCase):
+    NAME = "Cyclone"
+
+    def test_numbers(self):
+        s = get_skill(self.NAME)
+        self.assertEqual((s.mp_cost, s.level, s.damage_percent, s.ring,
+                          s.repeat_divisor, s.repeat_max), (35, 5, 100, 1, 4, 5))
+        lv = s.at_level
+        self.assertEqual((lv(20).mp_cost, lv(20).damage_percent), (73, 195))
+        self.assertEqual([lv(n).hit_break_max for n in (4, 5)], [0, 5])
+        self.assertEqual([lv(n).single_double for n in (9, 10)], [False, True])
+        self.assertEqual([lv(n).repeat_max for n in (14, 15)], [5, 7])
+        self.assertEqual([lv(n).repeat_divisor for n in (19, 20)], [4, 3])
+
+    def setup(self, level, foes, extra=0, cleave=0, pdef=0, strategy="aggressive"):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy=strategy,
+                      arts_levels={"sword": 5})
+        c.equip(Weapon("Sword", "sword", attack=10))
+        c.cleave = lambda: cleave
+        c.skill_uses[self.NAME] = get_skill(self.NAME).uses_needed(level)
+        enemies = [(Enemy("G%d" % i, {"hp": 10 ** 6, "physical_defense": pdef}), t)
+                   for i, t in enumerate(foes)]
+        b = Battle([(c, (2, 3), None, None)], enemies, Dice())
+        ann = [u for u in b.units if u.character is c][0]
+        ann.mp = 10 ** 6
+        ann.stat_mods["extra_attack"] = extra - ann.stats().get("extra_attack", 0)
+        b.reachable = lambda unit, **kw: {unit.tile: []}
+        skill = [s for s in ann.usable_skills() if s.name == self.NAME][0]
+        return b, ann, skill
+
+    def taken(self, b):
+        return [10 ** 6 - u.hp for u in b.units if u.enemy is not None]
+
+    def test_repeats(self):
+        b, ann, s = self.setup(1, [(1, 3)], extra=10, cleave=3)
+        self.assertEqual(b.cyclone_repeats(ann, s), 3)              # 13 / 4
+        b, ann, s = self.setup(1, [(1, 3)], extra=100)
+        self.assertEqual(b.cyclone_repeats(ann, s), 5)              # max 5
+        b, ann, s = self.setup(15, [(1, 3)], extra=100)
+        self.assertEqual(b.cyclone_repeats(ann, s), 7)
+        b, ann, s = self.setup(20, [(1, 3)], extra=10, cleave=3)
+        self.assertEqual(b.cyclone_repeats(ann, s), 4)              # 13 / 3
+
+    def test_spins_hit_everyone(self):
+        b, ann, s = self.setup(1, [(1, 3), (3, 3)], extra=8)       # 1 + 2 spins
+        one = b.hit_amount(ann, [u for u in b.units if u.enemy][0], s)
+        b.cyclone(ann, s, self.NAME)
+        self.assertEqual(self.taken(b), [one * 3, one * 3])
+
+    def test_lone_target_double_at_10(self):
+        for level, hits in ((9, 3), (10, 6)):
+            b, ann, s = self.setup(level, [(1, 3)], extra=8)
+            one = b.hit_amount(ann, [u for u in b.units if u.enemy][0], s)
+            b.cyclone(ann, s, self.NAME)
+            self.assertEqual(self.taken(b), [one * hits])
+        b, ann, s = self.setup(10, [(1, 3), (3, 3)], extra=8)       # 2 at the start: 1 each
+        one = b.hit_amount(ann, [u for u in b.units if u.enemy][0], s)
+        b.cyclone(ann, s, self.NAME)
+        self.assertEqual(self.taken(b), [one * 3, one * 3])
+
+    def test_armor_break_per_hit(self):
+        b, ann, s = self.setup(5, [(1, 3)], extra=8, pdef=20)
+        ogre = [u for u in b.units if u.enemy][0]
+        estimate = b.cyclone_estimate(ann, ogre, s, 1)
+        b.cyclone(ann, s, self.NAME)
+        self.assertEqual(ogre.armor_broken, 15)                     # 3 hits x 5
+        self.assertEqual(10 ** 6 - ogre.hp, estimate)
+
+    def test_focus_lone_target_only_at_10(self):
+        for level, foes, want in ((10, [(1, 3)], True), (9, [(1, 3)], False),
+                                  (10, [(1, 3), (3, 3)], False)):
+            b, ann, s = self.setup(level, foes, extra=100, strategy="focus")
+            ogre = [u for u in b.units if u.enemy][0]
+            ann.lock = ogre
+            plan = b.decide(ann)
+            got = plan.skill is not None and plan.skill.name == self.NAME
+            self.assertEqual(got, want, (level, foes))

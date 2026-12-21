@@ -775,21 +775,68 @@ class Battle(object):
             part = copy.copy(skill)
             part.hit_count = 0
             part.damage_percent = self.roll_between(skill.damage_min, skill.damage_max)
-            crit_pct = self.roll_crit(unit, target, part)
-            if self.evades(target):
-                lost = evaded_damage(sum(self.hit_ticks(unit, target, part, crit_pct)))
-                if lost:
-                    self.damage(unit, target, lost, name)
-                continue
-            armor_break = (self.roll_between(skill.hit_break_min, skill.hit_break_max)
-                           if skill.hit_break_max else 0)
-            if armor_break and skill.hit_break_before:
-                self.apply_break(target, "physical_defense", armor_break, unit)
-            ticks = self.hit_ticks(unit, target, part, crit_pct)
-            self.strike(unit, target, part, name, dodgeable=False, amount=ticks,
-                        crit=crit_pct is not None)
-            if armor_break and not skill.hit_break_before and target.alive:
-                self.apply_break(target, "physical_defense", armor_break, unit)
+            self.one_hit(unit, target, part, skill, name)
+
+    def one_hit(self, unit, target, part, skill, name):
+        """One hit of a multi-hit skill: its own evasion and crit; the
+        skill's per-hit Armor Break (hit_break_*) on landing - before or
+        after the hit."""
+        crit_pct = self.roll_crit(unit, target, part)
+        if self.evades(target):
+            lost = evaded_damage(sum(self.hit_ticks(unit, target, part, crit_pct)))
+            if lost:
+                self.damage(unit, target, lost, name)
+            return
+        armor_break = (self.roll_between(skill.hit_break_min, skill.hit_break_max)
+                       if skill.hit_break_max else 0)
+        if armor_break and skill.hit_break_before:
+            self.apply_break(target, "physical_defense", armor_break, unit)
+        ticks = self.hit_ticks(unit, target, part, crit_pct)
+        self.strike(unit, target, part, name, dodgeable=False, amount=ticks,
+                    crit=crit_pct is not None)
+        if armor_break and not skill.hit_break_before and target.alive:
+            self.apply_break(target, "physical_defense", armor_break, unit)
+
+    # --- Cyclone ----------------------------------------------------------
+    def cyclone_repeats(self, unit, skill):
+        """Repeats after the first spin: (Extra Attack + Cleave) / divisor,
+        rounded down, at most repeat_max."""
+        if unit.character is None:
+            return 0
+        total = unit.stats().get("extra_attack", 0) + unit.character.cleave()
+        return min(skill.repeat_max, max(0, int(total)) // skill.repeat_divisor)
+
+    def cyclone_hits_each(self, skill, enemies):
+        return 2 if skill.single_double and enemies == 1 else 1
+
+    def cyclone_estimate(self, unit, target, skill, enemies):
+        """Every hit on this target, each later one with the Armor Break
+        so far."""
+        hits = (1 + self.cyclone_repeats(unit, skill)) * self.cyclone_hits_each(skill, enemies)
+        saved = target.stat_mods.get("physical_defense", 0)
+        total = 0
+        try:
+            for i in range(hits):
+                target.stat_mods["physical_defense"] = saved - skill.hit_break_max * i
+                total += self.hit_amount(unit, target, skill)
+        finally:
+            target.stat_mods["physical_defense"] = saved
+        return total
+
+    def cyclone(self, unit, skill, name):
+        """Spin after spin on the enemies around the user (decided once, at
+        the first spin); a lone enemy at the start takes 2 hits per hit."""
+        victims = self.ring_victims(unit, unit.tile, skill, self.opponents(unit))
+        each = self.cyclone_hits_each(skill, len(victims))
+        self.aoe_targets = len(victims)
+        try:
+            for _ in range(1 + self.cyclone_repeats(unit, skill)):
+                for v in victims:
+                    for _ in range(each):
+                        if v.alive:
+                            self.one_hit(unit, v, skill, skill, name)
+        finally:
+            self.aoe_targets = 1
 
     def ring_radius(self, unit, skill):
         """Spin Slash's reach: its ring, +1 per cleave_ring_step Cleave (max
@@ -1321,8 +1368,12 @@ class Battle(object):
             if hit:                           # around the user, no aim needed
                 self.aoe_targets = len(hit)
                 try:
+                    if s.repeat_divisor:      # Cyclone: every spin, Armor Break between
+                        hits = [(o, self.cyclone_estimate(unit, o, s, len(hit))) for o in hit]
+                    else:
+                        hits = [(o, self.hit_amount(unit, o, s)) for o in hit]
                     plans.append(Plan(s, tile, path, min(hit, key=lambda o: (o.hp, -o.tile[1])),
-                                      hits=[(o, self.hit_amount(unit, o, s)) for o in hit]))
+                                      hits=hits))
                 finally:
                     self.aoe_targets = 1
         for t in targets:
@@ -1595,7 +1646,10 @@ class Battle(object):
             plans = self.plans(unit)
             pool = set(p.target for p in plans) or set(opponents)
             unit.lock = max(pool, key=lambda o: (o.hp, o.tile[1]))
-        plans = [p for p in self.plans(unit) if p.target is unit.lock]
+        plans = [p for p in self.plans(unit) if p.target is unit.lock
+                 and not (p.skill is not None and p.skill.repeat_divisor
+                          and not (p.skill.single_double and len(p.hits) == 1))]
+        # Cyclone: only on its target alone, once each hit is 2 (level 10).
         if not plans:
             return self.move_closer(unit, unit.lock)
         def on_lock(p):                       # average with crits
@@ -2036,6 +2090,8 @@ class Battle(object):
                 bonus += unit.meter.gain(unit.stats().get("extra_attack_extra_attack", 0))
         elif skill.combo_hits:
             self.divine_combo(unit, target, skill, name)
+        elif skill.repeat_divisor:
+            self.cyclone(unit, skill, name)
         elif skill.ring:
             self.spin_slash(unit, skill, name)
         elif skill.hit_count:

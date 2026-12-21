@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 826 tests (with the old prototype's), all
+**Status (2026-12-21):** 832 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1486,6 +1486,26 @@ specializes in:
   **Strategies (confirmed):** like Sunder, ranked by **all hits added
   up** (average rolls): Aggressive / Focus when it's the biggest;
   Guardian, Turtle never; Kiting, Support only to kill.
+- **Cyclone** - Sword Weapon Art, **Mastery 5, MP 35** (2026-12-21):
+  "Deal **100% PATK** to enemies **around the user** (Spin Slash's 8
+  tiles; Cleave doesn't grow it). **Repeat this ((Extra Attack + Cleave)
+  / 4) times (max 5)**" - rounded down; the max counts **repeats only**
+  (max 5 = 6 spins with the first). Extra Attack = the stat, Cleave = the
+  character's. One action; hits worked out one by one, each its own
+  evasion and crit; **who's in the area is decided once, at the first
+  spin** (assumed reading of "only once at the main hit" - ask); the dead
+  drop out. Doesn't fill the Extra Attack Meter. **Skill Gains:** +2 MP
+  and +5% PATK per level; **level 5: Armor Break 5 per hit** (after each
+  hit that lands); **level 10: a lone target takes 2 hits per hit** -
+  checked **once, at the start** (2 enemies at the start = 1 hit each
+  even if one dies); **level 15: max 7 repeats**; **level 20: (Extra
+  Attack + Cleave) / 3.** Level 20: 195% per hit, 73 MP. (Code:
+  `Skill(repeat_divisor=, repeat_max=, single_double=)`, `Battle.cyclone`,
+  `one_hit` - shared with Sword Combo.)
+  **Strategies (confirmed):** ranked by all hits added up (Armor Break
+  stacking between hits); Aggressive walks to where it catches the most;
+  **Focus uses it only on its target alone, once level 10 is up** (2 hits
+  per hit); Guardian, Turtle never; Kiting, Support only to kill.
 - **Divine** (2026-12-21) - an **ultimate skill: usable once per floor**
   (`Skill.divine`, `Character.divine_used`; reset when a run starts).
   **Strategies (confirmed 2026-12-21):** **Aggressive and Focus save it

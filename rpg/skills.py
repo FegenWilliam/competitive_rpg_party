@@ -75,7 +75,8 @@ class Skill(object):
                  ring=0, cleave_ring_step=0, cleave_ring_max=0,
                  pool_bonus_percent=0, pool_bonus_targets=0,
                  hit_count=0, damage_min=0, damage_max=0, hit_break_min=0,
-                 hit_break_max=0, hit_break_before=False):
+                 hit_break_max=0, hit_break_before=False,
+                 repeat_divisor=0, repeat_max=0, single_double=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -206,6 +207,13 @@ class Skill(object):
         self.hit_break_min = hit_break_min
         self.hit_break_max = hit_break_max
         self.hit_break_before = hit_break_before
+        # Cyclone: a ring skill that spins again (Extra Attack + Cleave) /
+        # repeat_divisor times, rounded down, at most repeat_max repeats (on
+        # top of the first spin). single_double: when only 1 enemy is in the
+        # area at the start, every hit on it is 2 hits.
+        self.repeat_divisor = repeat_divisor
+        self.repeat_max = repeat_max
+        self.single_double = single_double
         if hit_count:
             self.damage_percent = (damage_min + damage_max) // 2
         # Skill Level bonuses (defined per skill): per_level = {attribute:
@@ -476,6 +484,20 @@ SKILLS = {
                    10: {"hit_count": 1},
                    15: {"hit_break_before": True},
                    20: {"hit_count": 1}}),
+    "Cyclone": Skill(
+        "Cyclone", WEAPON_ART, mp_cost=35, weapon_type="sword",
+        description="Deal 100% PATK to enemies around the user. Repeat this "
+                    "((Extra Attack + Cleave) / 4) times (max 5).",
+        level=5, damage_type="physical", damage_percent=100, ring=1,
+        repeat_divisor=4, repeat_max=5,
+        # Skill Gains (2026-12-21): +2 MP and +5% PATK per level; level 5:
+        # Armor Break 5 per hit; 10: 2 hits per hit on a lone target; 15:
+        # max 7 repeats; 20: (Extra Attack + Cleave) / 3.
+        per_level={"mp_cost": 2, "damage_percent": 5},
+        at_levels={5: {"hit_break_min": 5, "hit_break_max": 5},
+                   10: {"single_double": True},
+                   15: {"repeat_max": 2},
+                   20: {"repeat_divisor": -1}}),
     "Spinning Strike": Skill(
         "Spinning Strike", WEAPON_ART, mp_cost=18, weapon_type="axe",
         description="Deal 240% PATK with +10% Heavy Hitter Bonus. The user spins on "
