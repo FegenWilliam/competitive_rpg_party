@@ -66,7 +66,7 @@ class Skill(object):
                  crit_damage_bonus=0, class_skill=False, parry=None,
                  aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
                  cleanse=False, black_flame_percent=0, pass_over_enemies=False,
-                 per_level=None, at_levels=None, level_uses=None):
+                 per_level=None, at_levels=None, level_uses=None, every_levels=None):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -150,14 +150,20 @@ class Skill(object):
         # amount} added for every level above 1; at_levels = {level:
         # {attribute: amount}} added once that level is reached (the bigger
         # threshold bonuses). Numbers add up; anything else (a tuple, a flag)
-        # is replaced. level_uses: this skill's own use thresholds, if any
-        # (else SKILL_LEVEL_USES).
+        # is replaced. every_levels = {n: {attribute: amount}} added once per
+        # n levels reached ("+1 Stagger every 5 levels": at 5, 10, 15, 20).
+        # level_uses: this skill's own use thresholds, if any (else
+        # SKILL_LEVEL_USES).
         self.per_level = dict(per_level or {})
+        self.every_levels = dict((n, dict(b)) for n, b in (every_levels or {}).items())
+        if any(n < 1 for n in self.every_levels):
+            raise ValueError("every_levels needs a step of 1 or more.")
         self.at_levels = dict((lv, dict(b)) for lv, b in (at_levels or {}).items())
         for lv in self.at_levels:
             if not 2 <= lv <= MAX_SKILL_LEVEL:
                 raise ValueError("A Skill Level bonus needs a level from 2 to {}.".format(MAX_SKILL_LEVEL))
-        for bonus in [self.per_level] + list(self.at_levels.values()):
+        for bonus in ([self.per_level] + list(self.at_levels.values())
+                      + list(self.every_levels.values())):
             for attr in bonus:
                 if not hasattr(self, attr):
                     raise ValueError("{} has no {} to raise.".format(name, attr))
@@ -169,12 +175,14 @@ class Skill(object):
         threshold bonuses added. Level 1 (or a skill with no bonuses) is
         the skill itself."""
         skill_level = max(1, min(MAX_SKILL_LEVEL, skill_level))
-        if skill_level == 1 or not (self.per_level or self.at_levels):
+        if skill_level == 1 or not (self.per_level or self.at_levels or self.every_levels):
             return self
         import copy
         leveled = copy.copy(self)
         leveled.skill_level = skill_level
         bonuses = [dict((a, v * (skill_level - 1)) for a, v in self.per_level.items())]
+        for n, b in sorted(self.every_levels.items()):
+            bonuses.append(dict((a, v * (skill_level // n)) for a, v in b.items()))
         bonuses += [b for lv, b in sorted(self.at_levels.items()) if lv <= skill_level]
         for bonus in bonuses:
             for attr, value in bonus.items():
@@ -266,9 +274,15 @@ def magic_type(element):
 SKILLS = {
     "Heavy Strike": Skill(
         "Heavy Strike", WEAPON_ART, mp_cost=10, weapon_type="axe",
-        description="Deal 100% ATK with Double Heavy Hitter Bonus.",
-        level=1, damage_type="physical", damage_percent=100,
-        heavy_hitter_multiplier=2.0),
+        description="Deal 122% PATK with +40% Heavy Hitter Bonus.",
+        level=1, damage_type="physical", damage_percent=122,
+        heavy_hitter_multiplier=1.4,          # +40% on Heavy Hitter's own 100%
+        # Skill Gains (2026-12-21): +5% Heavy Hitter Bonus and +4% PATK per
+        # level, +1 Stagger every 5 levels; level 20 stuns for 1 Cycle
+        # instead of the 4th Stagger.
+        per_level={"heavy_hitter_multiplier": 0.05, "damage_percent": 4},
+        every_levels={5: {"stagger": 1}},
+        at_levels={20: {"stagger": -1, "stun": 1}}),
     # --- Dual Wield skills: two strikes, each its own attack ----------
     "Double Strike": Skill(
         "Double Strike", WEAPON_ART, mp_cost=15, dual_wield=True,

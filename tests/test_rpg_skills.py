@@ -34,9 +34,9 @@ class HeavyStrikeTest(unittest.TestCase):
         self.assertEqual(self.skill.mp_cost, 10)
         self.assertEqual(self.skill.level, 1)
         self.assertEqual(self.skill.damage_type, "physical")
-        self.assertEqual(self.skill.damage_percent, 100)
+        self.assertEqual(self.skill.damage_percent, 122)
         self.assertFalse(self.skill.fills_extra_attack_meter)
-        self.assertEqual(self.skill.heavy_hitter_multiplier, 2.0)
+        self.assertEqual(self.skill.heavy_hitter_multiplier, 1.4)
 
     def test_needs_an_axe(self):
         self.assertTrue(self.skill.can_use("axe", 10))
@@ -47,7 +47,7 @@ class HeavyStrikeTest(unittest.TestCase):
         self.assertFalse(self.skill.can_use("axe", 9))
         self.assertIn("MP", self.skill.unusable_reason("axe", 9))
 
-    def test_double_heavy_hitter(self):
+    def test_heavy_hitter_bonus(self):
         axe = Weapon("Axe", "axe", attack=20)
         c = Character("A", attributes={"STR": 40, "AGI": 10})
         c.equip(axe)
@@ -58,8 +58,8 @@ class HeavyStrikeTest(unittest.TestCase):
         basic = hit_damage(stats, enemy, "physical", axe)
         strike = hit_damage(stats, enemy, "physical", axe,
                             heavy_hitter_multiplier=self.skill.heavy_hitter_multiplier)
-        self.assertEqual(strike - basic, hh)
-        self.assertEqual(skill_damage(self.skill, stats, enemy, axe), strike)
+        self.assertEqual(strike - basic, int(hh * 1.4) - hh)    # +40% Heavy Hitter
+        self.assertGreater(skill_damage(self.skill, stats, enemy, axe), strike)   # 122%
 
 
 class WeaponArtsTest(unittest.TestCase):

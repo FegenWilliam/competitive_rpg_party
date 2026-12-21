@@ -24,7 +24,7 @@ class SkillLevelTest(unittest.TestCase):
     def test_level_one_is_the_skill_itself(self):
         s = strike(per_level={"damage_percent": 5})
         self.assertIs(s.at_level(1), s)
-        self.assertIs(get_skill("Heavy Strike").at_level(20), get_skill("Heavy Strike"))
+        self.assertIs(get_skill("Taunt").at_level(20), get_skill("Taunt"))
 
     def test_per_level_bonus_adds_up(self):
         s = strike(per_level={"damage_percent": 5, "mp_cost": -1})
@@ -71,6 +71,28 @@ class SkillLevelTest(unittest.TestCase):
         self.assertEqual(s.level_for_uses(10 ** 9), MAX_SKILL_LEVEL)
         custom = strike(level_uses=[1] * (MAX_SKILL_LEVEL - 1))
         self.assertEqual(custom.level_for_uses(1), MAX_SKILL_LEVEL)
+
+    def test_every_levels(self):
+        s = strike(every_levels={5: {"stagger": 1}})
+        self.assertEqual([s.at_level(n).stagger for n in (4, 5, 9, 10, 20)], [0, 1, 1, 2, 4])
+
+
+class HeavyStrikeTest(unittest.TestCase):
+    def test_level_1(self):
+        s = get_skill("Heavy Strike")
+        self.assertEqual((s.mp_cost, s.damage_percent, s.heavy_hitter_multiplier,
+                          s.stagger, s.stun), (10, 122, 1.4, 0, 0))
+
+    def test_gains(self):
+        s = get_skill("Heavy Strike")
+        lv5 = s.at_level(5)
+        self.assertEqual((lv5.damage_percent, lv5.stagger, lv5.stun), (138, 1, 0))
+        self.assertAlmostEqual(lv5.heavy_hitter_multiplier, 1.6)
+        lv19 = s.at_level(19)
+        self.assertEqual((lv19.damage_percent, lv19.stagger, lv19.stun), (194, 3, 0))
+        lv20 = s.at_level(20)
+        self.assertEqual((lv20.damage_percent, lv20.stagger, lv20.stun), (198, 3, 1))
+        self.assertAlmostEqual(lv20.heavy_hitter_multiplier, 2.35)
 
 
 class CharacterSkillUsesTest(unittest.TestCase):

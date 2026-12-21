@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 766 tests (with the old prototype's), all
+**Status (2026-12-21):** 769 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1353,8 +1353,14 @@ specializes in:
   Extra Attack Meter (**only basic attacks do**) and doesn't cleave. A
   dagger's **Follow Up triggers on any melee-range attack**, skill or
   basic attack.
-- **Heavy Strike** - Axe Weapon Art, level 1, **MP 10**: "Deal 100% PATK
-  with Double Heavy Hitter Bonus." The simplest skill.
+- **Heavy Strike** - Axe Weapon Art, Mastery 1, **MP 10** (reworked
+  2026-12-21): "Deal **122% PATK** with **+40% Heavy Hitter Bonus**"
+  (Heavy Hitter at 140% of its own; it used to be Double, 200%).
+  **Skill Gains:** +5% Heavy Hitter Bonus per level, +4% PATK damage
+  scaling per level, **+1 Stagger every 5 levels**, and at **level 20 it
+  stuns the target for 1 Cycle instead** (of the 4th Stagger; the 3
+  Stagger stay - ask). Level 20: 198% PATK, +135% Heavy Hitter, Stagger
+  3, Stun 1.
 - **Push** - Water Spell, **MP 15**: "Deal 80% of MATK as damage and
   push the enemy 1 tile backwards" - away from the caster.
   (Examples from the 3-row field: top = enemy start row, middle = middle
@@ -1408,7 +1414,8 @@ specializes in:
     per skill**, and **certain level thresholds unlock bigger bonuses**.
     The designer writes these per skill, existing skills included.
     Code: `Skill(per_level={attr: amount}, at_levels={level: {attr:
-    amount}})`; `Skill.at_level(n)` is the leveled copy (numbers add,
+    amount}}, every_levels={n: {attr: amount}})`; `Skill.at_level(n)` is
+    the leveled copy (numbers add,
     anything else replaces; MP never below 0). Battle uses the leveled
     copy (`Character.leveled_skill`).
   - **Skill Level comes from uses:** every use counts
@@ -1416,6 +1423,19 @@ specializes in:
     level. Thresholds are **DRAFT** (`SKILL_LEVEL_USES`: 5, 15, 30... 950
     for level 20; a skill can have its own `level_uses`). Counted when the
     skill's MP is paid (Extra Attacks too), **right away** (not held).
+  - **The designer's skill format** (2026-12-21):
+    ```
+    Heavy Strike - MP 10
+    Requires: Axe, Mastery 1
+    Deal 122% PATK with +40% Heavy Hitter Bonus
+    Skill Gains:
+    +5% Heavy Hitter Bonus Per Level
+    +4% PATK Damage Scaling Per Level
+    +1 Stagger Every 5 Levels
+    Stuns Target for 1 Cycle Instead at Level 20
+    ```
+    "+X% PATK Damage Scaling" = the skill's % of PATK; "+X% Heavy Hitter
+    Bonus" = + on Heavy Hitter's own 100% (like the mod).
   - **Bolt has no Skill Level** (confirmed): it is a Basic Attack, the
     staff's - 110% MATK at a target in range. It just doesn't look like
     the other Basic Attacks.
