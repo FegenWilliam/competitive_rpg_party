@@ -2636,8 +2636,8 @@ specializes in:
           10%), only with Finisher.
         - **Conduit-Booster** (2026-12-21): a setting picked before going in:
           **a flat MP range per attack** (e.g. 30-50; **at least 2**). Every
-          attack with the weapon spends a roll in that range ("or based on
-          strategy" - random for now) for **+1% Heavy Hitter Bonus per 2 MP**
+          attack with the weapon spends a **random roll in that range**
+          (confirmed; strategy doesn't change it) for **+1% Heavy Hitter Bonus per 2 MP**
           on that hit. Only when the hit has Heavy Hitter damage. Short of
           MP: spends what's left; at 0 MP it's skipped. Damage estimates
           (strategy picks) spend nothing. (`Character.conduit_booster`,
