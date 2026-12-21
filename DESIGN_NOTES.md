@@ -1472,7 +1472,7 @@ specializes in:
 - **Sword Combo** - Sword Weapon Art, **Mastery 3, MP 20** (2026-12-21):
   "Deal **60-80% PATK 3 times**." Each hit **rolls its own %** in the
   range (even odds) and is **its own attack** (evasion, crit, on-hit) on
-  the one target; a dead target loses the rest (assumed - ask).
+  the one target; a dead target loses the rest (all confirmed).
   **Skill Gains:** +1 MP per level; **+1% min / +2% max per level**
   (designer's dev note: "add min and max to min and max roll");
   **level 5: Armor Break 5-10 per hit** (rolled per hit, on each hit
@@ -1480,8 +1480,12 @@ specializes in:
   hits**; **level 15: the Armor Break lands before each hit** (that hit
   benefits too, like Sunder); **level 20: 5 hits.** Level 20: 79-118%
   x5, 39 MP. Estimates use the average roll and the average Armor Break
-  stacking up. (Code: `Skill(hit_count=, damage_min=, damage_max=,
+  stacking up. Armor Break never grows with level; an evaded hit applies
+  none. (Code: `Skill(hit_count=, damage_min=, damage_max=,
   hit_break_*=)`, `Battle.rolled_hits`.)
+  **Strategies (confirmed):** like Sunder, ranked by **all hits added
+  up** (average rolls): Aggressive / Focus when it's the biggest;
+  Guardian, Turtle never; Kiting, Support only to kill.
 - **Divine** (2026-12-21) - an **ultimate skill: usable once per floor**
   (`Skill.divine`, `Character.divine_used`; reset when a run starts).
   **Strategies (confirmed 2026-12-21):** **Aggressive and Focus save it
