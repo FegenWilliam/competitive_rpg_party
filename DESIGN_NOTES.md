@@ -194,13 +194,6 @@ Lord's Ring(Replica) is bought with a token. Remove once Area Levels go
 higher.
 
 **Open questions waiting on the designer** (see the sections below too):
-from the notes check (2026-12-21): (1) orb buff steps - "its MP"
-(2026-12-17, what the code does) or MP and MDEF both (the orb list,
-2026-12-20)? (2) HP ties: Cleave picks the left, Slash Aura's odd column
-the higher row / column (right) - same rule for both? (3) does Purify
-remove Black Flame? (4) is Bleed worth a Purify, like Poison and Burn (the
-code: no)?
-Older ones:
 rank-up test (which stat check) and gold cost (economy); 
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
@@ -1522,7 +1515,7 @@ specializes in:
   enemy in it, the user can move first. **Width = half the Cleave**,
   worked like Cleave: 4 Cleave = 2 = **1 column each side**; an odd one
   goes to the side Cleave would pick (the lower-HP enemy; ties to the
-  higher row / column - confirmed). **Skill Gains:** +3 MP and +10%
+  left / upper side, like Cleave - confirmed). **Skill Gains:** +3 MP and +10%
   PATK per level; on every enemy it lands on (after the hit): **level 5
   Stagger 1**, **level 10 Disoriented**, **level 15 Armor Break and
   Shatter 30** (normal rules), **level 20 Slowness**. Level 20: 340%, 87
@@ -2350,11 +2343,12 @@ specializes in:
   Weapon Mastery). Debuffs it removes: **Stun, Poison, Burn (the pooled
   fire), Bleed, Stagger, Armor Break and Shatter** (the defense comes back),
   **Unarmored, Barrierless, Disoriented, Slowness**, Earth affinity's mark.
-  Not Black Flame in the code ("never goes out" - open question). `Battle.debuffs`, `Battle.purify`.
+  **Not Black Flame** ("never goes out" - confirmed). `Battle.debuffs`, `Battle.purify`.
   - Confirmed: target one ally (or itself) within healing reach. It
     isn't a healing spell (Efficient Healing and Powerful Heals don't
     touch it). **Support and Guardian** use it after healing Low HP
-    allies: a **stunned** ally first, else one with **Poison or Burn**;
+    allies: a **stunned** ally first, else one with **Poison, Burn or
+    Bleed**;
     Stagger or Armor Break alone isn't worth 50 MP ("about right").
 
 ### Generalist (intermediate, from All-Rounder)
@@ -2879,7 +2873,8 @@ specializes in:
         -20% CRIT DMG; **130 DEX**; Lv 45
       - **Vantanium Dagger** - 50-65 PATK; +24-30 VIT/AGI/LUK; 110 STR/DEX;
         Lv 46
-    - Orbs (2026-12-20; Inherent **MP and MDEF**, both buffed; INT
+    - Orbs (2026-12-20; Inherent **MP and MDEF**; **buff steps
+      raise only the MP**, confirmed 2026-12-21; INT
       requirement, **DEX allowed too** for The White Flash). A **negative
       inherent** (Rainbow Kaleidoscope's MDEF) **stays fixed** (2026-12-20):
       one roll, no item level or rarity growth, and enhancement never

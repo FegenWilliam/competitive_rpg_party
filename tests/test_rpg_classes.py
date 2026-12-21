@@ -1234,6 +1234,10 @@ class ClericAdeptTest(unittest.TestCase):
         self.assertEqual(b.debuffs(f), [])
         self.assertEqual(f.stats()["physical_defense"], pdef + 7)
         self.assertEqual(u.mp, u.max_mp - 50)
+        u.mp = u.max_mp
+        self.assertFalse(b.purify_plans(u))
+        f.bleed = 1000                                         # Bleed alone is worth it
+        self.assertIs(b.decide(u).heal_target, f)
 
     def test_affinities_need_the_spells_element(self):
         from rpg.battle import Plan

@@ -1008,6 +1008,10 @@ class SlashAuraTest(unittest.TestCase):
         b, ann, s = self.setup(1, [(0, 3), (1, 2)], cleave=2)                   # odd: the low-HP side
         self.assertEqual(self.tiles(b, ann, s) - {(2, 3), (1, 3), (0, 3)},
                          {(2, 2), (1, 2), (0, 2)})
+        for foes in ([(0, 3), (1, 2), (1, 4)], [(0, 3)]):                       # a tie / nobody: left
+            b, ann, s = self.setup(1, foes, cleave=2)
+            self.assertEqual(self.tiles(b, ann, s) - {(2, 3), (1, 3), (0, 3)},
+                             {(2, 2), (1, 2), (0, 2)})
 
     def test_debuffs_on_hit(self):
         b, ann, s = self.setup(20, [(2, 3), (3, 3)])

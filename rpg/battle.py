@@ -863,7 +863,7 @@ class Battle(object):
     def wave_tiles(self, unit, tile, toward, skill):
         """From wave_from tiles ahead to the edge, plus half the Cleave in
         width: an even split, an odd one to the side Cleave would pick
-        (the lower-HP enemy; ties to the higher row / column)."""
+        (the lower-HP enemy; ties to the left / upper side, like Cleave)."""
         from .combat import push_direction
         dr, dc = push_direction(tile, toward)
         sr, sc = abs(dc), abs(dr)             # sideways
@@ -887,7 +887,7 @@ class Battle(object):
                       if self.unit_at(t) is not None and self.unit_at(t).side != unit.side]
                 return min(hp) if hp else None
             a, b = low(-k), low(k)
-            if a is not None and (b is None or a < b):
+            if b is None or (a is not None and a <= b):
                 lines.append(-k)
             else:
                 lines.append(k)
@@ -1206,12 +1206,12 @@ class Battle(object):
 
     def purify_plans(self, unit):
         """Purify on the ally who needs it most: stunned first, then
-        Poison or Burn (Stagger / Armor Break alone aren't worth 50 MP)."""
+        Poison, Burn or Bleed (Stagger / Armor Break alone aren't worth 50 MP)."""
         skills = [s for s in unit.usable_skills() if s.cleanse]
         if not skills:
             return []
         worth = [u for u in self.friends(unit)
-                 if set(self.debuffs(u)) & {"stun", "poison", "burn"}]
+                 if set(self.debuffs(u)) & {"stun", "poison", "burn", "bleed"}]
         if not worth:
             return []
         patient = min(worth, key=lambda u: ("stun" not in self.debuffs(u), u.hp))
