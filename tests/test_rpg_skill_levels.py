@@ -398,3 +398,56 @@ class CritEstimateTest(unittest.TestCase):
         plans = [p for p in b.plans(ann) if p.skill is None]
         self.assertTrue(plans)
         self.assertFalse(any(p.kills for p in plans))
+
+
+class SlamTest(unittest.TestCase):
+    def test_numbers(self):
+        s = get_skill("Slam")
+        self.assertEqual((s.mp_cost, s.level, s.damage_percent, s.front_bonus_percent),
+                         (30, 10, 300, 0))
+        lv20 = s.at_level(20)
+        self.assertEqual((lv20.mp_cost, lv20.damage_percent), (68, 490))
+        self.assertEqual(s.at_level(10).front_bonus_percent, 100)
+        self.assertEqual(len(s.at_level(19).area), 3)
+        self.assertEqual(len(lv20.area), 9)
+
+    def test_area_from_the_user(self):
+        from rpg.skills import area_tiles
+        s = get_skill("Slam")
+        self.assertEqual(area_tiles(s, (4, 3), (3, 3)), [(3, 3), (2, 3), (1, 3)])
+        block = set(area_tiles(s.at_level(20), (4, 3), (3, 3)))
+        self.assertEqual(block, set((r, c) for r in (1, 2, 3) for c in (2, 3, 4)))
+
+    def battle(self, level, foes):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy="aggressive",
+                      arts_levels={"axe": 10})
+        c.equip(Weapon("Axe", "axe", attack=10))
+        c.skill_uses["Slam"] = get_skill("Slam").uses_needed(level)
+        enemies = [(Enemy("G%d" % i, {"hp": 10 ** 6}), tile) for i, tile in enumerate(foes)]
+        b = Battle([(c, (4, 3), None, None)], enemies, Dice())
+        ann = [u for u in b.units if u.character is c][0]
+        ann.mp = 10 ** 6
+        b.reachable = lambda unit, **kw: {unit.tile: []}       # stand still
+        return b, ann
+
+    def slam_plan(self, b, ann, target_tile):
+        return [p for p in b.plans(ann) if p.skill is not None and p.skill.name == "Slam"
+                and p.target.tile == target_tile][0]
+
+    def test_front_bonus(self):
+        b, ann = self.battle(10, [(3, 3), (2, 3)])
+        plan = self.slam_plan(b, ann, (3, 3))
+        dmg = dict((u.tile, d) for u, d in plan.hits)
+        self.assertGreater(dmg[(3, 3)], dmg[(2, 3)])
+        b9, ann9 = self.battle(9, [(3, 3), (2, 3)])
+        dmg9 = dict((u.tile, d) for u, d in self.slam_plan(b9, ann9, (3, 3)).hits)
+        self.assertEqual(dmg9[(3, 3)], dmg9[(2, 3)])
+
+    def test_level_20_block(self):
+        foes = [(3, 3), (2, 2), (1, 4), (3, 5)]
+        b, ann = self.battle(19, foes)
+        self.assertEqual(len(self.slam_plan(b, ann, (3, 3)).hits), 1)
+        b, ann = self.battle(20, foes)
+        hit = set(u.tile for u, _ in self.slam_plan(b, ann, (3, 3)).hits)
+        self.assertEqual(hit, {(3, 3), (2, 2), (1, 4)})

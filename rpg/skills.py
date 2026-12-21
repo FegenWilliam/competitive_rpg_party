@@ -67,7 +67,7 @@ class Skill(object):
                  aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
                  cleanse=False, black_flame_percent=0, pass_over_enemies=False,
                  per_level=None, at_levels=None, level_uses=None, every_levels=None,
-                 consecutive=None, armor_break=0, crit_rate_bonus=0):
+                 consecutive=None, armor_break=0, crit_rate_bonus=0, front_bonus_percent=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -151,6 +151,9 @@ class Skill(object):
         # hit benefits, unlike gear Armor Break). Lasts until Cycle End.
         self.armor_break = armor_break
         self.crit_rate_bonus = crit_rate_bonus    # +% CRIT for this skill's hits
+        # Slam: +% damage scaling on the enemy on the tile directly in front
+        # (melee range: next to the user, in the aim's direction).
+        self.front_bonus_percent = front_bonus_percent
         # Skill Level bonuses (defined per skill): per_level = {attribute:
         # amount} added for every level above 1; at_levels = {level:
         # {attribute: amount}} added once that level is reached (the bigger
@@ -298,6 +301,10 @@ def magic_type(element):
     return "{} magic".format(element)
 
 
+# Slam's area: 3 tiles straight ahead; at level 20 a 3x3 block in front.
+SLAM_LINE = ((1, 0), (2, 0), (3, 0))
+SLAM_BLOCK = tuple((ahead, side) for ahead in (1, 2, 3) for side in (-1, 0, 1))
+
 SKILLS = {
     "Heavy Strike": Skill(
         "Heavy Strike", WEAPON_ART, mp_cost=10, weapon_type="axe",
@@ -347,6 +354,17 @@ SKILLS = {
                    10: {"crit_rate_bonus": 20},
                    15: {"defense_ignore_percent": 15},
                    20: {"defense_ignore_percent": 25}}),
+    "Slam": Skill(
+        "Slam", WEAPON_ART, mp_cost=30, weapon_type="axe",
+        description="Deal 300% PATK to enemies in a straight line in front.",
+        level=10, damage_type="physical", damage_percent=300,
+        area=SLAM_LINE,
+        # Skill Gains (2026-12-21): +2 MP and +10% PATK per level; level 10:
+        # +100% PATK on the enemy directly in front; level 20: also the 2
+        # tiles beside each line tile (3 columns x 3 rows in front).
+        per_level={"mp_cost": 2, "damage_percent": 10},
+        at_levels={10: {"front_bonus_percent": 100},
+                   20: {"area": SLAM_BLOCK}}),
     "Spinning Strike": Skill(
         "Spinning Strike", WEAPON_ART, mp_cost=18, weapon_type="axe",
         description="Deal 240% PATK with +10% Heavy Hitter Bonus. The user spins on "

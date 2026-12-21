@@ -522,6 +522,12 @@ class Battle(object):
                 dstats = dict(dstats, physical_defense=d - d * skill.defense_ignore_percent // 100)
             backstab_hit = bool(skill.backstab_percent) and self.is_backstab(attacker, defender)
             percent = skill.backstab_percent if backstab_hit else None
+            if (skill.front_bonus_percent and skill.damage_percent is not None
+                    and abs(attacker.tile[0] - defender.tile[0])
+                    + abs(attacker.tile[1] - defender.tile[1]) == 1):
+                # Slam: the enemy directly in front (an AOE's only tile next
+                # to the user) takes more.
+                percent = (percent or skill.damage_percent) + skill.front_bonus_percent
             skill_boost = attacker.character.perk_total("innate_damage_percent") \
                 if skill.innate else 0               # Magic User: innate spells +30%
             skill_boost += gear_skill_boost(skill, stats)    # +% Arts / Spell damage mods

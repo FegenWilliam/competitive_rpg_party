@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 788 tests (with the old prototype's), all
+**Status (2026-12-21):** 792 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1409,6 +1409,15 @@ specializes in:
   and Focus use it when it really deals more** (Focus keeps its identity:
   Sunder once the target's defense is high enough). **Guardian, Turtle:
   never. Kiting, Support:** only to kill.
+- **Slam** - Axe Weapon Art, **Mastery 10, MP 30** (2026-12-21): "Deal
+  **300% PATK** to enemies in a **straight line in front**" - **3 tiles
+  straight ahead** of the user (1 column of 3), aimed at the target like
+  Gust (a Self skill: no diagonal). **Skill Gains:** +2 MP and +10% PATK
+  per level; **level 10: +100% PATK** (damage scaling) on the enemy on
+  **the tile directly in front** (melee range: next to the user);
+  **level 20: the 2 tiles beside each line tile too** - a **3x3 block in
+  front** (3 rows ahead x 3 columns). Level 20: 490% (590% in front), 68
+  MP. (Code: `SLAM_LINE` / `SLAM_BLOCK`, `Skill(front_bonus_percent=)`.)
 - **Crits in strategy estimates (confirmed 2026-12-21): the average.**
   When a strategy ranks plans by damage (Aggressive, Focus), every hit
   counts as **no-crit damage + CRIT chance x what a crit adds** (CRIT =
