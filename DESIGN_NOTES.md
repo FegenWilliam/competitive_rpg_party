@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 769 tests (with the old prototype's), all
+**Status (2026-12-21):** 771 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -307,8 +307,14 @@ Confirmed 2026-12-16. Code names follow these where it matters
   in the modifiers discussion.
 - **Stagger** - reduces a target's movement on its next turn (crits,
   earth spells). **Stagger N** = N less movement.
-- **Stun** (not built yet) - a status effect that **skips the target's
-  turn entirely for X turns** (usually 1; set by the skill or effect).
+- **Stun** - a status effect that **skips the target's turn entirely
+  for X turns** (usually 1; set by the skill or effect).
+  **Stun immunity (2026-12-21):** after a unit's stunned turn, it **can't
+  be stunned during the next Cycle** - no perma stuns. A Stun on a unit
+  that's already stunned does nothing (no stacking). **Some bosses (not
+  all) are stun immune** (`Enemy(stun_immune=True)`). Lord's Presence
+  only picks enemies that can be stunned. Code: `Battle.can_stun` /
+  `Battle.stun`, `Unit.stun_free_from`.
 - **Range** - how far an attack hits. Always "range", never "reach".
 - **Attributes** - STR, INT, DEX, VIT, AGI, LUK. **Attribute Points**:
   100 to start, 5 per level up (maybe other sources later). Attributes

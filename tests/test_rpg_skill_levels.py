@@ -160,3 +160,32 @@ class SkillListTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StunImmunityTest(unittest.TestCase):
+    def battle(self, **enemy_kw):
+        c = Character("Ann")
+        foe = Enemy("Ogre", {"hp": 100}, **enemy_kw)
+        b = Battle([(c, (PARTY_ROW, 0), None, None)], [(foe, (ENEMY_ROW, 7))], Dice())
+        unit = [u for u in b.units if u.enemy is not None][0]
+        return b, unit
+
+    def test_one_cycle_immune_after_the_stunned_turn(self):
+        b, ogre = self.battle()
+        b.cycles = 1
+        self.assertTrue(b.stun(ogre, 1))
+        self.assertFalse(b.stun(ogre, 1))          # already stunned: no stacking
+        b.take_turn(ogre)                          # the stunned turn (Cycle 1)
+        self.assertEqual(ogre.stunned, 0)
+        b.cycles = 2
+        self.assertFalse(b.stun(ogre, 1))          # the Cycle after: immune
+        b.cycles = 3
+        self.assertTrue(b.stun(ogre, 1))
+
+    def test_stun_immune_enemy(self):
+        b, ogre = self.battle(boss=True, stun_immune=True)
+        b.cycles = 1
+        self.assertFalse(b.stun(ogre, 1))
+        self.assertEqual(ogre.stunned, 0)
+        back = Enemy.from_dict(ogre.enemy.to_dict())
+        self.assertTrue(back.stun_immune)

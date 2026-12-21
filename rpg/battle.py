@@ -180,6 +180,9 @@ class Unit(object):
         self.skill_turn = False     # enemies: this turn uses the skill
         self.poison = []            # [(amount, source uid)] - one tick each
         self.stunned = 0
+        # Stun immunity: after a stunned turn, it can't be stunned again for
+        # the next Cycle (no perma stuns). The first Cycle it can be again.
+        self.stun_free_from = 0
         self.aggro_on = None        # uid of the unit whose Aggro it's under
         self.aggro_turns = 0
         self.forced = None          # this turn's Aggro target
@@ -866,10 +869,28 @@ class Battle(object):
             foes = [u for u in self.opponents(unit) if u.alive]
             if len(foes) < 2:
                 continue
-            pool = [u for u in foes if u.uid != self.presence_last.get(unit.uid)]
+            pool = [u for u in foes if u.uid != self.presence_last.get(unit.uid)
+                    and self.can_stun(u)]
+            if not pool:
+                continue
             victim = pool[min(len(pool) - 1, int(self.rng.random() * len(pool)))]
-            victim.stunned = max(victim.stunned, 1)       # skips its turn this Cycle
+            self.stun(victim, 1)                          # skips its turn this Cycle
             self.presence_last[unit.uid] = victim.uid
+
+    def can_stun(self, unit):
+        """False if the unit is stun immune (some bosses), already stunned,
+        or in the Cycle right after a stunned turn."""
+        if unit.enemy is not None and getattr(unit.enemy, "stun_immune", False):
+            return False
+        return not unit.stunned and self.cycles >= unit.stun_free_from
+
+    def stun(self, unit, turns):
+        """Stun for this many of its turns, if it can be stunned. Returns
+        True if it was."""
+        if turns <= 0 or not self.can_stun(unit):
+            return False
+        unit.stunned = turns
+        return True
 
     def vengeance_parry(self, target, attacker):
         """Once per attack on a Vengeance Parry wearer: pay the HP cost, then
@@ -1637,7 +1658,7 @@ class Battle(object):
                         and victim.uid in landed):
                     victim.movement.stagger(unit.enemy.skill_stagger)   # Trial: Earthen
                 if skill.stun:
-                    victim.stunned += skill.stun
+                    self.stun(victim, skill.stun)
                 for mod in (unit.weapon.skill_mods("innate_spell")
                             if unit.weapon is not None and skill.innate else []):
                     if mod.stat:
@@ -1741,6 +1762,8 @@ class Battle(object):
             unit.forced = self._unit(unit.aggro_on)
         if unit.stunned:
             unit.stunned -= 1
+            if not unit.stunned:              # the Stun is over: 1 Cycle immune
+                unit.stun_free_from = self.cycles + 2
             unit.earth_marked = 0             # its Staggered turn is over
             self.worlds_time(unit)            # Turn End check
             return

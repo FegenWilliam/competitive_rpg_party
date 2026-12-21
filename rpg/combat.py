@@ -239,11 +239,12 @@ class Enemy(object):
     otherwise the basic attack. They evade but never crit and never get
     extra attacks. Usually built from an EnemyTemplate (rpg/enemies.py).
     element: the element of all its attacks (None = none). final_boss:
-    the dungeon's last boss - stall damage can't kill it."""
+    the dungeon's last boss - stall damage can't kill it. stun_immune:
+    can never be stunned (some bosses, not all)."""
 
     def __init__(self, name, stats=None, attack_range=UNARMED_RANGE, damage_type="physical",
                  boss=False, strategy="heat_seeking", skill=None, element=None,
-                 final_boss=False):
+                 final_boss=False, stun_immune=False):
         if strategy not in STRATEGIES:
             raise ValueError("Unknown strategy: {}".format(strategy))
         merged = dict(BASE_STATS)
@@ -256,6 +257,7 @@ class Enemy(object):
         self.skill = skill         # skill name (an enemy skill)
         self.element = element
         self.final_boss = final_boss
+        self.stun_immune = stun_immune
         self.damage_bonus = 0          # Floor Trials (rpg/trials.py)
         self.skill_damage_bonus = 0
         self.skill_every_cut = 0
@@ -272,13 +274,14 @@ class Enemy(object):
         return {"name": self.name, "stats": dict(self.stats), "attack_range": list(self.attack_range),
                 "damage_type": self.damage_type, "boss": self.boss,
                 "strategy": self.strategy, "skill": self.skill,
-                "element": self.element, "final_boss": self.final_boss}
+                "element": self.element, "final_boss": self.final_boss,
+                "stun_immune": self.stun_immune}
 
     @classmethod
     def from_dict(cls, d):
         return cls(d["name"], d["stats"], d["attack_range"], d["damage_type"], d["boss"],
                    d.get("strategy", "heat_seeking"), d.get("skill"), d.get("element"),
-                   d.get("final_boss", False))
+                   d.get("final_boss", False), d.get("stun_immune", False))
 
 
 class TargetLock(object):
