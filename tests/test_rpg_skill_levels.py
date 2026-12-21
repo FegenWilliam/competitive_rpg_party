@@ -1142,7 +1142,28 @@ class HolySwordTest(unittest.TestCase):
         b, ann, ogre, holy = self.setup(20, strategy="turtle")
         plan = b.decide(ann)
         self.assertNotEqual(plan.skill.name if plan and plan.skill else None, self.NAME)
-        b, ann, ogre, holy = self.setup(15, strategy="guardian")      # knows Slash Aura
+        b, ann, ogre, holy = self.setup(15, strategy="guardian")      # 1 enemy, no Low HP
+        self.assertIsNone(b.holy_plan(ann, guardian=True))
+
+    def test_guardian_edge_case(self):
+        from rpg.battle import Unit, ALLY
+        def battle(low, enemies, cleave):
+            c = Character("Ann", strategy="guardian", arts_levels={"sword": 15})
+            c.equip(Weapon("Sword", "sword", attack=10))
+            c.cleave = lambda: cleave
+            c.skill_uses[self.NAME] = get_skill(self.NAME).uses_needed(15)
+            foes = [(Enemy("G%d" % i, {"hp": 100}), (0, 2 + i)) for i in range(enemies)]
+            allies = [(c, (2, 3), None, None)] + [
+                (Character("F%d" % i), (4, i), None, None) for i in range(2)]
+            b = Battle(allies, foes, Dice())
+            ann = [u for u in b.units if u.character is c][0]
+            ann.mp = 10 ** 6
+            for u in [u for u in b.units if u.side == ALLY and u is not ann][:low]:
+                u.hp = 1
+            return b, ann
+        b, ann = battle(2, 3, cleave=2)          # 2 + 3 Cleave = 5: half 2, 1 each side
         self.assertIsNotNone(b.holy_plan(ann, guardian=True))
-        b, ann, ogre, holy = self.setup(14, strategy="guardian")      # no +Cleave yet
+        b, ann = battle(1, 3, cleave=2)          # only 1 Low HP ally
+        self.assertIsNone(b.holy_plan(ann, guardian=True))
+        b, ann = battle(2, 2, cleave=2)          # only 2 enemies
         self.assertIsNone(b.holy_plan(ann, guardian=True))

@@ -366,6 +366,10 @@ class Unit(object):
 DISORIENTED_REDUCTION = 50   # Disoriented: deals 50% damage
 SLOWNESS_EVA = 50            # Slowness: -50 EVA (points; the cap is 95)
 
+# Guardian's Summon Holy Sword (an edge case): DRAFT numbers.
+GUARDIAN_HOLY_LOW_ALLIES = 2   # at least this many allies at Low HP
+GUARDIAN_HOLY_ENEMIES = 3      # and Slash Aura (with the state) catches this many
+
 # Divine skills (Varusa's Divine Arts): when Aggressive / Focus spend them.
 DIVINE_MIN_TARGETS = 5   # Aggressive outside the boss room: the Final Hit catches 5+
 DIVINE_OVERKILL = 3      # DRAFT: "way overkill" = damage over 3x the HP it hits
@@ -1779,8 +1783,27 @@ class Battle(object):
         others = [unit.character.skill_mp_cost(s) for s in usable
                   if not s.holy_cycles and s.damage_type is not None and not s.divine]
         if guardian:
-            aura = [unit.character.skill_mp_cost(s) for s in usable if s.wave_from]
-            if not (skill.holy_cleave and aura and unit.mp >= cost + min(aura)):
+            # An edge case: lots of Low HP allies, and Slash Aura (with the
+            # state's Cleave) would still catch lots of enemies.
+            auras = [s for s in usable if s.wave_from]
+            if not auras:
+                return None
+            aura = min(auras, key=lambda s: unit.character.skill_mp_cost(s))
+            if unit.mp < cost + unit.character.skill_mp_cost(aura):
+                return None
+            low = [u for u in self.friends(unit) if u.alive and is_low_hp(u.hp, u.max_hp)]
+            if len(low) < GUARDIAN_HOLY_LOW_ALLIES:
+                return None
+            saved = (unit.holy, unit.holy_until)
+            unit.holy, unit.holy_until = skill, self.cycles + skill.holy_cycles
+            try:
+                caught = max(len(self.wave_victims(unit, unit.tile, (unit.tile[0] + dr, unit.tile[1] + dc),
+                                                   aura, self.opponents(unit)))
+                             for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1))
+                             if 0 <= unit.tile[0] + dr < ROWS and 0 <= unit.tile[1] + dc < COLUMNS)
+            finally:
+                unit.holy, unit.holy_until = saved
+            if caught < GUARDIAN_HOLY_ENEMIES:
                 return None
         elif not self.boss_battle and others and unit.mp < cost + min(others):
             return None

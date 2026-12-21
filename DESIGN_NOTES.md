@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 845 tests (with the old prototype's), all
+**Status (2026-12-21):** 846 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1547,9 +1547,12 @@ specializes in:
   `Battle.unit_cleave`, `holy_bonus_tick`, `holy_plan`.)
   **Strategies (confirmed):** **Aggressive and Focus cast it first when
   the state isn't up** - in the boss room whenever they can, elsewhere
-  only if the MP left pays for another skill. **Guardian** only to make
-  Slash Aura better (from level 15, its Cleave widens it; MP for both) -
-  assumed reading of "sometimes". Turtle, Kiting, Support never. It's
+  only if the MP left pays for another skill. **Guardian: an edge case**
+  (confirmed idea) - "lots of Low HP allies, and still a lot of enemies
+  Slash Aura can hit if I use this": **2+ allies at Low HP** and **Slash
+  Aura, with the state's Cleave, would catch 3+ enemies** from where it
+  stands, with MP for both (DRAFT numbers: `GUARDIAN_HOLY_LOW_ALLIES`,
+  `GUARDIAN_HOLY_ENEMIES`). Turtle, Kiting, Support never. It's
   **Divine-sourced but not a Divine skill** (no once per floor).
 - **Divine** (2026-12-21) - an **ultimate skill: usable once per floor**
   (`Skill.divine`, `Character.divine_used`; reset when a run starts).
