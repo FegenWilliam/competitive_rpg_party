@@ -568,17 +568,56 @@ class Battle(object):
         from .classes import BACKSTAB_PERCENT
         return stats.get("physical_damage", 0) * BACKSTAB_PERCENT // 100
 
-    def roll_crit(self, attacker, target, skill=None):
-        """CRIT DMG if the hit crits, else None. Hidden Blade: +50% CRIT on
-        an attack that triggers Backstab (a Basic Attack, or Assassinate)."""
-        stats = attacker.stats()
-        rate = stats.get("crit_rate", 0) + (getattr(skill, "crit_rate_bonus", 0) if skill else 0)
+    def crit_rate(self, attacker, target, skill=None):
+        """% CRIT of this hit: the stat, the skill's own bonus (Sunder), and
+        Hidden Blade's +50% on an attack that triggers Backstab (a Basic
+        Attack, or Assassinate)."""
+        rate = attacker.stats().get("crit_rate", 0) + (getattr(skill, "crit_rate_bonus", 0)
+                                                       if skill else 0)
         backstab_attack = skill is None or bool(skill.backstab_percent)
         if (attacker.character is not None and backstab_attack
                 and self.is_backstab(attacker, target)):
             c = attacker.character.class_info()
             rate += c.backstab_crit(attacker.character.class_rank())
-        return stats.get("crit_damage", 0) if is_crit(rate, self.rng) else None
+        return rate
+
+    def roll_crit(self, attacker, target, skill=None):
+        """CRIT DMG if the hit crits, else None."""
+        rate = self.crit_rate(attacker, target, skill)
+        return attacker.stats().get("crit_damage", 0) if is_crit(rate, self.rng) else None
+
+    def crit_ratio(self, unit, victim, skill, tile=None):
+        """Average damage / no-crit damage of this hit, for ranking plans:
+        no crit + CRIT chance x what a crit adds (2026-12-21). 1 without
+        positive CRIT DMG (enemies never crit). Kills never count on it."""
+        if unit.character is None or victim is None:
+            return 1.0
+        cd = unit.stats().get("crit_damage", 0)
+        if cd <= 0:
+            return 1.0
+        home = unit.tile
+        if tile is not None:
+            unit.tile = tile                  # Backstab depends on where it stands
+        try:
+            rate = min(100, max(0, self.crit_rate(unit, victim, skill)))
+            if rate <= 0:
+                return 1.0
+            if skill is not None and skill.strikes:
+                base = self.multi_strike_estimate(unit, victim, skill)
+                crit = sum(sum(self.strike_amount(unit, victim, skill, p, crit_pct=cd))
+                           for p in skill.strikes)
+            else:
+                base = self.hit_amount(unit, victim, skill)
+                crit = self.hit_amount(unit, victim, skill, crit_pct=cd)
+        finally:
+            unit.tile = home
+        if base <= 0:
+            return 1.0
+        return (base + (crit - base) * rate / 100.0) / base
+
+    def ranking_damage(self, unit, plan):
+        """A plan's damage for ranking: every hit at its average with crits."""
+        return sum(d * self.crit_ratio(unit, v, plan.skill, plan.tile) for v, d in plan.hits)
 
     def start_stealth(self, unit, skill):
         turns, eva = skill.stealth
@@ -1199,7 +1238,7 @@ class Battle(object):
         """Damage Aggressive ranks a plan by. Against a boss, a chain skill
         counts at its full spin if there's MP for the uses to get there
         (kills still go by this use's real damage)."""
-        damage = plan.total_damage
+        damage = self.ranking_damage(unit, plan)        # with crits (average)
         target = plan.target
         if (plan.skill is None or not plan.skill.consecutive or target is None
                 or target.enemy is None or not target.enemy.boss):
@@ -1207,8 +1246,9 @@ class Battle(object):
         full = self.full_chain_skill(unit, plan.skill)
         if full is None:
             return damage
-        return max(damage, damage - dict((u.uid, d) for u, d in plan.hits).get(target.uid, 0)
-                   + self.hit_amount(unit, target, full))
+        ratio = self.crit_ratio(unit, target, plan.skill, plan.tile)
+        now = dict((u.uid, d) for u, d in plan.hits).get(target.uid, 0)
+        return max(damage, damage + (self.hit_amount(unit, target, full) - now) * ratio)
 
     def full_chain_skill(self, unit, skill):
         """The chain skill at its biggest Consecutive bonus, if that's still
@@ -1287,8 +1327,10 @@ class Battle(object):
         plans = [p for p in self.plans(unit) if p.target is unit.lock]
         if not plans:
             return self.move_closer(unit, unit.lock)
-        return max(plans, key=lambda p: (dict((u.uid, d) for u, d in p.hits).get(unit.lock.uid, 0),
-                                         -p.moves, p.tile[1]))
+        def on_lock(p):                       # average with crits
+            d = dict((u.uid, d) for u, d in p.hits).get(unit.lock.uid, 0)
+            return d * self.crit_ratio(unit, unit.lock, p.skill, p.tile)
+        return max(plans, key=lambda p: (on_lock(p), -p.moves, p.tile[1]))
 
     def _heat_seeking(self, unit, opponents):
         if unit.lock is None or not unit.lock.alive:

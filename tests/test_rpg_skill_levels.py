@@ -356,3 +356,45 @@ class SunderTest(unittest.TestCase):
         b.rng = type("D", (), {"random": lambda self: 0.15})()   # 15 < 20% CRIT
         self.assertIsNotNone(b.roll_crit(ann, ogre, sunder))
         self.assertIsNone(b.roll_crit(ann, ogre, None))
+
+
+class CritEstimateTest(unittest.TestCase):
+    def setup(self, crit_rate, crit_damage):
+        c = Character("Ann", strategy="aggressive", arts_levels={"axe": 5})
+        c.equip(Weapon("Axe", "axe", attack=50))
+        foe = Enemy("Ogre", {"hp": 10 ** 6})
+        b = Battle([(c, (PARTY_ROW, 3), None, None)], [(foe, (PARTY_ROW - 1, 3))], Dice())
+        ann = [u for u in b.units if u.character is c][0]
+        ogre = [u for u in b.units if u.enemy is not None][0]
+        base = ann.stats()
+        ann.stat_mods["crit_rate"] = crit_rate - base.get("crit_rate", 0)
+        ann.stat_mods["crit_damage"] = crit_damage - base.get("crit_damage", 0)
+        return b, ann, ogre
+
+    def test_average_with_crits(self):
+        b, ann, ogre = self.setup(30, 50)
+        base = b.hit_amount(ann, ogre, None)
+        crit = b.hit_amount(ann, ogre, None, crit_pct=50)
+        self.assertGreater(crit, base)
+        self.assertAlmostEqual(b.crit_ratio(ann, ogre, None) * base,
+                               base + (crit - base) * 0.3)
+
+    def test_no_crit_damage_no_change(self):
+        b, ann, ogre = self.setup(30, 0)
+        self.assertEqual(b.crit_ratio(ann, ogre, None), 1.0)
+        b, ann, ogre = self.setup(0, 50)
+        self.assertEqual(b.crit_ratio(ann, ogre, None), 1.0)
+
+    def test_skill_crit_bonus_counts(self):
+        b, ann, ogre = self.setup(0, 50)
+        ann.character.skill_uses["Sunder"] = get_skill("Sunder").uses_needed(10)
+        ann.mp = 10 ** 6
+        sunder = [s for s in ann.usable_skills() if s.name == "Sunder"][0]
+        self.assertGreater(b.crit_ratio(ann, ogre, sunder), 1.0)      # its +20% CRIT
+
+    def test_kills_ignore_crits(self):
+        b, ann, ogre = self.setup(100, 100)
+        ogre.hp = b.hit_amount(ann, ogre, None) + 1     # only a crit would kill
+        plans = [p for p in b.plans(ann) if p.skill is None]
+        self.assertTrue(plans)
+        self.assertFalse(any(p.kills for p in plans))

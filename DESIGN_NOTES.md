@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 784 tests (with the old prototype's), all
+**Status (2026-12-21):** 788 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1408,9 +1408,14 @@ specializes in:
   counts Sunder's own Armor Break and defense ignore, so **Aggressive
   and Focus use it when it really deals more** (Focus keeps its identity:
   Sunder once the target's defense is high enough). **Guardian, Turtle:
-  never. Kiting, Support:** only to kill. **Crits in estimates:** to be
-  counted when the character has positive CRIT DMG - how is open (not
-  guaranteed).
+  never. Kiting, Support:** only to kill.
+- **Crits in strategy estimates (confirmed 2026-12-21): the average.**
+  When a strategy ranks plans by damage (Aggressive, Focus), every hit
+  counts as **no-crit damage + CRIT chance x what a crit adds** (CRIT =
+  the stat + the skill's own bonus + Hidden Blade on a Backstab, capped
+  at 100%). Only with **positive CRIT DMG**; enemies never crit. **Kills
+  only count no-crit damage** - never a lucky crit. Every attack, not
+  just Sunder. (`Battle.crit_rate`, `crit_ratio`, `ranking_damage`.)
 - **Skill strategy wiring is done skill by skill** (designer, 2026-12-21):
   each new skill gets talked through for how every strategy uses it.
 - **Push** - Water Spell, **MP 15**: "Deal 80% of MATK as damage and
