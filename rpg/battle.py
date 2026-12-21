@@ -1144,8 +1144,10 @@ class Battle(object):
         return amount * FOCUSED_SLASH_PERCENT * min(cap, excess) // 100
 
     # --- plans -----------------------------------------------------------
-    def plans(self, unit, tiles=None):
-        """Every attack plan from the tiles it can get to (or `tiles`)."""
+    def plans(self, unit, tiles=None, divine_only=False):
+        """Every attack plan from the tiles it can get to (or `tiles`).
+        Divine skills only where divine_ok allows; divine_only: just the
+        Divine skills' plans, unfiltered (save_plan)."""
         reach = self.reachable(unit)
         if tiles is not None:
             reach = dict((t, p) for t, p in reach.items() if t in tiles)
@@ -1160,8 +1162,33 @@ class Battle(object):
                 plans.extend(self._plans_from(unit, tile, path, opponents, basic, skills, home))
             finally:
                 unit.tile = home
+        if divine_only:
+            return [p for p in plans if p.skill is not None and p.skill.divine]
         return [p for p in plans if p.skill is None or not p.skill.divine
                 or self.divine_ok(unit, p)]
+
+    def save_plan(self, unit):
+        """Every strategy but Turtle spends its Divine skill to save an ally:
+        when it kills an enemy that could kill an ally at Low HP with one
+        hit, and nothing else this unit can do kills that enemy."""
+        if unit.character is None or unit.strategy == "turtle":
+            return None
+        if not any(s.divine for s in unit.usable_skills()):
+            return None
+        low = [u for u in self.friends(unit) if u.alive and is_low_hp(u.hp, u.max_hp)]
+        if not low:
+            return None
+        threats = set(o.uid for o in self.opponents(unit) if o.alive
+                      and any(self.hit_amount(o, ally, None) >= ally.hp for ally in low))
+        if not threats:
+            return None
+        killable = set(u.uid for p in self.plans(unit) for u, d in p.hits if d >= u.hp)
+        saves = [p for p in self.plans(unit, divine_only=True)
+                 if any(u.uid in threats and u.uid not in killable and d >= u.hp
+                        for u, d in p.hits)]
+        if not saves:
+            return None
+        return min(saves, key=lambda p: (-p.kills, p.moves, -p.tile[1]))
 
     def divine_ok(self, unit, plan):
         """May this strategy spend its once-per-floor Divine skill here?
@@ -1300,6 +1327,9 @@ class Battle(object):
             cleanses = self.purify_plans(unit)      # then Purify
             if cleanses:
                 return min(cleanses, key=lambda p: (p.moves, -p.tile[1]))
+        save = self.save_plan(unit)         # Divine skill to save an ally
+        if save is not None:
+            return save
         soar = self.soar_plan(unit)
         if soar is not None:
             return soar

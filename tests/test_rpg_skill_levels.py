@@ -686,3 +686,45 @@ class VarusaUseTest(unittest.TestCase):
         for strategy in ("turtle", "guardian", "kiting", "support"):
             b, ann = self.setup([(3, 3)], 10 ** 7, boss=True, strategy=strategy)
             self.assertNotIn(self.NAME, self.names(b, ann))
+
+
+class VarusaSaveTest(unittest.TestCase):
+    NAME = "Varusa's Divine Arts"
+
+    def setup(self, strategy, ogre_hp):
+        from rpg.battle import Unit, ALLY
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy=strategy,
+                      arts_levels={"axe": 20})
+        c.equip(Weapon("Axe", "axe", attack=10))
+        ogre = Enemy("Ogre", {"hp": ogre_hp, "physical_damage": 500})
+        b = Battle([(c, (4, 3), None, None), (Character("Bob", strategy="aggressive"),
+                                                (4, 0), None, None)],
+                   [(ogre, (3, 3))], Dice())
+        ann = [u for u in b.units if u.character is c][0]
+        bob = [u for u in b.units if u.uid == "Bob"][0]
+        bob.hp = 1                                       # Low HP: one ogre hit kills him
+        ann.mp = 10 ** 6
+        b.reachable = lambda unit, **kw: {unit.tile: []}
+        return b, ann
+
+    def strongest_other(self, b, ann):
+        return max(d for p in b.plans(ann) for u, d in p.hits)
+
+    def test_saves_an_ally(self):
+        b, ann = self.setup("guardian", 10 ** 6)
+        hp = self.strongest_other(b, ann) + 1           # nothing else kills it
+        for strategy in ("guardian", "kiting", "support", "aggressive", "focus"):
+            b, ann = self.setup(strategy, hp)
+            plan = b.decide(ann)
+            self.assertEqual(plan.skill.name if plan.skill else None, self.NAME, strategy)
+
+    def test_not_turtle(self):
+        b, ann = self.setup("turtle", 10 ** 6)
+        hp = self.strongest_other(b, ann) + 1
+        b, ann = self.setup("turtle", hp)
+        self.assertIsNone(b.save_plan(ann))
+
+    def test_not_when_something_else_kills_it(self):
+        b, ann = self.setup("guardian", 1)
+        self.assertIsNone(b.save_plan(ann))

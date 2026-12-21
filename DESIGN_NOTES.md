@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 811 tests (with the old prototype's), all
+**Status (2026-12-21):** 814 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1456,8 +1456,13 @@ specializes in:
   the Final Hit catches at least 5 enemies.** **Never when it's way
   overkill** - "aggressive, not insane": no ultimate on floor 1 - DRAFT:
   damage over **3x the HP of the enemies it hits** (`DIVINE_OVERKILL`;
-  boss room too). Turtle, Guardian, Kiting, Support: never (assumed -
-  ask). (`Battle.divine_ok`.)
+  boss room too). (`Battle.divine_ok`.)
+  **Saving an ally (confirmed): every strategy but Turtle** (Aggressive,
+  Focus, Guardian, Kiting, Support) spends it when it **kills an enemy
+  that could kill an ally at Low HP with one hit, and nothing else the
+  unit can do kills that enemy** - before its normal choice, after
+  Support's heals (`Battle.save_plan`). Turtle: never. Otherwise Guardian,
+  Kiting and Support never use it (axes on them are a niche build).
 - **Varusa's Divine Form** - **STR doubled** (all of it: allocated + gear)
   and **Heavy Hitter triggers twice** (2 Heavy Hitter ticks per hit);
   **lasts the whole floor** (`Character.divine_form_floor`).
