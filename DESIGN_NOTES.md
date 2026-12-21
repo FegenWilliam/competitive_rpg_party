@@ -2652,7 +2652,8 @@ specializes in:
           MP: spends what's left; at 0 MP it's skipped. Damage estimates
           (strategy picks) spend nothing. (`Character.conduit_booster`,
           `Battle.conduit_booster`)
-      - **Soaring Staff** - 40-55 MATK; 20-35 MP; 80 INT, 20 DEX; Wind;
+      - **Soaring Staff** (old version; revamped 2026-12-21, see Staffs
+        table) - 40-55 MATK; 20-35 MP; 80 INT, 20 DEX; Wind;
         Innate Spell **Soar** (15 MP: the user can pass over enemies for
         the turn; costs the turn; good for running - an exception to the
         movement rule. "Expect exceptions."). When strategies cast it:
