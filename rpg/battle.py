@@ -926,8 +926,10 @@ class Battle(object):
         if attacker is None or attacker.character is None or not target.alive \
                 or target.enemy is None:
             return
-        pct = max([v for item in attacker.character.equipment.values() if item is not None
-                   for v in item.effects("finisher")] or [0])
+        gear = [item for item in attacker.character.equipment.values() if item is not None]
+        pct = max([v for item in gear for v in item.effects("finisher")] or [0])
+        if pct:                    # +% Finisher Threshold (Caera's Butchering Axe)
+            pct += sum(v for item in gear for v in item.effects("finisher_threshold"))
         if pct and target.hp * 100 <= target.max_hp * pct:
             self.damage(attacker, target, target.hp, "Finisher")
 

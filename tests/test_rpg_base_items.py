@@ -347,7 +347,8 @@ class DesignerBasesTest(unittest.TestCase):
         self.assertEqual(spear.level_requirement, 56)
         self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "weapon:spear"]), 10)
         axe = by["Crushing Axe"].create(1, "normal", rng=Fixed())
-        self.assertEqual(axe.effects("armor_break"), [30])
+        self.assertEqual(axe.effects("armor_break"), [60])
+        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "weapon:axe"]), 10)
         staff = by["Soaring Staff"].create(1, "normal", rng=Fixed())
         self.assertEqual((staff.element, staff.innate_spell), ("wind", "Soar"))
         self.assertEqual(by["Greatsword"].card(),

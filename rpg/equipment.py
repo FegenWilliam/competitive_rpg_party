@@ -174,6 +174,9 @@ EFFECTS = {
                          "as physical damage to the target and the attacker",
     "blood_sacrifice": "Blood Sacrifice: give up a chosen % of max HP for the run, the "
                        "weapon gets +5% of its PATK per 1%",
+    "finisher_threshold": "+this % to the Finisher threshold (needs Finisher)",
+    "conduit_booster": "Conduit-Booster: spend MP on hit for +1% Heavy Hitter per 2 MP "
+                       "(rules pending)",
     "conduit": "Conduit N: takes MP at Cycle Start for 3 Cycles of PATK (rules pending)",
     "heros_power_fake": "Hero's Power (Fake): +10-20 to all attributes for the whole "
                         "party, rolled once per Cycle (rules pending)",

@@ -2619,7 +2619,23 @@ specializes in:
           (confirmed). Only the weapon's own PATK. Explosive: confirmed -
           PDEF reduces each share, the self-damage can kill, every hit with
           the weapon (skills too; not a dagger's Follow Up).
-      - **Crushing Axe** - 90-100 PATK; Armor Break 25-30; 200 STR.
+      - Axes (2026-12-21):
+        | Axe | PATK | Implicit | Requires | Lv |
+        |---|---|---|---|---|
+        | Iron Axe | 30-35 | +1-2% PATK | 40 STR | 1 |
+        | Disanium Axe | 40-50 | +15-25 AGI | 60 STR | 14 |
+        | Vantanium Axe | 65-75 | +20-30 AGI | 85 STR | 28 |
+        | Fortima Alloy Axe | 80-100 | +30-50 VIT, +2-5% PDEF (Global) | 150 STR | 39 |
+        | The Big Hitter | 70-90 | +2-5 Extra Attack | 160 STR, 30 DEX | 48 |
+        | Crushing Axe (revamped) | 110-130 | Armor Break 40-60 | 200 STR | 54 |
+        | Nikalium-Vantanium Ianium-Tipped Boosted Axe | 50-60 | **Conduit-Booster** | 120 STR, 80 INT | 75 (Chest) |
+        | Caera's Butchering Axe | 130-150 | Finisher, **+5% Finisher Threshold** | 240 STR | 77 (Chest) |
+        | Earth Splitter | 160-180 | -1 Movement, +30-50% Heavy Hitter Bonus | 300 STR | 80 (Chest) |
+        | Rieva's Mythical Axe | 120-150 | +2-5 Extra Attack, +20-40% Heavy Hitter Bonus, Ignores 10% PDEF, +10-15% STR | 280 STR | 85 (Chest) |
+        - **+% Finisher Threshold** (new): adds to the Finisher % (5 + 5 =
+          10%), only with Finisher.
+        - **Conduit-Booster** (new, rules being confirmed): +1% Heavy Hitter
+          damage per 2 MP spent on a hit; the player picks how much.
       - **Soaring Staff** - 40-55 MATK; 20-35 MP; 80 INT, 20 DEX; Wind;
         Innate Spell **Soar** (15 MP: the user can pass over enemies for
         the turn; costs the turn; good for running - an exception to the

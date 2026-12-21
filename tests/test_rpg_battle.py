@@ -488,6 +488,13 @@ class FinisherTest(unittest.TestCase):
         b.strike(a, g, None, "attack")
         self.assertFalse(g.alive)
 
+    def test_finisher_threshold_raises_it(self):
+        b, a, g = self.setup(110)          # 100 left = 10%
+        a.character.equipment["weapon"] = Weapon("Axe", "axe", attack=10,
+                                                 implicits={"finisher_threshold": 5})
+        b.strike(a, g, None, "attack", amount=10)
+        self.assertFalse(g.alive)
+
     def test_above_5_percent_lives(self):
         b, a, g = self.setup(61)           # 51 left: above 5%
         b.strike(a, g, None, "attack")
