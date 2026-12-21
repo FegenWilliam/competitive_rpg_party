@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 779 tests (with the old prototype's), all
+**Status (2026-12-21):** 784 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1391,6 +1391,18 @@ specializes in:
   biggest hit on its target). **Turtle, Guardian: never** (Guardian would
   rather Heavy Strike once it Staggers). **Kiting, Support:** unchanged
   (skills only to kill).
+- **Sunder** - Axe Weapon Art, **Mastery 5, MP 25** (2026-12-21): "Deal
+  **200% PATK** that applies **Armor Break 20 before the hit**" - the
+  exception to "the hit that applies it doesn't benefit": **Sunder's own
+  hit benefits.** It's a normal Armor Break stack otherwise (lasts until
+  Cycle End, helps everyone after). **Only if the hit lands** (evaded =
+  no Armor Break - assumed, ask). **Skill Gains:** +2 MP, +15% PATK, +3
+  Armor Break per level; **ignores 10% PDEF at 5**, **+20% CRIT at 10**,
+  **25% at 15, 50% at 20** (instead). The ignore is on the PDEF left
+  after Armor Break; a gear % Ignore PDEF applies on top (of what's
+  left). Level 20: 485% PATK, Armor Break 77, ignores 50%, +20% CRIT, 63
+  MP. (Code: `Skill(armor_break=, crit_rate_bonus=)`; single-target
+  skills now use `defense_ignore_percent` too.)
 - **Skill strategy wiring is done skill by skill** (designer, 2026-12-21):
   each new skill gets talked through for how every strategy uses it.
 - **Push** - Water Spell, **MP 15**: "Deal 80% of MATK as damage and

@@ -67,7 +67,7 @@ class Skill(object):
                  aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
                  cleanse=False, black_flame_percent=0, pass_over_enemies=False,
                  per_level=None, at_levels=None, level_uses=None, every_levels=None,
-                 consecutive=None):
+                 consecutive=None, armor_break=0, crit_rate_bonus=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -147,6 +147,10 @@ class Skill(object):
         # Black Flame: the target burns for this % of the hit, every one of its
         # turns, for the battle (not pooled with Burn; a bigger one replaces it).
         self.black_flame_percent = black_flame_percent
+        # Sunder: Armor Break applied to the target BEFORE the hit (so this
+        # hit benefits, unlike gear Armor Break). Lasts until Cycle End.
+        self.armor_break = armor_break
+        self.crit_rate_bonus = crit_rate_bonus    # +% CRIT for this skill's hits
         # Skill Level bonuses (defined per skill): per_level = {attribute:
         # amount} added for every level above 1; at_levels = {level:
         # {attribute: amount}} added once that level is reached (the bigger
@@ -331,6 +335,18 @@ SKILLS = {
                     "strike has 200% Heavy Hitter and +50% CRIT DMG.",
         damage_type="physical", strikes=(125, 125),
         heavy_hitter_multiplier=2.0, crit_damage_bonus=50),
+    "Sunder": Skill(
+        "Sunder", WEAPON_ART, mp_cost=25, weapon_type="axe",
+        description="Deal 200% PATK that applies Armor Break 20 before the hit.",
+        level=5, damage_type="physical", damage_percent=200, armor_break=20,
+        # Skill Gains (2026-12-21): +2 MP, +15% PATK, +3 Armor Break per
+        # level; ignores 10% PDEF at 5, +20% CRIT at 10, ignores 25% PDEF at
+        # 15 and 50% at 20 (each "instead": 10 -> 25 -> 50).
+        per_level={"mp_cost": 2, "damage_percent": 15, "armor_break": 3},
+        at_levels={5: {"defense_ignore_percent": 10},
+                   10: {"crit_rate_bonus": 20},
+                   15: {"defense_ignore_percent": 15},
+                   20: {"defense_ignore_percent": 25}}),
     "Spinning Strike": Skill(
         "Spinning Strike", WEAPON_ART, mp_cost=18, weapon_type="axe",
         description="Deal 240% PATK with +10% Heavy Hitter Bonus. The user spins on "

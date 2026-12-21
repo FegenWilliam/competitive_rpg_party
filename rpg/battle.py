@@ -513,6 +513,13 @@ class Battle(object):
         # Backstab: Basic Attacks only (Assassinate checks it itself).
         backstab = self.backstab_bonus(attacker, defender, stats) if skill is None else 0
         if skill is not None:
+            if skill.armor_break and getattr(self, "estimating", False):
+                # Sunder's own Armor Break lands before the hit: count it.
+                dstats = dict(dstats, physical_defense=max(
+                    0, dstats.get("physical_defense", 0) - skill.armor_break))
+            if skill.defense_ignore_percent and not skill.strikes:
+                d = dstats.get("physical_defense", 0)       # after Armor Break
+                dstats = dict(dstats, physical_defense=d - d * skill.defense_ignore_percent // 100)
             backstab_hit = bool(skill.backstab_percent) and self.is_backstab(attacker, defender)
             percent = skill.backstab_percent if backstab_hit else None
             skill_boost = attacker.character.perk_total("innate_damage_percent") \
@@ -565,7 +572,7 @@ class Battle(object):
         """CRIT DMG if the hit crits, else None. Hidden Blade: +50% CRIT on
         an attack that triggers Backstab (a Basic Attack, or Assassinate)."""
         stats = attacker.stats()
-        rate = stats.get("crit_rate", 0)
+        rate = stats.get("crit_rate", 0) + (getattr(skill, "crit_rate_bonus", 0) if skill else 0)
         backstab_attack = skill is None or bool(skill.backstab_percent)
         if (attacker.character is not None and backstab_attack
                 and self.is_backstab(attacker, target)):
@@ -1409,6 +1416,17 @@ class Battle(object):
         crit_pct = None
         if amount is None:
             crit_pct = self.roll_crit(attacker, target, skill)
+            if skill is not None and skill.armor_break and attacker is not None:
+                # Sunder: the Armor Break goes on first (if the hit lands),
+                # so this hit benefits from it.
+                if dodgeable and self.evades(target):
+                    lost = evaded_damage(sum(self.hit_ticks(attacker, target, skill,
+                                                            crit_pct, weapon)))
+                    if lost:
+                        self.damage(attacker, target, lost, source)
+                    return lost
+                dodgeable = False
+                self.apply_break(target, "physical_defense", skill.armor_break, attacker)
             amount = self.hit_ticks(attacker, target, skill, crit_pct, weapon)
         ticks = list(amount) if isinstance(amount, (list, tuple)) else [amount]
         if dodgeable and self.evades(target):

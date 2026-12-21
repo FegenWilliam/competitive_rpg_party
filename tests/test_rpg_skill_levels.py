@@ -297,3 +297,62 @@ class AggressiveChainTest(unittest.TestCase):
         ogre.hp = (b.hit_amount(ann, ogre, spin) + b.hit_amount(ann, ogre, heavy)) // 2 + 1
         self.assertGreater(b.hit_amount(ann, ogre, heavy), ogre.hp - 1)
         self.assertEqual(b.decide(ann).skill.name, "Heavy Strike")
+
+
+class SunderTest(unittest.TestCase):
+    def test_numbers(self):
+        s = get_skill("Sunder")
+        self.assertEqual((s.mp_cost, s.level, s.damage_percent, s.armor_break,
+                          s.defense_ignore_percent, s.crit_rate_bonus), (25, 5, 200, 20, 0, 0))
+        got = lambda n: (s.at_level(n).defense_ignore_percent, s.at_level(n).crit_rate_bonus)
+        self.assertEqual([got(n) for n in (4, 5, 10, 14, 15, 20)],
+                         [(0, 0), (10, 0), (10, 20), (10, 20), (25, 20), (50, 20)])
+        lv20 = s.at_level(20)
+        self.assertEqual((lv20.mp_cost, lv20.damage_percent, lv20.armor_break), (63, 485, 77))
+
+    def setup(self, pdef, level=1, evade=False):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy="aggressive",
+                      arts_levels={"axe": 5})
+        c.equip(Weapon("Axe", "axe", attack=10))
+        if level > 1:
+            c.skill_uses["Sunder"] = get_skill("Sunder").uses_needed(level)
+        foe = Enemy("Ogre", {"hp": 10 ** 6, "physical_defense": pdef,
+                             "evasion": 100 if evade else 0, "evasion_cap": 100})
+        b = Battle([(c, (PARTY_ROW, 3), None, None)], [(foe, (PARTY_ROW - 1, 3))],
+                   type("D", (), {"random": lambda self: 0.0 if evade else 0.99})())
+        ann = [u for u in b.units if u.character is c][0]
+        ogre = [u for u in b.units if u.enemy is not None][0]
+        ann.mp = 10 ** 6
+        sunder = [s for s in ann.usable_skills() if s.name == "Sunder"][0]
+        return b, ann, ogre, sunder
+
+    def test_armor_break_lands_before_the_hit(self):
+        b, ann, ogre, sunder = self.setup(pdef=20)
+        estimate = b.hit_amount(ann, ogre, sunder)
+        b0, ann0, ogre0, _ = self.setup(pdef=0)
+        self.assertEqual(estimate, b0.hit_amount(ann0, ogre0, sunder))  # 20 PDEF - 20 AB = 0
+        dealt = b.strike(ann, ogre, sunder, "Sunder")
+        self.assertEqual(dealt, estimate)
+        self.assertEqual(ogre.armor_broken, 20)
+
+    def test_no_armor_break_when_evaded(self):
+        b, ann, ogre, sunder = self.setup(pdef=20, evade=True)
+        b.strike(ann, ogre, sunder, "Sunder")
+        self.assertEqual(ogre.armor_broken, 0)
+
+    def test_ignores_pdef_after_armor_break(self):
+        import copy
+        b, ann, ogre, sunder = self.setup(pdef=200, level=20)
+        self.assertEqual((sunder.armor_break, sunder.defense_ignore_percent), (77, 50))
+        plain = copy.copy(sunder)
+        plain.armor_break = plain.defense_ignore_percent = 0
+        left = 200 - 77
+        b2, ann2, ogre2, _ = self.setup(pdef=left - left * 50 // 100)    # 62 PDEF
+        self.assertEqual(b.hit_amount(ann, ogre, sunder), b2.hit_amount(ann2, ogre2, plain))
+
+    def test_crit_bonus(self):
+        b, ann, ogre, sunder = self.setup(pdef=0, level=10)
+        b.rng = type("D", (), {"random": lambda self: 0.15})()   # 15 < 20% CRIT
+        self.assertIsNotNone(b.roll_crit(ann, ogre, sunder))
+        self.assertIsNone(b.roll_crit(ann, ogre, None))
