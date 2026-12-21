@@ -299,7 +299,8 @@ Confirmed 2026-12-16. Code names follow these where it matters
   Attacks only count if they say so (case by case: Follow Up fills it at
   half rate). An Extra Attack (the action) is **a bonus action to attack
   once more** - not a turn.
-- **Levels:** **Character Level**; **Skill Level** (Arts and Spells);
+- **Levels:** **Character Level**; **Skill Level** (each skill's own
+  level, 2026-12-21; not the Mastery level that unlocks it);
   marks have a **Grade** (I, II, III); items have an **Enhancement
   Level** (+N).
 - **Stacks** - every status has its own stacking rules; to be settled
@@ -1392,6 +1393,18 @@ specializes in:
 - **Buffs and debuffs last the whole battle.**
 - **Elven bonus is separate from skill damage** - always 100% of PATK,
   not scaled by a skill's %.
+- **Unlocking and Skill Levels (confirmed 2026-12-21):**
+  - Every skill says **"Unlocked at Mastery N"** (its Weapon / Element /
+    Healing Mastery). N = 1 means always unlocked. (Code: `Skill.level`.)
+  - **Two lines per mastery:** the **main line** (unlocked by Mastery
+    level) and **extras**, which unlock some other way (not designed yet).
+  - **Skills have their own Skill Level** (separate from the mastery
+    level that unlocks them): each level gives a **bonus defined per
+    skill**, and **certain level thresholds unlock bigger bonuses**.
+  - An upgraded skill, if one ever exists, is **a separate skill**.
+  - **No set max mastery level** and no fixed number of skills per mastery.
+  - **Loadout: at most 10 skills** per character (for now).
+  - Mastery EXP gain is its own topic (later).
 
 ### Battle loop (answered 2026-12-15, built 2026-12-16 in `rpg/battle.py`)
 - **Cycle** = the whole party acts, then the whole enemy side (or the
