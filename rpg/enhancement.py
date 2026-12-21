@@ -3,18 +3,16 @@
 Each step costs gold and Enhancement Crystals (part of loot). The player
 picks one of two steps, and both add 1 to +N:
 
-- **Buff:** the item's own base stat goes up. Weapons: ATK. Armor: the
-  defense the item itself gives (PDEF, MDEF or EVA; all it has, in one
-  step). Boots: +1 Movement after a number of buff steps (set by item level
-  and rarity; at most about +5, on the best boots). Daggers and quivers:
-  ATK. Orbs: MP. Aggression and Turtle marks: a little of their stack
-  bonus as a passive (PATK + PDEF / PDEF + MDEF). Nimble marks: slowly
-  lose their downside (the defense penalty shrinks, and can go positive).
-  Accessories: their implicits (EXP / Gold / Loot %, an attribute,
-  HP / MP / Damage %).
-  Accessories: something else (not designed yet). Each buff rolls in a
-  range set by the item's level and rarity; every step rolls that same
-  range again.
+- **Buff:** the item's **Inherent** stat goes up (never the Implicit -
+  that's a planned crystal). Weapons: their PATK or MATK. Armor and belts:
+  their PDEF and/or MDEF (a hybrid: both, in one step). Boots: +1 Movement
+  every 10 buff steps (up to +5 at +50, all buffs). Amulets: their attribute. Rings: nothing
+  (mod carriers). Daggers and quivers: ATK. Orbs: MP. Aggression and
+  Turtle marks: a little of their stack bonus as a passive (PATK + PDEF /
+  PDEF + MDEF). Nimble marks: slowly lose their downside (the defense
+  penalty shrinks, and can go positive). Each buff **re-rolls the item's
+  own inherent range and adds 12% of it** (+1% per rarity: Legendary 15%),
+  at least 1 (2026-12-20). Marks still roll their own small range.
 - **Mod:** one random mod from the pool for the item's level and rarity.
   It rolls its own Mod Rarity (at most one above the item's), then a value
   in that mod's range for its rarity and the item level.
@@ -41,6 +39,11 @@ from .equipment import (ACCESSORY_KINDS, MOD_RARITIES, Modifier, Subweapon, Weap
                         max_mod_rarity)
 
 MAX_ENHANCEMENT = 50          # may be lowered later
+OVER_LIMIT_ENHANCEMENT = 200  # Over-Limit (Over-Capacity Belt): this item goes to +200
+
+
+def max_enhancement(item):
+    return OVER_LIMIT_ENHANCEMENT if item.effects("over_limit") else MAX_ENHANCEMENT
 FLOORS_PER_SECTION = 20
 
 
@@ -102,17 +105,9 @@ class Purse(object):
 
 # --- Buff step ----------------------------------------------------------------
 ARMOR_KINDS = ("helmet", "body_armor", "gloves", "pants")
-DEFENSE_BUFF_STATS = ("physical_defense", "magical_defense", "evasion")
 
-# DRAFT: (low, high) per item level, then the rarity percent.
-BUFF_PER_ITEM_LEVEL = {
-    "attack": (4, 6),
-    "physical_defense": (4, 6),
-    "magical_defense": (4, 6),
-    "mp": (15, 25),
-}
-# DRAFT: marks get "just a little" (Aggression/Turtle passive, Nimble's
-# penalty shrinking).
+# DRAFT: the small range a mark buff rolls (unused now: Aggression / Turtle
+# add one stack's worth, Nimble 5% of its downside).
 MARK_BUFF_PER_ITEM_LEVEL = (1, 2)
 # Marks: which stats a buff gives as a passive.
 MARK_PASSIVE_BUFFS = {
@@ -122,16 +117,18 @@ MARK_PASSIVE_BUFFS = {
 # DRAFT: doesn't grow with item level.
 FLAT_BUFFS = {"evasion": (1, 1)}
 
-# Boots: +1 Movement every this many buff steps. DRAFT numbers - the
-# designer sets them by item level and rarity; no more than +5 from
-# enhancement, and +5 only on the best boots (10 steps x 5 = all 50).
-BOOTS_STEPS_PER_MOVEMENT = {"normal": 25, "rare": 20, "epic": 15, "legendary": 12}
-BOOTS_MIN_STEPS_PER_MOVEMENT = 10
+# Boots: +1 Movement every 10 buff steps, any rarity and item level (the
+# designer, 2026-12-19: massive Movement is fine if it's invested in).
+# On top of the base Movement fixed by item level (base_items).
+BOOTS_STEPS_PER_MOVEMENT = 10
+# Aggression / Turtle marks: +1 max stack every 12 buff steps (2026-12-20,
+# "for now"); every buff step also adds one stack's worth of the mark's
+# effect as a flat passive (+3 = +3 PATK, +3 PDEF on a +1/+1 mark).
+MARK_STEPS_PER_STACK = 12
 
 
 def boots_steps_per_movement(item):
-    base = BOOTS_STEPS_PER_MOVEMENT[item.rarity]
-    return max(BOOTS_MIN_STEPS_PER_MOVEMENT, base - (item.item_level - 1))
+    return BOOTS_STEPS_PER_MOVEMENT
 
 
 def buff_steps_taken(item):
@@ -145,11 +142,6 @@ def nimble_downsides(item):
     return tuple(sorted(s for s, v in item.mark_bonus.items() if v < 0))
 
 
-# DRAFT: accessory implicit buffs. The attribute scales like other buffs;
-# the % ones are flat.
-IMPLICIT_BUFFS = {"exp": (1, 2), "gold": (1, 2), "loot": (1, 2),
-                  "hp_percent": (1, 1), "mp_percent": (1, 1), "damage_percent": (1, 1)}
-ATTRIBUTE_IMPLICIT_BUFF = (1, 2)    # per item level, then rarity
 
 
 def buff_stats(item):
@@ -164,33 +156,99 @@ def buff_stats(item):
             return ("mp",)
         if kind == "mark" and item.mark_type == "nimble":
             return nimble_downsides(item)
-        if kind == "mark":
-            return MARK_PASSIVE_BUFFS[item.mark_type]
+        if kind == "mark":         # one stack's worth of its effect, as a passive
+            return tuple(sorted(s for s, v in item.mark_bonus.items() if v > 0)) \
+                or MARK_PASSIVE_BUFFS[item.mark_type]
         return ()
-    if item.kind in ACCESSORY_KINDS:
-        return tuple(sorted(item.implicits))
     if item.kind == "boots":
         return ("movement",)
-    if item.kind in ARMOR_KINDS:
-        return tuple(s for s in DEFENSE_BUFF_STATS if item.stat_bonuses.get(s, 0) > 0)
-    return ()   # accessories and subweapons: not designed yet
+    if item.kind == "belt":    # belts: the inherent can't be enhanced (mod steps only)
+        return ()
+    return tuple(sorted(s for s, v in item.inherent.items() if v > 0))
+
+
+# A buff step re-rolls the item's own inherent range (its base item's) and
+# adds this % of the roll, rounded down, at least 1 (designer, 2026-12-20).
+# +1 per rarity: Normal 12%, Rare 13%, Epic 14%, Legendary 15%.
+INHERENT_BUFF_PERCENT = {"normal": 12, "rare": 13, "epic": 14, "legendary": 15}
+MIN_INHERENT_BUFF = 1
+
+
+def inherent_range(item, stat):
+    """The (low, high) the item's inherent `stat` was rolled from: its base
+    item's range, or (for items made by hand) its own base value."""
+    ranges = getattr(item, "inherent_ranges", None) or {}
+    if stat in ranges:
+        return tuple(ranges[stat])
+    if stat == "attack":
+        value = item.base_bow_attack if getattr(item, "subweapon_type", None) == "quiver" \
+            else item.base_attack
+    else:
+        value = item.inherent.get(stat, item.stat_bonuses.get(stat,
+                                  item.attribute_bonuses.get(stat, 0)))
+    return value, value
+
+
+def _inherent_buff(item, stat, roll):
+    return max(MIN_INHERENT_BUFF, roll * INHERENT_BUFF_PERCENT[item.rarity] // 100)
+
+
+def _stack_passive(item, stat):
+    """Aggression / Turtle: a buff step adds one stack's worth as a flat passive
+    (+1 PATK, +1 PDEF on a "+1 PATK, +1 PDEF" mark; doesn't stack up)."""
+    if getattr(item, "subweapon_type", None) == "mark" and item.mark_type in MARK_PASSIVE_BUFFS:
+        return item.mark_bonus.get(stat) or 1
+    return None
+
+
+# Nimble marks: each buff step takes 5% of the downside away, so 20 buffs
+# clear it; after that each step keeps adding the same 5% as a positive
+# (2026-12-20: "if they invest that much, then it's fair").
+NIMBLE_PERCENT_PER_STEP = 5
+
+
+def _nimble_step(item, stat, step):
+    """What buff step `step` (1st, 2nd...) adds to a Nimble downside. Counted
+    from the total so 20 steps land exactly on 0."""
+    down = -item.mark_bonus[stat]
+    total = lambda n: down * n * NIMBLE_PERCENT_PER_STEP // 100
+    return total(step) - total(step - 1)
+
+
+def _is_nimble(item):
+    return getattr(item, "subweapon_type", None) == "mark" and item.mark_type == "nimble"
 
 
 def buff_range(item, stat):
-    """(low, high) a buff step to `stat` rolls on this item."""
-    if item.kind in ACCESSORY_KINDS:
-        if stat in IMPLICIT_BUFFS:
-            return IMPLICIT_BUFFS[stat]
-        low, high = ATTRIBUTE_IMPLICIT_BUFF
-    elif getattr(item, "subweapon_type", None) == "mark":
+    """(low, high) a buff step to `stat` adds on this item."""
+    if _is_nimble(item):
+        down = -item.mark_bonus[stat]
+        return (down * NIMBLE_PERCENT_PER_STEP // 100,
+                -(-down * NIMBLE_PERCENT_PER_STEP // 100))
+    one = _stack_passive(item, stat)
+    if one is not None:
+        return one, one
+    if getattr(item, "subweapon_type", None) == "mark":
         low, high = MARK_BUFF_PER_ITEM_LEVEL
-    elif stat in FLAT_BUFFS:
+        pct = RARITY_BUFF_PERCENT[item.rarity]
+        level = item.item_level
+        return low * level * pct // 100, high * level * pct // 100
+    if stat in FLAT_BUFFS:
         return FLAT_BUFFS[stat]
-    else:
-        low, high = BUFF_PER_ITEM_LEVEL[stat]
-    pct = RARITY_BUFF_PERCENT[item.rarity]
-    level = item.item_level
-    return low * level * pct // 100, high * level * pct // 100
+    low, high = inherent_range(item, stat)
+    return _inherent_buff(item, stat, low), _inherent_buff(item, stat, high)
+
+
+def buff_roll(item, stat, rng):
+    """One buff step's amount for `stat`."""
+    if _is_nimble(item):
+        return _nimble_step(item, stat, buff_steps_taken(item) + 1)
+    one = _stack_passive(item, stat)
+    if one is not None:
+        return one
+    if getattr(item, "subweapon_type", None) == "mark" or stat in FLAT_BUFFS:
+        return rng.randint(*buff_range(item, stat))
+    return _inherent_buff(item, stat, rng.randint(*inherent_range(item, stat)))
 
 
 # --- Mod step -------------------------------------------------------------------
@@ -240,8 +298,8 @@ class PoolMod(object):
     improve_every: with improve_roll, only every this many improvements
     add anything (% HP / MP: a half roll every 2).
 
-    requires_stat: the item must have this implicit to roll it (+% PDEF
-    needs armor with PDEF).
+    requires_stat: the item must have this Inherent to roll it (+% PDEF
+    needs a PDEF armor or belt; never boots).
 
     requires_element: the item's element must be this (+% Fire Spell
     damage only on fire staffs).
@@ -288,9 +346,10 @@ class PoolMod(object):
 
     def fits(self, item):
         """Can roll on this item at some rarity the item allows."""
-        if self.requires_stat and getattr(item, "stat_bonuses", {}).get(self.requires_stat, 0) <= 0:
+        if self.requires_stat and getattr(item, "inherent", {}).get(self.requires_stat, 0) <= 0:
             return False
-        if self.requires_element and getattr(item, "element", None) != self.requires_element:
+        if self.requires_element and getattr(item, "element", None) not in (
+                self.requires_element, "all"):
             return False
         return (self.fits_kind(item)
                 and any(self.range_for(r, item.item_level) for r in allowed_mod_rarities(item)))
@@ -625,9 +684,9 @@ MOD_POOL = ([PoolMod({"stat": "physical_damage"}, PATK_RANGES, kinds=PATK_KINDS)
                      kinds=ACCESSORY_KINDS + ("subweapon:orb",),
                      improve_roll=lambda roll: roll // 2, improve_every=2),
              PoolMod({"stat": "item_physical_defense_percent"}, ITEM_DEFENSE_PERCENT_RANGES,
-                     kinds=ARMOR_KINDS + ("boots",), requires_stat="physical_defense"),
+                     kinds=ARMOR_KINDS + ("belt",), requires_stat="physical_defense"),
              PoolMod({"stat": "item_magical_defense_percent"}, ITEM_DEFENSE_PERCENT_RANGES,
-                     kinds=ARMOR_KINDS + ("boots",), requires_stat="magical_defense"),
+                     kinds=ARMOR_KINDS + ("belt",), requires_stat="magical_defense"),
              PoolMod({"stat": "arts_damage_percent"}, SKILL_DAMAGE_RANGES,
                      kinds=("weapon:sword", "weapon:spear", "weapon:axe", "weapon:bow",
                             "subweapon:dagger"), improve_roll=HALF_ROLL),
@@ -722,7 +781,7 @@ MOD = "mod"
 
 
 def can_enhance(item):
-    return not item.is_unique and item.enhancement < MAX_ENHANCEMENT
+    return not item.is_unique and item.enhancement < max_enhancement(item)
 
 
 def enhance(item, step, purse, rng=None, pool=None):
@@ -732,8 +791,8 @@ def enhance(item, step, purse, rng=None, pool=None):
     rng = rng or random
     if item.is_unique:
         raise ValueError("Unique items are fixed as they are.")
-    if item.enhancement >= MAX_ENHANCEMENT:
-        raise ValueError("Already +{}.".format(MAX_ENHANCEMENT))
+    if item.enhancement >= max_enhancement(item):
+        raise ValueError("Already +{}.".format(max_enhancement(item)))
     if step == BUFF:
         stats = buff_stats(item)
         if not stats:
@@ -758,13 +817,16 @@ def enhance(item, step, purse, rng=None, pool=None):
             steps = buff_steps_taken(item) + 1
             amounts = {"movement": 1} if steps % boots_steps_per_movement(item) == 0 else {}
         else:
-            amounts = dict((s, rng.randint(*buff_range(item, s))) for s in stats)
+            amounts = dict((s, buff_roll(item, s, rng)) for s in stats)
+        stacks_up = (getattr(item, "subweapon_type", None) == "mark" and item.mark_cap
+                     and (buff_steps_taken(item) + 1) % MARK_STEPS_PER_STACK == 0)
         if "attack" in amounts:
             item.enhance_attack(amounts["attack"])
-        elif item.kind in ACCESSORY_KINDS:
-            item.enhance_implicits(amounts)
         else:
             item.enhance_stats(amounts)
+        if stacks_up:
+            item.mark_cap += 1
+            amounts = dict(amounts, mark_cap=1)
         return amounts
 
     index = None

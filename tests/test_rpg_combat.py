@@ -203,7 +203,7 @@ class EnemyRulesTest(unittest.TestCase):
 class RewardsTest(unittest.TestCase):
     def test_gold_and_loot(self):
         from rpg.dungeon import Dungeon, DungeonRun
-        from rpg.catalog import create_item
+        from tests.example_items import create_item
         run = DungeonRun([Character("A")], Dungeon("Cave", 1, []))
         run.add_rewards(gold=30, loot=[create_item("Iron Sword")])
         run.add_rewards(gold=12)

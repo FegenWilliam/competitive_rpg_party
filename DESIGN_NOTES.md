@@ -13,11 +13,11 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 ## Handover: where we are (read this first in a new chat)
 
 **Starting a new chat:** read this whole file first, then run the tests.
-Work on the branch the session gives you (last: `claude/keen-brahmagupta-hli2o3`). Only commit when all tests
+Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-18):** 639 tests (with the old prototype's), all
-passing. **A whole dungeon run plays out:** battle after battle, floor
+**Status (2026-12-21):** 753 tests (with the old prototype's), all
+passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
 placeholders. Not yet: menus, the main game loop, a save file for a whole
@@ -43,6 +43,7 @@ game.
 | `rpg/trials.py` | Floor Trials: grades I-V, Trial Preference, enemy effects, reward bonuses, pools per 20 floors (difficulty 1 drafted) |
 | `rpg/classes.py` | classes, perks, ranks 1-5, inheritance (`effective_class`, `replaces`), class skills, perk choices; every beginner and intermediate class |
 | `rpg/enhancement.py` | enhancement: item level, cost (gold + Enhancement Crystals), buff and mod steps, mod pool, Reforging, Purse |
+| `rpg/loot.py` | Bundles (equipment drops: rarity + item level until opened), Bundle rolls |
 | `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp held until the wipe |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
@@ -85,7 +86,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   kinds, ...)`: ranges = {Mod Rarity: {item level: (low, high)}} (a missing
   rarity / level = can't roll there); kinds like `"weapon:staff"`,
   `"subweapon:orb"`, `"ring"`. Options: `roll_step` (HP/MP in 10s),
-  `requires_stat` (+% PDEF needs a PDEF implicit), `requires_element`
+  `requires_stat` (+% PDEF needs a PDEF Inherent), `requires_element`
   (element spell mods), and the **Exceptional** improve rules: `improve`
   (fixed amounts at levels: `every_n_improve`, `growing_gap_improve`,
   `at_levels`), `improve_roll` + `improve_every` (half rolls), `fixed`
@@ -116,11 +117,62 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   special cases set aside ("base game first").
 - **All enhancement numbers are placeholders** (buff ranges, costs, boots
   steps per Movement, mark/implicit buffs, reforge gold).
-- **Loot doesn't drop yet:** `dungeon.DROP_RARITY_WEIGHTS` (draft) and
-  `drop_rarity_weights(floor, lucky_roll)` wait for the economy; rewards
-  are 0. Inventory, crystal limits and whose Purse it is come later.
+- **Loot doesn't drop yet:** rewards are 0. Bundles and the party's
+  60-slot Inventory exist (`rpg/loot.py`, economy chat 2026-12-18).
 - **Stat order:** flats first (weapon ATK included), then one additive %
   pool per stat. Old notes saying "class perks before gear" are outdated.
+
+**Base items chat (2026-12-18 to 12-21) - DONE. Read this first.**
+- **282 base items** in `rpg/base_items.py` (`BASE_ITEMS`, grouped by
+  slot): rings 51, amulets 30, marks 24, body armor 20, belts 18, gloves
+  17, boots 16, helmets 15, pants 15, quivers 10, daggers 8, orbs 8, and
+  **10 of each main weapon** (sword, spear, axe, staff, bow). Every slot
+  covers Bundle levels 1-50 (playtest 1 = floors 1-100). 23 are
+  Dungeon Reward Chest only (Level 70+; `DUNGEON_REWARD_CHEST_POOL`).
+  **753 tests, all passing.** The Items list (Decisions log) has a table
+  per slot.
+- **Rules built along the way** (details in the Decisions log): Inherent
+  vs Implicit; inherent growth (20% of a roll per item level, rarity
+  boost); **buff step = 12-15% of a re-roll of the base inherent range**
+  (2026-12-20, replaced the flat numbers that broke by +10); negative
+  inherents fixed; belts = 2 implicits, never buffed; boots Movement by
+  item level; marks: tiers, Legendary +1 stack / Nimble +1 Movement, +1
+  stack every 12 buffs, one stack's worth per buff, Nimble -5% downside
+  per buff; Bundle slot weights; Area Level and Bundle level; the
+  playtest 1 rule (61-69 drop as 60, 70+ in the Chest); staffs: Random
+  element = no innate, own element = 1 innate, Element: All; Sama's Bow
+  PATK/MATK deals both (2 full ticks).
+- **New mechanics in battle:** Thorns, Finisher (+ threshold), Lord's
+  Presence, Vengeance Parry, Immortality, Bloodthirst, Unmovable,
+  Suppression, All-Equipping, Over-Limit, The World's Time, quiver
+  elements (Wind splash 25%, Water crit knockback, Earth crit Stagger 2),
+  Conduit and Conduit-Booster (per-character settings), Hero's Power
+  (Fake), Explosive Attacks, Blood Sacrifice (setting), Black Flame,
+  Tidal Wave, Boulder Crush.
+- **Per-character settings picked before a run** (new; menus will need
+  them): `Character.conduit_settings`, `blood_sacrifice`,
+  `conduit_booster`.
+- **NEXT (designer, 2026-12-21): more skills** (a new chat), **then back to
+  the economy** in another chat: character / weapon / element mastery
+  EXP and curves (rename Weapon / Element Mastery in code), gold, crystal
+  drops and stack size, selling, the loot bonus, Crafting (the implicit
+  crystal), Dungeon Reward Chest picking rules. There's no plain Fire
+  spell yet (only innates), so a Random staff that rolls Fire has Bolt
+  and healing only until one is designed.
+
+**Economy chat (2026-12-18) - where it stopped (designer logged off for
+the night; "I'll drop a lot tomorrow"):** built Bundles (`rpg/loot.py`),
+the party's 60-slot Inventory and loot filter, the **Inherent / Implicit
+rework** (see Items), base items (`rpg/base_items.py`: 19 so far - Iron
+Plate, 6 starter amulets, 2 belts, 5 rings, 5 Level 30 weapons), **Area
+Level** (half the floor) and **Bundle level** (+-10 window), Soar in
+battle, token thresholds 600 / 700. **NEXT: the designer sends more base
+items** (no limit, probably 200+; many from their notepad). Add each to
+`BASE_ITEMS` (grouped by slot), a test, and a line in the Items list;
+check for duplicate names and slots with nothing in a floor range. Still
+open in the economy after that: Bundle (slot) weights, gold, exp, crystal
+drops and stack size, the loot bonus, selling. **Crafting** ("Crystals and
+Mod Modification") is its own section later.
 
 **Designer's priority list (updated 2026-12-17):**
 1. **Enchantment and modifiers** (**one system**): **DONE for now**
@@ -143,8 +195,16 @@ don't keep bringing it up.
 - Commit and push after every confirmed change (branch above), messages
   end with the Co-Authored-By / Claude-Session lines.
 
+**Temporary changes to undo later - the playtest 1 rule** (2026-12-20,
+`base_items._apply_playtest_1_rule`, applied to every base automatically):
+bases of **Level 61-69 drop as if Level 60** (only for Bundles; equipping
+still needs the real Level); bases of **Level 70+ never come from
+Bundles and go into the Dungeon Reward Chest** pool. Exception: Demon
+Lord's Ring(Replica) is bought with a token. Remove once Area Levels go
+higher.
+
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); Demon Lord's Token thresholds (600/650 placeholders);
+rank-up test (which stat check) and gold cost (economy); 
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -188,8 +248,13 @@ Confirmed 2026-12-16. Code names follow these where it matters
 (`physical_damage` = PATK...).
 
 - **Weapon Mastery** - the level and exp bar of an **arts type** (Axe
-  Arts, Wind Magic, Healing Magic...). **Weapon Mastery EXP** fills it.
+  Arts, Sword Arts...). **Weapon Mastery EXP** fills it.
   (Code still says `arts_levels` / `arts_level`.)
+- **Element Mastery** (2026-12-20) - the same for magic: each element has
+  its own, named for it (**Fire Mastery**, Wind Mastery...); "Element
+  Mastery" means all of them. Healing Magic: Healing Mastery (assumed).
+  The full rules come with the character & weapon exp talk, after the
+  base items. (Code still treats them as arts levels.)
 - **Character Level / Character EXP** - the character's own level and exp.
 - **Class** - picked at the start (a **beginner class**); has **Perks**
   (named upsides, sometimes downsides). **Rank** - a class's rank, 1 to 5.
@@ -290,8 +355,16 @@ Confirmed 2026-12-16. Code names follow these where it matters
   (separate from % PATK). **Skill damage boost** - "+% skill/spell damage",
   adds up, skills only. **Bonus Damage tick** - Heavy Hitter, Backstab,
   Elven: a separate number in the same hit.
-- **Implicit** - the stat line on the top of an item (its base stats, as
-  opposed to mods). Buff steps raise implicits.
+- **Inherent** (2026-12-18) - the stat **a slot type** has (weapon
+  PATK/MATK, armor PDEF/MDEF, boots Movement, amulet attribute...). **Buff
+  steps raise the Inherent.** (Replaces "weapon ATK" / "the item's own
+  defense".)
+- **Implicit** (redefined 2026-12-18) - the stat **the base item type
+  adds**, separate from the Inherent (an armor with EVA, boots with Extra
+  Attack). One per item; not raised by enhancement (a planned crystal).
+- **Global** (2026-12-19) - marks a +% stat that applies to the
+  **character's** total (Plate Armor: +3-4% PDEF (Global)). Without
+  "Global", +% PDEF / +% MDEF **mods** buff only that item's inherent.
 - **Mod Rarity** - a mod's own rarity (N, R, E, L), at most one step above
   the item's rarity. Sets the mod's roll range. Unique items' mods are U.
 - **Exceptional Mod** - a mod that improves its own way when upgraded
@@ -304,6 +377,14 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Rarity** - Normal, Rare, Epic, Legendary, Unique. **Unique** - no
   duplicates, **only rare loot, never starting gear** ("Rare Special" is
   merged into Unique).
+- **Dungeon Reward Chest** (2026-12-20) - the final reward for clearing
+  floor 100 (the dungeon's special clear reward). How it picks is
+  undesigned. Playtest 1 pool (`base_items.DUNGEON_REWARD_CHEST_POOL`,
+  built by the playtest 1 rule): **every base of Level 70+** except the
+  Demon Lord's Ring(Replica) - Fortima Alloy Plated Junassi Greaves,
+  Caera's Ring, Transcendant Flash Ring, Ring of Immortality, the
+  Masterpiece Ring, Transcendant Mage Amulet, Left / Right-Side of the
+  World, Empty Headed.
 - **Innate Spell** - the spell a staff or tome comes with (Gale,
   Volcano). Always a spell; can be outside the normal spell pool.
 - **Arts** - all weapon skills (Axe Arts...). **Spells = Magic**
@@ -445,6 +526,9 @@ feeds Heavy Hitter.
 - **Spear - Long Range.** Also hits diagonally. "Not that good on paper,
   but very funny once built" - the weapon with the most planned extra
   attack. Diagonal-block spear spam is expected to be fun.
+  **Built in: 1 Extra Attack Extra Attack** (2026-12-20): every spear's
+  Extra Attacks add 1 to the Extra Attack Meter, so it can spam more. The
+  Extra Attack Extra Attack mod still exists and adds on top.
 - **Axe - Heavy Hitter.** The "unga bunga" big-hit weapon. Attacks per turn
   hard-capped at 1; **no Extra Attack Meter**. Every extra attack point
   becomes bonus damage: **extra attack x 0.5 x STR** (rounded down). Expect
@@ -460,7 +544,9 @@ feeds Heavy Hitter.
   - Only switching targets breaks it. A skill on the same target keeps
     stacks but doesn't add (unless the skill says so).
   - The Extra Attack Meter **multiplies**: double attack at 3 stacks = 6 hits.
-- **Staff - Innate Spell.** Every staff has a skill you get by equipping it.
+- **Staff - Innate Spell.** ~~Every staff has~~ **A staff may have**
+  (2026-12-21: "not all staffs have an innate", to avoid making too many
+  spells) a skill you get by equipping it.
   Every staff's basic attack is the skill **Bolt**.
 - **Tome - Unique.** **Tomes mimic another weapon type, and are always
   Unique.** Its own special category: usually a unique skill or two and
@@ -499,9 +585,58 @@ feeds Heavy Hitter.
   **Its modifiers can be anything** - only the base stats are limited.
 
 ### Items (`rpg/equipment.py`, `rpg/catalog.py`)
+- **Base items: Inherent + Implicit (economy chat 2026-12-18; BUILT in
+  `rpg/equipment.py`: `inherent=`, `implicits=`, `total_inherent()`,
+  `INHERENT_STATS`; `Weapon.inherent_stat`).** Every item has **two lines at the top**:
+  - **Inherent stat** - what the item is; **the one enhancement buffs**:
+    - sword / axe / spear: **PATK**; staff: **MATK**; **bow: PATK or
+      MATK** (some bows are magical - a class for magically attuned
+      archers is planned; **a magical bow shoots normally but deals
+      magical damage**, `damage_type="magical"`). Replaces "weapon ATK"
+      and settles where it lands. **A quiver adds to whichever its bow
+      uses.**
+      **Bow Arts deal the equipped bow's damage type** (magical bow ->
+      magical; `skills.skill_damage_type`). Physical-only and magical-only
+      Bow Arts are planned; **unstated = both**. (No Bow Arts exist yet.)
+    - armor: **PDEF, MDEF or both** (3 types; hybrid is weaker on each but
+      has both - specialize or go hybrid; a hybrid can roll both % mods,
+      but that's 2 mods to invest in).
+    - boots: **Movement**. Amulet: **one of the 6 attributes** (or ALL
+      Attributes). **Belt: no fixed inherent** (changed 2026-12-20 - "it's
+      fun"): **a belt effectively has 2 implicits** (2026-12-20: "easier to
+      think about"). Its first line can be any stats, attributes or effects,
+      **several allowed** (e.g. Witch Doctor's "+10-15 INT/DEX" gives both).
+      **A belt's inherent can't be enhanced**
+      (2026-12-20): belts take **mod steps only**, like rings - otherwise
+      every belt would need its own buff rule. The +% PDEF / MDEF mods roll
+      only on a PDEF / MDEF belt. **Rings: no inherent** - pure mod carriers (2 ring
+      slots).
+    - marks: max stacks (Aggression / Turtle), or Nimble's Movement and
+      defense reduction.
+    - subweapons as before: dagger ATK, quiver ATK to the bow, orb MP and
+      MDEF.
+  - **Implicit** - **separate**, set by the base item type (e.g. an armor
+    with EVA, boots with Extra Attack). **One per item** (subweapons too).
+    Improved only by a planned crystal, not by enhancement. Can be **any
+    stat, an attribute, or EXP % / Gold % / Loot % / HP % / MP % /
+    Damage %** (the old accessory list). The designer lists base item
+    names and implicits later.
+  - **Mods:** **flat PDEF / MDEF roll on anything** and add to the
+    character. **+% PDEF / +% MDEF buff the inherent** and only roll on an
+    item with that inherent (never boots).
+  - **Future plans** (after the game is finished, don't touch before):
+    2+ implicits per item.
+- **The early reference items were DELETED (2026-12-18)** - outdated;
+  new examples come after equipment. `catalog.ITEMS` is empty; the old
+  ones live on as test fixtures only (`tests/example_items.py`). Notes
+  below that mention them are history.
 - **Rarity:** Normal (3 mod slots), Rare (4), Epic (5), Legendary (6),
   **Unique** (6). Any item can be Unique; **all tomes are Unique.**
   **Unique items have no duplicates** (an Iron Sword can exist many times).
+  **A Unique item is built on one of the base items** (2026-12-20): it
+  takes that base's inherent and implicit; **its uniqueness is in its
+  mods** (fixed, named, very specific). **Tomes are the exception:** no
+  base item; each tome is its own thing.
 - **Modifier slots** hold mods (a bonus to an attribute or stat, e.g.
   +2 Extra Attack). Attribute mods count toward requirements.
 - Gear can give attribute bonuses and flat stat bonuses.
@@ -906,11 +1041,11 @@ feeds Heavy Hitter.
   | 5 | 5-6 | 6 | 6-7 |
 
 - **+% PDEF / +% MDEF** - normal mods, the same table, Normal minimum, each
-  rarity +1 both ends; **all armor** (boots included). **They raise that
-  armor's own implicit**, not the character's stat: (base + buff steps) x
-  (100 + %), rounded down; flat mods on the item aren't boosted. **Only
-  rolls on armor whose implicit has that defense** ("if it's valid, it can
-  roll"; `requires_stat`). Multiple implicits per item: not decided yet. Stats
+  rarity +1 both ends; **armor and belts, never boots** (changed
+  2026-12-18). **They raise that item's Inherent**, not the character's
+  stat: (base + buff steps) x (100 + %), rounded down; flat mods and the
+  Implicit aren't boosted. **Only rolls on an item whose Inherent has that
+  defense** (`requires_stat`). Multiple implicits per item: not decided yet. Stats
   `item_physical_defense_percent` / `item_magical_defense_percent`.
 
   | Item level | N | R | E | L |
@@ -1126,6 +1261,9 @@ specializes in:
 - **Each dungeon has 100 floors** (2026-12-16). A run ends when the
   party wipes **or clears floor 100**; clearing it grants that dungeon's
   **special clear reward**.
+- **Far future (nothing to design yet):** **Caera** is the **3rd
+  dungeon's floor 100 boss** (her gear: Caera's Grip, Caera's Earth,
+  Caera's Ring, Caera's Bloody Trinket).
 - **A run only ends in a wipe** (or a full clear) - no early exit ("no downside and it's all
   calculated in seconds - what's the point").
 - **Rewards:** exp, gold and loot (equipment).
@@ -1158,6 +1296,14 @@ specializes in:
   bow attack with a fire quiver** (a fire quiver makes all bow attacks
   fire, skills too). **Bolt never has an element**, even from a fire
   staff. Burn hits the party too: **enemy skills can have an element.**
+- **Quiver elements on bow hits** (2026-12-20; basic attacks and Bow
+  Arts, not spells or a dagger's Follow Up):
+  - **Fire:** every bow hit is fire damage (Burn), as before.
+  - **Wind:** each bow hit **also hits 1 enemy right beside the target**
+    (up, down, left, right; the first found) for **25%** ("for now") of
+    its own calculation, like Cleave, can't be evaded. Every barrage hit does it.
+  - **Water:** a **crit knocks the target back 1** (Unmovable ignores it).
+  - **Earth:** a **crit Staggers 2** instead of 1.
 - **Wind = AOE.** Other elements get AOE too; wind's is usually bigger.
   **Each spell sets its own shape**, **placed from where the caster
   stands and pointed toward the target - exactly like knockback's
@@ -1521,8 +1667,8 @@ specializes in:
     Axe Learner: 2x Axe Weapon Mastery EXP
     Studious: +25% Character EXP
   ```
-  **Sword, Axe, Spear, Bow Trainee; Mage Trainee** (2x Weapon Mastery EXP
-  for **every element's Magic**, each still levels on its own); **Cleric
+  **Sword, Axe, Spear, Bow Trainee; Mage Trainee** (2x **Element Mastery**
+  EXP - every element's, each still levels on its own); **Cleric
   Trainee** (2x Healing Magic - designer's "maybe"). **No Tome Trainee:**
   tomes are legendary artifacts of the world; nobody trains with one.
 - **All-Rounder** (beginner, "I want to try it all"):
@@ -1962,9 +2108,15 @@ specializes in:
     change a lot." Items keep it (`item_level`, default 1).
   - **The player picks the step:** **buff** the item, or **add a mod**.
     Both add 1 to +N.
-  - **Buff:** a range from the item's level and rarity; every step rolls
-    that same range again ("if the first is 20-30, each step is that
-    repeated"). Weapons: ATK. Armor: **the defense the item itself gives**
+  - **Buff:** ~~a range from the item's level and rarity~~ **Changed
+    2026-12-20 (with base items real): a buff step re-rolls the item's own
+    inherent range (its base item's, e.g. Greatsword 60-70) and adds 12% of
+    the roll, +1% per rarity** (Normal 12, Rare 13, Epic 14, Legendary 15%),
+    rounded down, **at least 1**. Item level doesn't change it. Better bases
+    stay better: +50 all buffs is about 7x a base roll on top. The old flat
+    numbers (4-6 ATK/DEF, 15-25 MP x item level x rarity %) ignored the base
+    and made it meaningless by +10. Marks keep their own small range;
+    boots, belts, rings as before. Weapons: ATK. Armor: **the defense the item itself gives**
     (PDEF, MDEF or even just EVA). Boots: Movement. Accessories:
     something else (not decided).
   - **Mod step is random:** 1 random mod from a pool for the item's level
@@ -1978,10 +2130,10 @@ specializes in:
     fixed as they are.
 - **Confirmed 2026-12-17 (round 2):**
   - Armor with two defenses buffs **both** in one step.
-  - **Boots:** +1 Movement only **after a number of buff steps**, that
-    number set by item level and rarity (designer decides). No more than
-    +5 from enhancement, and +5 only on the best boots. (Mod steps don't
-    count toward it.)
+  - **Boots:** +1 Movement **every 10 buff steps** (2026-12-19), any rarity
+    and item level: up to +5 at +50 with every step a buff. On top of the
+    base Movement fixed by item level. Massive Movement is fine if it's
+    invested in. (Mod steps don't count toward it.)
   - **Reforge:** 1 Reforging Crystal **and a lot of gold**. The player
     picks the slot; the new mod isn't one the item already has.
   - **How much an improvement adds** is a mods topic: it can depend on
@@ -2002,7 +2154,10 @@ specializes in:
   Loot like Floor Trial rewards: **the whole party**, alive members only,
   like Gold Finder; **EXP is personal** - changed 2026-12-17, see below), **+Attribute** (one of the 6; counts toward requirements),
   **+% HP, +% MP, +% Damage**. Which one to wear is the party leader's
-  choice. Buffing an accessory buffs its implicit.
+  choice. ~~Buffing an accessory buffs its implicit.~~ **Outdated
+  (2026-12-18):** see Inherent + Implicit under Items - amulets buff their
+  attribute Inherent, belts nothing (their first line is never buffed), rings nothing; implicits are
+  never buffed.
   - **% Damage** = a multiplier in the damage calculation, basically an
     ATK buff: (weapon ATK + PATK/MATK) x skill % x (100 + % Damage), before
     crit and defense (`damage_bonus` stat). Heals don't get it.
@@ -2019,6 +2174,604 @@ specializes in:
   EXP implicit, EXP mods, LUK): they add up into one % for that character
   only (`Character.personal_exp_bonus`), applied when the run's exp is
   handed out. Trial EXP % still goes to the whole party.
+- **Equipment drops come as Bundles** (2026-12-18): a Normal / Rare /
+  Epic / Legendary Bundle. Until it's opened only its rarity is known;
+  what's inside (e.g. a body armor, an amulet) is decided when it's
+  opened. **Non-equipment loot** (gold, crystals, ...) **comes directly**,
+  no Bundle.
+  Confirmed and built in `rpg/loot.py` (`Bundle`, `roll_bundle`):
+  - **One item per Bundle.** A drop only rolls the Bundle's **rarity**
+    (the floor table + Lucky Roll, `drop_rarity_weights`) and **item
+    level** (floor, difficulty). The item inside gets exactly those.
+  - **What's inside:** the same chance for every slot for now (ring
+    counted once; designer: accessories may get slightly rarer later).
+  - **Special Bundles** (planned): "Armor Bundle" only rolls armor,
+    "Accessory Bundle" only accessories (`category`).
+  - **Opened only outside a dungeon.** Unopened Bundles can be sold or
+    traded; a Bundle stays in the inventory until removed by any means.
+  - **Unique items come directly** (named items with very specific mods),
+    never in a Bundle.
+  - **Main weapons and subweapons are separate slots** (changed
+    2026-12-18), with Weapon and Subweapon Bundles too. **Slot weights
+    (Bundle weights) not decided yet** - even for now (`loot.KIND_WEIGHTS`).
+  - **Slot chances (confirmed 2026-12-18, `loot.KIND_WEIGHTS`):** amulet,
+    ring, subweapon, belt **6.25% each** (25% together), **a large gap**,
+    main weapon **8%**, boots **10%**, body armor **12%**, gloves, helmet,
+    pants **15% each**. Special Bundles use the same weights inside their
+    group; a skipped slot's chance is shared by the rest.
+  - **Opening:** a slot, then a base item of that slot at even odds among
+    those that can drop at that item level (`Bundle.open`). A slot with no
+    base item yet is skipped.
+  - **Everything that drops is +0.**
+- **Base items** (2026-12-18, `rpg/base_items.py`: `BaseItem`,
+  `BASE_ITEMS` - the designer's list; no limit now, probably 200+):
+  - **Inherent: a range, rolled once; each item level above 1 adds 20% of
+    another roll** (changed 2026-12-18 from full rolls, to keep numbers
+    sane: Greatsword 60-70 at item level 5 = 108-126), **then a rarity
+    boost: Rare +5%, Epic +10%, Legendary +20%** (DRAFT, rounded down).
+  - **Implicit: a range per dungeon difficulty** (like mods by item level).
+    Each slot has a set of implicits; for now only difficulty 1.
+  - **Requirements: fixed inside a difficulty**, higher at higher ones.
+  - **"Level" = the character level needed** to use the item ("Requires:
+    150 STR, Level 30"; default 1). Checked at the dungeon door with the
+    other requirements. (Not a minimum item level - there's none now: any
+    base can drop at any item level.)
+  - **Weapon requirement split dropped** (2026-12-18): the early "axe STR
+    only, staff INT only, spear STR/INT..." rule is gone; any weapon can
+    require any of STR / INT / DEX, per base item.
+  - **One implicit = one line, which can hold an upside and a downside**
+    (Greatsword: +Cleave, -Extra Attack). Implicits can also be effects
+    (Armor Break 25-30) or Cleave.
+  - **Hybrid armor** rolls both its ranges, each smaller: e.g. PDEF armor
+    20-30 and MDEF armor 20-30 -> a hybrid about 16-20 PDEF and 16-20 MDEF
+    (example only; each base item sets its own ranges).
+  - A difficulty with no numbers of its own uses the highest one below.
+  - **The designer's format** (`BaseItem.card()`, `item_card(item)`):
+    name, then the Inherent line(s), then the Implicit (no labels),
+    "Requires: 25 STR, Level: 1"
+    (Level = character level), then on a real item Rarity and the mod
+    slots (Empty). A downside range is written -3-5 (= -3 to -5).
+  - **The list so far (difficulty 1):**
+    - Body armor - **the basic armors**, one per attribute, Level 1:
+      **Iron Plate** - 15-25 PDEF, 1-2% PDEF (Global), 25 STR (implicit
+      changed from 4-6 flat PDEF, 2026-12-19, to match Plate Armor);
+      **Light Vest** - 5-8 PDEF, +5-10% EVA, 25 DEX;
+      **Worn-Out Robe** - 10-20 MDEF, +10-15 MATK, 25 INT.
+      DEX armors: **Thief's Shirt** 7-12 PDEF, +8-13% EVA, 50 DEX, Lv 14;
+      **Scout's Garb** 6-10 PDEF, +2-3 Initiative, 45 DEX, Lv 18;
+      **Thief's Garb** 10-15 PDEF, +10-15% EVA, 65 DEX, Lv 21;
+      **Enchanted Nimble Garb** 10-15 MDEF, +5-10% EVA and +1 Movement,
+      75 DEX, Lv 34.
+      INT robes: **Cloth Robe** 12-21 MDEF, +30-50 MP, 35 INT, Lv 9;
+      **Apprentice Robes** 15-28 MDEF, +20-28 MATK, 60 INT, Lv 16;
+      **Silk Robe** 15-26 MDEF, +40-80 MP, 60 INT, Lv 23;
+      **Student Robes** 20-34 MDEF, +3-5% MATK and +8-10 MATK, 120 INT,
+      Lv 28; **Top Student Robes** 25-40 MDEF, +6-8% MATK and +35-60 MP,
+      150 INT, Lv 37.
+      Hybrids (PDEF and MDEF, one range, each rolled on its own; the card
+      shows "PDEF/MDEF"): **Ianium Plate** 10-15, +1-2 LUK, 20 STR 20 INT,
+      Lv 1; **Reinforced Ianium Plate** 18-27, +9-14 LUK, 50 STR 40 INT,
+      Lv 15; **Mythril-Ianium Alloy Plate** 30-42, +6-10 LUK and +2-4 VIT,
+      80 STR 70 INT, Lv 29; **Disanium-Reinforced Mythril-Ianium Alloy
+      Plate** 50-72, +10-15 LUK, +15-20 VIT and +5-8 AGI, 130 STR 160 INT,
+      Lv 45.
+      That's all body armor for now (20).
+    - **Boots' Movement is fixed by item level** (2026-12-19, balance):
+      1 at item level 1-4, 2 at 5-9, 3 at 10-14, +1 every 5 item levels.
+      Not rolled, rarity doesn't change it, and boot bases don't list it
+      (cards show "Movement (by item level)").
+    - Boots (16, 2026-12-19) - no rolled inherent (Movement by item
+      level), so every line is the implicit, added to the character:
+      STR: **Plated Boots** +5-10 PDEF, 15 STR, Lv 1; **Iron Greaves**
+      15-20 PDEF, 40 STR, Lv 12; **Steel Greaves** 30-40 PDEF, 70 STR,
+      Lv 29; **Disanium Greaves** 25-35 PDEF/MDEF and +20-30 AGI, 90 STR
+      45 DEX, Lv 39; **Grounded Boots** +15% PDEF (Global) and -1
+      Movement, 120 STR, Lv 41.
+      DEX: **Leather Boots** +2-4% EVA, 15 DEX, Lv 1; **Hide Boots** +3-6%
+      EVA, 35 DEX, Lv 13; **Harusian's Threads** +10-15% EVA and -20 PDEF,
+      60 DEX, Lv 29; **Curia's Shoes** +2 Movement and -20-25% PDEF/MDEF
+      (Global - boots have no defense of their own; PDEF and MDEF roll
+      separately), 70 DEX 70 INT, Lv 35; **Junassi Boots** +10-15% EVA and
+      +20-25 VIT, 80 DEX 30 STR, Lv 38.
+      INT (MP): **Old Woven Boots** +10-15, 15 INT, Lv 1; **Apprentice's
+      Shoes** +35-50, 40 INT, Lv 18; **Student's Shoes** +40-70, 80 INT,
+      Lv 28; **Instructor's Shoes** +50-90, 110 INT, Lv 39.
+      Endgame: **Caera's Earth** -3 Movement, +50% Skill Damage and +50%
+      PATK, 180 STR 30 INT, Lv 55; **Fortima Alloy Plated Junassi
+      Greaves** +60-90 VIT, -2 Movement and +20% PDEF (Global), 200 STR
+      60 INT, Lv 70 (playtest 1: Dungeon Reward Chest).
+
+      STR (Extra Attack): **Iron Gloves** 10-12 PDEF, +0-1, 15 STR, Lv 1;
+      **Steel Gloves** 20-25 PDEF, +0-1, 30 STR, Lv 9; **Plate Gloves**
+      30-35 PDEF, +1-2, 50 STR, Lv 21; **Spiky Gloves** 30-40 PDEF, +4-10%
+      PATK, 80 STR, Lv 34; **Heavy Gloves** 40-50 PDEF, +1-2, 100 STR, Lv 36.
+      DEX (Extra Attack): **Leather Gloves** 4-6 PDEF, +1-2, 20 DEX, Lv 1;
+      **Beast Hide Gloves** 8-10 PDEF, +1-2, 35 DEX, Lv 9; **Monster Skin
+      Gloves** 12-14 PDEF, +1-3, 60 DEX, Lv 24; **Fast Hide Gloves** 16-18
+      PDEF, +1-3 and +10-15 AGI, 90 DEX, Lv 35.
+      INT (% Skill Damage): **Old Gloves** 2-4 MDEF, +10-30%, 25 INT, Lv 1;
+      **Apprentice Gloves** 5-8 MDEF, +20-45%, 50 INT, Lv 15; **Student
+      Gloves** 10-15 MDEF, +40-70%, 80 INT, Lv 29; **Instructor Gloves**
+      15-23 MDEF, +50-100%, 120 INT, Lv 38.
+      Mixed / hybrid: **Shatterer's Gloves** 25-30 PDEF, Shatter 10-30,
+      50 STR 20 INT, Lv 28; **Disanium Gloves** 25-35 PDEF/MDEF, +2-3
+      Extra Attack and +20-30 AGI, 60 STR 60 DEX, Lv 37; **Caera's Grip**
+      40-50 PDEF/MDEF, Finisher, 80 STR 20 INT 50 DEX, Lv 50;
+      **Sama's Gloves** 5-10 PDEF, +0-6 Extra Attack, +0-4 Extra Attack,
+      150 DEX, Lv 48. **Split rolls** (new): the two lines roll separately
+      and are added together (0-10, most often near 5), not one 0-10 roll.
+      **% Skill Damage** (new): a skill damage boost for every damaging
+      skill (Weapon Arts and spells), added to the other skill boosts.
+      **Finisher** (new): after a hit from a character with it, an enemy
+      (bosses included) at or below 5% of its max HP dies. Confirmed: checked
+      after every hit, any hit (attacks, every Barrage hit, skills, spells,
+      counters) - if that proves too much, fall back to the last hit of a
+      Barrage / long repeating attack. A fixed 5% threshold check: it
+      never stacks or goes up.
+
+      Starters, +1-2 LUK, Lv 1: **Iron Bucket** 5-10 PDEF, 5 STR; **Hat**
+      1-3 PDEF, 5 DEX; **Pointy Hat** 1-4 MDEF, 5 INT.
+      STR (VIT): **Iron Helmet** 10-20 PDEF, +3-5 VIT, 30 STR, Lv 12;
+      **Steel Helmet** 20-35 PDEF, +9-15 VIT, 50 STR, Lv 20; **Junassi
+      Helmet** 30-50 PDEF, +20-35 VIT, 80 STR, Lv 34.
+      DEX: **Bear Hood** 5-8 PDEF, +2-4 AGI, 30 DEX, Lv 11; **Thick Hood**
+      9-14 PDEF, +9-12 AGI, 50 DEX, Lv 19; **Watcher's Hood** 5-10 PDEF,
+      +10-12% EVA, 120 DEX, Lv 37.
+      INT: **Apprentice's Hat** 10-15 MDEF, +12-20 MATK, 30 INT, Lv 15;
+      **Student's Hat** 20-25 MDEF, +24-30 MATK, 60 INT, Lv 28; **Silk
+      Hat** 10-15 MDEF, +50-100 MP, 80 INT, Lv 31; **Instructor's Hat**
+      30-40 MDEF, +40-50 MATK, 120 INT, Lv 40.
+      Hybrid: **Disanium Hood** 20-30 PDEF/MDEF, +5-10% EVA and +30-40 AGI,
+      80 DEX 60 STR, Lv 39; **Fortima Alloy Helmet** 50-60 PDEF/MDEF,
+      +60-80 VIT, -1 Movement and +10% PDEF (Global), 160 STR 80 INT,
+      Lv 60 (drops only from Bundle level 50: floors 99-100 - on purpose:
+      the strongest helmet in playtest 1, meant to be rare).
+    - Pants (15, 2026-12-19):
+      STR: **Leather Pants** 5-10 PDEF, +1-2 AGI, 11 STR, Lv 1;
+      **Plated Pants** 15-20 PDEF, +1-2% PDEF (Global), 48 STR, Lv 14;
+      **Layered Pants** 25-40 PDEF, +2-3% PDEF (Global) and -3-5 AGI,
+      80 STR, Lv 29; **Layered Steel Pants** 35-45 PDEF, -1 Movement and
+      +4-5% PDEF (Global), 120 STR, Lv 38. (A non-Global +% PDEF / MDEF
+      implicit, buffing only the item's own inherent, is supported but no
+      base uses one.)
+      DEX: **Cloth Pants** 3-6 PDEF, +3-6% EVA, 11 DEX, Lv 1; **Scout's
+      Shorts** 5-10 PDEF, +1-2 Initiative, 30 DEX, Lv 16; **Thief's
+      Shorts** 5-10 PDEF, +5-10% EVA, 35 DEX, Lv 18; **Enchanted Nimble
+      Shorts** 15-20 MDEF, +1 Movement and +3-6% EVA, 60 DEX, Lv 30.
+      INT: **Barely-Enchanted Pants** 5-10 MDEF, +10-14 MATK, 11 INT, Lv 1;
+      **Apprentice Pants** 6-12 MDEF, +15-20 MATK, 35 INT, Lv 14;
+      **Student Pants** 8-15 MDEF, +20-25 MATK, 50 INT, Lv 23; **Silk
+      Pants** 10-20 MDEF, +30-50 MP, 40 INT, Lv 23; **Top Student Pants**
+      10-18 MDEF, +25-30 MATK, 70 INT, Lv 31.
+      Hybrid: **Junassi Leggings** 20-30 PDEF/MDEF, +10-20 VIT, 50 STR 50
+      DEX, Lv 27; **Disanium Leggings** 50-70 PDEF/MDEF, +30-40 AGI,
+      100 DEX 50 STR, Lv 49.
+      A very early game item: fine early, "crystal fodder" later
+      (implicits only scale by difficulty, so they fade late - fine).
+      **Plate Armor** - 45-55 PDEF Inherent, +3-4% PDEF (Global)
+      Implicit, 45 STR, Level 10.
+      **Spiky Plate** - 25-35 PDEF, +4-8% PATK, 60 STR 20 DEX, Level 15.
+      **Thorny Vest** - 15-25 PDEF, Thorns 5, 50 STR 40 INT, Level 22.
+      **Bramble Vest** - 30-45 PDEF, Thorns 8, 75 STR 50 INT, Level 32.
+      **Thorns N** (new, 2026-12-19): N% of the damage taken after
+      defense (and Block / Parry) is dealt back to the attacker. Confirmed:
+      **true damage** (defense would make it too weak; may change if the
+      playtest shows stacking Thorns is too strong), **melee attacks only**
+      for now (no ranged, no spells), **rounded down**, an evade takes no
+      damage so nothing comes back, Thorns damage doesn't trigger Thorns,
+      and no enemies are planned to have Thorns.
+    - Amulets - **the starter series**, no requirements, Level 1: +7-10 of
+      one attribute (Inherent), -1-2 of another (Implicit): **Glass**
+      (AGI / -VIT), **Meaty** (VIT / -AGI), **Red** (STR / -INT), **Dot**
+      (INT / -STR), **Clover** (LUK / -DEX), **Finger** (DEX / -LUK).
+    - **Amulets can roll ALL Attributes** as the inherent (2026-12-20): one
+      roll for all 6; a buff step raises all 6. **7 Colored Amulet** -
+      +10-16 ALL Attributes, +5-10% Damage, no requirements, Level 28.
+    - 17 more amulets (2026-12-20): Vigor / Magical Amulet (+6-12 VIT /
+      INT, +30-50 HP / +20-40 MP; 30 STR / 30 INT; Lv 11); weapon amulets,
+      Lv 25: Sword (+10-15 STR, +0-1 Cleave, 50 STR), Spear (+10-15 DEX,
+      +1-2 Extra Attack, 50 DEX), Axe (+5-20 STR, +20-50% Heavy Hitter
+      Bonus, 60 STR), Staff (+10-15 INT, +20-40% Spell Damage, 50 INT), Bow
+      (+10-15 DEX, +0-1 Barrage Cap, 50 DEX); Kratina's Gilded Amulet
+      (+10-20 LUK, +50-60% Gold Gain, 80 DEX, Lv 32); Gem amulets, Lv 38:
+      Blue INT, White AGI, Red STR, Green DEX, Rainbow LUK, Yellow VIT -
+      +20-26 and +2-4% of it, with a 20-point requirement in another
+      attribute; Unmovable Amulet (+20-25 VIT, Unmovable, 80 STR, Lv 38);
+      Dragon's Blood Amulet (+30-35 VIT, +100-150 HP and +5-10% HP, 100
+      STR, Lv 45); Transcendant Mage Amulet (+40-50 INT, +50-100 MP,
+      +40-60% Spell Damage, +10-15% MATK, 200 INT, Lv 75 - **Dungeon Reward
+      Chest pool**, never from Bundles).
+      **Cleave and Barrage Cap on non-weapons** count too (Sword Amulet's
+      Cleave adds to the sword's; Bow Amulet's Barrage Cap to the bow's).
+      **Unmovable** (new): immune to knockback. That's all.
+    - 5 odd amulets (2026-12-20): **Reckless Strike Amulet** (+10-15 STR;
+      +50-100% CRIT DMG, -20-25% CRIT; 100 STR 50 DEX; Lv 45); **Ghastly
+      Amulet** (+15-20 AGI; +25% MAX EVA, +75% EVA, -100% PDEF/MDEF
+      (Global); 100 DEX 20 INT; Lv 67); **Left-Side of the World** (+10-15
+      ALL Attributes; Magical Suppression; Lv 80); **Right-Side of the
+      World** (+10-15 ALL Attributes; Physical Suppression; Lv 80); **Empty
+      Headed** (+10-15 LUK; All-Equipping; Lv 80). Playtest 1 rule: Ghastly
+      drops as if Lv 60; the three Lv 80s are in the Dungeon Reward Chest.
+      **Suppression** (new): immune to the named damage type, takes **200%
+      more** (x3) from the other. Built as: true damage (Poison, Burn,
+      Thorns...) is untouched.
+      **All-Equipping** (new): while it's equipped, the STR / DEX / INT
+      requirements of all gear are ignored, including at the dungeon door.
+      The Level requirement still counts.
+    - **Caera's Bloody Trinket** - +20-26 STR, Bloodthirst, 120 STR 120 DEX,
+      Level 66 (playtest 1: drops as if Lv 60).
+      **Bloodthirst** (new): the wearer is **locked to the Aggressive
+      strategy** while it's equipped. Every kill **this run** adds a stack:
+      **+1% Damage and -2 max HP** each, up to **250** (+250%, -500 max HP).
+      The max HP loss can kill (max HP 0). Confirmed: stacks last the
+      whole dungeon run (between battles and floors) and reset when a run
+      starts; any kill by the wearer counts (attacks, skills, counters,
+      Finisher) **except Thorns**.
+    - Belts:
+      - **Belt of Strength** - +10-15 VIT (was 30-35 PDEF; changed
+        2026-12-20); +40-50 STR, +4-5% STR (one
+        implicit line, two upsides); 110 STR, 40 DEX, Level 39 (updated
+        2026-12-20, was 80 STR / Level 35).
+      - 13 more (2026-12-20), inherent first: **Leather Belt** (+10-15 HP;
+        +5-10 PDEF; 10 STR; Lv 1), **Rope Belt** (+2-5 AGI; +2-5% EVA; 10
+        DEX; Lv 1), **Chain Belt** (+2-5 INT; +10-15 MP; 10 INT; Lv 1),
+        **Belt of Magic Power** (+20-24 MATK; +2-4% INT; 30 DEX 50 INT; Lv
+        15), **Steel Belt** (+30-40 PDEF; +3-5% PDEF (Global); 60 STR; Lv
+        26), **Belt of Evasion** (+15-20 AGI; +10-15% EVA; 65 DEX; Lv 28),
+        **Belt of Mana** (+20-25 INT; +50-100 MP; 80 INT; Lv 29), **Cleric's
+        Belt** (+1-4 Healing Efficiency; +20-25% Healing; 80 INT 30 DEX; Lv
+        32), **Belt of Dexterity** (+10-15 AGI; +40-50 DEX, +4-5% DEX; 110
+        DEX 40 INT; Lv 35), **Belt of Intelligence** (+10-15 LUK; +40-50
+        INT, +4-5% INT; 110 INT 40 STR; Lv 35), **Piercer Belt** (Armor
+        Break 20-25; Shatter 20-25; 80 DEX 80 INT; Lv 44 - **an effect can
+        be a belt's inherent**), **Caera's Brutal Belt** (-1 Movement; +100%
+        PATK, -100% MATK; 120 STR; Lv 55), **Fortima Alloy Belt** (-2
+        Movement; +60-80 PDEF/MDEF, +1-2% PDEF/MDEF (Global), +100 VIT; 160
+        STR; Lv 69, drops as if 60), **The World's Center** (-1 Movement;
+        Dual Suppression, The World's Time; Lv 100, Dungeon Reward Chest).
+        **Witch Doctor's Belt** (+10-15 INT/DEX - both; Poison 10-20; 50 STR
+        80 DEX; Lv 38).
+      - **Dual Suppression** (new): immune to physical **and** magical
+        damage (only true damage hurts).
+      - **The World's Time** (new): the wearer **dies once 3 Cycles have
+        passed**, checked at its Turn End (a stunned turn too); the timer
+        starts over every battle. Dying this way **can't be revived** (no
+        revival spell; `Unit.no_revive` - revival isn't built yet).
+        Immortality doesn't save it.
+      - **Over-Capacity Belt** - -2 Movement; **Over-Limit**; no
+        requirements, Level 95 (playtest 1: Dungeon Reward Chest).
+        **Over-Limit** (new): the item can be enhanced to **+200** (normally
+        +50). On a belt that's 200 mod steps.
+      - **Number 1 Belt** - 1 MDEF; **+1 Attacks per turn** ("that
+        forbidden stat"); 111 STR / DEX / INT, **Level 65** (drops as if
+        Lv 60 for now: highest Bundle level 50, +-10 window).
+    - Rings (no Inherent; the line is the Implicit):
+      (Requirements and Levels updated 2026-12-20.)
+      - **Nimble Ring** - +1 Movement; 60 DEX, Level 19.
+      - **Ring of Strength / Dexterity / Intelligence** - +8-10% STR / DEX /
+        INT; Level 21; 60 STR + 40 INT / 40 STR + 60 DEX / 40 DEX + 60
+        INT. **+% attribute**
+        = the character's total of it (points + every flat gear bonus) x
+        (100 + %), rounded down; counts toward requirements (assumed).
+      - **Ring of Swiftness** - +13-15% EVA; 90 DEX, Level 25. **Flat
+        EVA** (EVA and CRIT are chances, so "%" on them = flat points).
+      - 27 more (2026-12-20), all in `rpg/base_items.py`: Metal Ring
+        (+5-10 PDEF, Lv 1), Ornament Ring (+5-10 MDEF, Lv 1), Offensive Ring
+        (+12-20 PATK, Lv 9), Slightly-Magical Ring (+12-20 MATK, Lv 9),
+        Gilded Ring (+10-20% Gold Gain, Lv 12), Study Ring (+10-20%
+        Character EXP, Lv 12), Rings of Vitality / Agility (+8-10%, Lv 21)
+        and Luck (Lv 29), Weakpoint Strike Ring (+20-40 CRIT DMG, Lv 22),
+        Ring of Thorns (Thorns 3-5, Lv 23), Armor Breaker Ring and
+        Shattering Ring (15-30, Lv 27), Weakpoint Ring (+10-15% CRIT,
+        Lv 27), Ring of Weakpoint Detection (+15-20% CRIT and +30-50 CRIT
+        DMG, Lv 52), Ring of Magic / Prowess (+30-40 MATK / PATK and +5-10%,
+        Lv 56), Gold Ring / Research Ring (+30-40%, Lv 29), Ring of the
+        Golden King / Academic Ring (+50-70%, Lv 38), Ring of Weapon
+        Mastery / Ring of Elemental Mastery (+20-40% Weapon / Element
+        Mastery EXP, Lv 45), Old Ivan's Ring (+50-60% Character EXP and
+        +50-60% Gold Gain, rolled separately - confirmed), Caera's Ring
+        (Vengeance Parry, Lv 70, playtest 1: Dungeon Reward Chest), Transcendant
+        Flash Ring (+25-35% EVA, +5-10% MAX EVA, +50-100 AGI, Lv 74;
+        **playtest 1: only from the Dungeon Reward Chest** (floor 100's
+        final reward) - never from a Bundle; outside playtest 1 it drops
+        normally), Demon Lord's Ring(Replica) (Lord's Presence, -50% VIT,
+        -25% HP, -25% MP, Lv 85; **playtest 1: bought with one Demon Lord's
+        Token in the shop, later** - never from a Bundle).
+      - **+% Weapon Mastery EXP / +% Element Mastery EXP** (new): applied
+        after the class multiplier. Healing Magic gets neither (confirmed;
+        more stats like healing coming for new rings).
+      - 19 more (2026-12-20): Health Ring (+10-15 HP) and Mana Ring
+        (+20-25 MP), Lv 12; Healer Ring (+10-15% Healing, Lv 21);
+        Reinvigorating Ring (+4-5 HP Regen, Lv 22); Wizard's Ring (+5-10
+        MP Regen, Lv 28); Vigor / Surging Ring (+5-10% HP / MP, Lv 32);
+        Cleric's Ring (+15-20% Healing, +1-3 Healing Efficiency, Lv 38);
+        Nikalium Ring (-1-2 MP Cost, -5-10% MP Cost, Lv 40); Ring of the
+        Source (+20-30 MP Regen, +100-150 MP, Lv 59); Scout's Ring (+1-2
+        Initiative, Lv 18); Attacker's Ring (+1-2 Extra Attack, Lv 21);
+        Spy's Ring (+2-3 Initiative, Lv 43); Weaponmaster's Ring (+40%
+        Damage, +20% Skill Damage, Lv 43); Ignorant's Ring (5-10% Ignore
+        PDEF/MDEF, -10-20 PDEF/MDEF, Lv 48); Ring of the Relentless (+3-5
+        Extra Attack, Lv 55); Ring of a Certain Goddess (+0-100 LUK, +0-100%
+        Loot, Lv 58); Ring of Immortality (Immortality, Lv 72); the
+        7-Way-Alloy Masterpiece Ring (+50-80 to ALL Attributes - **one roll
+        for all six**, confirmed; Lv 90). Immortality and Masterpiece:
+        **playtest 1, Dungeon Reward Chest pool only** (never from Bundles).
+        HP Regen = % of max HP per turn (confirmed). PDEF/MDEF pairs roll
+        separately.
+      - **Immortality** (passive): fatal damage leaves the wearer at 1 HP,
+        and it can't die for the rest of that Cycle; the effect ends at
+        Cycle End. **Cooldown 1 floor** (confirmed): once used, it's ready
+        again after the party beats the floor's boss and goes to the next
+        floor; ready at the start of every run.
+      - **Lord's Presence** (passive): at **Cycle Start**, 1 random enemy
+        anywhere on the map is **Stunned for the Cycle** (skips its turn).
+        Not with only 1 enemy left (so in practice never a lone boss);
+        never the same enemy twice in a row.
+      - **Vengeance Parry** (passive): a Parry Stance that's always up, for
+        no MP: every attack is reduced (melee -80%, ranged -50%) and
+        countered (200% PATK), and the wearer **can never evade**. A melee
+        wearer first moves into range of the attacker, ignoring Movement,
+        and stays there. **Once per attack** (a Barrage triggers it once;
+        every hit is still reduced). Each trigger costs **10% of max HP**
+        from current HP (can't go below 1), then **-50 max HP** for the
+        battle (back after; max HP 0 kills).
+    - Daggers (2026-12-20; Inherent **PATK**, like main weapons; most need
+      one **STR/DEX** value, met by the higher - **some ask for STR or DEX
+      alone**). Same-range attributes print as one line ("14-20 VIT/AGI")
+      but each rolls on its own, like PDEF/MDEF:
+      - **Iron Dagger** - 10-12 PATK; +1-2% PATK; 25 STR/DEX; Lv 1
+      - **Ianium Dagger** - 15-21 PATK; +10-15 LUK; 40 STR/DEX; Lv 13
+      - **Mythril Dagger** - 28-36 PATK; +16-24 AGI; 60 STR/DEX; Lv 24
+      - **Disanium Dagger** - 34-48 PATK; +14-20 VIT/AGI; 75 STR/DEX; Lv 31
+      - **Nikalium-Junassi Alloy Dagger** - 40-54 PATK; +30-50 MP, +10-15
+        VIT; 90 STR/DEX; Lv 39
+      - **Fortima Alloy Dagger** - 38-46 PATK; -1 Movement, +30-40
+        PDEF/MDEF, +30-40 VIT; **130 STR**; Lv 44
+      - **Disanium-Vantanium Ghastly Alloy Dagger** - 45-60 PATK; +25% CRIT,
+        -20% CRIT DMG; **130 DEX**; Lv 45
+      - **Vantanium Dagger** - 50-65 PATK; +24-30 VIT/AGI/LUK; 110 STR/DEX;
+        Lv 46
+    - Orbs (2026-12-20; Inherent **MP and MDEF**, both buffed; INT
+      requirement, **DEX allowed too** for The White Flash). A **negative
+      inherent** (Rainbow Kaleidoscope's MDEF) **stays fixed** (2026-12-20):
+      one roll, no item level or rarity growth, and enhancement never
+      buffs it:
+      - **Cracked Orb** - 10-25 MP, 2-5 MDEF; -1 LUK; 25 INT; Lv 1
+      - **Non-Cracked Orb** - 40-50 MP, 5-10 MDEF; +1 VIT; 45 INT; Lv 11
+      - **Cyan Orb** - 70-90 MP, 10-12 MDEF; +10-12 INT; 80 INT; Lv 24
+      - **Blue Orb** - 120-150 MP, 15-20 MDEF; +20-30 INT; 120 INT; Lv 36
+      - **The Red Coral** - 150-200 MP, 15-30 MDEF; +10-15% HP, +30-50 VIT;
+        180 INT; Lv 45
+      - **Of the Sea Blue** - 200-250 MP, 30-50 MDEF; +7-10% MATK; 200 INT;
+        Lv 47
+      - **The White Flash** - 100-120 MP, 14-20 MDEF; +1 Movement, +40-70
+        AGI, +10-15% EVA; 160 INT 60 DEX; Lv 48
+      - **Rainbow Kaleidoscope** - 160-200 MP, **-10-15 MDEF**; +30-50 ALL
+        Attributes; 190 INT; Lv 58
+    - Marks (2026-12-20; **come in tiers**). **Inherent = stacks + effect
+      per stack** on one line ("5 Stacks, +1 PATK, +1 PDEF"). **They grow, but not
+      the normal way** (2026-12-20): **Legendary = +1 max stack** (Nimble:
+      **+1 Movement** instead); no % rarity boost. **Enhancement: +1 max stack every 12 buff
+      steps** (2026-12-20, "for now"; Aggression / Turtle), and **each buff
+      step adds one stack's worth of the effect as a flat passive** (Trace I:
+      +1 PATK, +1 PDEF per step - +3 = +3 PATK, +3 PDEF; doesn't stack up
+      like the mark). Replaces the old 1-2 x item level passive. **Nimble:
+      each buff step takes 5% of the downside away** (2026-12-20), so **20
+      buffs clear it**; after that each step adds the same 5% as a positive
+      (-50 PDEF: 0 at +20, +75 at +50). Counted from the total, so 20 lands
+      exactly on 0. Item level growth: none for now. No requirements, only Level:
+      - Aggression (2026-12-20), all **5 Stacks**; per stack PATK / PDEF;
+        implicit; Level:
+        | Mark | Per stack | Implicit | Lv |
+        |---|---|---|---|
+        | (Trace) I | +1 PATK, +1 PDEF | +1-5 VIT | 1 |
+        | (Trace) II | +2 PATK, +1 PDEF | +2-7 VIT | 8 |
+        | (Faint) I | +3 PATK, +1 PDEF | +3-9 VIT | 18 |
+        | (Faint) II | +3 PATK, +2 PDEF | +5-10 VIT | 26 |
+        | (Beating) I | +4 PATK, +3 PDEF | +8-15 VIT | 34 |
+        | (Beating) II | +5 PATK, +3 PDEF | +10-18 VIT | 40 |
+        | (Power) | +8 PATK, +1 PDEF | +15-20 STR, +3-5% PATK | 50 |
+        | (Durability) | +2 PATK, +7 PDEF | +15-20 VIT, +3-5% PDEF (Global) | 50 |
+      - Turtle (2026-12-20); per stack PDEF / MDEF:
+        | Mark | Stacks | Per stack | Implicit | Lv |
+        |---|---|---|---|---|
+        | (Trace) I | 5 | +1 PDEF, +1 MDEF | +2-5 VIT | 1 |
+        | (Trace) II | 5 | +2 PDEF, +1 MDEF | +3-8 VIT | 8 |
+        | (Faint) I | 5 | +2 PDEF, +2 MDEF | +5-10 VIT | 18 |
+        | (Faint) II | 5 | +3 PDEF, +2 MDEF | +8-15 VIT | 27 |
+        | (Beating) I | 5 | +3 PDEF, +3 MDEF | +12-18 VIT | 35 |
+        | (Beating) II | 5 | +4 PDEF, +4 MDEF | +15-20 VIT | 41 |
+        | (Unmoving) | **10** | +2 PDEF, +2 MDEF | +30-40 VIT | 50 |
+        | (Quick) | **3** | +10 PDEF, +10 MDEF | +10-15 AGI | 55 |
+      - Nimble (2026-12-20); no stacks; Movement and the PDEF / MDEF cut:
+        | Mark | Inherent | Implicit | Lv |
+        |---|---|---|---|
+        | (Trace) I | +1 Movement, -10 PDEF, -10 MDEF | +5-10 AGI | 1 |
+        | (Trace) II | +1 Movement, -15 PDEF, -15 MDEF | +10-15 AGI | 8 |
+        | (Faint) I | +2 Movement, -25 PDEF, -25 MDEF | +20-25 AGI | 16 |
+        | (Faint) II | +2 Movement, -30 PDEF, -30 MDEF | +30-40 AGI | 24 |
+        | (Beating) I | +3 Movement, -50 PDEF, -50 MDEF | +50-60 AGI | 38 |
+        | (Beating) II | +3 Movement, -60 PDEF, -60 MDEF | +70-85 AGI | 47 |
+        | (Agility) | +2 Movement, -75 PDEF, -75 MDEF | +100-130 AGI | 56 |
+        | (Movement) | +4 Movement, -90 PDEF, -90 MDEF | +40-60 AGI | 58 |
+    - Quivers (2026-12-20; Inherent **ATK to Bow**; DEX requirement, the
+      elemental ones DEX + INT). **Barrage Gain / Save / Cap implicits count
+      from any gear** (before: Gain and Save only from the bow itself):
+      | Quiver | ATK to Bow | Implicit | Element | Requires | Lv |
+      |---|---|---|---|---|---|
+      | Leather | 5-10 | +4-8 VIT | - | 20 DEX | 1 |
+      | Junassi | 10-14 | +1 Barrage Cap | - | 45 DEX | 12 |
+      | Nikalium | 20-32 | +1 Barrage Cap, +20-30 MP | - | 70 DEX | 28 |
+      | Blazing / Windy / Splashing / Stony | 15-20 | +1 Barrage Cap | Fire / Wind / Water / Earth | 60 DEX, 40 INT | 32 |
+      | Vantanium | 30-45 | +2 Barrage Cap | - | 100 DEX | 40 |
+      | Sama's | 10-15 | +1 Barrage Gain, +4 Barrage Cap, +1 Barrage Save | - | 120 DEX | 56 |
+      | Fortima-Mythril-Vantanium Mix Alloy | 50-70 | +2 Barrage Cap, +1 Barrage Save, -1 Movement | - | 150 DEX | 60 |
+    - Weapons (the first 5 were all Level 30; **being revamped** 2026-12-20,
+      "every example before gets the same treatment"):
+      - Swords (2026-12-20; Cleave is part of the implicit line):
+        | Sword | PATK | Implicit | Requires | Lv |
+        |---|---|---|---|---|
+        | Iron Sword | 15-20 | 0-1 Cleave | 25 STR | 1 |
+        | Ianium Sword | 24-32 | 0-1 Cleave, +5-10 VIT | 40 STR | 12 |
+        | Disanium Sword | 28-40 | 1-2 Cleave, +10-15 AGI | 65 STR | 24 |
+        | Vantanium Sword | 45-60 | 1-2 Cleave, +15-25 AGI | 90 STR | 36 |
+        | Greatsword (revamped) | 70-90 | 2-4 Cleave, -5-10 Extra Attack | 150 STR | 45 |
+        | Rieva's Ring Sword | 50-60 | 1-3 Cleave, +50% CRIT DMG | 90 STR, 40 DEX | 47 |
+        | Nikalium-Vantanium Conduit Sword | 10 | 1-2 Cleave, **Conduit 20** | 60 STR, 100 INT | 55 |
+        | Rieva's Cursed Sword | 20-25 | 2-3 Cleave, Poison 20-30, Armor Break 20-30, Shatter 20-30 | 60 STR/DEX/INT | 66 (drops as 60) |
+        | Fortima Alloy Greatsword | 140-180 | 1-2 Cleave, -4 Movement, -5-10 Extra Attack | 250 STR | 72 (Chest) |
+        | Sword of the Hero(Replica) | 100-110 | 2-4 Cleave, **Hero's Power (Fake)** | 140 STR, 60 INT | 85 (Chest) |
+        - **Conduit N** (2026-12-20): a **new setting picked before going
+          in** (if the character has Conduit): the **% of max MP spent at
+          each Cycle Start**, one for normal battles and one for **boss
+          battles** (e.g. 10% / 90%), and **exact** (short of MP: skip that
+          Cycle) or **up to** (spend what's left). Gain **N% of the MP spent
+          as PATK** (Conduit 20: 100 MP -> +20 PATK) **for 3 Cycles**.
+          Stacks; each stack lasts its own 3 Cycles, no refresh.
+          (`Character.conduit_settings`, `Battle.conduit`)
+        - **Hero's Power (Fake)** (2026-12-20): at each Cycle Start, roll
+          **+10-20 to all 6 attributes for the whole party** (wearer
+          included), **replacing** last Cycle's. **Doesn't stack:** two
+          wearers (Chest items can exist twice) give the same buff; the
+          latest roll is kept. Gone while no wearer is alive.
+      - Bows (2026-12-21; physical = PATK, magical = MATK; **"PATK/MATK"**
+        (Sama's Bow) = deals both: its ATK goes to PATK and MATK, and every
+        Basic Attack hit is 2 full ticks, physical vs PDEF then magical vs
+        MDEF; its Bow Arts keep their own type until Bow Arts are reworked):
+        | Bow | ATK | Implicit | Requires | Lv |
+        |---|---|---|---|---|
+        | Wooden Bow | 10-15 PATK | +1-2% PATK | 40 DEX | 1 |
+        | Junassi Bow | 18-27 PATK | +10-15 VIT | 60 DEX | 18 |
+        | Silverbark Bow | 15-20 MATK | +50-80 MP | 60 INT, 40 DEX | 21 |
+        | Disanium Bow | 26-35 PATK | +20-25 AGI | 80 DEX | 29 |
+        | Vantanium Bow | 40-48 PATK | +30-35 AGI, +1 Barrage Cap | 100 DEX | 36 |
+        | Black Hail Bow | 30-40 MATK | +2 Barrage Cap | 80 INT, 45 DEX | 37 |
+        | Bardainn's Bow (revamped) | 50-60 MATK | +80-120 MP | 100 INT, 50 DEX | 48 |
+        | Star Shooter | 80-90 MATK | +3 Barrage Cap, +1 Barrage Gain | 110 INT, 70 DEX | 66 (drops as 60) |
+        | Fortima Alloy Shooter | 100-110 PATK | -1 Movement, -2-4 Extra Attack, -1 Barrage Cap, +1 Barrage Save | 100 STR, 100 DEX | 72 (Chest) |
+        | Sama's Bow | 75-80 PATK/MATK | +4 Barrage Cap, +1 Barrage Save, +1 Barrage Gain | 200 DEX, 100 INT | 85 (Chest) |
+      - **Bardainn's Bow** (old version, revamped above) - 50-60 MATK; 40-60 MP; 80 DEX,
+        35 INT.
+      - Spears (2026-12-20):
+        | Spear | PATK | Implicit | Requires | Lv |
+        |---|---|---|---|---|
+        | Iron Spear | 7-10 | +0-1 Extra Attack | 20 DEX, 10 STR | 1 |
+        | Disanium Spear | 14-18 | +0-1 Extra Attack, +5-10 AGI | 30 DEX, 15 STR | 14 |
+        | Bone Spear | 16-22 | +1-2 Extra Attack, Armor Break 5-10 | 40 DEX, 30 STR | 25 |
+        | Vantanium Spear | 25-34 | +1-2 Extra Attack, +20-30 AGI | 60 DEX, 30 STR | 36 |
+        | Spear of Vitality | 10-15 | +50-60 VIT, +40-60 HP, +1-2 Extra Attack | 60 STR, 40 DEX | 38 |
+        | Rieva's Puncturing Spear | 24-38 | +2-3 Extra Attack, Ignores 10% PDEF | 80 DEX, 60 STR | 54 |
+        | Shining Spear (revamped twice) | 45-55 | +15-20% CRIT, +2-3 Extra Attack | 70 DEX, 70 STR | 56 |
+        | Ianium-Vantanium Explosive Spear | 70-80 | **Explosive Attacks**, +2-3 Extra Attack | 100 DEX, 50 STR, 1 INT | 67 (drops as 60) |
+        | Heaven-Piercing Spear | 50-75 | Ignores 25% PDEF, +3-5 Extra Attack | 120 DEX, 60 STR | 80 (Chest) |
+        | Bloody Self | 20-25 | **Blood Sacrifice**, +2-3 Extra Attack | 150 DEX, 100 INT | 85 (Chest) |
+        - **Explosive Attacks** (2026-12-20): each hit with the weapon also
+          deals **25% of the damage dealt as physical damage to the target and
+          to the attacker**; each side's PDEF reduces its part (at least 1).
+          Not on its own blasts (no chain).
+        - **Blood Sacrifice** (2026-12-20): a setting picked before going in:
+          give up **a % of max HP for the run**; the weapon gets **+5% of its
+          own PATK per 1%** (10% HP -> +50% weapon PATK). **Cap 99%**
+          (confirmed). Only the weapon's own PATK. Explosive: confirmed -
+          PDEF reduces each share, the self-damage can kill, every hit with
+          the weapon (skills too; not a dagger's Follow Up).
+      - Staffs (2026-12-21; **"Element: Random"** = the staff rolls one of
+        the 4 base elements when it's made, so it exists for all 4. **Rule:
+        a Random-element staff has no innate spell; a staff with its own
+        element (Soaring Staff: Wind) has 1.** **"Element: All"** (Rainbow
+        Staff) counts as every base element (confirmed): casts every
+        element's spells; the character's own class element perks work (a
+        fire class's fire perks, etc.); a +% Fire / Wind / Water / Earth
+        Spell Damage mod still only boosts that element's spells (it can
+        roll any of them); no innate):
+        | Staff | MATK | Implicit | Element | Innate | Requires | Lv |
+        |---|---|---|---|---|---|---|
+        | Wooden Staff | 10-15 | +10-15 MP | Random | - | 30 INT | 1 |
+        | Apprentice Staff | 20-26 | +20-40 MP | Random | - | 50 INT | 15 |
+        | Student Staff | 30-38 | +50-60 MP | Random | - | 70 INT | 28 |
+        | Instructor Staff | 40-55 | +80-100 MP | Random | - | 100 INT | 39 |
+        | Tidal Wave Staff | 40-50 | +50-100 HP | Water | Tidal Wave | 70 INT, 40 STR | 44 |
+        | Soaring Staff (revamped) | 40-55 | +1 Movement, +20-35 AGI | Wind | Soar | 90 INT, 50 DEX | 45 |
+        | Black Flame Staff | 50-70 | +30-50% Fire Spell Damage | Fire | Black Flame | 110 INT, 40 DEX | 48 |
+        | Boulder Crush Staff | 60-80 | +20-50 VIT | Earth | Boulder Crush | 100 INT, 70 STR | 51 |
+        | Mana Conduit | 120-130 | +300-400 MP, -10% HP | Random | - | 200 INT | 78 (Chest) |
+        | Rainbow Staff | 100-110 | +30-40 ALL Attributes | **All** | - | 250 INT | 85 (Chest) |
+        - **Black Flame** (Fire, 50 MP): 140% MATK, staff range, no AOE.
+          Then the target takes **20% of that hit's damage every one of its
+          turns, for the battle** (never goes out). Its own burn: **not
+          pooled with Burn** (the hit doesn't feed the Burn pool). A
+          **stronger Black Flame replaces it** (a weaker one is ignored).
+          The tick is magical: MDEF reduces it, at least 1 (like Burn).
+          Confirmed: "a unique burn", no duration, burns every Cycle; it
+          burns for 100, the next one hits for 140 -> 140 is the new
+          benchmark.
+        - **Tidal Wave** (Water, 40 MP): 150% MATK to every enemy in **the 3
+          rows in front of the caster, as wide as the row**; **pushes each
+          one as far as it can go** (the way the spell is aimed).
+        - **Boulder Crush** (Earth, 60 MP): 300% MATK to one target, **Stagger
+          3**.
+      - Axes (2026-12-21):
+        | Axe | PATK | Implicit | Requires | Lv |
+        |---|---|---|---|---|
+        | Iron Axe | 30-35 | +1-2% PATK | 40 STR | 1 |
+        | Disanium Axe | 40-50 | +15-25 AGI | 60 STR | 14 |
+        | Vantanium Axe | 65-75 | +20-30 AGI | 85 STR | 28 |
+        | Fortima Alloy Axe | 80-100 | +30-50 VIT, +2-5% PDEF (Global) | 150 STR | 39 |
+        | The Big Hitter | 70-90 | +2-5 Extra Attack | 160 STR, 30 DEX | 48 |
+        | Crushing Axe (revamped) | 110-130 | Armor Break 40-60 | 200 STR | 54 |
+        | Nikalium-Vantanium Ianium-Tipped Boosted Axe | 50-60 | **Conduit-Booster** | 120 STR, 80 INT | 75 (Chest) |
+        | Caera's Butchering Axe | 130-150 | Finisher, **+5% Finisher Threshold** | 240 STR | 77 (Chest) |
+        | Earth Splitter | 160-180 | -1 Movement, +30-50% Heavy Hitter Bonus | 300 STR | 80 (Chest) |
+        | Rieva's Mythical Axe | 120-150 | +2-5 Extra Attack, +20-40% Heavy Hitter Bonus, Ignores 10% PDEF, +10-15% STR | 280 STR | 85 (Chest) |
+        - **+% Finisher Threshold** (new): adds to the Finisher % (5 + 5 =
+          10%), only with Finisher.
+        - **Conduit-Booster** (2026-12-21): a setting picked before going in:
+          **a flat MP range per attack** (e.g. 30-50; **at least 2**). Every
+          attack with the weapon spends a **random roll in that range**
+          (confirmed; strategy doesn't change it) for **+1% Heavy Hitter Bonus per 2 MP**
+          on that hit. Only when the hit has Heavy Hitter damage. Short of
+          MP: spends what's left; at 0 MP it's skipped. Damage estimates
+          (strategy picks) spend nothing. (`Character.conduit_booster`,
+          `Battle.conduit_booster`)
+      - **Soaring Staff** (old version; revamped 2026-12-21, see Staffs
+        table) - 40-55 MATK; 20-35 MP; 80 INT, 20 DEX; Wind;
+        Innate Spell **Soar** (15 MP: the user can pass over enemies for
+        the turn; costs the turn; good for running - an exception to the
+        movement rule. "Expect exceptions."). When strategies cast it:
+        not decided.
+- **Crafting** ("Crystals and Mod Modification", own section later):
+  Enhancement Crystals **drop normally**, and **unused gear can be
+  converted into them** (extra source). Also there: the planned crystal
+  that improves Implicits, Reforging, mod changes. Not designed yet.
+- **Area Level** (2026-12-18, `dungeon.area_level`): tied to floors;
+  **the character level equivalent for monsters**. **Playtest 1: half the
+  floor** (floor 100 = 50; `(floor + 1) // 2`). Later the level cap may
+  rise (or the formula change). **Monster numbers will scale with it**
+  (monsters session). Exp vs Area Level: the exp session.
+- **Bundle level** = the Area Level of the floor it dropped on (a
+  character level). **A Bundle only gives a base item whose Level is
+  within +-10 of it** (no Iron Plate from a floor-80 boss, no Level 30
+  Greatsword on floor 1). **Item level stays** and still sets mods and
+  the Inherent roll. **A slot with nothing in the window -> another slot.
+  Genuinely nothing in any slot -> the base with the nearest Level,
+  outside the window** (designer: "my bad" case).
+- **Soar** (battle loop, `Battle.soar_plan`): **Kiting** is the main user
+  (with the staff): casts it when **boxed in**, at **Low HP**, or **on an
+  Extra Attack while an enemy is next to it**. **Support: at Low HP
+  only.** Only when Soaring gets it farther from enemies than walking.
+  Soar costs the turn: the rest of it is movement (passing over enemies,
+  never stopping on one).
+- **Inventory** (2026-12-18, `loot.Inventory`): **a fixed 60 slots the
+  party shares** (simplicity). An item or a Bundle takes a whole slot.
+  **Crystals stack per slot**; the stack size isn't decided (it sets the
+  hoarding potential) - DRAFT 99. **Gold takes no slot: just a number, no
+  limit** (confirmed). Drops that don't fit are left behind. The Inventory
+  pays for enhancement / reforging like the `Purse`.
+- **Loot filter** (2026-12-18, `loot.LootFilter`): the party sets what to
+  ignore, e.g. a mid-late game party ignores Normal Bundles. Only Bundle
+  rarities for now; more rules later.
+- **Demon Lord's Tokens are not inventory items:** just the playtest's
+  score tally (alpha/beta only; may be repurposed later).
 - **Equipment drop rarity by floor** (given 2026-12-17, "about something
   like this"; `dungeon.DROP_RARITY_WEIGHTS`, not used until loot exists):
 
@@ -2060,7 +2813,9 @@ specializes in:
   are placeholders: 60 HP, 10 ATK, 2 PDEF, 2 MDEF). Probably Floor Trials.
 - **Dungeon run placeholders** (built in `rpg/dungeon.py`): rewards are 0
   until the rewards session. Default formation: columns 1, 3, 5, 7.
-- **Dungeon clear reward:** what each dungeon's special reward is.
+- **Dungeon clear reward (Dungeon Reward Chest):** what each dungeon's
+  chest holds. Known: playtest 1, Transcendant Flash Ring (always, or a
+  chance? - ask).
 - **Modifiers**: which mods exist, value ranges, how they roll.
 - **Skills follow-ups:** revival spell (later); when each strategy uses
   which skill (strategy decision file, battle loop session).
@@ -2073,9 +2828,13 @@ specializes in:
   (designer: don't keep coming back to it).
 - **Gear that changes Trial odds:** done as the **Challenger** mod
   (2026-12-18, helmets) - see Mods.
-- **Demon Lord's Token thresholds:** 2 tokens at 600 Trial Difficulty, 3
-  at 650 are placeholders (simulated: taking the easiest Trial every time
-  gives about 540, a random pick about 570, the hardest about 670).
+- **Demon Lord's Token thresholds (confirmed 2026-12-18):** clearing
+  floor 100 gives 1 either way; **2 at 600 Trial Difficulty, 3 at 700.**
+  Simulated (difficulty 1, 99 picks, 2000 runs): most common pick ~540,
+  random ~575 (Challenger 8: ~603), rarest ~672 (Challenger 3-4: ~695-700,
+  Challenger 8: ~713, best ~737). Only non-boss Trials: ~230 (max 280,
+  only 8 of them); only boss Trials: ~150 (max ~255, only 6). So 3 tokens
+  = rarest picks and some Challenger.
 - **Consumables**: a new system (MP and probably HP in battle).
 - **Subweapon tomes** use tome requirements (any of STR/INT/DEX) -
   assumed. An orb-tome's base stats are MP / magical defense like any orb;

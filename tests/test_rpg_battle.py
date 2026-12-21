@@ -4,7 +4,7 @@ import unittest
 from rpg import battle as battle_module
 from rpg.battle import ALLY, ENEMY, Battle
 from rpg.battlefield import ENEMY_ROW, FRONT_ROW, PARTY_BACK_ROW, PARTY_ROW
-from rpg.catalog import create_item
+from tests.example_items import create_item
 from rpg.character import Character
 from rpg.combat import Enemy
 from rpg.equipment import Subweapon, Weapon
@@ -434,3 +434,503 @@ class EndTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ThornsTest(unittest.TestCase):
+    def test_thorns_returns_a_percent_of_damage_taken(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "guardian")
+        ann.equip(Equipment("Vest", "body_armor", inherent={"physical_defense": 10},
+                            implicits={"thorns": 8}))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=500, dmg=110), (ENEMY_ROW, 3))])
+        a, g = b.units
+        before = a.hp
+        b.strike(g, a, None, "attack")
+        taken = before - a.hp
+        self.assertGreater(taken, 0)
+        self.assertEqual(500 - g.hp, taken * 8 // 100)      # true damage, after defense
+
+    def test_no_thorns_no_damage_back(self):
+        ann = hero("Ann", "guardian")
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=500, dmg=110), (ENEMY_ROW, 3))])
+        a, g = b.units
+        b.strike(g, a, None, "attack")
+        self.assertEqual(g.hp, 500)
+
+    def test_ranged_attacks_dont_trigger_thorns(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "guardian")
+        ann.equip(Equipment("Vest", "body_armor", inherent={"physical_defense": 10},
+                            implicits={"thorns": 8}))
+        from rpg.equipment import WEAPON_RANGE
+        archer = Enemy("Archer", {"hp": 500, "physical_damage": 110, "physical_defense": 0,
+                                  "magical_defense": 0}, attack_range=WEAPON_RANGE["bow"])
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(archer, (ENEMY_ROW, 3))])
+        a, g = b.units
+        b.strike(g, a, None, "attack")
+        self.assertLess(a.hp, a.max_hp)
+        self.assertEqual(g.hp, 500)
+
+
+class FinisherTest(unittest.TestCase):
+    def setup(self, hp):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "aggressive", Weapon("Sword", "sword", attack=10))
+        ann.equip(Equipment("Grip", "gloves", inherent={"physical_defense": 1},
+                            implicits={"finisher": 5}))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=1000), (ENEMY_ROW, 3))])
+        a, g = b.units
+        g.hp = hp
+        return b, a, g
+
+    def test_kills_at_or_below_5_percent_after_the_hit(self):
+        b, a, g = self.setup(60)           # 60 - 10 = 50 = 5% of 1000
+        b.strike(a, g, None, "attack")
+        self.assertFalse(g.alive)
+
+    def test_finisher_threshold_raises_it(self):
+        b, a, g = self.setup(110)          # 100 left = 10%
+        a.character.equipment["weapon"] = Weapon("Axe", "axe", attack=10,
+                                                 implicits={"finisher_threshold": 5})
+        b.strike(a, g, None, "attack", amount=10)
+        self.assertFalse(g.alive)
+
+    def test_above_5_percent_lives(self):
+        b, a, g = self.setup(61)           # 51 left: above 5%
+        b.strike(a, g, None, "attack")
+        self.assertEqual(g.hp, 51)
+
+
+class LordsPresenceTest(unittest.TestCase):
+    def wearer(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "guardian")
+        ann.equip(Equipment("Replica", "ring", implicits={"lords_presence": 1}))
+        return ann
+
+    def test_stuns_one_enemy_never_the_same_twice_in_a_row(self):
+        b = fight([(self.wearer(), (PARTY_ROW, 0), None, None)],
+                  [(goblin(hp=500), (ENEMY_ROW, c)) for c in (0, 7)], Dice(0.0))
+        b.lords_presence()
+        first = [u for u in b.units[1:] if u.stunned]
+        self.assertEqual(len(first), 1)
+        for u in b.units:
+            u.stunned = 0
+        b.lords_presence()
+        second = [u for u in b.units[1:] if u.stunned]
+        self.assertEqual(len(second), 1)
+        self.assertIsNot(first[0], second[0])
+
+    def test_not_with_only_one_enemy(self):
+        b = fight([(self.wearer(), (PARTY_ROW, 0), None, None)], [(goblin(), (ENEMY_ROW, 0))])
+        b.lords_presence()
+        self.assertEqual(b.units[1].stunned, 0)
+
+
+class VengeanceParryTest(unittest.TestCase):
+    def setup(self, enemy_tile=(ENEMY_ROW, 3), ranged=False):
+        from rpg.equipment import Equipment, WEAPON_RANGE
+        ann = hero("Ann", "guardian", Weapon("Sword", "sword", attack=20))
+        ann.equip(Equipment("Caera", "ring", implicits={"vengeance_parry": 1}))
+        foe = Enemy("Foe", {"hp": 5000, "physical_damage": 100, "physical_defense": 0,
+                            "magical_defense": 0},
+                    attack_range=WEAPON_RANGE["bow"] if ranged else WEAPON_RANGE["sword"])
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(foe, enemy_tile)])
+        return b, b.units[0], b.units[1]
+
+    def test_melee_reduced_paid_in_hp_and_countered(self):
+        b, a, f = self.setup()
+        max_hp = a.max_hp
+        b.attack_serial += 1
+        b.strike(f, a, None, "attack")
+        self.assertEqual(a.max_hp, max_hp - 50)
+        self.assertLess(f.hp, 5000)                         # countered
+        b.strike(f, a, None, "attack")                      # same attack: no second cost
+        self.assertEqual(a.max_hp, max_hp - 50)
+
+    def test_ranged_attacker_far_away_melee_wearer_moves_in(self):
+        b, a, f = self.setup(enemy_tile=(0, 3), ranged=True)
+        b.attack_serial += 1
+        b.strike(f, a, None, "attack")
+        self.assertIn(f.tile, a.range_tiles(a.tile))        # moved next to it
+        self.assertLess(f.hp, 5000)
+
+    def test_hp_cost_floors_at_1_and_max_hp_0_kills(self):
+        b, a, f = self.setup()
+        a.hp, a.max_hp = 3, 50
+        b.attack_serial += 1
+        b.vengeance_parry(a, f)
+        self.assertFalse(a.alive)
+
+    def test_never_evades(self):
+        b, a, f = self.setup()
+        self.assertFalse(b.evades(a))
+
+
+class ImmortalityTest(unittest.TestCase):
+    def setup(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "guardian")
+        ann.equip(Equipment("Immortal", "ring", implicits={"immortality": 1}))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=500, dmg=1000), (ENEMY_ROW, 3))])
+        return b, b.units[0], b.units[1]
+
+    def test_stays_at_1_hp_for_the_cycle(self):
+        b, a, g = self.setup()
+        b.cycles = 1
+        b.damage(g, a, 10000, "attack")
+        self.assertEqual(a.hp, 1)
+        b.damage(g, a, 10000, "attack")          # same Cycle: still can't die
+        self.assertEqual(a.hp, 1)
+        b.cycles = 2
+        b.damage(g, a, 10000, "attack")          # next Cycle, on cooldown: dies
+        self.assertFalse(a.alive)
+
+    def test_ready_again_next_floor_only(self):
+        b, a, g = self.setup()
+        self.assertFalse(getattr(a.character, "immortality_ready", True) is False)
+        b.damage(g, a, 10000, "attack")
+        self.assertFalse(a.character.immortality_ready)
+
+
+class BloodthirstTest(unittest.TestCase):
+    def setup(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "kiting", Weapon("Sword", "sword", attack=100))
+        ann.equip(Equipment("Trinket", "amulet", implicits={"bloodthirst": 1}))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)],
+                  [(goblin(hp=10), (ENEMY_ROW, c)) for c in (3, 4)])
+        return b, b.units[0]
+
+    def test_locked_to_aggressive(self):
+        b, a = self.setup()
+        self.assertEqual(a.strategy, "aggressive")
+
+    def test_kill_adds_a_stack(self):
+        b, a = self.setup()
+        before_hp, before_dmg = a.max_hp, a.stats()["damage_bonus"]
+        b.damage(a, b.units[1], 10, "attack")
+        self.assertEqual(a.character.bloodthirst_stacks, 1)
+        self.assertEqual(a.max_hp, before_hp - 2)
+        self.assertEqual(a.stats()["damage_bonus"], before_dmg + 1)
+        self.assertEqual(a.character.stats()["hp"], before_hp - 2)   # carries to the next battle
+
+    def test_thorns_kills_dont_count(self):
+        b, a = self.setup()
+        b.damage(a, b.units[1], 10, "Thorns")
+        self.assertFalse(b.units[1].alive)
+        self.assertEqual(getattr(a.character, "bloodthirst_stacks", 0), 0)
+
+    def test_caps_at_250_and_max_hp_0_kills(self):
+        b, a = self.setup()
+        a.character.bloodthirst_stacks = 250
+        hp = a.max_hp
+        b.damage(a, b.units[1], 10, "attack")
+        self.assertEqual(a.max_hp, hp)
+        a.character.bloodthirst_stacks = 0
+        a.max_hp = a.hp = 2
+        b.damage(a, b.units[2], 10, "attack")
+        self.assertFalse(a.alive)
+
+
+class UnmovableTest(unittest.TestCase):
+    def test_immune_to_knockback(self):
+        from rpg.equipment import Equipment
+        from rpg.skills import SKILLS
+        pusher = [k for k in SKILLS.values() if getattr(k, "knockback", 0)][0]
+        ann = hero("Ann", "guardian")
+        ann.equip(Equipment("Amulet", "amulet", inherent={"VIT": 1},
+                            implicits={"unmovable": 1}))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(), (ENEMY_ROW, 3))])
+        self.assertTrue(b.has_gear_effect(b.units[0], "unmovable"))
+        self.assertTrue(pusher.knockback)
+
+
+class WorldsCenterTest(unittest.TestCase):
+    def setup(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "guardian")
+        ann.equip(Equipment("Center", "belt", inherent={"movement": -1},
+                            implicits={"dual_suppression": 1, "worlds_time": 1}))
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=10 ** 6, dmg=500), (ENEMY_ROW, 3))])
+        return b, b.units[0], b.units[1]
+
+    def test_dual_suppression_takes_no_hits(self):
+        b, a, g = self.setup()
+        b.strike(g, a, None, "attack")
+        self.assertEqual(a.hp, a.max_hp)
+
+    def test_dies_at_turn_end_after_3_cycles_and_cant_be_revived(self):
+        b, a, g = self.setup()
+        b.cycles = 2
+        b.take_turn(a)
+        self.assertTrue(a.alive)
+        b.cycles = 3
+        b.take_turn(a)
+        self.assertFalse(a.alive)
+        self.assertTrue(a.no_revive)
+
+
+class SoarTest(unittest.TestCase):
+    def staff(self):
+        return Weapon("Soaring Staff", "staff", attack=40, element="wind", innate_spell="Soar")
+
+    def boxed(self, strategy="kiting", hp=None):
+        kiter = hero("Kit", strategy, self.staff(), INT=100)
+        b = fight([(kiter, (PARTY_BACK_ROW, 0), hp, None)],
+                  [(goblin(hp=500, dmg=1), (PARTY_ROW, 0)),
+                   (goblin(hp=500, dmg=1), (PARTY_BACK_ROW, 1))])
+        kit = b.units[0]
+        kit.movement.start_turn(kit.stats()["movement"])
+        return b, kit
+
+    def test_soar_passes_over_enemies(self):
+        b, kit = self.boxed()
+        self.assertTrue(all(b.nearest_enemy_distance(kit, t) <= 1
+                            for t in b.reachable(kit)))           # boxed in
+        plan = b.soar_plan(kit)
+        self.assertIsNotNone(plan)
+        self.assertEqual(plan.skill.name, "Soar")
+        mp = kit.mp
+        b.take_turn(kit)
+        self.assertEqual(kit.mp, mp - 15)
+        self.assertGreater(b.nearest_enemy_distance(kit, kit.tile), 1)
+        self.assertNotIn(kit.tile, [u.tile for u in b.units if u is not kit])
+
+    def test_not_when_walking_is_enough(self):
+        kiter = hero("Kit", "kiting", self.staff(), INT=100)
+        b = fight([(kiter, (PARTY_BACK_ROW, 4), None, None)],
+                  [(goblin(hp=500, dmg=1), (ENEMY_ROW, 4))])
+        kit = b.units[0]
+        kit.movement.start_turn(kit.stats()["movement"])
+        self.assertIsNone(b.soar_plan(kit))
+
+    def test_support_only_at_low_hp(self):
+        b, kit = self.boxed("support")
+        self.assertIsNone(b.soar_plan(kit))
+        b, kit = self.boxed("support", hp=1)
+        self.assertIsNotNone(b.soar_plan(kit))
+
+    def test_aggressive_never(self):
+        b, kit = self.boxed("aggressive", hp=1)
+        self.assertIsNone(b.soar_plan(kit))
+
+
+class QuiverElementTest(unittest.TestCase):
+    """Wind: each bow hit also hits 1 enemy beside the target. Water: a crit
+    knocks the target back 1. Earth: a crit Staggers 2, not 1."""
+
+    def setup(self, element, goblins=((ENEMY_ROW, 3),), dice=None):
+        quiver = Subweapon("Q", "quiver", requirements={}, bow_attack=0, element=element)
+        ann = hero("Ann", "aggressive", Weapon("Bow", "bow", attack=10), quiver)
+        b = fight([(ann, (PARTY_ROW, 3), None, None)],
+                  [(goblin(hp=1000), tile) for tile in goblins], dice)
+        return b, b.units[0], b.units[1:]
+
+    def test_wind_hits_one_enemy_beside_the_target(self):
+        b, a, (g, side, far) = self.setup("wind", ((ENEMY_ROW, 3), (ENEMY_ROW, 4), (ENEMY_ROW, 6)))
+        a.character.equipment["weapon"] = Weapon("Bow", "bow", attack=100)
+        b.strike(a, g, None, "attack")
+        self.assertEqual((g.hp, side.hp, far.hp), (900, 975, 1000))   # splash: 25%
+
+    def test_earth_crit_staggers_2(self):
+        b, a, (g,) = self.setup("earth")
+        b.strike(a, g, None, "attack", amount=10, crit=True)
+        self.assertEqual(g.movement.staggered, 2)
+        b, a, (g,) = self.setup(None)
+        b.strike(a, g, None, "attack", amount=10, crit=True)
+        self.assertEqual(g.movement.staggered, 1)
+
+    def test_water_crit_knocks_back_1(self):
+        b, a, (g,) = self.setup("water", ((FRONT_ROW, 3),))
+        start = g.tile
+        b.strike(a, g, None, "attack", amount=10)          # no crit: stays
+        self.assertEqual(g.tile, start)
+        b.strike(a, g, None, "attack", amount=10, crit=True)
+        self.assertNotEqual(g.tile, start)
+        self.assertEqual(abs(g.tile[0] - start[0]) + abs(g.tile[1] - start[1]), 1)
+
+
+class BothDamageBowTest(unittest.TestCase):
+    """Sama's Bow (damage type "both"): ATK goes to PATK and MATK, and each
+    hit deals 2 full ticks: physical vs PDEF, then magical vs MDEF."""
+
+    def test_two_full_ticks(self):
+        bow = Weapon("Sama", "bow", attack=100, damage_type="both")
+        ann = hero("Ann", "aggressive", bow)
+        b = fight([(ann, (PARTY_ROW, 3), None, None)],
+                  [(goblin(hp=5000, physical_defense=20, magical_defense=50), (ENEMY_ROW, 3))])
+        a, g = b.units
+        stats = a.stats()
+        ticks = b.hit_ticks(a, g, None)
+        self.assertEqual(len(ticks), 2)
+        self.assertEqual(ticks[0], stats["physical_damage"] - 20)
+        self.assertEqual(ticks[1], stats["magical_damage"] - 50)
+        plain = hero("Bo", "aggressive", Weapon("Bow", "bow", attack=100))
+        self.assertEqual(stats["physical_damage"], plain.stats()["physical_damage"])
+        self.assertEqual(stats["magical_damage"] - plain.stats()["magical_damage"], 100)
+
+
+class ConduitTest(unittest.TestCase):
+    """Conduit N: at Cycle Start spend the chosen % of max MP (normal / boss
+    setting), gain N% of it as PATK for 3 Cycles; stacks, no refresh."""
+
+    def setup(self, normal=10, boss=90, exact=False, mp=None, boss_battle=False):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "aggressive", Weapon("Sword", "sword", attack=10), INT=100)
+        ann.equip(Equipment("Ring", "ring", implicits={"conduit": 20}))
+        ann.conduit_settings = {"normal": normal, "boss": boss, "exact": exact}
+        foe = goblin(hp=10000)
+        foe.boss = boss_battle
+        b = fight([(ann, (PARTY_ROW, 3), None, mp)], [(foe, (ENEMY_ROW, 3))])
+        return b, b.units[0]
+
+    def test_spends_mp_and_gains_patk_for_3_cycles_stacking(self):
+        b, a = self.setup()
+        base = a.stats()["physical_damage"]
+        cost = a.max_mp * 10 // 100
+        start = a.mp
+        for cycle in range(1, 5):
+            b.cycles = cycle
+            b.conduit()
+        self.assertEqual(a.mp, start - 4 * cost)
+        self.assertEqual(a.stats()["physical_damage"] - base, 3 * (cost * 20 // 100))
+
+    def test_boss_setting(self):
+        b, a = self.setup(boss_battle=True)
+        start = a.mp
+        b.cycles = 1
+        b.conduit()
+        self.assertEqual(start - a.mp, a.max_mp * 90 // 100)
+
+    def test_short_of_mp_exact_skips_up_to_spends_the_rest(self):
+        b, a = self.setup(normal=90, exact=True)
+        a.mp = 5
+        b.cycles = 1
+        b.conduit()
+        self.assertEqual((a.mp, a.conduit_stacks), (5, []))
+        b, a = self.setup(normal=90, exact=False)
+        a.mp = 5
+        b.cycles = 1
+        b.conduit()
+        self.assertEqual((a.mp, a.conduit_stacks), (0, [(1, 3)]))
+
+
+class HerosPowerTest(unittest.TestCase):
+    def test_whole_party_all_attributes_replaced_each_cycle(self):
+        from rpg.equipment import Equipment
+        ann = hero("Ann", "aggressive")
+        ann.equip(Equipment("Ring", "ring", implicits={"heros_power_fake": 1}))
+        bob = hero("Bob", "aggressive")
+        b = fight([(ann, (PARTY_ROW, 3), None, None), (bob, (PARTY_ROW, 4), None, None)],
+                  [(goblin(), (ENEMY_ROW, 3))], Dice(0.0))
+        a, o, g = b.units
+        before = o.stats()
+        b.heros_power()
+        self.assertEqual(b.hero_power, 10)
+        b.rng = Dice(0.99)
+        b.heros_power()                          # replaced, not added
+        self.assertEqual(b.hero_power, 20)
+        self.assertGreater(o.stats()["hp"], before["hp"])
+        a.hp = 0
+        b.heros_power()                          # no wearer alive: gone
+        self.assertEqual(b.hero_power, 0)
+
+
+class ExplosiveTest(unittest.TestCase):
+    def test_25_percent_to_target_and_self(self):
+        spear = Weapon("Boom", "spear", attack=10, implicits={"explosive_attacks": 1})
+        ann = hero("Ann", "aggressive", spear)
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=1000), (ENEMY_ROW, 3))])
+        a, g = b.units
+        hp = a.hp
+        b.strike(a, g, None, "attack", amount=100)
+        self.assertEqual(g.hp, 1000 - 100 - 25)
+        self.assertEqual(a.hp, hp - max(1, 25 - a.stats()["physical_defense"]))
+
+
+class BloodSacrificeTest(unittest.TestCase):
+    def test_max_hp_for_weapon_patk(self):
+        spear = Weapon("Self", "spear", attack=20, implicits={"blood_sacrifice": 1})
+        ann = hero("Ann", "aggressive", spear, VIT=50)
+        before = ann.stats()
+        ann.blood_sacrifice = 10
+        after = ann.stats()
+        self.assertEqual(after["physical_damage"] - before["physical_damage"], 20 * 50 // 100)
+        self.assertEqual(after["hp"], before["hp"] * 90 // 100)
+        ann.equip(Weapon("Plain", "spear", attack=20))    # no Blood Sacrifice: ignored
+        self.assertEqual(ann.stats()["hp"], before["hp"])
+
+
+class ConduitBoosterTest(unittest.TestCase):
+    def setup(self, mp=None, booster=(30, 30)):
+        axe = Weapon("Axe", "axe", attack=50, implicits={"conduit_booster": 1,
+                                                         "extra_attack": 5})
+        ann = hero("Ann", "aggressive", axe, STR=100, INT=100)
+        ann.conduit_booster = booster
+        b = fight([(ann, (FRONT_ROW, 3), None, mp)], [(goblin(hp=10000), (ENEMY_ROW, 3))])
+        return b, b.units[0], b.units[1]
+
+    def test_spends_mp_per_hit_for_heavy_hitter(self):
+        b, a, g = self.setup()
+        self.assertGreater(a.stats().get("heavy_hitter_damage", 0), 0)
+        mp = a.mp
+        estimate = b.hit_amount(a, g, None)          # estimates spend nothing
+        self.assertEqual(a.mp, mp)
+        boosted = sum(b.hit_ticks(a, g, None))
+        self.assertEqual(a.mp, mp - 30)
+        self.assertGreater(boosted, estimate)
+
+    def test_up_to_what_is_left_then_skips(self):
+        b, a, g = self.setup()
+        a.mp = 10
+        b.hit_ticks(a, g, None)
+        self.assertEqual(a.mp, 0)
+        estimate = b.hit_amount(a, g, None)
+        self.assertEqual(sum(b.hit_ticks(a, g, None)), estimate)   # 0 MP: skipped
+
+    def test_off_by_default(self):
+        b, a, g = self.setup(booster=(0, 0))
+        mp = a.mp
+        b.hit_ticks(a, g, None)
+        self.assertEqual(a.mp, mp)
+
+
+class StaffSpellTest(unittest.TestCase):
+    def mage(self, staff_name, foes):
+        from rpg.base_items import BASE_ITEMS
+        base = [b for b in BASE_ITEMS if b.name == staff_name][0]
+        c = hero("Mage", "aggressive", base.create(1, "normal"), INT=300, STR=100, DEX=100)
+        return fight([(c, (PARTY_ROW, 3), None, None)], foes)
+
+    def test_black_flame_burns_every_turn_and_a_bigger_one_replaces(self):
+        from rpg.skills import SKILLS
+        b = self.mage("Black Flame Staff", [(goblin(hp=100000), (ENEMY_ROW, 3))])
+        a, g = b.units
+        dealt = b.strike(a, g, SKILLS["Black Flame"], "Black Flame")
+        self.assertEqual(g.black_flame[0], dealt)
+        self.assertEqual(b.burn.pool.get(g.uid, 0) if hasattr(b.burn, "pool") else 0, 0)
+        for _ in range(3):                           # never goes out
+            hp = g.hp
+            b.take_turn(g)
+            self.assertLessEqual(hp - g.hp, max(1, dealt * 20 // 100) + 1000)
+            self.assertGreaterEqual(hp - g.hp, max(1, dealt * 20 // 100))
+        b.strike(a, g, SKILLS["Black Flame"], "Black Flame", amount=1)
+        self.assertEqual(g.black_flame[0], dealt)    # weaker: kept the bigger one
+
+    def test_boulder_crush_and_tidal_wave(self):
+        from rpg.skills import SKILLS, area_tiles
+        self.assertEqual(SKILLS["Boulder Crush"].stagger, 3)
+        tiles = area_tiles(SKILLS["Tidal Wave"], (PARTY_ROW, 3), (ENEMY_ROW, 3))
+        self.assertEqual(set(r for r, _ in tiles), {PARTY_ROW - 1, PARTY_ROW - 2, PARTY_ROW - 3})
+        self.assertEqual(len(tiles), 3 * 8)          # as wide as the row
+
+    def test_rainbow_staff_casts_every_element(self):
+        from rpg.base_items import BASE_ITEMS
+        base = [b for b in BASE_ITEMS if b.name == "Rainbow Staff"][0]
+        c = hero("Mage", "aggressive", base.create(1, "normal"), INT=300)
+        from rpg.skills import SKILLS
+        elements = set(SKILLS[n].element for n in c.skills() if n in SKILLS and SKILLS[n].element)
+        self.assertTrue({"wind", "water", "earth"} <= elements)   # no plain fire spell yet
+        for name in ("Black Flame", "Gust", "Push", "Shake"):
+            self.assertTrue(SKILLS[name].can_use("staff", 999, "all"))

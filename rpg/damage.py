@@ -112,7 +112,22 @@ def hit_ticks(attacker_stats, defender_stats, damage_type, weapon=None,
     if bonus_damage > 0:                    # Backstab: its own tick, no crit
         ticks.append(bonus_tick(bonus_damage, attacker_stats, defender_stats, damage_type,
                                 weapon, damage_boost))
-    return ticks
+    return suppress(ticks, defender_stats, damage_type)
+
+
+# Suppression (Left / Right-Side of the World): immune to one damage type,
+# and take this % more from the other.
+SUPPRESSION_MORE_PERCENT = 200
+
+
+def suppress(ticks, defender_stats, damage_type):
+    """defender_stats["suppressed"]: the damage type it's immune to."""
+    immune = defender_stats.get("suppressed")
+    if not immune:
+        return ticks
+    if immune in (damage_type, "both"):        # Dual Suppression: immune to both
+        return [0 for _ in ticks]
+    return [t * (100 + SUPPRESSION_MORE_PERCENT) // 100 for t in ticks]
 
 
 def hit_damage(*args, **kwargs):

@@ -109,7 +109,7 @@ class CharacterClass(object):
         element perks, this staff element)."""
         return [p for p in self.perks if p.rank <= rank
                 and (p.weapon is None or p.weapon == weapon_type)
-                and (p.element is None or p.element == element)]
+                and (p.element is None or p.element == element or element == "all")]
 
     def mastery_exp_multiplier(self, arts_type, rank=MAX_RANK):
         """Multiplier on Weapon Mastery EXP for an arts type."""

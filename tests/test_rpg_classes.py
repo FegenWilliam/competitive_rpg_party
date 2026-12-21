@@ -621,14 +621,15 @@ class SpearAdeptTest(unittest.TestCase):
             b.take_turn(u)
             self.assertEqual(u.relentless_used, stabs, (agi, rank))
 
-    def test_extra_attacks_do_not_fill_the_meter(self):
+    def test_extra_attacks_only_add_the_spears_built_in_1(self):
         b = self.battle(self.adept(1, agi=50))           # 13 Extra Attack per attack
         u, e = b.units
         b.take_turn(u)
         hit = b.hit_amount(u, e, None)
         # one attack fills the meter (13 -> 3 left) -> one stab, one Extra
-        # Attack, which adds nothing: no endless chain.
-        self.assertEqual(u.meter.fill, 3)
+        # Attack, which adds only the spear's built-in 1 (3 -> 4): no
+        # endless chain.
+        self.assertEqual(u.meter.fill, 4)
         self.assertEqual(u.relentless_used, 1)
         self.assertLess(10 ** 6 - e.hp, hit * 3)
 

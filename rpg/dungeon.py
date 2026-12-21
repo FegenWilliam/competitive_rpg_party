@@ -25,10 +25,11 @@ from .enemies import EnemyTemplate, Spawn, enemy_count, pick
 from .trials import TRIALS, TrialSet, apply_to_enemy, secret_rewards, weights_for
 
 # TEMPORARY, first playtest only: clearing floor 100 gives Demon Lord's
-# Tokens - 1, or 2 / 3 with enough Trial Difficulty (PLACEHOLDER numbers).
+# Tokens - 1, or 2 / 3 with enough Trial Difficulty (600 / 700, confirmed
+# 2026-12-18).
 # The first party to collect TOKENS_TO_WIN wins the playtest.
 TOKEN = "Demon Lord's Token"
-TOKEN_THRESHOLDS = ((650, 3), (600, 2), (0, 1))   # (Trial Difficulty at least, tokens)
+TOKEN_THRESHOLDS = ((700, 3), (600, 2), (0, 1))   # (Trial Difficulty at least, tokens)
 TOKENS_TO_WIN = 10
 
 
@@ -39,6 +40,15 @@ def tokens_for(trial_difficulty):
     return 0
 
 FLOORS_PER_DUNGEON = 100
+
+
+def area_level(floor):
+    """Area Level: the character level equivalent of a floor's monsters.
+    Playtest 1: half the floor (floor 100 = 50). DRAFT - may change, or
+    grow with difficulty once the level cap does."""
+    if floor < 1:
+        raise ValueError("Floors start at 1.")
+    return (floor + 1) // 2
 
 # Equipment drop rarity by floor (difficulty 1; "about something like
 # this" - DRAFT). Not used yet: loot comes with the rewards session.
@@ -205,6 +215,9 @@ class DungeonRun(object):
         if problems:
             raise EntryBlocked(problems)
         self.party = list(members)
+        for c in self.party:                  # Immortality is ready when a run starts
+            c.immortality_ready = True
+            c.bloodthirst_stacks = 0          # Bloodthirst counts this run's kills
         self.dungeon = dungeon
         if formation is None:
             formation = dict((c.name, 1 + 2 * i) for i, c in enumerate(self.party))
@@ -287,6 +300,8 @@ class DungeonRun(object):
             self.levels_gained = self.finish()
         elif boss_room:
             self.heal_floor()
+            for c in self.party:              # Immortality's cooldown: 1 floor
+                c.immortality_ready = True
             self.offer_trial(floor + 1)
         return record
 

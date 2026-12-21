@@ -36,6 +36,7 @@ STATS = (
     "mp_percent",          # +% MP (gear mods): joins the MP % pool
     "item_physical_defense_percent",  # armor mod: +% of that item's own PDEF
     "item_magical_defense_percent",   # armor mod: +% of that item's own MDEF
+    "skill_damage_percent",      # skill damage boost: every damaging skill
     "arts_damage_percent",       # skill damage boost: Weapon Arts
     "spell_damage_percent",      # skill damage boost: every spell
     "fire_spell_damage_percent", "wind_spell_damage_percent",
@@ -72,6 +73,10 @@ PERCENT_STATS = {"physical_damage_percent": "physical_damage",
 # Item mods that raise that item's own implicit (not the character's stat).
 ITEM_PERCENT_STATS = {"item_physical_defense_percent": "physical_defense",
                       "item_magical_defense_percent": "magical_defense"}
+
+# Every spear has this much Extra Attack Extra Attack built in (2026-12-20),
+# on top of the mod.
+SPEAR_EXTRA_ATTACK_EXTRA_ATTACK = 1
 
 # % MP cost reduction can never go above this.
 MP_COST_PERCENT_CAP = 80

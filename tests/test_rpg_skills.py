@@ -317,7 +317,7 @@ class VolcanoTest(unittest.TestCase):
         self.assertTrue(volcano.all_enemies and volcano.innate)
 
     def test_from_the_tome(self):
-        from rpg.catalog import create_item
+        from tests.example_items import create_item
         c = Character("A")
         c.equip(create_item("Tome of Volcano"))
         self.assertIn("Volcano", c.skills())
@@ -326,7 +326,7 @@ class VolcanoTest(unittest.TestCase):
 
 class TomeOfVolcanoTest(unittest.TestCase):
     def setUp(self):
-        from rpg.catalog import create_item
+        from tests.example_items import create_item
         self.tome = create_item("Tome of Volcano")
         self.volcano = get_skill("Volcano")
 
@@ -380,6 +380,38 @@ class MiniHealTest(unittest.TestCase):
         c = Character("A", arts_levels={"fire magic": 3})
         c.equip(Weapon("Fire Staff", "staff", attack=10, innate_spell="Gale", element="fire"))
         self.assertIn("Mini-Heal", c.skills())
+
+
+
+class BowArtsDamageTypeTest(unittest.TestCase):
+    def setUp(self):
+        from rpg.skills import Skill, WEAPON_ART
+        self.art = Skill("Test Shot", WEAPON_ART, mp_cost=0, weapon_type="bow",
+                         description="", damage_type="physical", damage_percent=100)
+
+    def test_follows_the_bow(self):
+        from rpg.equipment import Weapon
+        from rpg.skills import skill_damage_type
+        self.assertEqual(skill_damage_type(self.art, Weapon("B", "bow", attack=10)), "physical")
+        moon = Weapon("Moon Bow", "bow", attack=10, damage_type="magical")
+        self.assertEqual(skill_damage_type(self.art, moon), "magical")
+
+    def test_magical_bow_art_hits_mdef(self):
+        from rpg.equipment import Weapon
+        from rpg.skills import skill_ticks
+        moon = Weapon("Moon Bow", "bow", attack=10, damage_type="magical")
+        attacker = {"physical_damage": 0, "magical_damage": 50}
+        soft = sum(skill_ticks(self.art, attacker, {"physical_defense": 40,
+                                                    "magical_defense": 0}, moon))
+        hard = sum(skill_ticks(self.art, attacker, {"physical_defense": 0,
+                                                    "magical_defense": 40}, moon))
+        self.assertGreater(soft, hard)
+
+    def test_other_arts_keep_theirs(self):
+        from rpg.equipment import Weapon
+        from rpg.skills import get_skill, skill_damage_type
+        moon = Weapon("Moon Bow", "bow", attack=10, damage_type="magical")
+        self.assertEqual(skill_damage_type(get_skill("Heavy Strike"), moon), "physical")
 
 
 if __name__ == "__main__":

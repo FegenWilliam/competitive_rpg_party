@@ -21,6 +21,13 @@ def exp_to_next(level):
 EQUIPPED = object()   # Character.stats: use the equipped weapon
 
 
+# Conduit settings: % of max MP spent at Cycle Start (normal / boss
+# battles), and exact (skip when short) or up to (spend what's left).
+CONDUIT_DEFAULTS = {"normal": 0, "boss": 0, "exact": False}
+# Blood Sacrifice: +5% of the weapon's own PATK per 1% of max HP given up.
+BLOOD_SACRIFICE_ATK_PER_PERCENT = 5
+BLOOD_SACRIFICE_MAX = 99          # DRAFT: at least 1% of max HP stays
+
 class Character(object):
     def __init__(self, name, level=1, exp=0, attributes=None,
                  ability_points=STARTING_ABILITY_POINTS, equipment=None, strategy=None,
@@ -39,6 +46,16 @@ class Character(object):
         self.ability_points = ability_points
         self.equipment = equipment or dict((slot, None) for slot in EQUIPMENT_SLOTS)
         self.strategy = strategy   # combat.STRATEGIES key, picked during prep
+        # Conduit (picked before going in, if the character has it): the % of
+        # max MP spent at each Cycle Start, in normal and boss battles; exact:
+        # skip when short of MP (else spend what's left, "up to").
+        self.conduit_settings = dict(CONDUIT_DEFAULTS)
+        # Blood Sacrifice (picked before going in): % of max HP given up for
+        # the run; the weapon gets +5% of its own PATK per 1%.
+        self.blood_sacrifice = 0
+        # Conduit-Booster (picked before going in): (min, max) MP spent per
+        # attack; (0, 0) = off. The least is 2.
+        self.conduit_booster = (0, 0)
         # Level per arts type ("axe", "wind magic"...). Every type starts at
         # level 1, so only raised ones are stored. Each has its own exp bar
         # (progression - not designed yet).
@@ -105,7 +122,10 @@ class Character(object):
         c = self.class_info()
         if c is not None:
             base += c.cleave_bonus(weapon.cleave, self.class_rank(), "sword")
-        return base + sum(weapon.effects("cleave_bonus"))        # Cleave mods
+        others = sum(item.total_implicits().get("cleave", 0)       # Sword Amulet...
+                     for slot, item in self.equipment.items()
+                     if item is not None and item is not weapon)
+        return base + sum(weapon.effects("cleave_bonus")) + others       # Cleave mods
 
     def relentless(self):
         """Relentless Stabbing (% of PATK, times per turn), or None."""
@@ -258,10 +278,19 @@ class Character(object):
         return amount * (100 + self.personal_exp_bonus()) // 100
 
     def mastery_exp_with_bonus(self, arts_type, amount):
-        """Weapon Mastery EXP for an arts type after class perks (e.g.
-        Axe Learner 2x). Mastery exp gain itself is not designed yet."""
+        """Weapon / Element Mastery EXP for an arts type after class perks
+        (e.g. Axe Learner 2x), then the +% Weapon Mastery EXP / +% Element
+        Mastery EXP implicits (rings). Mastery exp gain itself is not
+        designed yet."""
+        from .classes import HEALING_MAGIC
         c = self.class_info()
-        return amount * c.mastery_exp_multiplier(arts_type, self.class_rank()) if c else amount
+        if c:
+            amount = amount * c.mastery_exp_multiplier(arts_type, self.class_rank())
+        if arts_type.endswith(" magic"):
+            pct = 0 if arts_type == HEALING_MAGIC else self.implicit_total("element_mastery_exp")
+        else:
+            pct = self.implicit_total("weapon_mastery_exp")
+        return amount * (100 + pct) // 100
 
     @property
     def at_cap(self):
@@ -281,11 +310,19 @@ class Character(object):
     def total_attributes(self):
         """Allocated attributes plus attribute bonuses from all gear.
         Used for stats and for requirement checks."""
+        from .equipment import ATTRIBUTE_PERCENT_IMPLICITS
         total = dict(self.attributes)
+        percent = {}
         for item in self.equipment.values():
             if item is not None:
                 for attr, n in item.total_attribute_bonuses().items():
                     total[attr] = total.get(attr, 0) + n
+                for key, n in item.total_implicits().items():
+                    if key in ATTRIBUTE_PERCENT_IMPLICITS:
+                        attr = ATTRIBUTE_PERCENT_IMPLICITS[key]
+                        percent[attr] = percent.get(attr, 0) + n
+        for attr, pct in percent.items():      # +% STR...: after every flat
+            total[attr] = total.get(attr, 0) * (100 + pct) // 100
         return total
 
     def weapon_type(self):
@@ -322,9 +359,12 @@ class Character(object):
                 skills.append(name)
         weapon = self.equipment.get("weapon")
         if weapon_type in SPELL_WEAPONS:
-            if weapon.element:
-                skills.extend(spells(weapon.element,
-                                     self.arts_level(magic_type(weapon.element))))
+            from .skills import ALL_ELEMENTS
+            from .elements import BASE_ELEMENTS
+            elements = (BASE_ELEMENTS if weapon.element == ALL_ELEMENTS
+                        else [weapon.element] if weapon.element else [])
+            for element in elements:       # Rainbow Staff: every element's spells
+                skills.extend(spells(element, self.arts_level(magic_type(element))))
             skills.extend(healing_spells(self.arts_level(HEALING_MAGIC)))
         for slot in ("weapon", "subweapon"):
             item = self.equipment.get(slot)
@@ -392,9 +432,14 @@ class Character(object):
         can't use yet. Empty means they can enter a dungeon."""
         attributes = self.total_attributes()
         problems = {}
+        from .equipment import EITHER_REQUIREMENTS
+        ignore = ("STR", "DEX", "INT") if self.implicit_total("all_equipping") else ()
         for slot, item in self.equipment.items():
             if item is not None:
-                unmet = item.unmet_requirements(attributes)
+                unmet = item.unmet_requirements(attributes, self.level)
+                for key in list(unmet):           # All-Equipping (Empty Headed)
+                    if key in ignore or set(EITHER_REQUIREMENTS.get(key, ())) & set(ignore):
+                        del unmet[key]
                 needs = getattr(item, "needs_weapon", lambda: None)()
                 if needs and self.weapon_type() not in needs:
                     # e.g. the bow was swapped out while a quiver stayed on
@@ -410,7 +455,10 @@ class Character(object):
         if weapon is None or weapon.acts_as != "bow":
             return None
         bonus = getattr(self.equipment.get("subweapon"), "barrage_bonus", {}) or {}
-        gain = weapon.barrage_gain + bonus.get("gain", 0) + sum(weapon.effects("barrage_gain_bonus"))
+        gear = [item for item in self.equipment.values() if item is not None]
+        # Gain / Save / Cap bonuses count from any gear (bow mods, quiver implicits...).
+        gain = (weapon.barrage_gain + bonus.get("gain", 0)
+                + sum(sum(item.effects("barrage_gain_bonus")) for item in gear))
         for limit in weapon.effects("max_barrage_gain"):
             gain = min(gain, limit)
         perks = {}
@@ -419,11 +467,11 @@ class Character(object):
                 perks[k] = perks.get(k, 0) + v
         gain += perks.get("gain", 0)
         cap = weapon.barrage_cap + bonus.get("cap", 0) + perks.get("cap", 0)
-        for item in (weapon, self.equipment.get("subweapon")):
+        for item in self.equipment.values():       # bow, quiver, Bow Amulet...
             if item is not None:
                 cap += sum(item.effects("barrage_cap_bonus"))
         return (gain, cap, weapon.barrage_save + bonus.get("save", 0) + perks.get("save", 0)
-                + sum(weapon.effects("barrage_save_bonus")))
+                + sum(sum(item.effects("barrage_save_bonus")) for item in gear))
 
     def weapon_attack_bonus(self):
         """ATK the subweapon adds to the main weapon ("+12 ATK to Bow")."""
@@ -459,6 +507,12 @@ class Character(object):
     def arrow_effects(self):
         """Effects every attack and skill gets from the quiver."""
         return list(getattr(self.equipment.get("subweapon"), "arrow_effects", []) or [])
+
+    def blood_sacrifice_percent(self):
+        """The chosen Blood Sacrifice %, if the gear has it (0 otherwise)."""
+        if not self.implicit_total("blood_sacrifice"):
+            return 0
+        return max(0, min(BLOOD_SACRIFICE_MAX, self.blood_sacrifice))
 
     def stats(self, mark_stacks=0, extra_attributes=None, attack_weapon=EQUIPPED,
               extra_percent=None):
@@ -524,8 +578,17 @@ class Character(object):
                 atk += self.weapon_attack_bonus()
             for pct in weapon.effects("magical_damage_to_attack"):
                 atk += stats["magical_damage"] * pct // 100
-            stats[dtype + "_damage"] += atk
-        for key, stat in (("hp_percent", "hp"), ("mp_percent", "mp")):
+            sacrifice = self.blood_sacrifice_percent()
+            if sacrifice:                        # Blood Sacrifice: +5% weapon PATK per 1%
+                atk += weapon.attack * sacrifice * BLOOD_SACRIFICE_ATK_PER_PERCENT // 100
+            if dtype == "both":                  # Sama's Bow: ATK to PATK and MATK
+                stats["physical_damage"] += atk
+                stats["magical_damage"] += atk
+            else:
+                stats[dtype + "_damage"] += atk
+        for key, stat in (("hp_percent", "hp"), ("mp_percent", "mp"),
+                          ("physical_defense_percent", "physical_defense"),
+                          ("magical_defense_percent", "magical_defense")):
             pct = self.implicit_total(key)
             if pct:
                 add_percent(stat, pct)
@@ -539,6 +602,24 @@ class Character(object):
         # % Damage: the accessory implicit and Multi-Weapon Boost.
         stats["damage_bonus"] = (stats.get("damage_bonus", 0) + self.implicit_total("damage_percent")
                                  + self.multi_weapon_boost())
+        if self.implicit_total("dual_suppression"):          # The World's Center
+            stats["suppressed"] = "both"
+        elif self.implicit_total("magical_suppression"):     # Left-Side of the World
+            stats["suppressed"] = "magical"
+        elif self.implicit_total("physical_suppression"):    # Right-Side of the World
+            stats["suppressed"] = "physical"
+        if self.implicit_total("bloodthirst"):     # this run's kills (Caera's Bloody Trinket)
+            from .battle import BLOODTHIRST_DAMAGE, BLOODTHIRST_MAX_HP
+            stacks = getattr(self, "bloodthirst_stacks", 0)
+            stats["damage_bonus"] += stacks * BLOODTHIRST_DAMAGE
+            stats["hp"] = max(0, stats["hp"] - stacks * BLOODTHIRST_MAX_HP)
+        sacrifice = self.blood_sacrifice_percent()
+        if sacrifice:                            # Blood Sacrifice: max HP for the run
+            stats["hp"] = stats["hp"] * (100 - sacrifice) // 100
+        if wtype == "spear":     # built in: Extra Attacks feed the meter (spam more)
+            from .attributes import SPEAR_EXTRA_ATTACK_EXTRA_ATTACK
+            stats["extra_attack_extra_attack"] = (stats.get("extra_attack_extra_attack", 0)
+                                                  + SPEAR_EXTRA_ATTACK_EXTRA_ATTACK)
         if wtype == "axe":
             # Axe rules last: attacks over the cap become Extra Attack, then
             # Heavy Hitter from the final Extra Attack (Complex Hits: a % of
@@ -567,7 +648,7 @@ class Character(object):
         if self.dual_wielding():           # Dual Wielding: -1 Movement, -1 Initiative
             for stat in DUAL_WIELD_PENALTY:
                 stats[stat] = stats.get(stat, 0) - DUAL_WIELD_PENALTY[stat]
-            stats["movement"] = max(0, stats["movement"])
+        stats["movement"] = max(0, stats["movement"])   # -Movement gear can't go below 0
         from .attributes import MP_COST_PERCENT_CAP
         stats["mp_cost_percent"] = min(stats.get("mp_cost_percent", 0), MP_COST_PERCENT_CAP)
         # Defense never goes below 0 (0 = no damage reduction at all).
@@ -606,6 +687,9 @@ class Character(object):
             "equipment": dict((slot, item.to_dict() if item else None)
                               for slot, item in self.equipment.items()),
             "strategy": self.strategy,
+            "conduit_settings": dict(self.conduit_settings),
+            "blood_sacrifice": self.blood_sacrifice,
+            "conduit_booster": list(self.conduit_booster),
             "arts_levels": dict(self.arts_levels),
             "character_class": self.character_class,
             "class_ranks": dict(self.class_ranks),
@@ -621,4 +705,7 @@ class Character(object):
                    d.get("arts_levels"), d.get("character_class"))
         c.class_ranks = dict(d.get("class_ranks", {}))
         c.class_choices = dict(d.get("class_choices", {}))
+        c.conduit_settings.update(d.get("conduit_settings", {}))
+        c.blood_sacrifice = d.get("blood_sacrifice", 0)
+        c.conduit_booster = tuple(d.get("conduit_booster", (0, 0)))
         return c

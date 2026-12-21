@@ -50,6 +50,7 @@ STALL_SOURCE = "Stall damage"
 MAX_CYCLES = 100000      # absolute backstop only
 HEALERS = ("support", "guardian")   # strategies that cast healing spells
 RETREATING = ("kiting", "support", "focus")   # retreat at Low HP
+SOAR_STRATEGIES = ("kiting", "support")       # cast Soar (Kiting mainly)
 
 
 AGGRO_TURNS = 1                  # Aggro lasts the enemy's next turn
@@ -65,6 +66,20 @@ def in_aggro_reach(skill, user_tile, tile):
 
 
 PARRY_RANGED_REDUCTION = 50      # % off ranged attacks while in Parry Stance
+# Vengeance Parry (Caera's Ring): Parry Stance that's always up, for no MP.
+# Each trigger (once per attack) costs this % of max HP from current HP
+# (HP can't go below 1 this way), then this much max HP for the battle
+# (max HP can reach 0, which kills).
+# Bloodthirst (Caera's Bloody Trinket): locked to Aggressive; each kill this
+# run adds a stack: +1% Damage and -2 max HP each, up to 250 (max HP 0
+# kills). Stacks live on the character for the run (DungeonRun resets them).
+BLOODTHIRST_DAMAGE = 1
+BLOODTHIRST_MAX_HP = 2
+BLOODTHIRST_MAX_STACKS = 250
+# The World's Time (The World's Center): dies in this many Cycles.
+WORLDS_TIME_CYCLES = 3
+VENGEANCE_HP_COST_PERCENT = 10
+VENGEANCE_MAX_HP_COST = 50
 MELEE_RANGES = (WEAPON_RANGE["sword"], WEAPON_RANGE["axe"], WEAPON_RANGE["spear"])
 MELEE_WEAPONS = ("sword", "axe", "spear", "dagger")
 
@@ -118,6 +133,20 @@ def _path(seen, tile):
 # ever chains forever).
 MAX_EXTRA_ATTACKS_IN_A_ROW = 25
 
+# Quiver elements on bow hits (designer, 2026-12-20). Fire: every bow hit is
+# fire damage (Burn). Wind: each hit also hits 1 enemy beside the target.
+# Water: a crit knocks the target back 1. Earth: a crit Staggers 2, not 1.
+EXPLOSION = "Explosion"
+EXPLOSIVE_PERCENT = 25            # Explosive Attacks: of the damage dealt
+CONDUIT_CYCLES = 3
+CONDUIT_BOOSTER_MIN_MP = 2        # the least a Conduit-Booster hit spends
+CONDUIT_BOOSTER_MP_PER_PERCENT = 2   # +1% Heavy Hitter Bonus per 2 MP                # each Conduit stack lasts 3 Cycles, no refresh
+HEROS_POWER_RANGE = (10, 20)      # Hero's Power (Fake), rolled each Cycle
+WIND_ARROW = "Wind Arrow"
+WIND_ARROW_PERCENT = 25        # "for now" (2026-12-20)
+WATER_QUIVER_KNOCKBACK = 1
+EARTH_QUIVER_STAGGER = 2
+
 class Unit(object):
     """A character or an enemy on the battlefield."""
 
@@ -144,6 +173,8 @@ class Unit(object):
         self.mark = (MarkTracker(mark_type, sub.mark_cap)
                      if mark_type in ("aggression", "turtle") else None)
         self.lock = None            # target kept until it dies (focus, heat-seeking)
+        self.immortal_cycle = None  # Immortality: can't die during this Cycle
+        self.no_revive = False      # The World's Time: can't be revived
         cut = getattr(enemy, "skill_every_cut", 0) if enemy is not None else 0
         self.skill_timer = EnemySkillTimer(every=ENEMY_SKILL_EVERY - cut)
         self.skill_turn = False     # enemies: this turn uses the skill
@@ -157,11 +188,15 @@ class Unit(object):
         self.stealth_attacks = 0    # attacks left before Stealth is lost
         self.stealth_eva = 0
         self.stealth_cast = False   # cast this turn (that turn doesn't count)
+        self.soaring = False        # Soar this turn: movement passes over enemies
+        self.on_extra_attack = False
         self.earth_marked = 0       # Earth affinity: +% damage taken while Staggered
         self.armor_broken = 0       # PDEF lost to Armor Break (a debuff)
         self.shattered = 0          # MDEF lost to Shatter (a debuff)
         self.breaks = []            # [(stat, amount, source uid, cycle)] - off at Cycle End
         self.moved_by_choice = False
+        self.black_flame = (0, 0, None)  # (damage of the hit, %, caster uid)
+        self.conduit_stacks = []     # Conduit: [(PATK, last Cycle)] - stack, no refresh
         self.killed_next_to = False
 
     # --- who is this --------------------------------------------------
@@ -177,6 +212,8 @@ class Unit(object):
     def strategy(self):
         if self.enemy is not None:
             return self.enemy.strategy
+        if self.character.implicit_total("bloodthirst"):
+            return "aggressive"                 # Bloodthirst locks it
         return self.character.strategy or DEFAULT_STRATEGY
 
     @property
@@ -212,11 +249,20 @@ class Unit(object):
                 pct = self.character.perk_total("proper_position")
                 if pct and not any(is_beside(self.tile, o.tile) for o in battle.opponents(self)):
                     extra = {"physical_damage": pct, "magical_damage": pct}  # Proper Position
+            attrs = self.attr_buffs
+            hero = battle.hero_power if battle is not None and self.side == ALLY else 0
+            if hero:                       # Hero's Power (Fake): +N to all 6
+                attrs = dict(attrs)
+                for a in ATTRIBUTES:
+                    attrs[a] = attrs.get(a, 0) + hero
             if weapon is not None and weapon is not self.weapon:
-                stats = self.character.stats(stacks, self.attr_buffs, attack_weapon=weapon,
+                stats = self.character.stats(stacks, attrs, attack_weapon=weapon,
                                              extra_percent=extra)
             else:
-                stats = self.character.stats(stacks, self.attr_buffs, extra_percent=extra)
+                stats = self.character.stats(stacks, attrs, extra_percent=extra)
+            if battle is not None and self.conduit_stacks:
+                stats["physical_damage"] = stats.get("physical_damage", 0) + sum(
+                    patk for patk, last in self.conduit_stacks if last >= battle.cycles)
         else:
             stats = dict(self.enemy.stats)
         for stat, value in self.stat_mods.items():
@@ -355,6 +401,11 @@ class Battle(object):
         self.burner = {}              # unit uid -> who last dealt fire to it
         self.summary = BattleSummary()
         self.cycles = 0
+        self.attack_serial = 0      # one per action: Vengeance Parry is once per attack
+        self.hero_power = 0         # Hero's Power (Fake): this Cycle's roll, whole party
+        self.boss_battle = any(getattr(e, "boss", False) for e, _ in enemies)
+        self.vengeance_seen = set()
+        self.presence_last = {}     # Lord's Presence: wearer uid -> last enemy stunned
 
     # --- queries --------------------------------------------------------
     def side(self, side):
@@ -394,13 +445,16 @@ class Battle(object):
     def occupied(self, exclude=None):
         return set(u.tile for u in self.units if u.alive and u is not exclude)
 
-    def reachable(self, unit):
+    def reachable(self, unit, soaring=None):
         """{stop tile: path} within the movement left. Allies can be
-        passed through but not stopped on; opponents block."""
-        blocked = set(u.tile for u in self.opponents(unit))
-        seen = _bfs(unit.tile, blocked, unit.movement.left)
+        passed through but not stopped on; opponents block - unless the
+        unit is Soaring (passes over them, still can't stop on them)."""
+        soaring = unit.soaring if soaring is None else soaring
+        opponents = set(u.tile for u in self.opponents(unit))
+        seen = _bfs(unit.tile, set() if soaring else opponents, unit.movement.left)
         friends = set(u.tile for u in self.friends(unit) if u is not unit)
-        return dict((t, _path(seen, t)) for t in seen if t not in friends)
+        return dict((t, _path(seen, t)) for t in seen
+                    if t not in friends and t not in opponents)
 
     def walk_distance(self, start, goals, mover_side):
         """Steps from start to the nearest goal tile, for a unit of
@@ -420,8 +474,13 @@ class Battle(object):
     # --- damage estimates and hits -----------------------------------
     def hit_amount(self, attacker, defender, skill, crit_pct=None, weapon=None,
                    damage_boost=0):
-        """Total damage of one hit (every tick, before evasion)."""
-        return sum(self.hit_ticks(attacker, defender, skill, crit_pct, weapon, damage_boost))
+        """Total damage of one hit (every tick, before evasion). An estimate:
+        spends no MP (Conduit-Booster)."""
+        self.estimating = True
+        try:
+            return sum(self.hit_ticks(attacker, defender, skill, crit_pct, weapon, damage_boost))
+        finally:
+            self.estimating = False
 
     def hit_ticks(self, attacker, defender, skill, crit_pct=None, weapon=None,
                   damage_boost=0):
@@ -441,6 +500,10 @@ class Battle(object):
                              damage_boost=damage_boost)
         weapon = weapon or attacker.weapon
         stats = attacker.stats(weapon)
+        if weapon is attacker.weapon and not getattr(self, "estimating", False):
+            boost = self.conduit_booster(attacker, stats)
+            if boost:                      # this hit only
+                stats = dict(stats, heavy_hitter_bonus=stats.get("heavy_hitter_bonus", 0) + boost)
         # Backstab: Basic Attacks only (Assassinate checks it itself).
         backstab = self.backstab_bonus(attacker, defender, stats) if skill is None else 0
         if skill is not None:
@@ -458,9 +521,12 @@ class Battle(object):
                                 skill_boost=skill_boost, damage_boost=damage_boost)
         else:
             dtype = getattr(weapon, "damage_type", None) or "physical"
-            ticks = hit_ticks(stats, dstats, dtype, weapon, crit_damage_percent=crit_pct,
-                              bonus_damage=backstab if dtype == "physical" else 0,
-                              damage_boost=damage_boost)
+            kinds = ("physical", "magical") if dtype == "both" else (dtype,)
+            ticks = []                     # "both" (Sama's Bow): 2 full ticks
+            for kind in kinds:
+                ticks += hit_ticks(stats, dstats, kind, weapon, crit_damage_percent=crit_pct,
+                                   bonus_damage=backstab if kind == "physical" else 0,
+                                   damage_boost=damage_boost)
         element = attacker.character.attack_element(skill)
         if weapon is attacker.weapon:
             elven = elven_bonus_damage(stats, dstats, weapon, element)
@@ -780,10 +846,123 @@ class Battle(object):
         return 0
 
     def evades(self, target):
-        """Evasion roll. No evading while in Parry Stance."""
-        if getattr(target, "parry", None):
+        """Evasion roll. No evading while in Parry Stance (Vengeance Parry
+        is a Parry Stance that's always up)."""
+        if getattr(target, "parry", None) or self.has_gear_effect(target, "vengeance_parry"):
             return False
         return evades(target.stats().get("evasion", 0), self.rng)
+
+    def has_gear_effect(self, unit, name):
+        return unit.character is not None and any(
+            item.effects(name) for item in unit.character.equipment.values() if item is not None)
+
+    def lords_presence(self):
+        """Cycle Start: each living wearer of Lord's Presence stuns 1 random
+        enemy for the Cycle, anywhere on the map. Not with only 1 enemy
+        left, and never the enemy it stunned last."""
+        for unit in [u for u in self.units if u.alive]:
+            if not self.has_gear_effect(unit, "lords_presence"):
+                continue
+            foes = [u for u in self.opponents(unit) if u.alive]
+            if len(foes) < 2:
+                continue
+            pool = [u for u in foes if u.uid != self.presence_last.get(unit.uid)]
+            victim = pool[min(len(pool) - 1, int(self.rng.random() * len(pool)))]
+            victim.stunned = max(victim.stunned, 1)       # skips its turn this Cycle
+            self.presence_last[unit.uid] = victim.uid
+
+    def vengeance_parry(self, target, attacker):
+        """Once per attack on a Vengeance Parry wearer: pay the HP cost, then
+        counterattack like Parry (moving into range first with a melee
+        weapon, ignoring Movement; it stays there)."""
+        key = (self.attack_serial, attacker.uid, target.uid)
+        if key in self.vengeance_seen or not target.alive or not attacker.alive:
+            return
+        self.vengeance_seen.add(key)
+        target.hp = max(1, target.hp - target.max_hp * VENGEANCE_HP_COST_PERCENT // 100)
+        target.max_hp = max(0, target.max_hp - VENGEANCE_MAX_HP_COST)
+        target.hp = min(target.hp, target.max_hp)
+        if target.max_hp == 0:
+            self.damage(None, target, target.hp, "Vengeance Parry")
+            return
+        if is_melee(target) and attacker.tile not in target.range_tiles(target.tile):
+            taken = self.occupied(exclude=target)
+            spots = [(r, c) for r in range(ROWS) for c in range(COLUMNS)
+                     if (r, c) not in taken and attacker.tile in target.range_tiles((r, c))]
+            if spots:
+                here = target.tile
+                target.tile = min(spots, key=lambda t: (abs(t[0] - here[0]) + abs(t[1] - here[1]), t))
+        from .skills import SKILLS as _SKILLS
+        self.counterattack(target, attacker, _SKILLS["Parry"].parry[1])
+
+    def bloodthirst(self, unit):
+        """A kill by a Bloodthirst wearer: +1 stack (to 250), -2 max HP now."""
+        c = unit.character
+        if c is None or not unit.alive or not c.implicit_total("bloodthirst"):
+            return
+        stacks = getattr(c, "bloodthirst_stacks", 0)
+        if stacks >= BLOODTHIRST_MAX_STACKS:
+            return
+        c.bloodthirst_stacks = stacks + 1
+        unit.max_hp = max(0, unit.max_hp - BLOODTHIRST_MAX_HP)
+        unit.hp = min(unit.hp, unit.max_hp)
+        if unit.max_hp == 0:
+            self.damage(None, unit, unit.hp, "Bloodthirst")
+
+    def worlds_time(self, unit):
+        """The World's Time: the wearer dies once 3 Cycles have passed,
+        checked at its Turn End; the timer starts over every battle. A unit
+        that dies this way can't be revived (no_revive)."""
+        if (unit.alive and self.cycles >= WORLDS_TIME_CYCLES
+                and self.has_gear_effect(unit, "worlds_time")):
+            unit.no_revive = True
+            unit.immortal_cycle = None        # nothing saves it
+            unit.hp = 0
+            self.summary.death(unit.uid, "The World's Time", "The World's Time")
+
+    def immortality(self, unit):
+        """Immortality: fatal damage leaves the wearer at 1 HP, and it can't
+        die for the rest of the Cycle. Cooldown 1 floor: the character's
+        immortality_ready is spent here and refreshed by the dungeon run
+        when the next floor starts."""
+        if unit.character is None:
+            return
+        if unit.immortal_cycle == self.cycles:
+            unit.hp = 1
+        elif (getattr(unit.character, "immortality_ready", True)
+              and self.has_gear_effect(unit, "immortality")):
+            unit.character.immortality_ready = False
+            unit.immortal_cycle = self.cycles
+            unit.hp = 1
+
+    def finisher(self, attacker, target):
+        """Finisher: after a hit from a character with it, an enemy (bosses
+        included) at or below that % of its max HP dies."""
+        if attacker is None or attacker.character is None or not target.alive \
+                or target.enemy is None:
+            return
+        gear = [item for item in attacker.character.equipment.values() if item is not None]
+        pct = max([v for item in gear for v in item.effects("finisher")] or [0])
+        if pct:                    # +% Finisher Threshold (Caera's Butchering Axe)
+            pct += sum(v for item in gear for v in item.effects("finisher_threshold"))
+        if pct and target.hp * 100 <= target.max_hp * pct:
+            self.damage(attacker, target, target.hp, "Finisher")
+
+    def thorns(self, unit, attacker, taken, skill=None):
+        """Thorns: unit's gear deals this % of the damage it took (after
+        defense, Block and Parry) back to the attacker, as true damage
+        (rounded down). Melee attacks only (no ranged, no spells); an evade
+        takes nothing, so it returns nothing. Thorns damage doesn't trigger
+        Thorns; enemies don't have Thorns."""
+        if (attacker is None or attacker is unit or unit.character is None
+                or not attacker.alive or taken <= 0 or not is_melee(attacker)
+                or (skill is not None and skill.category == SPELL)):
+            return
+        pct = sum(v for item in unit.character.equipment.values() if item is not None
+                  for v in item.effects("thorns"))
+        back = true_damage(taken * pct // 100)
+        if back:
+            self.damage(unit, attacker, back, "Thorns")
 
     def counterattack(self, unit, attacker, percent):
         """Parry's counterattack: percent% of PATK (weapon ATK included) on
@@ -944,6 +1123,9 @@ class Battle(object):
             cleanses = self.purify_plans(unit)      # then Purify
             if cleanses:
                 return min(cleanses, key=lambda p: (p.moves, -p.tile[1]))
+        soar = self.soar_plan(unit)
+        if soar is not None:
+            return soar
         if strategy in RETREATING and is_low_hp(unit.hp, unit.max_hp):
             return self.retreat(unit)
         if strategy not in HEALERS and strategy != "turtle":
@@ -1072,6 +1254,33 @@ class Battle(object):
         path = self.reachable(unit).get(block, [])
         return Plan(None, block, path) if path else None
 
+    def soar_plan(self, unit):
+        """Soar (pass over enemies for the turn; costs the turn), or None.
+        Kiting (the main user): when boxed in, at Low HP, or with an Extra
+        Attack to spend while an enemy is next to it. Support: at Low HP
+        only. Only if Soaring gets it farther from enemies than walking."""
+        if unit.character is None or unit.soaring or unit.strategy not in SOAR_STRATEGIES:
+            return None
+        soar = [s for s in unit.usable_skills() if s.pass_over_enemies]
+        if not soar or unit.movement.left <= 0:
+            return None
+        low = is_low_hp(unit.hp, unit.max_hp)
+        here = self.nearest_enemy_distance(unit, unit.tile)
+        walk = self.reachable(unit, soaring=False)
+        fly = self.reachable(unit, soaring=True)
+        best_walk = max([self.nearest_enemy_distance(unit, t) for t in walk] + [here])
+        best_fly = max([self.nearest_enemy_distance(unit, t) for t in fly] + [here])
+        if best_fly <= best_walk:
+            return None                      # walking does as well
+        if unit.strategy == "kiting":
+            boxed_in = best_walk <= 1
+            extra = unit.on_extra_attack and here <= 1
+            if not (boxed_in or low or extra):
+                return None
+        elif not low:
+            return None
+        return Plan(soar[0], unit.tile, [])
+
     def retreat(self, unit):
         """Low HP: get behind or next to an ally, as far from enemies as
         possible; attack only from there."""
@@ -1087,7 +1296,7 @@ class Battle(object):
 
     # --- doing things --------------------------------------------------
     def move(self, unit, path):
-        enemies = set(o.tile for o in self.opponents(unit))
+        enemies = set() if unit.soaring else set(o.tile for o in self.opponents(unit))
         for step in path:
             if unit.movement.left <= 0:
                 break
@@ -1098,12 +1307,16 @@ class Battle(object):
         if not target.alive:
             return
         target.hp = max(0, target.hp - amount)
+        if target.hp == 0:
+            self.immortality(target)
         if source != STALL_SOURCE:
             self.real_hits += 1
         self.summary.hit(attacker.uid if attacker else source, target.uid, amount, source)
         if not target.alive:
             killer = attacker.uid if attacker else source
             self.summary.death(target.uid, killer, source)
+            if attacker is not None and attacker is not target and source != "Thorns":
+                self.bloodthirst(attacker)        # Thorns kills don't count
             if attacker is not None and is_near(attacker.tile, target.tile):
                 attacker.killed_next_to = True
 
@@ -1135,12 +1348,20 @@ class Battle(object):
             else:                             # ranged: -50%, the stance stays
                 reductions.append(PARRY_RANGED_REDUCTION)
                 parry = None
+        vengeance = (attacker is not None and target.character is not None
+                     and not parry and self.has_gear_effect(target, "vengeance_parry"))
+        if vengeance:                         # always-up Parry Stance, every attack
+            from .skills import SKILLS as _SKILLS
+            reductions.append(_SKILLS["Parry"].parry[0] if is_melee(attacker)
+                              else PARRY_RANGED_REDUCTION)
         blocked = self.block(target)
         if blocked:
             reductions.append(blocked)
+        immune = ticks[0] == 0                # Suppression: immune to this type
         for pct in reductions:                # multiplicative, always
             ticks = [t * (100 - pct) // 100 for t in ticks]
-        ticks[0] = max(MIN_DAMAGE, ticks[0])  # a reduced hit still deals 1
+        if not immune:
+            ticks[0] = max(MIN_DAMAGE, ticks[0])  # a reduced hit still deals 1
         if (skill is not None and skill.backstab_percent and attacker.character is not None
                 and attacker.character.class_info().has(
                     "deep_wounds", attacker.character.class_rank())
@@ -1148,13 +1369,27 @@ class Battle(object):
             from .classes import DEEP_WOUNDS_PERCENT     # its own true damage tick
             ticks.append(true_damage(ticks[0] * DEEP_WOUNDS_PERCENT // 100))
         amount = sum(ticks)
-        if crit_pct is not None or crit:
-            target.movement.stagger(CRIT_STAGGER)
+        quiver = self.quiver_element(attacker, skill, weapon)
+        is_crit = crit_pct is not None or crit
+        if is_crit:                           # Earth quiver: crits Stagger 2
+            target.movement.stagger(EARTH_QUIVER_STAGGER if quiver == "earth" else CRIT_STAGGER)
         for tick in ticks:
             if tick > 0:
                 self.damage(attacker, target, tick, source)
+        if (quiver == "water" and is_crit and target.alive
+                and not self.has_gear_effect(target, "unmovable")):
+            target.tile = knockback(attacker.tile, target.tile, WATER_QUIVER_KNOCKBACK,
+                                    self.occupied(exclude=target))
+        if quiver == "wind" and source != WIND_ARROW:
+            self.wind_arrow(attacker, target)
+        if amount > 0 and source != EXPLOSION:
+            self.explode(attacker, target, amount, weapon)
+        self.thorns(target, attacker, amount, skill)
+        self.finisher(attacker, target)
         if parry and attacker is not None and target.character is not None:
             self.counterattack(target, attacker, parry[1])
+        elif vengeance and source not in ("Parry", "Vengeance Parry"):
+            self.vengeance_parry(target, attacker)
         if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):
             # Trial: Armor Breaker - the same Armor Break as gear (1 Cycle).
             self.apply_break(target, "physical_defense", attacker.enemy.armor_break, attacker)
@@ -1171,7 +1406,11 @@ class Battle(object):
             element = attacker.character.attack_element(skill)
         else:
             element = getattr(skill, "element", None)
-        if element == "fire" and amount > 0:
+        if skill is not None and skill.black_flame_percent and amount > 0:
+            # Black Flame: its own burn, not pooled; a stronger one replaces it.
+            if amount > target.black_flame[0]:
+                target.black_flame = (amount, skill.black_flame_percent, attacker.uid)
+        elif element == "fire" and amount > 0:
             from .classes import BURN_AFFINITY_PERCENT
             from .elements import BURN_PERCENT
             pct = (BURN_AFFINITY_PERCENT if attacker.character is not None
@@ -1180,10 +1419,104 @@ class Battle(object):
             self.burner[target.uid] = attacker.uid
         return amount
 
+    def explode(self, attacker, target, amount, weapon=None):
+        """Explosive Attacks (the main weapon): 25% of the damage dealt, as
+        physical damage, to the target and to the attacker. Each side's PDEF
+        reduces its part (at least 1)."""
+        if attacker.character is None or weapon is not None:
+            return
+        main = attacker.character.equipment.get("weapon")
+        if main is None or not main.effects("explosive_attacks"):
+            return
+        blast = amount * EXPLOSIVE_PERCENT // 100
+        if blast <= 0:
+            return
+        for unit in (target, attacker):
+            if unit.alive:
+                hit = max(MIN_DAMAGE, blast - unit.stats().get("physical_defense", 0))
+                self.damage(attacker, unit, hit, EXPLOSION)
+
+    def conduit_booster(self, attacker, stats):
+        """Conduit-Booster: each attack spends MP from the character's chosen
+        range (min 2), up to what's left (0 MP: skipped), for +1% Heavy
+        Hitter Bonus per 2 MP on that hit. Only when the hit has Heavy Hitter
+        damage. Returns the % added."""
+        c = attacker.character
+        if c is None or not c.implicit_total("conduit_booster"):
+            return 0
+        low, high = c.conduit_booster
+        if high <= 0 or attacker.mp <= 0 or stats.get("heavy_hitter_damage", 0) <= 0:
+            return 0
+        low = max(CONDUIT_BOOSTER_MIN_MP, low)
+        high = max(low, high)
+        spend = min(attacker.mp, low + int(self.rng.random() * (high - low + 1)))
+        attacker.mp -= spend
+        return spend // CONDUIT_BOOSTER_MP_PER_PERCENT
+
+    def conduit(self):
+        """Cycle Start: each character with Conduit N spends its chosen % of
+        max MP (normal or boss setting) and gains N% of the MP spent as PATK
+        for 3 Cycles. Stacks; each stack lasts its own 3 Cycles."""
+        for u in self.units:
+            if not u.alive or u.character is None:
+                continue
+            n = sum(sum(item.effects("conduit")) for item in u.character.equipment.values()
+                    if item is not None)
+            if not n:
+                continue
+            settings = u.character.conduit_settings
+            cost = u.max_mp * settings["boss" if self.boss_battle else "normal"] // 100
+            if cost <= 0:
+                continue
+            if u.mp < cost:
+                if settings["exact"]:
+                    continue                  # exact: not enough, skip this Cycle
+                cost = u.mp                   # up to: what's left
+            if cost <= 0:
+                continue
+            u.mp -= cost
+            u.conduit_stacks.append((cost * n // 100, self.cycles + CONDUIT_CYCLES - 1))
+
+    def heros_power(self):
+        """Cycle Start: Hero's Power (Fake) rolls +10-20 to all attributes for
+        the whole party, replacing last Cycle's. Two wearers don't stack:
+        the latest roll is kept. Gone while no wearer is alive."""
+        self.hero_power = 0
+        low, high = HEROS_POWER_RANGE
+        for u in self.units:
+            if (u.alive and u.side == ALLY and u.character is not None
+                    and self.has_gear_effect(u, "heros_power_fake")):
+                self.hero_power = low + int(self.rng.random() * (high - low + 1))
+
+    def quiver_element(self, attacker, skill, weapon=None):
+        """The quiver's element on a bow hit (basic attacks and Bow Arts, not
+        spells or a dagger's Follow Up), or None."""
+        if (attacker.character is None or weapon is not None
+                or attacker.character.weapon_type() != "bow"
+                or (skill is not None and skill.category == SPELL)):
+            return None
+        return attacker.character.quiver_element()
+
+    def wind_arrow(self, attacker, target):
+        """Wind quiver: each bow hit also hits 1 enemy right beside the target
+        (up, down, left, right; the first found) for 25% of its own
+        calculation (like Cleave, then 25%); can't be evaded."""
+        r, c = target.tile
+        for tile in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
+            other = self.unit_at(tile)
+            if other is not None and other.side == target.side and other is not target:
+                crit_pct = self.roll_crit(attacker, other)
+                ticks = self.hit_ticks(attacker, other, None, crit_pct)
+                ticks = [t * WIND_ARROW_PERCENT // 100 for t in ticks]
+                self.strike(attacker, other, None, WIND_ARROW, dodgeable=False,
+                            amount=ticks, crit=crit_pct is not None)
+                return
+
     def execute(self, unit, plan, extra_attack=False):
         """Do the plan's action. Returns how many Extra Attacks it earned."""
         skill, target = plan.skill, plan.target
         bonus = 0
+        self.attack_serial += 1
         if skill is not None and not plan.is_basic:
             if unit.character is not None:
                 unit.mp -= unit.character.skill_mp_cost(skill)
@@ -1192,6 +1525,9 @@ class Battle(object):
                 if victim.alive:
                     victim.aggro_on = unit.uid     # a new Taunt replaces an old one
                     victim.aggro_turns = AGGRO_TURNS
+            return 0
+        if skill is not None and skill.pass_over_enemies:
+            unit.soaring = True                # Soar: the rest of the turn is moving
             return 0
         if skill is not None and skill.stealth:
             self.start_stealth(unit, skill)
@@ -1305,8 +1641,15 @@ class Battle(object):
                             if unit.weapon is not None and skill.innate else []):
                     if mod.stat:
                         victim.stat_mods[mod.stat] = victim.stat_mods.get(mod.stat, 0) + mod.value
-                if skill.knockback:
-                    victim.tile = knockback(unit.tile, victim.tile, skill.knockback,
+                if skill.knockback and not self.has_gear_effect(victim, "unmovable"):
+                    origin = unit.tile
+                    if skill.area and target is not None:
+                        # An area push goes the way the spell is aimed (Tidal
+                        # Wave hits tiles diagonal to the caster too).
+                        from .combat import push_direction
+                        dr, dc = push_direction(unit.tile, target.tile)
+                        origin = (victim.tile[0] - dr, victim.tile[1] - dc)
+                    victim.tile = knockback(origin, victim.tile, skill.knockback,
                                             self.occupied(exclude=victim))
                     if (skill.category == SPELL and skill.element == "water"
                             and unit.character is not None
@@ -1378,6 +1721,11 @@ class Battle(object):
         burned = self.burn.start_turn(unit.uid, unit.stats().get("magical_defense", 0))
         if burned:
             self.damage(self._unit(self.burner.get(unit.uid)), unit, burned, "Burn")
+        flame, pct, source = unit.black_flame
+        if flame and unit.alive:              # Black Flame: every turn, never goes out
+            tick = max(MIN_DAMAGE, flame * pct // 100
+                       - max(0, unit.stats().get("magical_defense", 0)))
+            self.damage(self._unit(source), unit, tick, "Black Flame")
         if not unit.alive:
             return
         stats = unit.stats()                  # HP / MP Regen (after Poison and Burn)
@@ -1393,11 +1741,13 @@ class Battle(object):
         if unit.stunned:
             unit.stunned -= 1
             unit.earth_marked = 0             # its Staggered turn is over
+            self.worlds_time(unit)            # Turn End check
             return
         unit.follow_up.new_turn()
         unit.relentless_used = 0
         unit.moved_by_choice = False
         unit.killed_next_to = False
+        unit.soaring = False
         if unit.enemy is not None:
             unit.skill_turn = unit.skill_timer.next_turn_uses_skill()
         actions = unit.stats().get("attacks_per_turn", 1)
@@ -1412,6 +1762,7 @@ class Battle(object):
                 extra -= 1
             else:
                 actions -= 1
+            unit.on_extra_attack = is_extra
             plan = self.decide(unit)
             if plan is None:
                 break
@@ -1422,9 +1773,12 @@ class Battle(object):
             extra += self.execute(unit, plan, extra_attack=is_extra)
             if not unit.alive:
                 return
+            if unit.soaring:
+                break                         # Soar costs the turn: just move
         if self.winner() is None:
             self.leftover(unit)
         # Turn End
+        self.worlds_time(unit)
         unit.earth_marked = 0                 # the Staggered turn is over
         if unit.stealth_turns > 0:
             if unit.stealth_cast:
@@ -1454,6 +1808,9 @@ class Battle(object):
         quiet = 0
         while winner is None and self.cycles < MAX_CYCLES:
             self.cycles += 1
+            self.lords_presence()                 # Cycle Start
+            self.conduit()
+            self.heros_power()
             hits_before = self.real_hits
             for side in order:
                 if side == ALLY:

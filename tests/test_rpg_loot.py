@@ -1,0 +1,158 @@
+import random
+import unittest
+
+from rpg import loot
+from rpg.enhancement import BUFF, enhance
+from rpg.equipment import Weapon
+from rpg.loot import (ACCESSORY_BUNDLE_KINDS, ARMOR_KINDS, ITEM_KINDS, Bundle,
+                      Inventory, InventoryFull, LootFilter, roll_bundle, roll_rarity)
+
+
+class BundleTests(unittest.TestCase):
+    def test_name(self):
+        self.assertEqual(Bundle("rare", 1).name, "Rare Bundle")
+        self.assertEqual(Bundle("epic", 2, "armor").name, "Epic Armor Bundle")
+        self.assertEqual(Bundle("normal", 1, "accessory").name, "Normal Accessory Bundle")
+
+    def test_no_unique_bundles(self):
+        with self.assertRaises(ValueError):
+            Bundle("unique", 1)
+
+    def test_bad_category_and_level(self):
+        with self.assertRaises(ValueError):
+            Bundle("rare", 1, "weapon_only")
+        with self.assertRaises(ValueError):
+            Bundle("rare", 0)
+
+    def test_every_kind_can_come_out(self):
+        rng = random.Random(1)
+        seen = set(Bundle("normal", 1).roll_kind(rng) for _ in range(500))
+        self.assertEqual(seen, set(ITEM_KINDS))
+
+    def test_special_bundles_only_roll_their_group(self):
+        rng = random.Random(2)
+        armor = set(Bundle("rare", 1, "armor").roll_kind(rng) for _ in range(300))
+        self.assertEqual(armor, set(ARMOR_KINDS))
+        acc = set(Bundle("rare", 1, "accessory").roll_kind(rng) for _ in range(300))
+        self.assertEqual(acc, set(ACCESSORY_BUNDLE_KINDS))
+
+    def test_save_load(self):
+        b = Bundle("legendary", 4, "armor", difficulty=2)
+        c = Bundle.from_dict(b.to_dict())
+        self.assertEqual((c.rarity, c.item_level, c.category, c.difficulty),
+                         ("legendary", 4, "armor", 2))
+
+
+class RollBundleTests(unittest.TestCase):
+    def test_item_level_from_floor_and_difficulty(self):
+        rng = random.Random(3)
+        self.assertEqual(roll_bundle(1, 1, rng=rng).item_level, 1)
+        self.assertEqual(roll_bundle(90, 1, rng=rng).item_level, 5)
+        self.assertEqual(roll_bundle(21, 2, rng=rng).item_level, 4)
+
+    def test_rarity_follows_floor_table(self):
+        rng = random.Random(4)
+        rarities = set(roll_bundle(10, 1, rng=rng).rarity for _ in range(500))
+        self.assertEqual(rarities, {"normal", "rare", "epic"})   # no Legendary on 1-40
+
+    def test_lucky_roll_raises_rarity(self):
+        rng = random.Random(5)
+        plain = [roll_bundle(90, 1, rng=rng).rarity for _ in range(2000)]
+        lucky = [roll_bundle(90, 1, lucky_roll=20, rng=rng).rarity for _ in range(2000)]
+        self.assertGreater(plain.count("normal"), 200)
+        self.assertEqual(lucky.count("normal"), 0)
+
+    def test_roll_rarity_skips_zero_weights(self):
+        rng = random.Random(6)
+        for _ in range(100):
+            self.assertEqual(roll_rarity({"normal": 0, "rare": 100}, rng), "rare")
+
+
+class InventoryTests(unittest.TestCase):
+    def test_main_and_subweapons_are_separate_slots(self):
+        self.assertIn("weapon", ITEM_KINDS)
+        self.assertIn("subweapon", ITEM_KINDS)
+        self.assertEqual(Bundle("rare", 1, "subweapon").roll_kind(), "subweapon")
+
+    def test_sixty_slots_bundle_takes_one(self):
+        inv = Inventory()
+        self.assertEqual(inv.free_slots, 60)
+        for _ in range(60):
+            inv.add(Bundle("normal", 1))
+        self.assertEqual(inv.free_slots, 0)
+        with self.assertRaises(InventoryFull):
+            inv.add(Bundle("rare", 1))
+        self.assertEqual(len(inv.bundles()), 60)
+
+    def test_gold_takes_no_slot(self):
+        inv = Inventory(gold=10 ** 9)
+        self.assertEqual(inv.free_slots, 60)
+
+    def test_crystals_stack(self):
+        inv = Inventory()
+        cap = loot.CRYSTAL_STACK_SIZE["enhancement_crystals"]
+        self.assertEqual(inv.add_crystals("enhancement_crystals", cap + 1), 0)
+        self.assertEqual(inv.free_slots, 58)
+        self.assertEqual(inv.enhancement_crystals, cap + 1)
+        inv.add_crystals("enhancement_crystals", 1)          # fills the 2nd stack
+        self.assertEqual(inv.free_slots, 58)
+        inv.add_crystals("reforging_crystals", 1)            # its own stack
+        self.assertEqual(inv.free_slots, 57)
+
+    def test_crystals_that_dont_fit_are_left(self):
+        inv = Inventory(size=2)
+        cap = loot.CRYSTAL_STACK_SIZE["enhancement_crystals"]
+        self.assertEqual(inv.add_crystals("enhancement_crystals", cap * 2 + 5), 5)
+
+    def test_using_crystals_frees_slots(self):
+        inv = Inventory()
+        cap = loot.CRYSTAL_STACK_SIZE["enhancement_crystals"]
+        inv.add_crystals("enhancement_crystals", cap + 3)
+        inv.remove_crystals("enhancement_crystals", 3)
+        self.assertEqual(inv.free_slots, 59)
+        with self.assertRaises(ValueError):
+            inv.remove_crystals("enhancement_crystals", cap + 1)
+
+    def test_inventory_pays_for_enhancement(self):
+        inv = Inventory(gold=1000)
+        inv.add_crystals("enhancement_crystals", 5)
+        sword = Weapon("Iron Sword", "sword", attack=16)
+        enhance(sword, BUFF, inv, rng=random.Random(1))
+        self.assertEqual(sword.enhancement, 1)
+        self.assertLess(inv.gold, 1000)
+        self.assertLess(inv.enhancement_crystals, 5)
+
+
+class LootFilterTests(unittest.TestCase):
+    def test_ignored_bundles_are_left(self):
+        inv = Inventory()
+        f = LootFilter(ignore_bundle_rarities=["normal"])
+        self.assertFalse(inv.pick_up(Bundle("normal", 3), f))
+        self.assertTrue(inv.pick_up(Bundle("rare", 3), f))
+        self.assertEqual(inv.free_slots, 59)
+
+    def test_full_inventory_leaves_drops(self):
+        inv = Inventory(size=1)
+        self.assertTrue(inv.pick_up(Bundle("rare", 1)))
+        self.assertFalse(inv.pick_up(Bundle("epic", 1)))
+
+    def test_bad_rarity(self):
+        with self.assertRaises(ValueError):
+            LootFilter(ignore_bundle_rarities=["unique"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class SlotWeightTest(unittest.TestCase):
+    def test_weights_add_to_100(self):
+        self.assertAlmostEqual(sum(loot.KIND_WEIGHTS.values()), 100)
+        self.assertEqual(set(loot.KIND_WEIGHTS), set(ITEM_KINDS))
+
+    def test_rolls_follow_the_weights(self):
+        rng = random.Random(8)
+        n = 20000
+        rolls = [Bundle("normal", 1).roll_kind(rng) for _ in range(n)]
+        for kind, pct in loot.KIND_WEIGHTS.items():
+            self.assertAlmostEqual(rolls.count(kind) * 100.0 / n, pct, delta=1.0)

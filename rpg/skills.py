@@ -44,6 +44,9 @@ ENEMY_SKILL = "enemy_skill"      # unique to an enemy; no weapon, MP or element 
 SKILL_CATEGORIES = (SPELL, WEAPON_ART, BASIC_ATTACK, ENEMY_SKILL)
 
 
+ALL_ELEMENTS = "all"     # Rainbow Staff's element: counts as every base element
+TIDAL_WAVE_PUSH = 10     # "to the farthest tile, if possible"
+
 class Skill(object):
     def __init__(self, name, category, mp_cost, description, weapon_type=None,
                  element=None, level=1, damage_type=None, damage_percent=0,
@@ -55,7 +58,7 @@ class Skill(object):
                  defense_ignore_percent=0, fills_meter_once=False,
                  crit_damage_bonus=0, class_skill=False, parry=None,
                  aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
-                 cleanse=False):
+                 cleanse=False, black_flame_percent=0, pass_over_enemies=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -81,6 +84,9 @@ class Skill(object):
         self.element = element                # Spells: None = any staff (Bolt)
         self.level = level                    # weapon experience needed
         self.damage_type = damage_type        # None = deals no damage
+        # Soar: the caster's movement this turn can pass over enemies (an
+        # exception to the movement rule; costs the turn).
+        self.pass_over_enemies = pass_over_enemies
         self.damage_percent = damage_percent  # % of PATK / MATK added to weapon ATK
         self.heavy_hitter_multiplier = heavy_hitter_multiplier
         self.fills_extra_attack_meter = fills_extra_attack_meter     # only Bolt so far
@@ -129,6 +135,9 @@ class Skill(object):
         # Stealth: (turns, +EVA)
         self.stealth = stealth
         self.cleanse = cleanse                # Purify: removes all debuffs
+        # Black Flame: the target burns for this % of the hit, every one of its
+        # turns, for the battle (not pooled with Burn; a bigger one replaces it).
+        self.black_flame_percent = black_flame_percent
 
     @property
     def arts_type(self):
@@ -166,7 +175,8 @@ class Skill(object):
             return "{} needs a {}.".format(self.name, self.weapon_type)
         if self.category == SPELL and weapon_type not in SPELL_WEAPONS:
             return "Spells need a staff."
-        if self.category == SPELL and self.element and element != self.element:
+        if (self.category == SPELL and self.element and element != self.element
+                and element != ALL_ELEMENTS):     # Rainbow Staff: every element
             return "{} needs a {} staff.".format(self.name, self.element)
         if mp < self.mp_cost:
             return "Not enough MP for {} ({} needed).".format(self.name, self.mp_cost)
@@ -267,6 +277,34 @@ SKILLS = {
                     "caster picks within the staff's range.",
         damage_type="magical", damage_percent=90,
         centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)]),
+    # Soaring Staff's innate spell. Costs the turn; good for running.
+    # When strategies use it: not decided yet.
+    "Soar": Skill(
+        "Soar", SPELL, mp_cost=15, element="wind", innate=True,
+        description="Allows the user to pass over enemies for the turn.",
+        pass_over_enemies=True),
+    # Black Flame Staff's innate spell (2026-12-21). Staff range, no AOE.
+    "Black Flame": Skill(
+        "Black Flame", SPELL, mp_cost=50, element="fire", innate=True,
+        description="Deal 140% of MATK; the target then takes 20% of that damage "
+                    "every turn for the battle (its own burn, not pooled; a "
+                    "stronger Black Flame replaces it).",
+        damage_type="magical", damage_percent=140, black_flame_percent=20),
+    # Tidal Wave Staff's innate spell: the 3 rows in front, as wide as the row;
+    # pushes everything hit as far as it can go.
+    "Tidal Wave": Skill(
+        "Tidal Wave", SPELL, mp_cost=40, element="water", innate=True,
+        description="Deal 150% of MATK to every enemy in the 3 tiles in front of "
+                    "the caster, as wide as the row, and push them to the "
+                    "farthest tile possible.",
+        damage_type="magical", damage_percent=150, knockback=TIDAL_WAVE_PUSH,
+        area=[(ahead, side) for ahead in (1, 2, 3)
+              for side in range(-(COLUMNS - 1), COLUMNS)]),
+    # Boulder Crush Staff's innate spell.
+    "Boulder Crush": Skill(
+        "Boulder Crush", SPELL, mp_cost=60, element="earth", innate=True,
+        description="Deal 300% of MATK to a single target and Stagger 3.",
+        damage_type="magical", damage_percent=300, stagger=3),
     # Tome of Volcano's innate spell.
     "Volcano": Skill(
         "Volcano", SPELL, mp_cost=500, element="fire", innate=True,
@@ -358,11 +396,13 @@ def _innate_effects(skill, weapon, name):
 def gear_skill_boost(skill, stats):
     """Skill damage boost from gear mods: +% Weapon Arts damage on Weapon
     Arts; +% Spell damage and +% <element> Spell damage on spells (innate
-    spells included). Adds to the other skill damage boosts."""
+    spells included); +% Skill Damage on both. Adds to the other skill
+    damage boosts."""
+    every = stats.get("skill_damage_percent", 0)
     if skill.category == WEAPON_ART:
-        return stats.get("arts_damage_percent", 0)
+        return every + stats.get("arts_damage_percent", 0)
     if skill.category == SPELL:
-        boost = stats.get("spell_damage_percent", 0)
+        boost = every + stats.get("spell_damage_percent", 0)
         if skill.element:
             boost += stats.get("{}_spell_damage_percent".format(skill.element), 0)
         return boost
@@ -376,6 +416,24 @@ def skill_mp_cost(skill, weapon=None):
     for percent in _innate_effects(skill, weapon, "innate_spell_mp_cost"):
         cost = cost * percent // 100
     return cost
+
+
+# Weapon types whose Weapon Arts deal the equipped weapon's damage type
+# (2026-12-18): a magical bow's Bow Arts are magical. Physical-only and
+# magical-only Bow Arts are planned; unstated = both.
+ARTS_FOLLOW_WEAPON_DAMAGE = ("bow",)
+
+
+def skill_damage_type(skill, weapon=None):
+    """The damage type this skill deals with this weapon."""
+    if (skill.damage_type is not None and skill.category == WEAPON_ART
+            and skill.weapon_type in ARTS_FOLLOW_WEAPON_DAMAGE
+            and getattr(weapon, "acts_as", None) == skill.weapon_type):
+        dtype = getattr(weapon, "damage_type", None)
+        if dtype == "both":        # Sama's Bow: arts keep their own type for now
+            return skill.damage_type
+        return dtype or skill.damage_type
+    return skill.damage_type
 
 
 def skill_ticks(skill, attacker_stats, defender_stats, weapon=None,
@@ -393,13 +451,14 @@ def skill_ticks(skill, attacker_stats, defender_stats, weapon=None,
     multiplier = 100
     for extra in _innate_effects(skill, weapon, "innate_spell_damage"):
         multiplier = multiplier * extra // 100
+    dtype = skill_damage_type(skill, weapon)
     if any(_innate_effects(skill, weapon, "innate_spell_ignores_defense")):
         defender_stats = dict(defender_stats)
-        defender_stats[skill.damage_type + "_defense"] = 0
-    return hit_ticks(attacker_stats, defender_stats, skill.damage_type, weapon,
+        defender_stats[dtype + "_defense"] = 0
+    return hit_ticks(attacker_stats, defender_stats, dtype, weapon,
                      heavy_hitter_multiplier=skill.heavy_hitter_multiplier,
                      stat_percent=percent, crit_damage_percent=crit_damage_percent,
-                     bonus_damage=bonus_damage if skill.damage_type == "physical" else 0,
+                     bonus_damage=bonus_damage if dtype == "physical" else 0,
                      skill_boost=skill_boost, damage_boost=damage_boost,
                      damage_multiplier=multiplier)
 
