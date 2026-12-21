@@ -311,7 +311,7 @@ Confirmed 2026-12-16. Code names follow these where it matters
   for X turns** (usually 1; set by the skill or effect).
   **Stun immunity (2026-12-21):** after a unit's stunned turn, it **can't
   be stunned during the next Cycle** - no perma stuns. A Stun on a unit
-  that's already stunned does nothing (no stacking). **Some bosses (not
+  that's already stunned does nothing (**no stacking**, confirmed). **Some bosses (not
   all) are stun immune** (`Enemy(stun_immune=True)`). Lord's Presence
   only picks enemies that can be stunned. Code: `Battle.can_stun` /
   `Battle.stun`, `Unit.stun_free_from`.
