@@ -280,7 +280,8 @@ SKILLS = {
         # Skill Gains (2026-12-21): +5% Heavy Hitter Bonus and +4% PATK per
         # level, +1 Stagger every 5 levels; level 20 stuns for 1 Cycle
         # instead of any Stagger (no Stagger at 20).
-        per_level={"heavy_hitter_multiplier": 0.05, "damage_percent": 4},
+        # +1 MP cost per level (level 20: 29 MP).
+        per_level={"heavy_hitter_multiplier": 0.05, "damage_percent": 4, "mp_cost": 1},
         every_levels={5: {"stagger": 1}},
         at_levels={20: {"stagger": -4, "stun": 1}}),
     # --- Dual Wield skills: two strikes, each its own attack ----------

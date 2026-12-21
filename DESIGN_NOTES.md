@@ -1359,7 +1359,8 @@ specializes in:
   **Skill Gains:** +5% Heavy Hitter Bonus per level, +4% PATK damage
   scaling per level, **+1 Stagger every 5 levels**, and at **level 20 it
   stuns the target for 1 Cycle instead** - **Stun only, no Stagger at
-  20** (confirmed). Level 20: 198% PATK, +135% Heavy Hitter, Stun 1.
+  20** (confirmed). **+1 MP cost per level.** Level 20: 198% PATK, +135%
+  Heavy Hitter, Stun 1, 29 MP.
 - **Push** - Water Spell, **MP 15**: "Deal 80% of MATK as damage and
   push the enemy 1 tile backwards" - away from the caster.
   (Examples from the 3-row field: top = enemy start row, middle = middle
