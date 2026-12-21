@@ -48,7 +48,7 @@ def _rolls(entry):
 # "Element: Random": the item rolls one of the 4 base elements when it's made.
 RANDOM_ELEMENT = "random"
 # "PATK/MATK" (Sama's Bow): the bow rolls physical or magical when it's made.
-RANDOM_DAMAGE_TYPE = "random"
+BOTH_DAMAGE_TYPES = "both"
 ALL_ELEMENTS = "all"           # Rainbow Staff: every element (skills.ALL_ELEMENTS)
 
 # Each item level above 1 adds this % of another inherent roll.
@@ -162,8 +162,6 @@ class BaseItem(object):
         if extra.get("element") == RANDOM_ELEMENT:     # rolled when the item is made
             from .elements import BASE_ELEMENTS
             self.extra = dict(extra, element=rng.choice(BASE_ELEMENTS))
-        if extra.get("damage_type") == RANDOM_DAMAGE_TYPE:   # Sama's Bow: PATK/MATK
-            self.extra = dict(self.extra, damage_type=rng.choice(("physical", "magical")))
         try:
             item = self._make(inherent, common)
         finally:
@@ -200,7 +198,7 @@ class BaseItem(object):
         kind, _, sub = self.slot.partition(":")
         if kind == "subweapon":
             return "ATK to Bow" if sub == "quiver" else "PATK"   # daggers: PATK
-        if self.extra.get("damage_type") == RANDOM_DAMAGE_TYPE:
+        if self.extra.get("damage_type") == BOTH_DAMAGE_TYPES:
             return "PATK/MATK"
         magical = self.extra.get("damage_type") == "magical" or sub == "staff"
         return "MATK" if magical else "PATK"
@@ -364,7 +362,8 @@ def item_card(item):
     requirements, rarity, mod slots."""
     lines = [item.display_name]
     if hasattr(item, "inherent_stat"):                     # main weapons
-        lines.append(_join(item.attack, _short(item.inherent_stat)))
+        stat = item.inherent_stat
+        lines.append(_join(item.attack, "PATK/MATK" if stat == "both_damage" else _short(stat)))
     elif getattr(item, "subweapon_type", None) in ("dagger", "quiver"):
         atk = item.attack if item.subweapon_type == "dagger" else item.bow_attack
         lines.append("{} {}".format(
@@ -1399,7 +1398,7 @@ BASE_ITEMS = [
     BaseItem("Sama's Bow", "weapon:bow",
              inherent={"attack": (75, 80)},
              implicit={"barrage_cap_bonus": {1: (4, 4)}, "barrage_save_bonus": {1: (1, 1)}, "barrage_gain_bonus": {1: (1, 1)}},
-             requirements={1: {"DEX": 200, "INT": 100}}, level=85, extra={"damage_type": RANDOM_DAMAGE_TYPE}),
+             requirements={1: {"DEX": 200, "INT": 100}}, level=85, extra={"damage_type": BOTH_DAMAGE_TYPES}),
     BaseItem("Iron Spear", "weapon:spear",
              inherent={"attack": (7, 10)},
              implicit={"extra_attack": {1: (0, 1)}},

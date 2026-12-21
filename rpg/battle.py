@@ -521,9 +521,12 @@ class Battle(object):
                                 skill_boost=skill_boost, damage_boost=damage_boost)
         else:
             dtype = getattr(weapon, "damage_type", None) or "physical"
-            ticks = hit_ticks(stats, dstats, dtype, weapon, crit_damage_percent=crit_pct,
-                              bonus_damage=backstab if dtype == "physical" else 0,
-                              damage_boost=damage_boost)
+            kinds = ("physical", "magical") if dtype == "both" else (dtype,)
+            ticks = []                     # "both" (Sama's Bow): 2 full ticks
+            for kind in kinds:
+                ticks += hit_ticks(stats, dstats, kind, weapon, crit_damage_percent=crit_pct,
+                                   bonus_damage=backstab if kind == "physical" else 0,
+                                   damage_boost=damage_boost)
         element = attacker.character.attack_element(skill)
         if weapon is attacker.weapon:
             elven = elven_bonus_damage(stats, dstats, weapon, element)

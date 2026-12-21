@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 752 tests (with the old prototype's), all
+**Status (2026-12-21):** 753 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -129,7 +129,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   **10 of each main weapon** (sword, spear, axe, staff, bow). Every slot
   covers Bundle levels 1-50 (playtest 1 = floors 1-100). 23 are
   Dungeon Reward Chest only (Level 70+; `DUNGEON_REWARD_CHEST_POOL`).
-  **752 tests, all passing.** The Items list (Decisions log) has a table
+  **753 tests, all passing.** The Items list (Decisions log) has a table
   per slot.
 - **Rules built along the way** (details in the Decisions log): Inherent
   vs Implicit; inherent growth (20% of a roll per item level, rarity
@@ -141,7 +141,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   per buff; Bundle slot weights; Area Level and Bundle level; the
   playtest 1 rule (61-69 drop as 60, 70+ in the Chest); staffs: Random
   element = no innate, own element = 1 innate, Element: All; Sama's Bow
-  PATK/MATK rolls one.
+  PATK/MATK deals both (2 full ticks).
 - **New mechanics in battle:** Thorns, Finisher (+ threshold), Lord's
   Presence, Vengeance Parry, Immortality, Bloodthirst, Unmovable,
   Suppression, All-Equipping, Over-Limit, The World's Time, quiver
@@ -2635,7 +2635,9 @@ specializes in:
           wearers (Chest items can exist twice) give the same buff; the
           latest roll is kept. Gone while no wearer is alive.
       - Bows (2026-12-21; physical = PATK, magical = MATK; **"PATK/MATK"**
-        (Sama's Bow) = the bow rolls physical or magical when it's made):
+        (Sama's Bow) = deals both: its ATK goes to PATK and MATK, and every
+        Basic Attack hit is 2 full ticks, physical vs PDEF then magical vs
+        MDEF; its Bow Arts keep their own type until Bow Arts are reworked):
         | Bow | ATK | Implicit | Requires | Lv |
         |---|---|---|---|---|
         | Wooden Bow | 10-15 PATK | +1-2% PATK | 40 DEX | 1 |

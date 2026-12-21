@@ -751,6 +751,26 @@ class QuiverElementTest(unittest.TestCase):
         self.assertEqual(abs(g.tile[0] - start[0]) + abs(g.tile[1] - start[1]), 1)
 
 
+class BothDamageBowTest(unittest.TestCase):
+    """Sama's Bow (damage type "both"): ATK goes to PATK and MATK, and each
+    hit deals 2 full ticks: physical vs PDEF, then magical vs MDEF."""
+
+    def test_two_full_ticks(self):
+        bow = Weapon("Sama", "bow", attack=100, damage_type="both")
+        ann = hero("Ann", "aggressive", bow)
+        b = fight([(ann, (PARTY_ROW, 3), None, None)],
+                  [(goblin(hp=5000, physical_defense=20, magical_defense=50), (ENEMY_ROW, 3))])
+        a, g = b.units
+        stats = a.stats()
+        ticks = b.hit_ticks(a, g, None)
+        self.assertEqual(len(ticks), 2)
+        self.assertEqual(ticks[0], stats["physical_damage"] - 20)
+        self.assertEqual(ticks[1], stats["magical_damage"] - 50)
+        plain = hero("Bo", "aggressive", Weapon("Bow", "bow", attack=100))
+        self.assertEqual(stats["physical_damage"], plain.stats()["physical_damage"])
+        self.assertEqual(stats["magical_damage"] - plain.stats()["magical_damage"], 100)
+
+
 class ConduitTest(unittest.TestCase):
     """Conduit N: at Cycle Start spend the chosen % of max MP (normal / boss
     setting), gain N% of it as PATK for 3 Cycles; stacks, no refresh."""

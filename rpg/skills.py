@@ -429,7 +429,10 @@ def skill_damage_type(skill, weapon=None):
     if (skill.damage_type is not None and skill.category == WEAPON_ART
             and skill.weapon_type in ARTS_FOLLOW_WEAPON_DAMAGE
             and getattr(weapon, "acts_as", None) == skill.weapon_type):
-        return getattr(weapon, "damage_type", None) or skill.damage_type
+        dtype = getattr(weapon, "damage_type", None)
+        if dtype == "both":        # Sama's Bow: arts keep their own type for now
+            return skill.damage_type
+        return dtype or skill.damage_type
     return skill.damage_type
 
 

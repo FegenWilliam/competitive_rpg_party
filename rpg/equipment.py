@@ -637,8 +637,8 @@ class Weapon(Equipment):
         if damage_type is not None:
             if weapon_type not in DAMAGE_TYPE_CHOICE:
                 raise ValueError("Only bows and tomes choose their damage type.")
-            if damage_type not in ("physical", "magical"):
-                raise ValueError("Damage type must be physical or magical.")
+            if damage_type not in ("physical", "magical", "both"):
+                raise ValueError("Damage type must be physical, magical or both.")
         if element and acts_as not in ELEMENT_WEAPONS:
             raise ValueError("Only staffs, tomes and quivers can have an element.")
         super(Weapon, self).__init__(name, "weapon", requirements, attribute_bonuses,

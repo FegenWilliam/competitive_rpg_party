@@ -581,7 +581,11 @@ class Character(object):
             sacrifice = self.blood_sacrifice_percent()
             if sacrifice:                        # Blood Sacrifice: +5% weapon PATK per 1%
                 atk += weapon.attack * sacrifice * BLOOD_SACRIFICE_ATK_PER_PERCENT // 100
-            stats[dtype + "_damage"] += atk
+            if dtype == "both":                  # Sama's Bow: ATK to PATK and MATK
+                stats["physical_damage"] += atk
+                stats["magical_damage"] += atk
+            else:
+                stats[dtype + "_damage"] += atk
         for key, stat in (("hp_percent", "hp"), ("mp_percent", "mp"),
                           ("physical_defense_percent", "physical_defense"),
                           ("magical_defense_percent", "magical_defense")):

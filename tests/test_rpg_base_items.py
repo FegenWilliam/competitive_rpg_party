@@ -376,10 +376,7 @@ class DesignerBasesTest(unittest.TestCase):
         self.assertIn("50-60 MATK", by["Bardainn's Bow"].card())
         self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "weapon:bow"]), 10)
         self.assertIn("75-80 PATK/MATK", by["Sama's Bow"].card())
-        import random as _r
-        kinds = set(by["Sama's Bow"].create(1, "normal", rng=_r.Random(s)).damage_type
-                    for s in range(20))
-        self.assertEqual(kinds, {"physical", "magical"})
+        self.assertEqual(by["Sama's Bow"].create(1, "normal").damage_type, "both")
 
 
 
