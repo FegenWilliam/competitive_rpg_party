@@ -159,6 +159,8 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   crystal), Dungeon Reward Chest picking rules. There's no plain Fire
   spell yet (only innates), so a Random staff that rolls Fire has Bolt
   and healing only until one is designed.
+- **REMIND the designer (due ~2026-12-28):** is Fukuta's Holy Light Burst
+  too broken? First lever: it ends Holy Sword State after use.
 
 **Economy chat (2026-12-18) - where it stopped (designer logged off for
 the night; "I'll drop a lot tomorrow"):** built Bundles (`rpg/loot.py`),
@@ -1572,6 +1574,9 @@ specializes in:
   Aggressive / Focus cast Holy Sword first, then the Burst; **in the boss
   room they keep MP for both** when the Burst is ready (else Holy Sword
   only if the MP left pays for another skill).
+  **Balance watch (designer, 2026-12-21; remind them around 2026-12-28):**
+  if the Burst is too broken, the **first lever is losing Holy Sword State
+  after use**. Not built - the state stays for now.
 - **Barrierless** (debuff, 2026-12-21): **MDEF 0** - Unarmored's MDEF
   twin; after the hit, until Cycle End, Purify removes it.
   (`Unit.barrierless`)
