@@ -30,7 +30,7 @@ How a battle flows (designer's rules):
 - A run only ends in a wipe - there's no reason to leave early (no
   downside, it all resolves in seconds).
 - Enemies: usually 1 skill per enemy type, otherwise the basic attack.
-  They can crit and evade, but get no extra attacks.
+  They can evade, but never crit and get no extra attacks.
 - Rewards: exp, gold and loot (equipment).
 - When per-turn effects tick (marks, poison, Follow Up limit) is
   defined per mechanic.

@@ -13,7 +13,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 ## Handover: where we are (read this first in a new chat)
 
 **Starting a new chat:** read this whole file first, then run the tests.
-Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
+Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
 **Status (2026-12-21):** 866 tests (with the old prototype's), all
@@ -62,17 +62,14 @@ Stealth, Assassinate.
 First playtest goal: the first party to collect 10 Demon Lord's Tokens
 wins (temporary).
 
-**Right now (end of chat 2026-12-18): "Enchantment and modifiers" is DONE
-for now** - enhancement (2026-12-17) and **the mod list: 55 mods**
-(2026-12-17/18; see Mods in the Decisions log). Classes were done before.
-**NEXT CHAT: a new system** - the designer picks (priority list below:
-economy is next). Wait for them to describe it. The designer makes the
-PR; don't open one yourself.
+**Right now (2026-12-21): the skills chat.** Classes, enhancement, the 55
+mods and the base items are done. Weapon Arts lines so far: **axe and sword
+done** (Mastery 1-20), **spear in progress** (Puncture, Spear Throw); then
+bow, staff elements, healing. The economy comes after skills.
+The designer makes the PR; don't open one yourself.
 **Playtest plan:** once every system is in, Claude runs a few full runs
-(simulated); the designer hoped for Sunday 2026-12-20 (Monday if limits
-run out). ~55% of the systems were there on 2026-12-18. Expect a big
-balance patch after it (mod numbers, % Damage half rolls, Extra Attack
-Extra Attack may be deleted...).
+(simulated). Expect a big balance patch after it (mod numbers, % Damage
+half rolls, Extra Attack Extra Attack may be deleted...).
 Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 `tests/test_rpg_classes.py`.
 
@@ -129,7 +126,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   **10 of each main weapon** (sword, spear, axe, staff, bow). Every slot
   covers Bundle levels 1-50 (playtest 1 = floors 1-100). 23 are
   Dungeon Reward Chest only (Level 70+; `DUNGEON_REWARD_CHEST_POOL`).
-  **753 tests, all passing.** The Items list (Decisions log) has a table
+  The Items list (Decisions log) has a table
   per slot.
 - **Rules built along the way** (details in the Decisions log): Inherent
   vs Implicit; inherent growth (20% of a roll per item level, rarity
@@ -152,7 +149,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 - **Per-character settings picked before a run** (new; menus will need
   them): `Character.conduit_settings`, `blood_sacrifice`,
   `conduit_booster`.
-- **NEXT (designer, 2026-12-21): more skills** (a new chat), **then back to
+- **NEXT (designer, 2026-12-21): more skills** (in progress), **then back to
   the economy** in another chat: character / weapon / element mastery
   EXP and curves (rename Weapon / Element Mastery in code), gold, crystal
   drops and stack size, selling, the loot bonus, Crafting (the implicit
@@ -162,19 +159,10 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 - **REMIND the designer (due ~2026-12-28):** is Fukuta's Holy Light Burst
   too broken? First lever: it ends Holy Sword State after use.
 
-**Economy chat (2026-12-18) - where it stopped (designer logged off for
-the night; "I'll drop a lot tomorrow"):** built Bundles (`rpg/loot.py`),
-the party's 60-slot Inventory and loot filter, the **Inherent / Implicit
-rework** (see Items), base items (`rpg/base_items.py`: 19 so far - Iron
-Plate, 6 starter amulets, 2 belts, 5 rings, 5 Level 30 weapons), **Area
-Level** (half the floor) and **Bundle level** (+-10 window), Soar in
-battle, token thresholds 600 / 700. **NEXT: the designer sends more base
-items** (no limit, probably 200+; many from their notepad). Add each to
-`BASE_ITEMS` (grouped by slot), a test, and a line in the Items list;
-check for duplicate names and slots with nothing in a floor range. Still
-open in the economy after that: Bundle (slot) weights, gold, exp, crystal
-drops and stack size, the loot bonus, selling. **Crafting** ("Crystals and
-Mod Modification") is its own section later.
+**Economy chat (2026-12-18) built:** Bundles and slot weights
+(`rpg/loot.py`), the party's 60-slot Inventory and loot filter, the
+Inherent / Implicit rework, Area Level and Bundle level, Soar in battle,
+token thresholds 600 / 700. **Still open in the economy:** see NEXT above.
 
 **Designer's priority list (updated 2026-12-17):**
 1. **Enchantment and modifiers** (**one system**): **DONE for now**
@@ -182,7 +170,7 @@ Mod Modification") is its own section later.
 2. Economy (rewards, gold, rank-up cost and test, Block choice swap cost,
    exp curve, using the loot bonus)
 3. Advanced classes (later)
-(Classes: done.)
+(Classes: done. Base items: done. **Skills: in progress**, before the economy.)
 **Save/load for a whole game comes LAST**, once every system is in place -
 don't keep bringing it up.
 
@@ -206,6 +194,13 @@ Lord's Ring(Replica) is bought with a token. Remove once Area Levels go
 higher.
 
 **Open questions waiting on the designer** (see the sections below too):
+from the notes check (2026-12-21): (1) orb buff steps - "its MP"
+(2026-12-17, what the code does) or MP and MDEF both (the orb list,
+2026-12-20)? (2) HP ties: Cleave picks the left, Slash Aura's odd column
+the higher row / column (right) - same rule for both? (3) does Purify
+remove Black Flame? (4) is Bleed worth a Purify, like Poison and Burn (the
+code: no)?
+Older ones:
 rank-up test (which stat check) and gold cost (economy); 
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
@@ -220,7 +215,8 @@ a few hundred times and assert the invariants.
 **Gotchas found while building:**
 - Extra Attacks don't fill the Extra Attack Meter (else 10+ Extra Attack
   chained forever). One attack can fill it several times (20 = 2).
-- Unit tests that need a staff must give it `innate_spell` and `element`.
+- Unit tests that need a staff must give it an `element` (an
+  `innate_spell` is optional since 2026-12-21).
 - Heavy Hitter is recounted after class perks in `Character.stats`.
 - PATK / MATK in `Character.stats` already hold the weapon's ATK. Tests
   that pass raw stat dicts to `hit_damage` must put the weapon ATK in
@@ -349,8 +345,11 @@ Confirmed 2026-12-16. Code names follow these where it matters
   range, or the range the attack names.
 - **Debuffs** - Stun, Poison, Burn, **Stagger** and other harmful status
   effects.
-  **Buffs** are separate. Both **last the whole battle unless they give a
-  duration.**
+  **Buffs** are separate. Both **last the whole battle unless they say
+  otherwise.** The ones that do: **until Cycle End** - Armor Break, Shatter,
+  Unarmored, Barrierless, Disoriented, Slowness; **until the target's next
+  turn** - Stun, Stagger, Poison, Burn, Bleed; Holy Sword State counts
+  Cycles.
 - **CC** (crowd control) - **Stun, Knockback, Stagger.** Nothing else
   planned.
 - **Weapon Speciality** - a weapon type's own mechanic (Cleave, Long
@@ -396,10 +395,7 @@ Confirmed 2026-12-16. Code names follow these where it matters
   floor 100 (the dungeon's special clear reward). How it picks is
   undesigned. Playtest 1 pool (`base_items.DUNGEON_REWARD_CHEST_POOL`,
   built by the playtest 1 rule): **every base of Level 70+** except the
-  Demon Lord's Ring(Replica) - Fortima Alloy Plated Junassi Greaves,
-  Caera's Ring, Transcendant Flash Ring, Ring of Immortality, the
-  Masterpiece Ring, Transcendant Mage Amulet, Left / Right-Side of the
-  World, Empty Headed.
+  Demon Lord's Ring(Replica) - 23 items.
 - **Innate Spell** - the spell a staff or tome comes with (Gale,
   Volcano). Always a spell; can be outside the normal spell pool.
 - **Arts** - all weapon skills (Axe Arts...). **Spells = Magic**
@@ -446,7 +442,7 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - Weapon types: **sword, spear, axe, staff, bow, tome**.
 - Equipment slots: weapon, subweapon, helmet, body armor, gloves, boots,
   belt, pants, **2 rings**, amulet.
-- Ability points: **100 at character creation, 5 per level up.**
+- Attribute Points: **100 at character creation, 5 per level up.**
   Most power comes from gear, not points.
 
 ### Attributes -> stats (`rpg/attributes.py`)
@@ -474,16 +470,20 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   synergies that don't deal extra damage.
 - Percent stats are whole numbers (crit_rate 3 = 3%).
 - **Extra Attack Meter:** attacks per turn and extra attack are separate.
-  **An Extra Attack doesn't fill the Extra Attack Meter** (2026-12-16), so
+  **An Extra Attack doesn't fill the Extra Attack Meter** by itself (2026-12-16), so
   a full meter can't chain into endless Extra Attacks. **One attack can
   fill it several times:** 20 Extra Attack = 2 Extra Attacks per attack,
   200 = 20.
-  Every attack adds your extra attack stat to a bar of size 10; when full,
-  the next attack hits twice. 10 AGI = 2 per attack -> the 6th attack is
-  doubled. Gear never gives a full attack per turn, only extra attack
-  points (if it ever did, 1 attack = 10 points).
+  Every **Basic Attack** (Bolt included) adds your Extra Attack stat to a
+  bar of size 10; each time it fills you get **an Extra Attack right away**
+  (a bonus action). 10 AGI = 2 per attack -> the 5th attack fills it.
+  **Exceptions:** Skill Extra Attack (skills), Extra Attack Extra Attack
+  (spears), Follow Up (half rate), Cross Swipe (fills it once). Gear gives
+  Extra Attack points, not whole attacks per turn - **one exception:** the
+  Number 1 Belt's +1 Attacks per turn.
 - **Initiative:** a simple number check deciding whether the party
-  or the enemy acts first. (How a party's number is formed is not decided.)
+  or the enemy acts first: each side adds up its members' Initiative (see
+  Combat).
 - **Defense never goes below 0.** 0 defense = full damage taken.
 
 **Stat order (confirmed 2026-12-17, replaced the same day):** every flat
@@ -500,13 +500,15 @@ feeds Heavy Hitter.
   plate; they just can't enter. One member failing blocks the **whole
   party**. The player can leave that member home.
 - **Attribute bonuses from gear count** toward requirements.
-- Weapon requirement types: axe STR · staff INT · bow DEX ·
-  spear STR + INT (INT much lower) · sword STR + DEX ·
-  tome STR + DEX + INT (which is highest depends on the tome).
-- Dagger: one value, "20 STR or DEX" - the character's higher one counts.
-  (Writing "45 STR, 45 DEX" means the same thing: 45 STR or DEX.)
-- Marks: **never** have requirements (their drawback is the cost).
-- Orbs: INT (decently high).
+- **Which attributes an item asks for is set per base item** (any of STR /
+  INT / DEX; the early per-weapon split was dropped 2026-12-18).
+- Most daggers ask for one value, "20 STR or DEX" - the character's higher
+  one counts. (Writing "45 STR, 45 DEX" means the same thing: 45 STR or
+  DEX.) Some ask for STR or DEX alone.
+- Base items also need a **Character Level** (see Base items).
+- Marks: **never** have attribute requirements (their drawback is the cost),
+  only a Level.
+- Orbs: INT (decently high), DEX allowed too.
 
 ### Battlefield (`rpg/battlefield.py`)
 ```
@@ -520,10 +522,10 @@ feeds Heavy Hitter.
   each side). **Both sides still start on their starting rows**; the
   middle row and the back rows start empty. **The back rows are just
   room to move** (useful for kiting).
-- Base movement 4 (changed by gear and weapon later).
+- Base movement 4 (changed by gear, classes and marks).
 - **Range is relative to the attacker.** You usually move up to attack,
   unless an enemy got initiative and moved to you first.
-- Enemies can move; enemy movement is designed later.
+- Enemies move like characters (Movement by speed, see Enemies).
 
 | Weapon | Columns to each side | Rows ahead |
 |---|---|---|
@@ -536,8 +538,7 @@ feeds Heavy Hitter.
 ### Weapons (`rpg/weapon_mechanics.py`, `rpg/attributes.py`)
 - **Sword - Cleave.** Ring AOE on the **basic attack only** (not skills).
   Hitting 5: cleave 1 = lower-HP of 4/6; cleave 2 = 4 and 6;
-  cleave 3 = 4, 6 + lower-HP of 3/7; cleave 4 = 3, 4, 6, 7. No hard cap
-  (no plans past 4). Dead/empty tiles aren't hit and cleave doesn't skip
+  cleave 3 = 4, 6 + lower-HP of 3/7; cleave 4 = 3, 4, 6, 7. No hard cap. Dead/empty tiles aren't hit and cleave doesn't skip
   past them; at the edge the missing side is lost; HP ties pick the left.
   **Cleave is an AOE** (a ring-shaped one): **each target gets its own
   damage calculation** like AOE spells (own crit roll, defense, debuffs) -
@@ -578,7 +579,8 @@ feeds Heavy Hitter.
 
 ### Subweapons
 - **Dagger - Follow Up.** The pick for an extra attack on a melee weapon.
-  After an attack - **a basic attack or a skill** - on an enemy **right
+  After an attack - **a basic attack or a skill** (not a ranged skill like
+  Spear Throw) - on an enemy **right
   beside you (any side: up, down, left, right)**, the dagger attacks once
   more. **Any main weapon except a staff or a tome** (unarmed counts; bows
   and - since 2026-12-16 - spears too). **Once per turn** unless
@@ -686,8 +688,7 @@ feeds Heavy Hitter.
   skill Volcano, Fire, main weapon slot, Unique. Mods: Innate Spell costs
   half the MP · deals double damage · ignores enemy defense · gain +100
   INT after using it · gain +250 Magical Defense after using it · Non-Fire
-  spells are disabled. (Skill mods are stored; they take effect with
-  skills.)
+  spells are disabled. (All working.)
 - **"Tomes mimic another weapon type, and are always Unique."** A tome
   gets everything of the type it mimics: range, damage type, basic attack
   and mechanics. Tome of Volcano mimics a staff, so it has an innate spell,
@@ -721,8 +722,7 @@ feeds Heavy Hitter.
 - **Leather Quiver+1** (25 DEX, +12 ATK to Bow, no element, Legendary;
   mod: +1 Max Barrage Stack). Quivers can add ATK to the bow.
 - **Skill mods:** a mod can change a skill instead of the character
-  ("Innate Spell reduces target's Magical Defense by 10"). Stored now,
-  takes effect once skills exist.
+  ("Innate Spell reduces target's Magical Defense by 10"). Working.
 - **Elements: staffs (and staff-tomes) and quivers only** (Swirling Staff = Wind). **No
   elemental damage or resistance:** each element has its own specialty
   (see Elements).
@@ -764,15 +764,14 @@ feeds Heavy Hitter.
   In code: `shifted_ranges(normal row, step)` writes a table like this
   (each rarity + step); any mod can also have a hand-written table
   (dicts: {rarity: {item level: (low, high)}}).
-- **Minimum rarity:** some mods only roll from a Mod Rarity up (none so
-  far). Movement barely grows (final game: a level-25 max-roll Legendary
+- **Minimum rarity:** some mods only roll from a Mod Rarity up (each mod's
+  entry says so). Movement barely grows (final game: a level-25 max-roll Legendary
   Movement mod = +5; maxed by mod levels about +10, a massive investment).
 - **Mod steps on a mod the item has** just improve it; **no new rarity
   roll**, the mod keeps its rarity.
 - **Improving a mod** (confirmed, may change later): adds **a new roll in
   its own range** (its Mod Rarity, the item's level). **Exceptional Mods**
-  are the only exceptions: they improve their own way (e.g. Movement +1 a
-  level, +2 from mod level 5). In code: `PoolMod(..., improve=rule)`.
+  are the only exceptions: they improve their own way (e.g. Movement +1 every 10 improvements). In code: `PoolMod(..., improve=rule)`.
 - **Example items' mods** (Bone Spear, Butcher's Axe...) count as Normal
   for now - they're examples from before the mod system. Only the Uniques
   are final-ish.
@@ -1270,8 +1269,9 @@ specializes in:
   the base effect; crit damage % adds on top.
 - **Death:** characters stay down. Some revival skills exist, but high MP
   cost and rarity hamper them.
-- **Floors:** 5 battles per floor (4 normal, then a boss room), each up to
-  8 enemies.
+- **Floors:** 5 battles per floor (4 normal, then a boss room). Normal
+  battles have 2-4 enemies (Trials raise it, hard cap 8); a boss room
+  holds only the boss.
 - **HP and MP carry over** between battles; **between floors everyone heals
   10% of max HP and max MP.**
 - **Setup:** enemies are placed at random in their row (8 enemies fill
@@ -1287,14 +1287,14 @@ specializes in:
 - **A run only ends in a wipe** (or a full clear) - no early exit ("no downside and it's all
   calculated in seconds - what's the point").
 - **Rewards:** exp, gold and loot (equipment).
-- **When per-turn effects tick** (marks, Poison, Follow Up) is
-  defined per mechanic, later.
+- **When per-turn effects tick:** Poison, Burn and Bleed at the unit's Turn
+  Start, marks at its Turn End, Follow Up once per its turn.
 - **Enemies are simpler stat blocks** (a goblin vs a lesser demon), not
   attribute-and-gear characters. **Most are "heat-seeking missiles":** pick
   a target, move and attack until it dies (like Aggressive, for everyone).
   Some enemies have their own strategies. **Usually 1 skill per enemy
-  type**, otherwise the basic attack. They can **crit and evade** but get
-  **no extra attacks**.
+  type**, otherwise the basic attack. They can **evade**, but **never crit** (changed
+  2026-12-16) and get **no extra attacks**.
 - **Strategies** (character list in `combat.STRATEGIES`): Aggressive
   (designer), plus these, confirmed: **Kiting** (bows,
   staffs: attack from max range, back off - "some strategies purposefully
@@ -1312,9 +1312,9 @@ specializes in:
   characters dealing 150 each to one enemy -> one tick of 60. Unlike
   Poison (Mythril Dagger: one tick per hit). Rounded down. **The tick is
   magical damage (MATK): the burning unit's MDEF reduces it normally**
-  (at least 1, like any hit). It used to be true damage. **Fire damage = fire spells and every
+  (at least 1, like any hit). It used to be true damage. **Fire damage = fire spells, every
   bow attack with a fire quiver** (a fire quiver makes all bow attacks
-  fire, skills too). **Bolt never has an element**, even from a fire
+  fire, skills too) **and True Meteor** (Meteor Strike at 20). **Bolt never has an element**, even from a fire
   staff. Burn hits the party too: **enemy skills can have an element.**
 - **Quiver elements on bow hits** (2026-12-20; basic attacks and Bow
   Arts, not spells or a dagger's Follow Up):
@@ -1337,7 +1337,7 @@ specializes in:
   Knockback isn't a chosen move (Turtle keeps stacks).
   (`combat.knockback`)
 - **Earth = stagger:** lowers movement like a crit, but **an earth spell
-  can stagger by more than 1** (a crit is always 1). Staggers add up.
+  can stagger by more than 1** (a crit is 1; 2 with an Earth quiver). Staggers add up.
 - **Elven does nothing by itself** - it's only a check that the item's
   own effects look for (Elf Queen's Bow's bonus damage).
 
@@ -1361,12 +1361,13 @@ specializes in:
 - **Skills in general: a stronger attack with effects, costing MP.**
 - **Skill damage = X% of PATK or MATK (weapon ATK included) - defense**,
   rounded down, min 1 (see Damage).
-- **A skill's range is the weapon's range** unless it says otherwise.
+- **A skill's range is the weapon's range** unless it says otherwise (Spear
+  Throw).
 - **"100% PATK"** = basic attack damage (weapon ATK + PATK).
   A skill dealing it is **not a basic attack**: it doesn't fill the
-  Extra Attack Meter (**only basic attacks do**) and doesn't cleave. A
-  dagger's **Follow Up triggers on any melee-range attack**, skill or
-  basic attack.
+  Extra Attack Meter (**only basic attacks do**; exceptions in the
+  glossary) and doesn't cleave. A dagger's **Follow Up triggers on any
+  melee-range attack**, skill or basic attack (ranged skills never).
 - **Heavy Strike** - Axe Weapon Art, Mastery 1, **MP 10** (reworked
   2026-12-21): "Deal **122% PATK** with **+40% Heavy Hitter Bonus**"
   (Heavy Hitter at 140% of its own; it used to be Double, 200%).
@@ -1688,7 +1689,8 @@ specializes in:
     (the caster can heal itself) for 40 + 5% of MATK.** Capped at max
     HP; can't revive.
   - **Revival:** a super high level healing spell - later.
-- **Buffs and debuffs last the whole battle.**
+- **Buffs and debuffs last the whole battle unless they say otherwise** (see
+  the glossary's Debuffs).
 - **Elven bonus is separate from skill damage** - always 100% of PATK,
   not scaled by a skill's %.
 - **Unlocking and Skill Levels (confirmed 2026-12-21):**
@@ -1731,7 +1733,8 @@ specializes in:
     was unequipped), but it's **only usable while it's equipped**
     (`Character.skill_list()` vs `skills()`; `seen_skills`, saved).
   - An upgraded skill, if one ever exists, is **a separate skill**.
-  - **No set max mastery level** and no fixed number of skills per mastery.
+  - **Max mastery is probably 50; 20 is the last one with skills** (see
+    Mastery levels). No fixed number of skills per mastery.
   - **No loadout limit** (a 10 limit was dropped the same day): every
     known, usable skill can be used.
   - Mastery EXP gain is its own topic (later).
@@ -1750,7 +1753,10 @@ specializes in:
 - **Marks** are checked at the end of that character's own turn.
   **Follow Up**: once per that character's own turn.
 - **Between battles everything resets** (barrage, marks, Extra Attack Meter,
-  stagger, Armor Break) **except HP and MP.** The party goes back to its
+  stagger, Armor Break, Holy Sword State, Spinning Strike's chain) **except
+  HP and MP**, and what says it lasts longer: Divine Form and used Divine
+  skills (the floor), Immortality's cooldown (the floor), Bloodthirst (the
+  run). The party goes back to its
   prep formation; dead members stay dead and aren't placed.
 - **Evasion and crits roll per hit** (each barrage hit, the Follow Up...).
   **Exception: enemies hit by cleave (the side targets) can't evade it.**
@@ -1764,8 +1770,8 @@ specializes in:
 - **Barrage only applies to the bow's basic attack.** A skill on another
   target still resets barrage; skills may *check* barrage stacks.
 - **Strategy decisions** (when each strategy uses which skill, where it
-  moves) are a lot of automatic decision-making - **planned as their own
-  file.** Support conserves MP for healing; Turtle and Guardian focus on
+  moves) are a lot of automatic decision-making (`rpg/strategies.py`,
+  `rpg/battle.py`). Support conserves MP for healing; Turtle and Guardian focus on
   their job and use skills that fit. Each strategy needs its "when is
   this optimal" situations defined.
 - **CRIT DMG multiplies the hit before Bonus Damage is added** (so not
@@ -1785,7 +1791,7 @@ specializes in:
   **at Low HP (40% or less), get behind an ally or close to one**, so
   the ally can engage the enemy when it follows.
 - **Every turn, for every strategy** (`rpg/strategies.py`):
-  1. **Turn Start:** Burn and Poison tick; a Stunned unit skips its turn;
+  1. **Turn Start:** Poison, Burn, Bleed and Black Flame tick; a Stunned unit skips its turn;
      movement = Movement - Stagger.
   2. **Low HP check:** at Low HP, Kiting, Support and Focus retreat
      (behind or next to an ally) instead of pushing forward.
@@ -1805,8 +1811,9 @@ specializes in:
     loses to it. A sword user looks for the target that **cleaves the
     most enemies**; with Gale it centers the area where it **hits the
     most enemies**. Ties (assumed): lowest-HP main target, then the
-    right. Uses skills whenever they're best; never saves MP; never
-    retreats. **Leftover movement depends on gear:** with a **Mark of
+    right. Uses skills whenever they're best; never saves MP
+    (exceptions: Divine skills are kept for the boss room or big groups, and
+    in a boss room MP for the Holy Light Burst); never retreats. **Leftover movement depends on gear:** with a **Mark of
     Aggression it stays put** unless it can get next to the nearest
     enemy; **otherwise it moves on.**
   - **Kiting** - target: the lowest-HP enemy it can reach. Moves to the
@@ -1815,8 +1822,8 @@ specializes in:
     enemy as possible** (tries even when cornered). **Skills only if they
     kill or save movement**; otherwise Basic Attack. Retreats at Low HP.
   - **Turtle** - never moves by choice; attacks the **lowest-HP enemy in
-    range**, waits if none. **Skills: defensive and Aggro skills first**
-    (they'll exist). Never retreats.
+    range**, waits if none. **Skills: Aggro skills, then Parry / other
+    defensive ones, first; no damage skills.** Never retreats.
   - **Guardian** - protects the ally with the **lowest current HP**: moves
     to **block enemies so they have to move further to reach the nearest
     ally.** **Skills: Stun -> Stagger -> Knockback -> Aggro**, then attacks
@@ -1836,8 +1843,8 @@ specializes in:
     otherwise Basic Attack.
 - **Bolt** (staff basic attack) **costs no MP** and deals **magical
   damage** (MDMG).
-- **MP comes back only through consumables** in battle (plus the 10%
-  between floors). Consumables aren't designed yet.
+- **MP comes back in battle through MP Regen** (gear) and later consumables
+  (not designed yet), plus the 10% between floors.
 - **Enemy lineups** come from the dungeon and **get harder each floor.**
   **A boss room holds only the boss.**
 - **Output:** a **summary** per battle, not the full log. **Highlights:
@@ -1864,7 +1871,7 @@ specializes in:
   pass with nobody taking damage, **every unit** (both sides) takes
   **10 x floor x difficulty** true damage at the end of each Cycle, until
   someone takes damage again. Stall damage itself doesn't count as
-  "taking damage". Floor and difficulty values come later (default 1).
+  "taking damage".
   - **Both sides wiped at once:** the party is wiped, so the run ends,
     but the battle still has **Reward Counting** (see Glossary).
 
@@ -2035,7 +2042,7 @@ specializes in:
 - **Ranks 1-5:** each rank up costs **gold** (economy) and a **test (a
   stat check)**. **Ranks 3 and 5 each unlock a new perk** - that's all a
   rank does. **An intermediate class needs its prerequisite class at rank
-  5.** Intermediate classes come next.
+  5.**
 - **Weapon Trainee rank perks** (only while X is equipped):
   - Rank 3 - **X Experience:** +15% PATK (MATK for the staff Trainees).
   - Rank 5 - **X Graduate:** +1 Initiative and +1 Extra Attack.
@@ -2080,7 +2087,8 @@ specializes in:
     if the target already died.
   - **One stab per time the meter fills:** an attack with 20 Extra Attack
     fills it twice -> 2 stabs (up to the per-turn limit).
-- Confirmed: class % perks apply to the final stats (after gear).
+- Class % perks apply after every flat source, gear's included, in the
+  stat's one % pool.
 - **A prerequisite class's perks always apply to the later class** (the
   ranks reached in it), **unless it's the exact same perk** (same name
   and effect: it counts once). Chains go all the way down (an advanced
@@ -2102,9 +2110,8 @@ specializes in:
       **Duelling**.
     - **Defender:** Bulky Defense is a direct upgrade of Defensive
       (replaces it). Taunter, Block and Adept Blocker are inherited.
-  - % perks add up within a class; each class's total applies on its own
-    (only matters if two classes in a chain change the same stat by %;
-    none do now).
+  - % perks of every class in the chain join **one additive pool** with
+    gear (changed 2026-12-17, see Damage).
 - Confirmed: a character keeps its ranks in old classes when it changes;
   "X is equipped" counts a tome copying X. % perks from one class add up
   before they're applied (Novice -20% PATK + Not a Novice +20% = 0).
@@ -2232,7 +2239,7 @@ specializes in:
 - **Thief:**
   - **Dagger Specialist:** a **Dagger can go in the main weapon slot**.
     **Can Dual Wield Daggers.** **Follow Up is disabled.**
-  - **Backstab:** any attack done **from behind an enemy** deals **300%
+  - **Backstab:** a **Basic Attack** done **from behind an enemy** deals **300%
     PATK as Bonus Damage**.
   - Rank 3 - **Gold Finder:** +25% Gold Bonus.
   - Rank 5 - **Hidden Blade:** an attack that triggers Backstab has
@@ -2341,8 +2348,9 @@ specializes in:
       spell.
 - **Purify** (built): a class skill spell (needs a staff, Healing Magic
   Weapon Mastery). Debuffs it removes: **Stun, Poison, Burn (the pooled
-  fire), Stagger, Armor Break** (the PDEF comes back), Earth affinity's
-  mark. `Battle.debuffs`, `Battle.purify`.
+  fire), Bleed, Stagger, Armor Break and Shatter** (the defense comes back),
+  **Unarmored, Barrierless, Disoriented, Slowness**, Earth affinity's mark.
+  Not Black Flame in the code ("never goes out" - open question). `Battle.debuffs`, `Battle.purify`.
   - Confirmed: target one ally (or itself) within healing reach. It
     isn't a healing spell (Efficient Healing and Powerful Heals don't
     touch it). **Support and Guardian** use it after healing Low HP
@@ -2410,17 +2418,19 @@ specializes in:
   (bonus ticks included - they're part of the hit).
 - **9. Defense:** flat, on every tick. The main tick deals at least 1.
 - **10. % reductions** after defense, **multiplicative, always**: Parry,
-  then Block, on every tick (bonus ticks too).
+  Disoriented (the attacker's), then Block, on every tick (bonus ticks too).
 - **11. Deep Wounds:** its own tick of true damage, 10% of the main tick
   after defense and reductions.
-- **True Damage** deals exact damage; nothing buffs it.
+- **True Damage** deals exact damage; nothing buffs it. (Holy Light Burst at
+  20 is worked out with boosts first, then converted.)
 - **Confirmed 2026-12-17:** Earth's mark doesn't touch Burn (the fire
   hit making the Burn was already boosted) or Poison. **Armor Break**
   lowers the target's final PDEF (100 PDEF - Armor Break 20 = 80); every
   stack comes off at Cycle End (2026-12-18). **Rapid Fire** is in the % Damage
   pool; **Proper Position** is a +% PATK/MATK stat bonus.
-- **Damage over Time:** **Poison** (true damage) and **Burn** (20% of
-  pooled fire damage, magical - MDEF reduces it).
+- **Damage over Time:** **Poison** (true damage), **Burn** (20% of pooled
+  fire damage, magical - MDEF reduces it) and **Bleed** (its own pool,
+  physical - PDEF reduces it).
 - **Gone with the rebuild:** class % perks of each class applying one
   after another (now all one pool); gear flats coming after class %;
   Bonus Damage being added to the main hit before defense; Earth applying
@@ -2459,9 +2469,9 @@ specializes in:
     stay better: +50 all buffs is about 7x a base roll on top. The old flat
     numbers (4-6 ATK/DEF, 15-25 MP x item level x rarity %) ignored the base
     and made it meaningless by +10. Marks keep their own small range;
-    boots, belts, rings as before. Weapons: ATK. Armor: **the defense the item itself gives**
-    (PDEF, MDEF or even just EVA). Boots: Movement. Accessories:
-    something else (not decided).
+    boots, belts, rings as before. Weapons: ATK. Armor: **its
+    PDEF and/or MDEF Inherent**. Boots: Movement. Amulets: their attribute.
+    Belts and rings: no buff steps.
   - **Mod step is random:** 1 random mod from a pool for the item's level
     and rarity. It fills an empty slot, or improves the same mod if the
     item has it. **All slots full: a random existing mod is improved.**
@@ -2479,19 +2489,18 @@ specializes in:
     invested in. (Mod steps don't count toward it.)
   - **Reforge:** 1 Reforging Crystal **and a lot of gold**. The player
     picks the slot; the new mod isn't one the item already has.
-  - **How much an improvement adds** is a mods topic: it can depend on
-    the mod's level (e.g. Movement +1 a level, +2 from level 5).
+  - **How much an improvement adds:** see Mods (a new roll, or the mod's own
+    rule if Exceptional).
   - **Gold has no limit.** Inventory and its limits come later.
-- **Drafts in the code:** buff ranges, step cost, reforge gold (10x the
-  next step's gold), boots steps per Movement (25/20/15/12 by rarity, -1
-  per item level above 1, at least 10), the mod pool (just +STR/INT/...
-  until the mod list). An improvement adds a new roll of that mod for now.
+- **Drafts in the code:** step cost, reforge gold (10x the next step's
+  gold).
 - **Subweapon buffs (confirmed 2026-12-17):** dagger: its ATK. Quiver:
   its ATK to the bow. Orb: its MP. **Aggression / Turtle marks:** their
   stack bonus as a small **passive** (Aggression +PATK and +PDEF, Turtle
   +PDEF and +MDEF), on top of the stacks. **Nimble:** slowly loses its
-  downside, and **can go positive** (designer may cap it later). Mark
-  amounts are DRAFT (1-2 x item level).
+  downside, and **can go positive** (designer may cap it later). Amounts
+  (2026-12-20): one stack's worth / 5% of the downside per buff - see Marks
+  in the base item list.
 - **Accessory implicits (confirmed 2026-12-17):** an accessory has
   **exactly one** implicit, one of: **+% EXP, +% Gold, +% Loot** (Gold and
   Loot like Floor Trial rewards: **the whole party**, alive members only,
@@ -2515,8 +2524,7 @@ specializes in:
   LUK's exp & gold gain, Gold mods, Gold Finder, Trials). **Every EXP bonus
   that isn't a Floor Trial's is personal** (class perks like Studious, the
   EXP implicit, EXP mods, LUK): they add up into one % for that character
-  only (`Character.personal_exp_bonus`), applied when the run's exp is
-  handed out. Trial EXP % still goes to the whole party.
+  only (`Character.personal_exp_bonus`), applied to each battle's exp as it's handed out. Trial EXP % still goes to the whole party.
 - **Equipment drops come as Bundles** (2026-12-18): a Normal / Rare /
   Epic / Legendary Bundle. Until it's opened only its rarity is known;
   what's inside (e.g. a body armor, an amulet) is decided when it's
@@ -2526,8 +2534,7 @@ specializes in:
   - **One item per Bundle.** A drop only rolls the Bundle's **rarity**
     (the floor table + Lucky Roll, `drop_rarity_weights`) and **item
     level** (floor, difficulty). The item inside gets exactly those.
-  - **What's inside:** the same chance for every slot for now (ring
-    counted once; designer: accessories may get slightly rarer later).
+  - **What's inside:** a slot by the slot chances below (ring counted once).
   - **Special Bundles** (planned): "Armor Bundle" only rolls armor,
     "Accessory Bundle" only accessories (`category`).
   - **Opened only outside a dungeon.** Unopened Bundles can be sold or
@@ -2535,15 +2542,14 @@ specializes in:
   - **Unique items come directly** (named items with very specific mods),
     never in a Bundle.
   - **Main weapons and subweapons are separate slots** (changed
-    2026-12-18), with Weapon and Subweapon Bundles too. **Slot weights
-    (Bundle weights) not decided yet** - even for now (`loot.KIND_WEIGHTS`).
+    2026-12-18), with Weapon and Subweapon Bundles too.
   - **Slot chances (confirmed 2026-12-18, `loot.KIND_WEIGHTS`):** amulet,
     ring, subweapon, belt **6.25% each** (25% together), **a large gap**,
     main weapon **8%**, boots **10%**, body armor **12%**, gloves, helmet,
     pants **15% each**. Special Bundles use the same weights inside their
     group; a skipped slot's chance is shared by the rest.
   - **Opening:** a slot, then a base item of that slot at even odds among
-    those that can drop at that item level (`Bundle.open`). A slot with no
+    those within +-10 of the Bundle level (`Bundle.open`; see Bundle level). A slot with no
     base item yet is skipped.
   - **Everything that drops is +0.**
 - **Base items** (2026-12-18, `rpg/base_items.py`: `BaseItem`,
@@ -2557,8 +2563,7 @@ specializes in:
   - **Requirements: fixed inside a difficulty**, higher at higher ones.
   - **"Level" = the character level needed** to use the item ("Requires:
     150 STR, Level 30"; default 1). Checked at the dungeon door with the
-    other requirements. (Not a minimum item level - there's none now: any
-    base can drop at any item level.)
+    other requirements. (It also decides where the base drops: see Bundle level.)
   - **Weapon requirement split dropped** (2026-12-18): the early "axe STR
     only, staff INT only, spear STR/INT..." rule is gone; any weapon can
     require any of STR / INT / DEX, per base item.
@@ -2949,8 +2954,7 @@ specializes in:
       | Vantanium | 30-45 | +2 Barrage Cap | - | 100 DEX | 40 |
       | Sama's | 10-15 | +1 Barrage Gain, +4 Barrage Cap, +1 Barrage Save | - | 120 DEX | 56 |
       | Fortima-Mythril-Vantanium Mix Alloy | 50-70 | +2 Barrage Cap, +1 Barrage Save, -1 Movement | - | 150 DEX | 60 |
-    - Weapons (the first 5 were all Level 30; **being revamped** 2026-12-20,
-      "every example before gets the same treatment"):
+    - Weapons (all revamped 2026-12-20/21):
       - Swords (2026-12-20; Cleave is part of the implicit line):
         | Sword | PATK | Implicit | Requires | Lv |
         |---|---|---|---|---|
@@ -2993,8 +2997,6 @@ specializes in:
         | Star Shooter | 80-90 MATK | +3 Barrage Cap, +1 Barrage Gain | 110 INT, 70 DEX | 66 (drops as 60) |
         | Fortima Alloy Shooter | 100-110 PATK | -1 Movement, -2-4 Extra Attack, -1 Barrage Cap, +1 Barrage Save | 100 STR, 100 DEX | 72 (Chest) |
         | Sama's Bow | 75-80 PATK/MATK | +4 Barrage Cap, +1 Barrage Save, +1 Barrage Gain | 200 DEX, 100 INT | 85 (Chest) |
-      - **Bardainn's Bow** (old version, revamped above) - 50-60 MATK; 40-60 MP; 80 DEX,
-        35 INT.
       - Spears (2026-12-20):
         | Spear | PATK | Implicit | Requires | Lv |
         |---|---|---|---|---|
@@ -3076,12 +3078,10 @@ specializes in:
           MP: spends what's left; at 0 MP it's skipped. Damage estimates
           (strategy picks) spend nothing. (`Character.conduit_booster`,
           `Battle.conduit_booster`)
-      - **Soaring Staff** (old version; revamped 2026-12-21, see Staffs
-        table) - 40-55 MATK; 20-35 MP; 80 INT, 20 DEX; Wind;
-        Innate Spell **Soar** (15 MP: the user can pass over enemies for
-        the turn; costs the turn; good for running - an exception to the
-        movement rule. "Expect exceptions."). When strategies cast it:
-        not decided.
+      - **Soar** (Soaring Staff's innate, 15 MP): the user can pass over
+        enemies for the turn; costs the turn; good for running - an exception
+        to the movement rule. "Expect exceptions." When strategies cast it:
+        see Soar below.
 - **Crafting** ("Crystals and Mod Modification", own section later):
   Enhancement Crystals **drop normally**, and **unused gear can be
   converted into them** (extra source). Also there: the planned crystal
@@ -3156,17 +3156,13 @@ specializes in:
   are placeholders: 60 HP, 10 ATK, 2 PDEF, 2 MDEF). Probably Floor Trials.
 - **Dungeon run placeholders** (built in `rpg/dungeon.py`): rewards are 0
   until the rewards session. Default formation: columns 1, 3, 5, 7.
-- **Dungeon clear reward (Dungeon Reward Chest):** what each dungeon's
-  chest holds. Known: playtest 1, Transcendant Flash Ring (always, or a
-  chance? - ask).
-- **Modifiers**: which mods exist, value ranges, how they roll.
-- **Skills follow-ups:** revival spell (later); when each strategy uses
-  which skill (strategy decision file, battle loop session).
+- **Dungeon clear reward (Dungeon Reward Chest):** how it picks from its
+  pool (playtest 1: the 23 Level 70+ bases).
+- **Revival spell** (later).
 - **Progression** (rabbit hole): character exp curve, and the arts exp
-  bars (one per arts type: how exp is gained, max level, which skill
-  levels unlock when).
-- **Skills**: more skills per arts type and level (progression), tome
-  unique skills, Heavy Hitter multiplier per Axe Art (default 1).
+  bars (one per arts type: how exp is gained, what levels 21-50 give).
+- **Skills**: the extras line (how it unlocks), tome unique skills, a plain
+  Fire spell.
 - **Save/load for a whole game: LAST**, once every system is in place
   (designer: don't keep coming back to it).
 - **Gear that changes Trial odds:** done as the **Challenger** mod
