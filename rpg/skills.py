@@ -78,6 +78,7 @@ class Skill(object):
                  hit_break_max=0, hit_break_before=False,
                  repeat_divisor=0, repeat_max=0, single_double=False,
                  wave_from=0, disorient=False, slow=False, hit_shatter=0,
+                 after_break=0, skill_extra_attack=0,
                  holy_cycles=0, holy_bonus_percent=0, holy_slowness=False,
                  holy_ignore_pdef=0, holy_cleave=0, holy_extra_attack=0,
                  holy_true_percent=0, requires_holy=False, landed_stun=0,
@@ -165,6 +166,13 @@ class Skill(object):
         # Sunder: Armor Break applied to the target BEFORE the hit (so this
         # hit benefits, unlike gear Armor Break). Lasts until Cycle End.
         self.armor_break = armor_break
+        # Puncture: Armor Break applied AFTER the hit, if it lands (adds to
+        # armor_break's; both expire together at Cycle End).
+        self.after_break = after_break
+        # Skill Extra Attack (Puncture): this much goes into the Extra Attack
+        # Meter on every use, an Extra Attack's too (an exception to "only
+        # Basic Attacks fill it"). Adds to the Skill Extra Attack stat.
+        self.skill_extra_attack = skill_extra_attack
         self.crit_rate_bonus = crit_rate_bonus    # +% CRIT for this skill's hits
         # Slam: +% damage scaling on the enemy on the tile directly in front
         # (melee range: next to the user, in the aim's direction).
@@ -436,6 +444,20 @@ SKILLS = {
                     "an extra enemy for every 2 Cleave, up to 2.",
         damage_type="physical", strikes=(125, 125),
         extra_target_per_cleave=2, max_extra_targets=2),
+    "Puncture": Skill(
+        "Puncture", WEAPON_ART, mp_cost=10, weapon_type="spear",
+        description="Deal 110% PATK to a target in range. Ignores 10% PDEF.",
+        level=1, damage_type="physical", damage_percent=110,
+        defense_ignore_percent=10,
+        # Skill Gains (2026-12-21): +1 MP and +2% PATK per level; Armor Break
+        # 30 after the hit at 5; Armor Break 20 before the hit at 10 (both
+        # stack, 50 total); ignores 20% PDEF instead at 15; Skill Extra
+        # Attack 2 at 20.
+        per_level={"mp_cost": 1, "damage_percent": 2},
+        at_levels={5: {"after_break": 30},
+                   10: {"armor_break": 20},
+                   15: {"defense_ignore_percent": 10},
+                   20: {"skill_extra_attack": 2}}),
     "Cross Swipe": Skill(
         "Cross Swipe", WEAPON_ART, mp_cost=35, weapon_type="spear", dual_wield=True,
         description="Dual Wield only. Deal 125%+125% of PATK as damage. Ignores "

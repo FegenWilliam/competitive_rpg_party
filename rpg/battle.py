@@ -2373,6 +2373,8 @@ class Battle(object):
                     victim.movement.stagger(unit.enemy.skill_stagger)   # Trial: Earthen
                 if skill.stun:
                     self.stun(victim, skill.stun)
+                if skill.after_break and victim.uid in landed:   # Puncture
+                    self.apply_break(victim, "physical_defense", skill.after_break, unit)
                 if victim.uid in landed:      # Holy Light Burst: everything it hit
                     if skill.landed_stun:
                         self.stun(victim, skill.landed_stun)
@@ -2409,6 +2411,16 @@ class Battle(object):
                     for stat, value in gain.items():
                         bucket = unit.attr_buffs if stat in ATTRIBUTES else unit.stat_mods
                         bucket[stat] = bucket.get(stat, 0) + value
+        if (skill is not None and unit.character is not None
+                and uses_extra_attack_meter(unit.weapon_type)):
+            # Skill Extra Attack: skills fill the meter by this much, an Extra
+            # Attack's skill too (the exception to "only Basic Attacks").
+            points = unit.stats().get("skill_extra_attack", 0) + skill.skill_extra_attack
+            if points > 0:
+                filled = unit.meter.gain(points)
+                for _ in range(filled):
+                    self.relentless_stab(unit, target)
+                bonus += filled
         # Follow Up: any attack on an enemy right beside, once per turn.
         sub = unit.subweapon
         c = unit.character.class_info() if unit.character is not None else None

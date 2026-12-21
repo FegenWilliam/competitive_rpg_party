@@ -74,7 +74,7 @@ class WeaponArtsTest(unittest.TestCase):
     def test_by_level(self):
         self.assertEqual(weapon_arts("axe", 1), ["Heavy Strike"])
         self.assertEqual(weapon_arts("sword", 1), ["Spin Slash"])
-        self.assertEqual(weapon_arts("spear", 1), [])
+        self.assertEqual(weapon_arts("spear", 1), ["Puncture"])
 
     def test_axe_tome_gets_axe_arts(self):
         tome = Weapon("Tome of Axes", "tome", mimics="axe", attack=10,

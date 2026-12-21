@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 851 tests (with the old prototype's), all
+**Status (2026-12-21):** 858 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -299,7 +299,11 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Extra Attack** - the stat (points into the meter). **Extra Attack
   Meter** - the meter it fills; **only Basic Attacks fill it.** Special
   Attacks only count if they say so (case by case: Follow Up fills it at
-  half rate). An Extra Attack (the action) is **a bonus action to attack
+  half rate). **Skill Extra Attack** (stat, 2026-12-21) - the exception:
+  every skill use, an Extra Attack's skill too, adds this to the meter
+  (the plain Extra Attack stat still never fills it on a skill). Expect
+  it on spears only. Puncture has its own (2 at level 20), added to the
+  stat. (`skill_extra_attack`) An Extra Attack (the action) is **a bonus action to attack
   once more** - not a turn.
 - **Levels:** **Character Level**; **Skill Level** (each skill's own
   level, 2026-12-21; not the Mastery level that unlocks it);
@@ -1577,6 +1581,14 @@ specializes in:
   **Balance watch (designer, 2026-12-21; remind them around 2026-12-28):**
   if the Burst is too broken, the **first lever is losing Holy Sword State
   after use**. Not built - the state stays for now.
+- **Puncture** - Spear Weapon Art, **Mastery 1, MP 10** (2026-12-21):
+  110% PATK to a target in range, **ignores 10% PDEF**. **Skill Gains:**
+  +1 MP and +2% PATK per level; **level 5: Armor Break 30 after the hit**;
+  **level 10: Armor Break 20 before the hit** (stacks with the 30: 50
+  total, both expire together at Cycle End); **level 15: ignores 20%
+  PDEF** (replaces the 10%); **level 20: Skill Extra Attack 2** (see
+  glossary). No Armor Break when evaded. Level 20: 148%, 29 MP. (Code:
+  `Skill(after_break=, skill_extra_attack=)`.)
 - **Barrierless** (debuff, 2026-12-21): **MDEF 0** - Unarmored's MDEF
   twin; after the hit, until Cycle End, Purify removes it.
   (`Unit.barrierless`)

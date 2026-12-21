@@ -229,7 +229,7 @@ class TomeTest(unittest.TestCase):
         tome = self.make(unique_skills=["Chain Lightning", "Static Field"])
         c = Character("A")
         c.equip(tome)
-        self.assertEqual(c.skills(), ["Chain Lightning", "Static Field"])
+        self.assertEqual(c.skills(), ["Puncture", "Chain Lightning", "Static Field"])  # mimics a spear
         with self.assertRaises(ValueError):
             Weapon("Sword", "sword", unique_skills=["Spin"])
 
@@ -265,7 +265,7 @@ class TomeTest(unittest.TestCase):
     def test_unique_skills_saved(self):
         c = Character("A")
         c.equip(self.make(unique_skills=["Chain Lightning"]))
-        self.assertEqual(Character.from_dict(c.to_dict()).skills(), ["Chain Lightning"])
+        self.assertEqual(Character.from_dict(c.to_dict()).skills(), ["Puncture", "Chain Lightning"])
 
 
 class RangeTest(unittest.TestCase):

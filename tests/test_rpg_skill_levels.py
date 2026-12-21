@@ -1252,3 +1252,84 @@ class HolyLightBurstTest(unittest.TestCase):
         self.holy_up(b, ann)
         ann.mp = 10 ** 6
         self.assertEqual(b.decide(ann).skill.name, self.NAME)
+
+
+class PunctureTest(unittest.TestCase):
+    def test_numbers(self):
+        s = get_skill("Puncture")
+        self.assertEqual((s.mp_cost, s.level, s.damage_percent, s.defense_ignore_percent,
+                          s.after_break, s.armor_break, s.skill_extra_attack),
+                         (10, 1, 110, 10, 0, 0, 0))
+        got = lambda n: (s.at_level(n).after_break, s.at_level(n).armor_break,
+                         s.at_level(n).defense_ignore_percent, s.at_level(n).skill_extra_attack)
+        self.assertEqual([got(n) for n in (4, 5, 10, 15, 19, 20)],
+                         [(0, 0, 10, 0), (30, 0, 10, 0), (30, 20, 10, 0),
+                          (30, 20, 20, 0), (30, 20, 20, 0), (30, 20, 20, 2)])
+        lv20 = s.at_level(20)
+        self.assertEqual((lv20.mp_cost, lv20.damage_percent), (29, 148))
+
+    def setup(self, level=1, pdef=100, evade=False, extra_attack=0):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy="aggressive")
+        c.equip(Weapon("Spear", "spear", attack=10))
+        if level > 1:
+            c.skill_uses["Puncture"] = get_skill("Puncture").uses_needed(level)
+        foe = Enemy("Ogre", {"hp": 10 ** 6, "physical_defense": pdef,
+                             "evasion": 100 if evade else 0, "evasion_cap": 100})
+        b = Battle([(c, (PARTY_ROW, 3), None, None)], [(foe, (PARTY_ROW - 1, 3))],
+                   type("D", (), {"random": lambda self: 0.0 if evade else 0.99})())
+        ann = [u for u in b.units if u.character is c][0]
+        ogre = [u for u in b.units if u.enemy is not None][0]
+        ann.mp = 10 ** 6
+        if extra_attack:
+            ann.stat_mods["extra_attack"] = extra_attack
+        skill = [s for s in ann.usable_skills() if s.name == "Puncture"][0]
+        return b, ann, ogre, skill
+
+    def plan(self, b, ann, ogre, skill):
+        return [p for p in b.plans(ann) if p.skill is not None
+                and p.skill.name == "Puncture" and p.hits and p.hits[0][0] is ogre][0]
+
+    def test_ignores_pdef(self):
+        b, ann, ogre, skill = self.setup(pdef=100)
+        b0, ann0, ogre0, _ = self.setup(pdef=90)
+        plain = get_skill("Puncture")
+        import copy
+        no_ignore = copy.copy(plain); no_ignore.defense_ignore_percent = 0
+        self.assertEqual(b.hit_amount(ann, ogre, skill), b0.hit_amount(ann0, ogre0, no_ignore))
+
+    def test_armor_break_before_and_after(self):
+        b, ann, ogre, skill = self.setup(level=10)
+        b._execute(ann, self.plan(b, ann, ogre, skill))
+        self.assertEqual(ogre.armor_broken, 50)          # 20 before + 30 after
+
+    def test_level_5_breaks_after_only(self):
+        b, ann, ogre, skill = self.setup(level=5)
+        estimate = b.hit_amount(ann, ogre, skill)
+        b._execute(ann, self.plan(b, ann, ogre, skill))
+        self.assertEqual(ogre.armor_broken, 30)
+        self.assertEqual(ogre.max_hp - ogre.hp, estimate)  # this hit didn't benefit
+
+    def test_no_break_when_evaded(self):
+        b, ann, ogre, skill = self.setup(level=5, evade=True)
+        b._execute(ann, self.plan(b, ann, ogre, skill))
+        self.assertEqual(ogre.armor_broken, 0)
+
+    def test_skill_extra_attack_fills_meter(self):
+        b, ann, ogre, skill = self.setup(level=20)
+        before = ann.meter.fill
+        bonus = b._execute(ann, self.plan(b, ann, ogre, skill))
+        self.assertEqual((ann.meter.fill - before, bonus), (2, 0))
+        # On an Extra Attack too (the exception to "only Basic Attacks").
+        b._execute(ann, self.plan(b, ann, ogre, skill), extra_attack=True)
+        self.assertEqual(ann.meter.fill - before, 4)
+        # Plain Extra Attack stat still doesn't fill it on a skill.
+        b2, ann2, ogre2, skill2 = self.setup(level=19, extra_attack=10)
+        b2._execute(ann2, self.plan(b2, ann2, ogre2, skill2))
+        self.assertEqual(ann2.meter.fill, 0)
+
+    def test_skill_extra_attack_stat_on_any_skill(self):
+        b, ann, ogre, skill = self.setup(level=1)
+        ann.stat_mods["skill_extra_attack"] = 10
+        bonus = b._execute(ann, self.plan(b, ann, ogre, skill))
+        self.assertEqual(bonus, 1)                       # a full meter = 1 Extra Attack
