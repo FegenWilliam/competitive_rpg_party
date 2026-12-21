@@ -571,6 +571,7 @@ class VarusaTest(unittest.TestCase):
         return b, ann, c
 
     def plan(self, b, ann):
+        b.divine_ok = lambda unit, plan: True        # mechanics only (see VarusaUseTest)
         return [p for p in b.plans(ann) if p.skill is not None and p.skill.name == self.NAME]
 
     def test_melee_only_and_hits(self):
@@ -624,3 +625,64 @@ class HeavyHitterTwiceTest(unittest.TestCase):
         twice = hit_ticks(dict(stats, heavy_hitter_times=2), foe, "physical")
         self.assertEqual(len(twice), len(once) + 1)
         self.assertEqual(twice[-1], once[-1])
+
+
+class VarusaUseTest(unittest.TestCase):
+    """When strategies spend the Divine skill."""
+    NAME = "Varusa's Divine Arts"
+
+    def setup(self, foes, hp, boss=False, strategy="aggressive"):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy=strategy,
+                      arts_levels={"axe": 20})
+        c.equip(Weapon("Axe", "axe", attack=10))
+        enemies = [(Enemy("G%d" % i, {"hp": hp}, boss=boss and i == 0), t)
+                   for i, t in enumerate(foes)]
+        b = Battle([(c, (4, 3), None, None)], enemies, Dice())
+        ann = [u for u in b.units if u.character is c][0]
+        ann.mp = 10 ** 6
+        b.reachable = lambda unit, **kw: {unit.tile: []}
+        return b, ann
+
+    def names(self, b, ann):
+        return set(p.skill.name for p in b.plans(ann) if p.skill is not None)
+
+    def damage(self, b, ann):
+        b.divine_ok = lambda unit, plan: True
+        plan = [p for p in b.plans(ann) if p.skill is not None and p.skill.name == self.NAME][0]
+        del b.divine_ok
+        return plan
+
+    def test_boss_room_not_overkill(self):
+        b, ann = self.setup([(3, 3)], 10 ** 7, boss=True)
+        self.assertIn(self.NAME, self.names(b, ann))
+        b, ann = self.setup([(3, 3)], 10 ** 7, boss=True, strategy="focus")
+        self.assertIn(self.NAME, self.names(b, ann))
+
+    def test_never_way_overkill(self):
+        b, ann = self.setup([(3, 3)], 1, boss=True)        # a floor-1 boss
+        self.assertNotIn(self.NAME, self.names(b, ann))
+
+    def test_normal_battle_needs_5_in_the_cone(self):
+        five = [(3, 3), (2, 2), (2, 3), (2, 4), (1, 3)]
+        b, ann = self.setup(five[:4], 10 ** 7)
+        self.assertNotIn(self.NAME, self.names(b, ann))
+        b, ann = self.setup(five, 10 ** 7)
+        self.assertIn(self.NAME, self.names(b, ann))
+        b, ann = self.setup(five, 10 ** 7, strategy="focus")    # Focus: boss room only
+        self.assertNotIn(self.NAME, self.names(b, ann))
+
+    def test_overkill_edge(self):
+        five = [(3, 3), (2, 2), (2, 3), (2, 4), (1, 3)]
+        b, ann = self.setup(five, 10 ** 7)
+        plan = self.damage(b, ann)
+        per = plan.total_damage // (3 * 5) + 1            # just under 3x their HP
+        b, ann = self.setup(five, per)
+        self.assertIn(self.NAME, self.names(b, ann))
+        b, ann = self.setup(five, per // 2)                # well over 3x
+        self.assertNotIn(self.NAME, self.names(b, ann))
+
+    def test_other_strategies_never(self):
+        for strategy in ("turtle", "guardian", "kiting", "support"):
+            b, ann = self.setup([(3, 3)], 10 ** 7, boss=True, strategy=strategy)
+            self.assertNotIn(self.NAME, self.names(b, ann))

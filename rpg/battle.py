@@ -346,6 +346,11 @@ class Unit(object):
         return skills
 
 
+# Divine skills (Varusa's Divine Arts): when Aggressive / Focus spend them.
+DIVINE_MIN_TARGETS = 5   # Aggressive outside the boss room: the Final Hit catches 5+
+DIVINE_OVERKILL = 3      # DRAFT: "way overkill" = damage over 3x the HP it hits
+
+
 class Plan(object):
     """One possible action: what, from which tile, at whom."""
 
@@ -1155,7 +1160,23 @@ class Battle(object):
                 plans.extend(self._plans_from(unit, tile, path, opponents, basic, skills, home))
             finally:
                 unit.tile = home
-        return plans
+        return [p for p in plans if p.skill is None or not p.skill.divine
+                or self.divine_ok(unit, p)]
+
+    def divine_ok(self, unit, plan):
+        """May this strategy spend its once-per-floor Divine skill here?
+        Aggressive and Focus: in the boss room; Aggressive also when the
+        Final Hit catches at least DIVINE_MIN_TARGETS enemies. Never when it's
+        way overkill (more than DIVINE_OVERKILL x the HP it hits - no
+        ultimates on floor 1). Every other strategy: never."""
+        if unit.strategy not in ("aggressive", "focus"):
+            return False
+        hp = sum(u.hp for u, _ in plan.hits)
+        if plan.total_damage > DIVINE_OVERKILL * hp:
+            return False
+        if self.boss_battle:
+            return True
+        return unit.strategy == "aggressive" and len(plan.hits) >= DIVINE_MIN_TARGETS
 
     def _plans_from(self, unit, tile, path, opponents, basic, skills, home):
         plans = []
