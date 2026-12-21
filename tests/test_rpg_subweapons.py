@@ -33,7 +33,7 @@ class SubweaponTest(unittest.TestCase):
         self.assertEqual(c.weapon_type(), "sword")
         self.assertEqual(c.subweapon_type(), "dagger")   # mimics a dagger
         self.assertEqual(tome.mimics, "dagger")
-        self.assertEqual(c.skills(), ["Hex"])
+        self.assertEqual(c.skills(), ["Spin Slash", "Hex"])   # sword arts + the tome's
         self.assertEqual(tome.rarity, "unique")
         from rpg.equipment import can_be_starting_gear
         self.assertFalse(can_be_starting_gear(tome))

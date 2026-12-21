@@ -26,7 +26,7 @@ from .battlefield import (COLUMNS, ENEMY_FACING, PARTY_FACING, ROWS, WEAPON_RANG
 from .combat import (CRIT_STAGGER, Movement, evaded_damage, evades, first_side,
                      is_crit, knockback)
 from .constants import ATTRIBUTES
-from .damage import MIN_DAMAGE, elven_bonus_damage, hit_ticks, true_damage
+from .damage import MIN_DAMAGE, defense_of, elven_bonus_damage, hit_ticks, true_damage
 from .elements import BurnTracker
 from .skills import (BASIC_ATTACK, SKILLS, SPELL, area_tiles, can_target, gear_skill_boost,
                      centered_area_tiles, get_skill, heal_amount, skill_ticks,
@@ -742,6 +742,62 @@ class Battle(object):
             part.defense_ignore_percent = skill.final_defense_ignore
         return part
 
+    def ring_radius(self, unit, skill):
+        """Spin Slash's reach: its ring, +1 per cleave_ring_step Cleave (max
+        cleave_ring_max)."""
+        extra = 0
+        if skill.cleave_ring_step and unit.character is not None:
+            extra = min(skill.cleave_ring_max, unit.character.cleave() // skill.cleave_ring_step)
+        return skill.ring + extra
+
+    def ring_victims(self, unit, tile, skill, opponents):
+        r = self.ring_radius(unit, skill)
+        return [o for o in opponents if o.alive and o.tile != tile
+                and max(abs(o.tile[0] - tile[0]), abs(o.tile[1] - tile[1])) <= r]
+
+    def spin_slash(self, unit, skill, name):
+        """Hit every enemy in the ring (each its own evasion and crit), then
+        the pooled Bonus Damage to random enemies it hit."""
+        victims = self.ring_victims(unit, unit.tile, skill, self.opponents(unit))
+        dealt, evaded = 0, set()
+        self.aoe_targets = len(victims)
+        try:
+            for v in victims:
+                if not v.alive:
+                    continue
+                crit_pct = self.roll_crit(unit, v, skill)
+                ticks = self.hit_ticks(unit, v, skill, crit_pct)
+                if self.evades(v):
+                    evaded.add(v.uid)
+                    lost = evaded_damage(sum(ticks))
+                    if lost:
+                        self.damage(unit, v, lost, name)
+                        dealt += lost
+                    continue
+                dealt += self.strike(unit, v, skill, name, dodgeable=False, amount=ticks,
+                                     crit=crit_pct is not None)
+        finally:
+            self.aoe_targets = 1
+        if not (skill.pool_bonus_percent and skill.pool_bonus_targets and dealt > 0):
+            return
+        pool = dealt * skill.pool_bonus_percent // 100
+        alive = [v for v in victims if v.alive]
+        picks = []
+        while alive and len(picks) < skill.pool_bonus_targets:
+            v = alive.pop(min(len(alive) - 1, int(self.rng.random() * len(alive))))
+            picks.append(v)
+        stats = unit.stats()
+        for v in picks:
+            if v.uid in evaded:               # evaded the spin: evades this too
+                lost = evaded_damage(pool)
+                if lost:
+                    self.damage(unit, v, lost, name)
+                continue
+            # Bonus Damage: already-final damage, so only defense applies.
+            amount = max(0, int(pool - defense_of(v.stats(), "physical", unit.weapon, stats)))
+            if amount > 0:
+                self.damage(unit, v, amount, name)
+
     def combo_cone(self, skill, tile, target_tile, opponents):
         area = set(area_tiles(skill, tile, target_tile))
         return [o for o in opponents if o.tile in area and o.alive]
@@ -1209,6 +1265,17 @@ class Battle(object):
         plans = []
         in_range = unit.range_tiles(tile)
         targets = [o for o in opponents if o.tile in in_range]
+        for s in skills:
+            if not s.ring:
+                continue
+            hit = self.ring_victims(unit, tile, s, opponents)
+            if hit:                           # around the user, no aim needed
+                self.aoe_targets = len(hit)
+                try:
+                    plans.append(Plan(s, tile, path, min(hit, key=lambda o: (o.hp, -o.tile[1])),
+                                      hits=[(o, self.hit_amount(unit, o, s)) for o in hit]))
+                finally:
+                    self.aoe_targets = 1
         for t in targets:
             # Basic Attack (Bolt for a staff)
             if basic is not None:
@@ -1224,7 +1291,7 @@ class Battle(object):
                     hits.append((v, own + self.focused_slash(unit, victims, own)))
             plans.append(Plan(basic, tile, path, t, hits=hits))
             for s in skills:
-                if s.all_enemies or s.centered_area:
+                if s.all_enemies or s.centered_area or s.ring:
                     continue
                 if s.is_self and not can_target(s, tile, t.tile):
                     continue
@@ -1902,6 +1969,8 @@ class Battle(object):
                 bonus += unit.meter.gain(unit.stats().get("extra_attack_extra_attack", 0))
         elif skill.combo_hits:
             self.divine_combo(unit, target, skill, name)
+        elif skill.ring:
+            self.spin_slash(unit, skill, name)
         elif skill.strikes and unit.character is not None:
             self.multi_strike(unit, [v for v, _ in plan.hits], skill, name)
             if skill.fills_meter_once and not extra_attack:

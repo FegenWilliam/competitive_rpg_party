@@ -71,7 +71,9 @@ class Skill(object):
                  undodgeable=False, crit_rate_multiplier=1, crit_unarmored=False,
                  crit_stun=0, fire_damage=False, divine=False, melee_only=False,
                  combo_hits=None, final_percent=0, final_undodgeable=False,
-                 final_unarmored=False, final_defense_ignore=0, divine_form=False):
+                 final_unarmored=False, final_defense_ignore=0, divine_form=False,
+                 ring=0, cleave_ring_step=0, cleave_ring_max=0,
+                 pool_bonus_percent=0, pool_bonus_targets=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -181,6 +183,17 @@ class Skill(object):
         self.final_unarmored = final_unarmored
         self.final_defense_ignore = final_defense_ignore
         self.divine_form = divine_form
+        # Spin Slash: hits every enemy within `ring` tiles around the user
+        # (all 8 directions, a square), +1 ring per cleave_ring_step Cleave
+        # (at most cleave_ring_max). Then pool_bonus_percent% of all the
+        # damage it dealt, as Bonus Damage (defense applies, no crit), to
+        # pool_bonus_targets random enemies it hit (each once; lost on one
+        # that evaded the spin).
+        self.ring = ring
+        self.cleave_ring_step = cleave_ring_step
+        self.cleave_ring_max = cleave_ring_max
+        self.pool_bonus_percent = pool_bonus_percent
+        self.pool_bonus_targets = pool_bonus_targets
         # Skill Level bonuses (defined per skill): per_level = {attribute:
         # amount} added for every level above 1; at_levels = {level:
         # {attribute: amount}} added once that level is reached (the bigger
@@ -423,6 +436,18 @@ SKILLS = {
                    10: {"final_unarmored": True},
                    15: {"final_defense_ignore": 50},
                    20: {"divine_form": True}}),
+    "Spin Slash": Skill(
+        "Spin Slash", WEAPON_ART, mp_cost=12, weapon_type="sword",
+        description="Deal 90% of PATK to enemies around the user.",
+        level=1, damage_type="physical", damage_percent=90, ring=1,
+        # Skill Gains (2026-12-21): +1 MP and +2% PATK per level; level 5:
+        # 1 tile further per 4 Cleave (max 1); 10: 25% of the damage dealt
+        # as Bonus Damage to 3 random enemies hit; 15: max 2; 20: 50% to 5.
+        per_level={"mp_cost": 1, "damage_percent": 2},
+        at_levels={5: {"cleave_ring_step": 4, "cleave_ring_max": 1},
+                   10: {"pool_bonus_percent": 25, "pool_bonus_targets": 3},
+                   15: {"cleave_ring_max": 1},
+                   20: {"pool_bonus_percent": 25, "pool_bonus_targets": 2}}),
     "Spinning Strike": Skill(
         "Spinning Strike", WEAPON_ART, mp_cost=18, weapon_type="axe",
         description="Deal 240% PATK with +10% Heavy Hitter Bonus. The user spins on "

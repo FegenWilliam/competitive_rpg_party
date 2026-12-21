@@ -728,3 +728,81 @@ class VarusaSaveTest(unittest.TestCase):
     def test_not_when_something_else_kills_it(self):
         b, ann = self.setup("guardian", 1)
         self.assertIsNone(b.save_plan(ann))
+
+
+class SpinSlashTest(unittest.TestCase):
+    NAME = "Spin Slash"
+
+    def test_numbers(self):
+        s = get_skill(self.NAME)
+        self.assertEqual((s.mp_cost, s.level, s.damage_percent, s.ring), (12, 1, 90, 1))
+        lv = s.at_level
+        self.assertEqual((lv(20).mp_cost, lv(20).damage_percent), (31, 128))
+        self.assertEqual([(lv(n).cleave_ring_step, lv(n).cleave_ring_max) for n in (4, 5, 15)],
+                         [(0, 0), (4, 1), (4, 2)])
+        self.assertEqual([(lv(n).pool_bonus_percent, lv(n).pool_bonus_targets)
+                          for n in (9, 10, 20)], [(0, 0), (25, 3), (50, 5)])
+
+    def setup(self, level, foes, cleave=0, hp=10 ** 6, rng=0.99, pdef=0):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy="aggressive")
+        c.equip(Weapon("Sword", "sword", attack=10))
+        c.cleave = lambda: cleave
+        c.skill_uses[self.NAME] = get_skill(self.NAME).uses_needed(level)
+        enemies = [(Enemy("G%d" % i, {"hp": hp, "physical_defense": pdef}), t)
+                   for i, t in enumerate(foes)]
+        b = Battle([(c, (2, 3), None, None)], enemies,
+                   type("D", (), {"random": lambda self: rng})())
+        ann = [u for u in b.units if u.character is c][0]
+        ann.mp = 10 ** 6
+        b.reachable = lambda unit, **kw: {unit.tile: []}
+        spin = [s for s in ann.usable_skills() if s.name == self.NAME][0]
+        return b, ann, spin
+
+    def tiles(self, b, ann, spin):
+        return set(u.tile for u in b.ring_victims(ann, ann.tile, spin, b.opponents(ann)))
+
+    def test_eight_tiles_around(self):
+        ring = [(1, 2), (1, 3), (1, 4), (2, 2), (2, 4), (3, 2), (3, 3), (3, 4)]
+        b, ann, spin = self.setup(1, ring + [(0, 3)])
+        self.assertEqual(self.tiles(b, ann, spin), set(ring))
+
+    def test_cleave_grows_it(self):
+        foes = [(1, 3), (0, 3), (4, 5)]          # 1, 2 and 2 rings out
+        b, ann, spin = self.setup(5, foes, cleave=3)
+        self.assertEqual(self.tiles(b, ann, spin), {(1, 3)})
+        b, ann, spin = self.setup(5, foes, cleave=8)          # max 1 before level 15
+        self.assertEqual(self.tiles(b, ann, spin), {(1, 3), (0, 3), (4, 5)})
+        b, ann, spin = self.setup(4, foes, cleave=8)
+        self.assertEqual(self.tiles(b, ann, spin), {(1, 3)})
+        b, ann, spin = self.setup(15, [(2, 0)], cleave=8)     # 3 out: max 2
+        self.assertEqual(self.tiles(b, ann, spin), {(2, 0)})
+        b, ann, spin = self.setup(15, [(2, 0)], cleave=7)
+        self.assertEqual(self.tiles(b, ann, spin), set())
+
+    def test_pooled_bonus(self):
+        foes = [(1, 2), (1, 3), (1, 4), (3, 3)]
+        b, ann, spin = self.setup(9, foes)
+        b.spin_slash(ann, spin, self.NAME)
+        plain = sum(10 ** 6 - u.hp for u in b.units if u.enemy is not None)
+        b, ann, spin = self.setup(10, foes)
+        per = b.hit_amount(ann, [u for u in b.units if u.enemy][0], spin)
+        b.spin_slash(ann, spin, self.NAME)
+        taken = [10 ** 6 - u.hp for u in b.units if u.enemy is not None]
+        bonus = (per * 4) * 25 // 100
+        self.assertEqual(sorted(taken), sorted([per + bonus] * 3 + [per]))   # 3 picked, once each
+
+    def test_evaded_loses_the_bonus(self):
+        b, ann, spin = self.setup(10, [(1, 3)], rng=0.0)      # everything evades / crits
+        ogre = [u for u in b.units if u.enemy][0]
+        ogre.stat_mods["evasion"] = 100
+        ogre.stat_mods["evasion_cap"] = 100
+        b.spin_slash(ann, spin, self.NAME)
+        self.assertEqual(ogre.hp, 10 ** 6)
+
+    def test_bonus_takes_defense(self):
+        b, ann, spin = self.setup(10, [(1, 3)], pdef=20)
+        per = b.hit_amount(ann, [u for u in b.units if u.enemy][0], spin)
+        b.spin_slash(ann, spin, self.NAME)
+        ogre = [u for u in b.units if u.enemy][0]
+        self.assertEqual(10 ** 6 - ogre.hp, per + max(0, per * 25 // 100 - 20))
