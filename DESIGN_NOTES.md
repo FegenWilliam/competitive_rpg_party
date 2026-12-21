@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 832 tests (with the old prototype's), all
+**Status (2026-12-21):** 836 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1506,6 +1506,27 @@ specializes in:
   stacking between hits); Aggressive walks to where it catches the most;
   **Focus uses it only on its target alone, once level 10 is up** (2 hits
   per hit); Guardian, Turtle never; Kiting, Support only to kill.
+- **Slash Aura** - Sword Weapon Art, **Mastery 10, MP 30** (2026-12-21):
+  "Deal **150% PATK** to targets **2 rows ahead and beyond**" - a wave from
+  **2 tiles ahead to the field's edge** (**the tile right in front isn't
+  hit**), **aimed** (no diagonal), weapon range doesn't matter, needs 1+
+  enemy in it, the user can move first. **Width = half the Cleave**,
+  worked like Cleave: 4 Cleave = 2 = **1 column each side**; an odd one
+  goes to the side Cleave would pick (the lower-HP enemy; ties to the
+  higher row / column - assumed, ask). **Skill Gains:** +3 MP and +10%
+  PATK per level; on every enemy it lands on (after the hit): **level 5
+  Stagger 1**, **level 10 Disoriented**, **level 15 Armor Break and
+  Shatter 30** (normal rules), **level 20 Slowness**. Level 20: 340%, 87
+  MP. (Code: `Skill(wave_from=, disorient=, slow=, hit_shatter=)`,
+  `Battle.slash_aura`, `wave_tiles`.)
+  **Strategies (confirmed):** ranked by total damage like other area
+  skills; **Guardian** spams it for the debuffs: a **Stagger skill from
+  level 5**, and **right after Stun from level 10** (Disoriented).
+- **Disoriented** (debuff, 2026-12-21): **deals 50% damage** (every hit,
+  skills too; a % reduction like Block). **Slowness** (debuff): **-50 EVA**
+  (points; the hard cap is 95). Both **end at Cycle End** (designer:
+  "everything ends at cycle end"), don't stack, Purify removes them.
+  (`Unit.disoriented`, `Unit.slowed`.)
 - **Divine** (2026-12-21) - an **ultimate skill: usable once per floor**
   (`Skill.divine`, `Character.divine_used`; reset when a run starts).
   **Strategies (confirmed 2026-12-21):** **Aggressive and Focus save it

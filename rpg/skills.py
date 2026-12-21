@@ -76,7 +76,8 @@ class Skill(object):
                  pool_bonus_percent=0, pool_bonus_targets=0,
                  hit_count=0, damage_min=0, damage_max=0, hit_break_min=0,
                  hit_break_max=0, hit_break_before=False,
-                 repeat_divisor=0, repeat_max=0, single_double=False):
+                 repeat_divisor=0, repeat_max=0, single_double=False,
+                 wave_from=0, disorient=False, slow=False, hit_shatter=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -214,6 +215,15 @@ class Skill(object):
         self.repeat_divisor = repeat_divisor
         self.repeat_max = repeat_max
         self.single_double = single_double
+        # Slash Aura: a wave from wave_from tiles ahead to the field's edge,
+        # aimed (no diagonal), widened by half the user's Cleave (like Cleave:
+        # 2 = 1 each side; an odd one goes to the side Cleave would pick).
+        # On each enemy it lands on: Stagger (stagger), Disoriented, Slowness,
+        # Armor Break (hit_break_*) and Shatter (hit_shatter) - after the hit.
+        self.wave_from = wave_from
+        self.disorient = disorient
+        self.slow = slow
+        self.hit_shatter = hit_shatter
         if hit_count:
             self.damage_percent = (damage_min + damage_max) // 2
         # Skill Level bonuses (defined per skill): per_level = {attribute:
@@ -498,6 +508,19 @@ SKILLS = {
                    10: {"single_double": True},
                    15: {"repeat_max": 2},
                    20: {"repeat_divisor": -1}}),
+    "Slash Aura": Skill(
+        "Slash Aura", WEAPON_ART, mp_cost=30, weapon_type="sword",
+        description="Deal 150% PATK to targets 2 rows ahead and beyond. Its "
+                    "width is half of Cleave.",
+        level=10, damage_type="physical", damage_percent=150, wave_from=2,
+        # Skill Gains (2026-12-21): +3 MP and +10% PATK per level; level 5:
+        # Stagger 1; 10: Disoriented; 15: Armor Break and Shatter 30; 20:
+        # Slowness - on every enemy hit.
+        per_level={"mp_cost": 3, "damage_percent": 10},
+        at_levels={5: {"stagger": 1},
+                   10: {"disorient": True},
+                   15: {"hit_break_min": 30, "hit_break_max": 30, "hit_shatter": 30},
+                   20: {"slow": True}}),
     "Spinning Strike": Skill(
         "Spinning Strike", WEAPON_ART, mp_cost=18, weapon_type="axe",
         description="Deal 240% PATK with +10% Heavy Hitter Bonus. The user spins on "

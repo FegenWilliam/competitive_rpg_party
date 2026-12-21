@@ -961,3 +961,82 @@ class CycloneTest(unittest.TestCase):
             plan = b.decide(ann)
             got = plan.skill is not None and plan.skill.name == self.NAME
             self.assertEqual(got, want, (level, foes))
+
+
+class SlashAuraTest(unittest.TestCase):
+    NAME = "Slash Aura"
+
+    def test_numbers(self):
+        s = get_skill(self.NAME)
+        self.assertEqual((s.mp_cost, s.level, s.damage_percent, s.wave_from), (30, 10, 150, 2))
+        lv = s.at_level
+        self.assertEqual((lv(20).mp_cost, lv(20).damage_percent), (87, 340))
+        self.assertEqual([lv(n).stagger for n in (4, 5)], [0, 1])
+        self.assertEqual([lv(n).disorient for n in (9, 10)], [False, True])
+        self.assertEqual([(lv(n).hit_break_max, lv(n).hit_shatter) for n in (14, 15)],
+                         [(0, 0), (30, 30)])
+        self.assertEqual([lv(n).slow for n in (19, 20)], [False, True])
+
+    def setup(self, level, foes, cleave=0, strategy="aggressive", hp=10 ** 6, friend=False):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy=strategy,
+                      arts_levels={"sword": 10})
+        c.equip(Weapon("Sword", "sword", attack=10))
+        c.cleave = lambda: cleave
+        c.skill_uses[self.NAME] = get_skill(self.NAME).uses_needed(level)
+        allies = [(c, (4, 3), None, None)]
+        if friend:
+            allies.append((Character("Bob", strategy="aggressive"), (4, 0), None, None))
+        enemies = [(Enemy("G%d" % i, {"hp": hp, "physical_damage": 40}), t)
+                   for i, t in enumerate(foes)]
+        b = Battle(allies, enemies, Dice())
+        ann = [u for u in b.units if u.character is c][0]
+        ann.mp = 10 ** 6
+        b.reachable = lambda unit, **kw: {unit.tile: []}
+        skill = [s for s in ann.usable_skills() if s.name == self.NAME][0]
+        return b, ann, skill
+
+    def tiles(self, b, ann, s):
+        return set(b.wave_tiles(ann, ann.tile, (3, 3), s))
+
+    def test_shape(self):
+        b, ann, s = self.setup(1, [(0, 3)])
+        self.assertEqual(self.tiles(b, ann, s), {(2, 3), (1, 3), (0, 3)})      # skips (3, 3)
+        b, ann, s = self.setup(1, [(0, 3)], cleave=4)                           # 1 each side
+        self.assertEqual(self.tiles(b, ann, s),
+                         set((r, c) for r in (0, 1, 2) for c in (2, 3, 4)))
+        b, ann, s = self.setup(1, [(0, 3), (1, 2)], cleave=2)                   # odd: the low-HP side
+        self.assertEqual(self.tiles(b, ann, s) - {(2, 3), (1, 3), (0, 3)},
+                         {(2, 2), (1, 2), (0, 2)})
+
+    def test_debuffs_on_hit(self):
+        b, ann, s = self.setup(20, [(2, 3), (3, 3)])
+        plan = [p for p in b.plans(ann) if p.skill is not None and p.skill.name == self.NAME][0]
+        b.execute(ann, plan)
+        far, near = [u for u in b.units if u.enemy is not None]
+        self.assertLess(far.hp, 10 ** 6)
+        self.assertEqual(near.hp, 10 ** 6)                   # the tile in front isn't hit
+        self.assertTrue(far.disoriented and far.slowed)
+        self.assertEqual((far.armor_broken, far.shattered), (30, 30))
+        self.assertEqual(far.movement.staggered, 1)
+        self.assertEqual(set(["disoriented", "slowness"]) - set(b.debuffs(far)), set())
+        b.purify(far)
+        self.assertFalse(far.disoriented or far.slowed)
+
+    def test_disoriented_halves_damage_and_slowness(self):
+        b, ann, s = self.setup(20, [(2, 3)])
+        ogre = [u for u in b.units if u.enemy is not None][0]
+        before_eva = ogre.stats().get("evasion", 0)
+        full = b.strike(ogre, ann, None, "Basic Attack", dodgeable=False)
+        ann.hp = ann.max_hp
+        ogre.disoriented = ogre.slowed = True
+        half = b.strike(ogre, ann, None, "Basic Attack", dodgeable=False)
+        self.assertEqual(half, full * 50 // 100)
+        self.assertEqual(ogre.stats().get("evasion", 0), max(0, before_eva - 50))
+
+    def test_guardian_picks_it(self):
+        for level, want in ((4, False), (5, True), (10, True)):
+            b, ann, s = self.setup(level, [(2, 3)], strategy="guardian", friend=True)
+            plan = b.decide(ann)
+            got = plan is not None and plan.skill is not None and plan.skill.name == self.NAME
+            self.assertEqual(got, want, level)

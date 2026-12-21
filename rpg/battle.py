@@ -182,6 +182,8 @@ class Unit(object):
         self.stunned = 0
         self.skill_chain = (None, 0)   # (skill name, uses in a row) - Spinning Strike
         self.unarmored = False         # Unarmored: PDEF 0 until Cycle End
+        self.disoriented = False       # Disoriented: deals 50% damage until Cycle End
+        self.slowed = False            # Slowness: -50 EVA until Cycle End
         # Stun immunity: after a stunned turn, it can't be stunned again for
         # the next Cycle (no perma stuns). The first Cycle it can be again.
         self.stun_free_from = 0
@@ -281,6 +283,8 @@ class Unit(object):
             stats[stat] = max(0, stats.get(stat, 0))
         if getattr(self, "unarmored", False):
             stats["physical_defense"] = 0
+        if getattr(self, "slowed", False):
+            stats["evasion"] = max(0, stats.get("evasion", 0) - SLOWNESS_EVA)
         if (self.character is not None and getattr(self, "battle", None) is not None
                 and self.character.divine_form_floor == self.battle.floor):
             stats["heavy_hitter_times"] = 2   # Divine Form: Heavy Hitter twice
@@ -345,6 +349,10 @@ class Unit(object):
                 skills.append(skill)
         return skills
 
+
+# Slash Aura's debuffs (until Cycle End).
+DISORIENTED_REDUCTION = 50   # Disoriented: deals 50% damage
+SLOWNESS_EVA = 50            # Slowness: -50 EVA (points; the cap is 95)
 
 # Divine skills (Varusa's Divine Arts): when Aggressive / Focus spend them.
 DIVINE_MIN_TARGETS = 5   # Aggressive outside the boss room: the Final Hit catches 5+
@@ -797,6 +805,77 @@ class Battle(object):
         if armor_break and not skill.hit_break_before and target.alive:
             self.apply_break(target, "physical_defense", armor_break, unit)
 
+    # --- Slash Aura -------------------------------------------------------
+    def wave_tiles(self, unit, tile, toward, skill):
+        """From wave_from tiles ahead to the edge, plus half the Cleave in
+        width: an even split, an odd one to the side Cleave would pick
+        (the lower-HP enemy; ties to the higher row / column)."""
+        from .combat import push_direction
+        dr, dc = push_direction(tile, toward)
+        sr, sc = abs(dc), abs(dr)             # sideways
+        cleave = unit.character.cleave() if unit.character is not None else 0
+        width = cleave // 2
+        lines = [0] + [d for k in range(1, width // 2 + 1) for d in (-k, k)]
+
+        def line(side):
+            out, ahead = [], skill.wave_from
+            while True:
+                t = (tile[0] + dr * ahead + sr * side, tile[1] + dc * ahead + sc * side)
+                if not (0 <= tile[0] + dr * ahead < ROWS and 0 <= tile[1] + dc * ahead < COLUMNS):
+                    return out
+                if 0 <= t[0] < ROWS and 0 <= t[1] < COLUMNS:
+                    out.append(t)
+                ahead += 1
+        if width % 2:
+            k = width // 2 + 1
+            def low(side):
+                hp = [self.unit_at(t).hp for t in line(side)
+                      if self.unit_at(t) is not None and self.unit_at(t).side != unit.side]
+                return min(hp) if hp else None
+            a, b = low(-k), low(k)
+            if a is not None and (b is None or a < b):
+                lines.append(-k)
+            else:
+                lines.append(k)
+        return [t for side in lines for t in line(side)]
+
+    def wave_victims(self, unit, tile, toward, skill, opponents):
+        area = set(self.wave_tiles(unit, tile, toward, skill))
+        return [o for o in opponents if o.alive and o.tile in area]
+
+    def slash_aura(self, unit, toward, skill, name):
+        """Hit every enemy in the wave (own evasion and crit each), then its
+        debuffs on each it landed on."""
+        victims = self.wave_victims(unit, unit.tile, toward, skill, self.opponents(unit))
+        self.aoe_targets = len(victims)
+        try:
+            for v in victims:
+                if not v.alive:
+                    continue
+                crit_pct = self.roll_crit(unit, v, skill)
+                ticks = self.hit_ticks(unit, v, skill, crit_pct)
+                if self.evades(v):
+                    lost = evaded_damage(sum(ticks))
+                    if lost:
+                        self.damage(unit, v, lost, name)
+                    continue
+                self.strike(unit, v, skill, name, dodgeable=False, amount=ticks,
+                            crit=crit_pct is not None)
+                if not v.alive:
+                    continue
+                if skill.stagger:
+                    v.movement.stagger(skill.stagger)
+                if skill.disorient:
+                    v.disoriented = True
+                if skill.slow:
+                    v.slowed = True
+                if skill.hit_break_max:
+                    self.apply_break(v, "physical_defense", skill.hit_break_max, unit)
+                if skill.hit_shatter:
+                    self.apply_break(v, "magical_defense", skill.hit_shatter, unit)
+        finally:
+            self.aoe_targets = 1
+
     # --- Cyclone ----------------------------------------------------------
     def cyclone_repeats(self, unit, skill):
         """Repeats after the first spin: (Extra Attack + Cleave) / divisor,
@@ -1034,6 +1113,10 @@ class Battle(object):
             found.append("armor break")
         if unit.unarmored:
             found.append("unarmored")
+        if unit.disoriented:
+            found.append("disoriented")
+        if unit.slowed:
+            found.append("slowness")
         if unit.shattered:
             found.append("shatter")
         if unit.earth_marked:
@@ -1044,6 +1127,8 @@ class Battle(object):
         """Remove every debuff from the unit."""
         unit.stunned = 0
         unit.unarmored = False
+        unit.disoriented = False
+        unit.slowed = False
         unit.poison = []
         self.burn.pooled.pop(unit.uid, None)
         self.burn.boosted.pop(unit.uid, None)
@@ -1362,6 +1447,20 @@ class Battle(object):
         in_range = unit.range_tiles(tile)
         targets = [o for o in opponents if o.tile in in_range]
         for s in skills:
+            if not s.wave_from:
+                continue
+            for step in ((-1, 0), (1, 0), (0, -1), (0, 1)):       # aimed, no diagonal
+                toward = (tile[0] + step[0], tile[1] + step[1])
+                hit = self.wave_victims(unit, tile, toward, s, opponents)
+                if hit:
+                    self.aoe_targets = len(hit)
+                    try:
+                        plans.append(Plan(s, tile, path, min(hit, key=lambda o: (o.hp, -o.tile[1])),
+                                          center=toward,
+                                          hits=[(o, self.hit_amount(unit, o, s)) for o in hit]))
+                    finally:
+                        self.aoe_targets = 1
+        for s in skills:
             if not s.ring:
                 continue
             hit = self.ring_victims(unit, tile, s, opponents)
@@ -1391,7 +1490,7 @@ class Battle(object):
                     hits.append((v, own + self.focused_slash(unit, victims, own)))
             plans.append(Plan(basic, tile, path, t, hits=hits))
             for s in skills:
-                if s.all_enemies or s.centered_area or s.ring:
+                if s.all_enemies or s.centered_area or s.ring or s.wave_from:
                     continue
                 if s.is_self and not can_target(s, tile, t.tile):
                     continue
@@ -1697,6 +1796,8 @@ class Battle(object):
             if (p.skill.crit_stun and p.target is not None
                     and self.crit_rate(unit, p.target, p.skill) >= 100):
                 return 0
+            if p.skill.disorient:
+                return 0.5                    # Slash Aura from 10: right after Stun
             return guardian_skill_priority(p.skill)
         cc = [p for p in plans if not p.is_basic and priority(p) < 4]
         if cc:
@@ -1824,6 +1925,8 @@ class Battle(object):
             from .skills import SKILLS as _SKILLS
             reductions.append(_SKILLS["Parry"].parry[0] if is_melee(attacker)
                               else PARRY_RANGED_REDUCTION)
+        if attacker is not None and getattr(attacker, "disoriented", False):
+            reductions.append(DISORIENTED_REDUCTION)    # deals 50% damage
         blocked = self.block(target)
         if blocked:
             reductions.append(blocked)
@@ -2090,6 +2193,8 @@ class Battle(object):
                 bonus += unit.meter.gain(unit.stats().get("extra_attack_extra_attack", 0))
         elif skill.combo_hits:
             self.divine_combo(unit, target, skill, name)
+        elif skill.wave_from:
+            self.slash_aura(unit, plan.center, skill, name)
         elif skill.repeat_divisor:
             self.cyclone(unit, skill, name)
         elif skill.ring:
@@ -2327,7 +2432,9 @@ class Battle(object):
             # help whoever attacks after them in the same Cycle).
             self.expire_breaks(lambda e: True)
             for u in self.units:
-                u.unarmored = False           # Unarmored ends at Cycle End too
+                u.unarmored = False           # these end at Cycle End too
+                u.disoriented = False
+                u.slowed = False
             quiet = quiet + 1 if self.real_hits == hits_before else 0
             if quiet >= STALL_CYCLES:
                 self.stall_damage()
