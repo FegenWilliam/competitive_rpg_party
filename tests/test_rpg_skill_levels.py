@@ -189,3 +189,39 @@ class StunImmunityTest(unittest.TestCase):
         self.assertEqual(ogre.stunned, 0)
         back = Enemy.from_dict(ogre.enemy.to_dict())
         self.assertTrue(back.stun_immune)
+
+
+class SpinningStrikeTest(unittest.TestCase):
+    def test_numbers(self):
+        s = get_skill("Spinning Strike")
+        self.assertEqual((s.mp_cost, s.level, s.damage_percent), (18, 3, 240))
+        self.assertAlmostEqual(s.heavy_hitter_multiplier, 1.1)
+        lv20 = s.at_level(20)
+        self.assertEqual((lv20.mp_cost, lv20.damage_percent), (56, 430))
+        self.assertAlmostEqual(lv20.heavy_hitter_multiplier, 1.1)   # no Heavy Hitter growth
+
+    def test_consecutive_spins(self):
+        s = get_skill("Spinning Strike")
+        self.assertEqual([s.at_level(9).chain_bonus(n) for n in (1, 2, 3)], [0, 0, 0])
+        self.assertEqual([s.at_level(10).chain_bonus(n) for n in (1, 2, 3, 9)], [0, 60, 60, 60])
+        self.assertEqual([s.at_level(20).chain_bonus(n) for n in (1, 2, 3, 9)], [0, 60, 160, 160])
+        self.assertEqual(430 + s.at_level(20).chain_bonus(3), 590)
+
+    def test_chain_in_battle(self):
+        c = Character("Ann", attributes={"STR": 50, "INT": 0, "DEX": 0, "VIT": 50,
+                                         "AGI": 0, "LUK": 0}, strategy="aggressive",
+                      arts_levels={"axe": 3})
+        c.equip(Weapon("Axe", "axe", attack=10))
+        foe = Enemy("Ogre", {"hp": 10 ** 7, "physical_damage": 0})
+        b = Battle([(c, (PARTY_ROW, 3), None, None)], [(foe, (PARTY_ROW - 1, 3))], Dice())
+        ann = [u for u in b.units if u.character is c][0]
+        ann.mp = 10 ** 6
+        spins = []
+        for _ in range(3):
+            b.take_turn(ann)
+            spins.append(ann.skill_chain)
+        self.assertEqual([n for _, n in spins], [1, 2, 3])
+        self.assertTrue(all(name == "Spinning Strike" for name, _ in spins))
+        from rpg.battle import Plan
+        b.execute(ann, Plan(None, ann.tile, [], target=[u for u in b.units if u.enemy][0]))
+        self.assertEqual(ann.skill_chain, (None, 0))     # a Basic Attack breaks it

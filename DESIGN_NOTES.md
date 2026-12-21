@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 771 tests (with the old prototype's), all
+**Status (2026-12-21):** 774 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1367,6 +1367,20 @@ specializes in:
   stuns the target for 1 Cycle instead** - **Stun only, no Stagger at
   20** (confirmed). **+1 MP cost per level.** Level 20: 198% PATK, +135%
   Heavy Hitter, Stun 1, 29 MP.
+- **Spinning Strike** - Axe Weapon Art, **Mastery 3, MP 18** (2026-12-21):
+  "Deal **240% PATK** with **+10% Heavy Hitter Bonus**." **Single target**
+  - the user spins on its own tile to hit harder (kinetic energy).
+  **Skill Gains:** +2 MP cost and +10% PATK per level (no Heavy Hitter
+  growth). **Consecutive Spins:** at **level 10** the **2nd use in a row
+  spins twice: +60%** damage scaling; at **level 20** the **3rd use in a
+  row spins 3 times: another +100%**. It stays while the chain lasts
+  (4th, 5th... keep it). **More damage on the one hit - no extra hits.**
+  The chain: the same unit using it again; **only another skill or a
+  Basic Attack breaks it** (moving doesn't); it starts over each battle.
+  Level 1: 240%; level 20: 430%, 3rd in a row 590%; MP 18 -> 56.
+  (Code: `Skill(consecutive=((level, in a row, +%), ...))`,
+  `Unit.skill_chain`.) Axes have no Extra Attack Meter, so no Extra
+  Attacks in the chain.
 - **Push** - Water Spell, **MP 15**: "Deal 80% of MATK as damage and
   push the enemy 1 tile backwards" - away from the caster.
   (Examples from the 3-row field: top = enemy start row, middle = middle

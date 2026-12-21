@@ -180,6 +180,7 @@ class Unit(object):
         self.skill_turn = False     # enemies: this turn uses the skill
         self.poison = []            # [(amount, source uid)] - one tick each
         self.stunned = 0
+        self.skill_chain = (None, 0)   # (skill name, uses in a row) - Spinning Strike
         # Stun immunity: after a stunned turn, it can't be stunned again for
         # the next Cycle (no perma stuns). The first Cycle it can be again.
         self.stun_free_from = 0
@@ -1542,6 +1543,15 @@ class Battle(object):
             if unit.character is not None:
                 unit.mp -= unit.character.skill_mp_cost(skill)
                 unit.character.record_skill_use(skill.name)   # Skill Level uses
+            name, count = unit.skill_chain
+            unit.skill_chain = (skill.name, count + 1 if name == skill.name else 1)
+            extra = skill.chain_bonus(unit.skill_chain[1])
+            if extra and skill.damage_percent is not None:
+                import copy
+                skill = copy.copy(skill)              # Consecutive Spins: this use only
+                skill.damage_percent += extra
+        elif plan.is_basic:
+            unit.skill_chain = (None, 0)              # a Basic Attack breaks the chain
         if skill is not None and skill.aggro and plan.aggro_targets:
             for victim in plan.aggro_targets:
                 if victim.alive:

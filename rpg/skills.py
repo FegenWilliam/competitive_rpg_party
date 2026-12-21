@@ -66,7 +66,8 @@ class Skill(object):
                  crit_damage_bonus=0, class_skill=False, parry=None,
                  aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
                  cleanse=False, black_flame_percent=0, pass_over_enemies=False,
-                 per_level=None, at_levels=None, level_uses=None, every_levels=None):
+                 per_level=None, at_levels=None, level_uses=None, every_levels=None,
+                 consecutive=None):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -168,6 +169,12 @@ class Skill(object):
                 if not hasattr(self, attr):
                     raise ValueError("{} has no {} to raise.".format(name, attr))
         self.level_uses = tuple(level_uses) if level_uses else None
+        # Consecutive uses (Spinning Strike's spins): ((Skill Level needed,
+        # uses in a row needed, +% damage scaling), ...). Each one reached
+        # adds its % to this use. The chain: the same skill used again and
+        # again by one unit; another skill or a Basic Attack breaks it
+        # (moving doesn't); a new battle starts it over.
+        self.consecutive = tuple(tuple(c) for c in (consecutive or ()))
         self.skill_level = 1
 
     def at_level(self, skill_level):
@@ -194,6 +201,11 @@ class Skill(object):
                     setattr(leveled, attr, value)
         leveled.mp_cost = max(0, leveled.mp_cost)
         return leveled
+
+    def chain_bonus(self, in_a_row):
+        """+% damage scaling for this use, the in_a_row-th in a row."""
+        return sum(pct for level, uses, pct in self.consecutive
+                   if self.skill_level >= level and in_a_row >= uses)
 
     def uses_needed(self, skill_level):
         """Total uses needed to reach this Skill Level."""
@@ -308,6 +320,18 @@ SKILLS = {
                     "strike has 200% Heavy Hitter and +50% CRIT DMG.",
         damage_type="physical", strikes=(125, 125),
         heavy_hitter_multiplier=2.0, crit_damage_bonus=50),
+    "Spinning Strike": Skill(
+        "Spinning Strike", WEAPON_ART, mp_cost=18, weapon_type="axe",
+        description="Deal 240% PATK with +10% Heavy Hitter Bonus. The user spins on "
+                    "its own tile to hit harder (single target).",
+        level=3, damage_type="physical", damage_percent=240,
+        heavy_hitter_multiplier=1.1,
+        # Skill Gains (2026-12-21): +2 MP and +10% PATK per level.
+        # Consecutive Spins: level 10, the 2nd use in a row spins twice
+        # (+60%); level 20, the 3rd in a row spins 3 times (another +100%).
+        # More damage on the one hit, no extra hits.
+        per_level={"mp_cost": 2, "damage_percent": 10},
+        consecutive=((10, 2, 60), (20, 3, 100))),
     "Taunt": Skill(
         "Taunt", WEAPON_ART, mp_cost=20, class_skill=True, aggro=True, aggro_reach=2,
         description="Target an enemy within 2 tiles of you (no diagonals) and force "
