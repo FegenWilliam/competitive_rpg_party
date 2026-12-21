@@ -1439,10 +1439,10 @@ BASE_ITEMS = [
              implicit={"mp": {1: (10, 15)}},
              requirements={1: {"INT": 30}}, level=1,
              extra={"element": RANDOM_ELEMENT}),
-    BaseItem("Soaring Staff", "weapon:staff",
+    BaseItem("Soaring Staff", "weapon:staff",       # revamped 2026-12-21
              inherent={"attack": (40, 55)},
-             implicit={"mp": {1: (20, 35)}},
-             requirements={1: {"INT": 80, "DEX": 20}}, level=30,
+             implicit={"movement": {1: (1, 1)}, "AGI": {1: (20, 35)}},
+             requirements={1: {"INT": 90, "DEX": 50}}, level=45,
              extra={"element": "wind", "innate_spell": "Soar"}),
 ]
 

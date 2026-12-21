@@ -2628,6 +2628,7 @@ specializes in:
         | Staff | MATK | Implicit | Element | Innate | Requires | Lv |
         |---|---|---|---|---|---|---|
         | Wooden Staff | 10-15 | +10-15 MP | Random | - | 30 INT | 1 |
+        | Soaring Staff (revamped) | 40-55 | +1 Movement, +20-35 AGI | Wind | Soar | 90 INT, 50 DEX | 45 |
       - Axes (2026-12-21):
         | Axe | PATK | Implicit | Requires | Lv |
         |---|---|---|---|---|
