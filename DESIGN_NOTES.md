@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 836 tests (with the old prototype's), all
+**Status (2026-12-21):** 845 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1527,6 +1527,30 @@ specializes in:
   (points; the hard cap is 95). Both **end at Cycle End** (designer:
   "everything ends at cycle end"), don't stack, Purify removes them.
   (`Unit.disoriented`, `Unit.slowed`.)
+- **Summon Holy Sword** - Sword Weapon Art, **Mastery 15, MP 50**
+  (2026-12-21): "Imbues the sword with the Holy Powers of **Fukuta, the
+  Sword God**" - a **buff action like Parry** (the whole action) giving
+  **Holy Sword State for 3 full Cycles after this one** (cast in Cycle 1
+  -> up through Cycle 4's end). **Base: every hit +20% PATK as Bonus
+  Damage** (its own tick). Recasting refreshes it; **it ends with the
+  battle** (designer may change "ends after a battle" to "after a floor"
+  for everything later - review first; keep per battle for now).
+  **Skill Gains:** +5 MP per level (**+10 from 19 to 20**: 150 MP at 20);
+  **+1 Cycle at 5, 10, 15, 20** (7 at 20); **level 5: Slowness on the
+  target before the evasion roll** (every attack); **level 10: other
+  skills ignore 50% PDEF** (not Basic Attacks; on what's left after
+  Armor Break, like the mod); **level 15: +3 Cleave, +5 Extra Attack**
+  (pure stat buffs - Cyclone, Spin Slash, Slash Aura use them); **level
+  20: every hit 5% PATK as True Damage** (each hit of a multi-hit, each
+  Cleave target, Follow Up...; "kinda broken but it's a level 20 Mastery
+  15 skill"). (Code: `Skill(holy_*=)`, `Unit.holy_state`,
+  `Battle.unit_cleave`, `holy_bonus_tick`, `holy_plan`.)
+  **Strategies (confirmed):** **Aggressive and Focus cast it first when
+  the state isn't up** - in the boss room whenever they can, elsewhere
+  only if the MP left pays for another skill. **Guardian** only to make
+  Slash Aura better (from level 15, its Cleave widens it; MP for both) -
+  assumed reading of "sometimes". Turtle, Kiting, Support never. It's
+  **Divine-sourced but not a Divine skill** (no once per floor).
 - **Divine** (2026-12-21) - an **ultimate skill: usable once per floor**
   (`Skill.divine`, `Character.divine_used`; reset when a run starts).
   **Strategies (confirmed 2026-12-21):** **Aggressive and Focus save it

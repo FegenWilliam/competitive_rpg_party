@@ -77,7 +77,10 @@ class Skill(object):
                  hit_count=0, damage_min=0, damage_max=0, hit_break_min=0,
                  hit_break_max=0, hit_break_before=False,
                  repeat_divisor=0, repeat_max=0, single_double=False,
-                 wave_from=0, disorient=False, slow=False, hit_shatter=0):
+                 wave_from=0, disorient=False, slow=False, hit_shatter=0,
+                 holy_cycles=0, holy_bonus_percent=0, holy_slowness=False,
+                 holy_ignore_pdef=0, holy_cleave=0, holy_extra_attack=0,
+                 holy_true_percent=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -224,6 +227,19 @@ class Skill(object):
         self.disorient = disorient
         self.slow = slow
         self.hit_shatter = hit_shatter
+        # Summon Holy Sword: a buff action (like Parry) - Holy Sword State
+        # for holy_cycles full Cycles after this one. While it's up: every
+        # hit +holy_bonus_percent% PATK as Bonus Damage; Slowness on the
+        # target before the evasion roll; skills ignore holy_ignore_pdef% PDEF;
+        # +Cleave, +Extra Attack; every hit holy_true_percent% PATK as True
+        # Damage. Recasting refreshes it; it ends with the battle.
+        self.holy_cycles = holy_cycles
+        self.holy_bonus_percent = holy_bonus_percent
+        self.holy_slowness = holy_slowness
+        self.holy_ignore_pdef = holy_ignore_pdef
+        self.holy_cleave = holy_cleave
+        self.holy_extra_attack = holy_extra_attack
+        self.holy_true_percent = holy_true_percent
         if hit_count:
             self.damage_percent = (damage_min + damage_max) // 2
         # Skill Level bonuses (defined per skill): per_level = {attribute:
@@ -521,6 +537,21 @@ SKILLS = {
                    10: {"disorient": True},
                    15: {"hit_break_min": 30, "hit_break_max": 30, "hit_shatter": 30},
                    20: {"slow": True}}),
+    "Summon Holy Sword": Skill(
+        "Summon Holy Sword", WEAPON_ART, mp_cost=50, weapon_type="sword",
+        description="Imbues the sword with the Holy Powers of Fukuta, the Sword God, "
+                    "for 3 Cycles: every hit deals +20% PATK as Bonus Damage.",
+        level=15, holy_cycles=3, holy_bonus_percent=20,
+        # Skill Gains (2026-12-21): +5 MP per level (+10 from 19 to 20); +1
+        # Cycle at 5, 10, 15, 20; level 5: Slowness before each hit; 10:
+        # other skills ignore 50% PDEF; 15: +3 Cleave, +5 Extra Attack; 20:
+        # every hit 5% PATK as True Damage.
+        per_level={"mp_cost": 5},
+        every_levels={5: {"holy_cycles": 1}},
+        at_levels={5: {"holy_slowness": True},
+                   10: {"holy_ignore_pdef": 50},
+                   15: {"holy_cleave": 3, "holy_extra_attack": 5},
+                   20: {"mp_cost": 5, "holy_true_percent": 5}}),
     "Spinning Strike": Skill(
         "Spinning Strike", WEAPON_ART, mp_cost=18, weapon_type="axe",
         description="Deal 240% PATK with +10% Heavy Hitter Bonus. The user spins on "

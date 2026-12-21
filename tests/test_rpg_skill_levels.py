@@ -1040,3 +1040,109 @@ class SlashAuraTest(unittest.TestCase):
             plan = b.decide(ann)
             got = plan is not None and plan.skill is not None and plan.skill.name == self.NAME
             self.assertEqual(got, want, level)
+
+
+class HolySwordTest(unittest.TestCase):
+    NAME = "Summon Holy Sword"
+
+    def test_numbers(self):
+        s = get_skill(self.NAME)
+        self.assertEqual((s.mp_cost, s.level, s.holy_cycles, s.holy_bonus_percent), (50, 15, 3, 20))
+        lv = s.at_level
+        self.assertEqual([lv(n).mp_cost for n in (19, 20)], [140, 150])
+        self.assertEqual([lv(n).holy_cycles for n in (4, 5, 10, 15, 20)], [3, 4, 5, 6, 7])
+        self.assertEqual([lv(n).holy_slowness for n in (4, 5)], [False, True])
+        self.assertEqual([lv(n).holy_ignore_pdef for n in (9, 10)], [0, 50])
+        self.assertEqual((lv(15).holy_cleave, lv(15).holy_extra_attack), (3, 5))
+        self.assertEqual([lv(n).holy_true_percent for n in (19, 20)], [0, 5])
+
+    def setup(self, level, strategy="aggressive", pdef=0, boss=False, mp=10 ** 6):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy=strategy,
+                      arts_levels={"sword": 15})
+        c.equip(Weapon("Sword", "sword", attack=10))
+        c.cleave = lambda: 0
+        c.skill_uses[self.NAME] = get_skill(self.NAME).uses_needed(level)
+        foe = Enemy("Ogre", {"hp": 10 ** 6, "physical_defense": pdef}, boss=boss)
+        b = Battle([(c, (2, 3), None, None)], [(foe, (1, 3))], Dice())
+        ann = [u for u in b.units if u.character is c][0]
+        ogre = [u for u in b.units if u.enemy is not None][0]
+        ann.mp = mp
+        b.reachable = lambda unit, **kw: {unit.tile: []}
+        holy = [s for s in ann.usable_skills() if s.name == self.NAME][0]
+        return b, ann, ogre, holy
+
+    def cast(self, b, ann, holy):
+        from rpg.battle import Plan
+        b.cycles = 1
+        b.execute(ann, Plan(holy, ann.tile, []))
+
+    def test_duration_and_refresh(self):
+        b, ann, ogre, holy = self.setup(1)
+        self.cast(b, ann, holy)
+        self.assertEqual(ann.holy_until, 4)                    # 3 full Cycles after Cycle 1
+        b.cycles = 4
+        self.assertIsNotNone(ann.holy_state())
+        b.cycles = 5
+        self.assertIsNone(ann.holy_state())
+        b.cycles = 3
+        from rpg.battle import Plan
+        b.execute(ann, Plan(holy, ann.tile, []))
+        self.assertEqual(ann.holy_until, 6)                    # refreshed
+
+    def test_bonus_damage_every_hit(self):
+        b, ann, ogre, holy = self.setup(1)
+        before = b.hit_amount(ann, ogre, None)
+        self.cast(b, ann, holy)
+        patk = ann.stats()["physical_damage"]
+        self.assertEqual(b.hit_amount(ann, ogre, None), before + patk * 20 // 100)
+
+    def test_skills_ignore_pdef_and_cleave_extra(self):
+        b, ann, ogre, holy = self.setup(15, pdef=40)
+        combo = get_skill("Sword Combo")
+        import copy
+        part = copy.copy(combo)
+        part.hit_count, part.damage_percent = 0, 100
+        b20, ann20, ogre20, _ = self.setup(15, pdef=20)       # what 50% of 40 PDEF leaves
+        at_20 = b20.hit_amount(ann20, ogre20, part)
+        ea = ann.stats().get("extra_attack", 0)
+        self.cast(b, ann, holy)
+        patk = ann.stats()["physical_damage"]
+        bonus = max(0, patk * 20 // 100 - 20)       # its own tick (the ignore covers it too)
+        self.assertEqual(b.hit_amount(ann, ogre, part), at_20 + bonus)
+        self.assertEqual(b.unit_cleave(ann), 3)
+        self.assertEqual(ann.stats()["extra_attack"], ea + 5)
+
+    def test_slowness_before_evasion_and_true_damage(self):
+        b, ann, ogre, holy = self.setup(20)
+        self.cast(b, ann, holy)
+        b.acting = ann
+        b.evades(ogre)
+        self.assertTrue(ogre.slowed)
+        b.acting = None
+        amount = b.hit_amount(ann, ogre, None)
+        dealt = b.strike(ann, ogre, None, "Basic Attack", dodgeable=False)
+        self.assertEqual(dealt, amount + ann.stats()["physical_damage"] * 5 // 100)
+
+    def test_aggressive_casts_it_first(self):
+        b, ann, ogre, holy = self.setup(1)
+        self.assertEqual(b.decide(ann).skill.name, self.NAME)
+        self.cast(b, ann, holy)
+        self.assertNotEqual(b.decide(ann).skill.name if b.decide(ann).skill else None, self.NAME)
+
+    def test_not_without_mp_for_another_skill(self):
+        cost = Character("x").skill_mp_cost(get_skill(self.NAME))
+        b, ann, ogre, holy = self.setup(1, mp=cost + 5)
+        plan = b.decide(ann)
+        self.assertNotEqual(plan.skill.name if plan.skill else None, self.NAME)
+        b, ann, ogre, holy = self.setup(1, mp=cost + 5, boss=True)      # boss room: always
+        self.assertEqual(b.decide(ann).skill.name, self.NAME)
+
+    def test_guardian_and_turtle(self):
+        b, ann, ogre, holy = self.setup(20, strategy="turtle")
+        plan = b.decide(ann)
+        self.assertNotEqual(plan.skill.name if plan and plan.skill else None, self.NAME)
+        b, ann, ogre, holy = self.setup(15, strategy="guardian")      # knows Slash Aura
+        self.assertIsNotNone(b.holy_plan(ann, guardian=True))
+        b, ann, ogre, holy = self.setup(14, strategy="guardian")      # no +Cleave yet
+        self.assertIsNone(b.holy_plan(ann, guardian=True))

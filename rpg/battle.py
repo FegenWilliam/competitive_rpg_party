@@ -184,6 +184,8 @@ class Unit(object):
         self.unarmored = False         # Unarmored: PDEF 0 until Cycle End
         self.disoriented = False       # Disoriented: deals 50% damage until Cycle End
         self.slowed = False            # Slowness: -50 EVA until Cycle End
+        self.holy = None               # Holy Sword State: the (leveled) skill
+        self.holy_until = 0            # its last Cycle
         # Stun immunity: after a stunned turn, it can't be stunned again for
         # the next Cycle (no perma stuns). The first Cycle it can be again.
         self.stun_free_from = 0
@@ -285,12 +287,22 @@ class Unit(object):
             stats["physical_defense"] = 0
         if getattr(self, "slowed", False):
             stats["evasion"] = max(0, stats.get("evasion", 0) - SLOWNESS_EVA)
+        holy = self.holy_state()
+        if holy is not None and holy.holy_extra_attack:
+            stats["extra_attack"] = stats.get("extra_attack", 0) + holy.holy_extra_attack
         if (self.character is not None and getattr(self, "battle", None) is not None
                 and self.character.divine_form_floor == self.battle.floor):
             stats["heavy_hitter_times"] = 2   # Divine Form: Heavy Hitter twice
         if getattr(self, "earth_marked", 0):
             stats["damage_taken"] = stats.get("damage_taken", 0) + self.earth_marked
         return stats
+
+    def holy_state(self):
+        """The Holy Sword State's skill if it's up, else None."""
+        battle = getattr(self, "battle", None)
+        if getattr(self, "holy", None) is None or battle is None:
+            return None
+        return self.holy if battle.cycles <= self.holy_until else None
 
     # --- range ----------------------------------------------------------
     def range_tiles(self, tile):
@@ -548,6 +560,10 @@ class Battle(object):
             if skill.defense_ignore_percent and not skill.strikes:
                 d = dstats.get("physical_defense", 0)       # after Armor Break
                 dstats = dict(dstats, physical_defense=d - d * skill.defense_ignore_percent // 100)
+            holy = attacker.holy_state()
+            if holy is not None and holy.holy_ignore_pdef and skill.category != BASIC_ATTACK:
+                d = dstats.get("physical_defense", 0)       # Holy Sword: skills ignore 50%
+                dstats = dict(dstats, physical_defense=d - d * holy.holy_ignore_pdef // 100)
             backstab_hit = bool(skill.backstab_percent) and self.is_backstab(attacker, defender)
             percent = skill.backstab_percent if backstab_hit else None
             if (skill.front_bonus_percent and skill.damage_percent is not None
@@ -579,6 +595,9 @@ class Battle(object):
             elven = elven_bonus_damage(stats, dstats, weapon, element)
             if elven:
                 ticks.append(elven)
+        holy = self.holy_bonus_tick(attacker, stats, dstats, weapon, damage_boost)
+        if holy:
+            ticks.append(holy)
         return ticks
 
     # --- Backstab and Stealth ---------------------------------------------
@@ -687,7 +706,7 @@ class Battle(object):
 
     def cleave_victims(self, unit, target):
         """Side targets of a sword Basic Attack (same row as the target)."""
-        cleave = unit.character.cleave() if unit.character is not None else 0
+        cleave = self.unit_cleave(unit)
         if not cleave:
             return []
         row = target.tile[0]
@@ -728,6 +747,10 @@ class Battle(object):
         if skill.defense_ignore_percent:
             d = dstats.get("physical_defense", 0)
             dstats["physical_defense"] = d - d * skill.defense_ignore_percent // 100
+        holy = unit.holy_state()
+        if holy is not None and holy.holy_ignore_pdef:
+            d = dstats.get("physical_defense", 0)
+            dstats["physical_defense"] = d - d * holy.holy_ignore_pdef // 100
         if crit_pct is not None:
             crit_pct += skill.crit_damage_bonus
         ticks = hit_ticks(stats, dstats, "physical", unit.weapon,
@@ -735,7 +758,9 @@ class Battle(object):
                           stat_percent=percent, crit_damage_percent=crit_pct)
         elven = elven_bonus_damage(stats, dstats, unit.weapon,
                                    unit.character.attack_element(skill))
-        return ticks + [elven] if elven else ticks
+        ticks = ticks + [elven] if elven else ticks
+        holy = self.holy_bonus_tick(unit, stats, dstats, unit.weapon)
+        return ticks + [holy] if holy else ticks
 
     # --- Varusa's Divine Arts -------------------------------------------
     def combo_part(self, skill, percent, final=False):
@@ -805,6 +830,22 @@ class Battle(object):
         if armor_break and not skill.hit_break_before and target.alive:
             self.apply_break(target, "physical_defense", armor_break, unit)
 
+    def unit_cleave(self, unit):
+        """The character's Cleave, + the Holy Sword State's."""
+        if unit.character is None:
+            return 0
+        holy = unit.holy_state()
+        return unit.character.cleave() + (holy.holy_cleave if holy is not None else 0)
+
+    def holy_bonus_tick(self, attacker, stats, dstats, weapon, damage_boost=0):
+        """Holy Sword State: +X% PATK as a Bonus Damage tick (0 if none)."""
+        holy = attacker.holy_state() if attacker.character is not None else None
+        if holy is None or not holy.holy_bonus_percent:
+            return 0
+        from .damage import bonus_tick
+        return bonus_tick(stats.get("physical_damage", 0) * holy.holy_bonus_percent // 100,
+                          stats, dstats, "physical", weapon, damage_boost)
+
     # --- Slash Aura -------------------------------------------------------
     def wave_tiles(self, unit, tile, toward, skill):
         """From wave_from tiles ahead to the edge, plus half the Cleave in
@@ -813,7 +854,7 @@ class Battle(object):
         from .combat import push_direction
         dr, dc = push_direction(tile, toward)
         sr, sc = abs(dc), abs(dr)             # sideways
-        cleave = unit.character.cleave() if unit.character is not None else 0
+        cleave = self.unit_cleave(unit)
         width = cleave // 2
         lines = [0] + [d for k in range(1, width // 2 + 1) for d in (-k, k)]
 
@@ -882,7 +923,7 @@ class Battle(object):
         rounded down, at most repeat_max."""
         if unit.character is None:
             return 0
-        total = unit.stats().get("extra_attack", 0) + unit.character.cleave()
+        total = unit.stats().get("extra_attack", 0) + self.unit_cleave(unit)
         return min(skill.repeat_max, max(0, int(total)) // skill.repeat_divisor)
 
     def cyclone_hits_each(self, skill, enemies):
@@ -922,7 +963,7 @@ class Battle(object):
         cleave_ring_max)."""
         extra = 0
         if skill.cleave_ring_step and unit.character is not None:
-            extra = min(skill.cleave_ring_max, unit.character.cleave() // skill.cleave_ring_step)
+            extra = min(skill.cleave_ring_max, self.unit_cleave(unit) // skill.cleave_ring_step)
         return skill.ring + extra
 
     def ring_victims(self, unit, tile, skill, opponents):
@@ -1025,7 +1066,7 @@ class Battle(object):
         if not skill.extra_target_per_cleave or unit.character is None:
             return []
         n = min(skill.max_extra_targets,
-                unit.character.cleave() // skill.extra_target_per_cleave)
+                self.unit_cleave(unit) // skill.extra_target_per_cleave)
         if n <= 0:
             return []
         row = target.tile[0]
@@ -1224,6 +1265,11 @@ class Battle(object):
         is a Parry Stance that's always up)."""
         if getattr(target, "parry", None) or self.has_gear_effect(target, "vengeance_parry"):
             return False
+        acting = getattr(self, "acting", None)
+        if acting is not None and target.side != acting.side:
+            holy = acting.holy_state()
+            if holy is not None and holy.holy_slowness:
+                target.slowed = True          # Holy Sword: Slowness before the roll
         return evades(target.stats().get("evasion", 0), self.rng)
 
     def has_gear_effect(self, unit, name):
@@ -1376,7 +1422,7 @@ class Battle(object):
         if unit.character is None:
             return 0
         cap = unit.character.focused_slash_cap()
-        excess = max(0, unit.character.cleave() - len(victims))
+        excess = max(0, self.unit_cleave(unit) - len(victims))
         from .classes import FOCUSED_SLASH_PERCENT
         return amount * FOCUSED_SLASH_PERCENT * min(cap, excess) // 100
 
@@ -1612,6 +1658,9 @@ class Battle(object):
         return getattr(self, "_" + strategy)(unit, opponents)
 
     def _aggressive(self, unit, opponents):
+        holy = self.holy_plan(unit)            # Holy Sword State first
+        if holy is not None:
+            return holy
         plans = self.plans(unit)
         if not plans:
             return self.move_closer(unit, min(opponents, key=lambda o: (o.hp, -o.tile[1])))
@@ -1714,6 +1763,29 @@ class Battle(object):
                                         would_kill=p.kills > 0)
         return self._kiting(unit, opponents, allow)
 
+    def holy_plan(self, unit, guardian=False):
+        """Summon Holy Sword, if the state isn't up: Aggressive / Focus cast
+        it in the boss room whenever they can, elsewhere only if the MP left
+        pays for another skill. Guardian (guardian=True) only to make Slash
+        Aura better (the state's Cleave, from level 15), with MP for both."""
+        if unit.character is None or unit.holy_state() is not None:
+            return None
+        usable = unit.usable_skills()
+        holy = [s for s in usable if s.holy_cycles]
+        if not holy:
+            return None
+        skill = holy[0]
+        cost = unit.character.skill_mp_cost(skill)
+        others = [unit.character.skill_mp_cost(s) for s in usable
+                  if not s.holy_cycles and s.damage_type is not None and not s.divine]
+        if guardian:
+            aura = [unit.character.skill_mp_cost(s) for s in usable if s.wave_from]
+            if not (skill.holy_cleave and aura and unit.mp >= cost + min(aura)):
+                return None
+        elif not self.boss_battle and others and unit.mp < cost + min(others):
+            return None
+        return Plan(skill, unit.tile, [])
+
     def stance_plan(self, unit):
         """Parry, if it can be used and no stance is up."""
         if getattr(unit, "parry", None):
@@ -1741,6 +1813,9 @@ class Battle(object):
         return min(basics, key=lambda p: (p.target.hp, -p.target.tile[1])) if basics else None
 
     def _focus(self, unit, opponents):
+        holy = self.holy_plan(unit)            # Holy Sword State first
+        if holy is not None:
+            return holy
         if unit.lock is None or not unit.lock.alive:
             plans = self.plans(unit)
             pool = set(p.target for p in plans) or set(opponents)
@@ -1787,6 +1862,9 @@ class Battle(object):
             stance = self.stance_plan(unit)     # Parry once it holds aggro
             if stance is not None:
                 return stance
+        holy = self.holy_plan(unit, guardian=True)   # only for a wider Slash Aura
+        if holy is not None:
+            return holy
         plans = self.plans(unit, tiles={block})
         threat = min(opponents, key=lambda o: abs(o.tile[0] - ward.tile[0]) +
                      abs(o.tile[1] - ward.tile[1]))
@@ -1941,6 +2019,11 @@ class Battle(object):
                 and self.is_backstab(attacker, target)):
             from .classes import DEEP_WOUNDS_PERCENT     # its own true damage tick
             ticks.append(true_damage(ticks[0] * DEEP_WOUNDS_PERCENT // 100))
+        holy = attacker.holy_state() if attacker is not None and attacker.character else None
+        if holy is not None and holy.holy_true_percent and not immune:
+            # Holy Sword (level 20): every hit, X% PATK as True Damage.
+            ticks.append(true_damage(attacker.stats().get("physical_damage", 0)
+                                     * holy.holy_true_percent // 100))
         amount = sum(ticks)
         quiver = self.quiver_element(attacker, skill, weapon)
         is_crit = crit_pct is not None or crit
@@ -2094,6 +2177,13 @@ class Battle(object):
 
     def execute(self, unit, plan, extra_attack=False):
         """Do the plan's action. Returns how many Extra Attacks it earned."""
+        self.acting = unit
+        try:
+            return self._execute(unit, plan, extra_attack)
+        finally:
+            self.acting = None
+
+    def _execute(self, unit, plan, extra_attack=False):
         skill, target = plan.skill, plan.target
         bonus = 0
         self.attack_serial += 1
@@ -2123,6 +2213,10 @@ class Battle(object):
             return 0
         if skill is not None and skill.parry:
             unit.parry = skill.parry          # Parry Stance until its next Turn Start
+            return 0
+        if skill is not None and skill.holy_cycles:
+            unit.holy = skill                 # Holy Sword State: 3+ full Cycles after this
+            unit.holy_until = self.cycles + skill.holy_cycles
             return 0
         if plan.heal_target is not None and skill.cleanse:
             self.purify(plan.heal_target)
