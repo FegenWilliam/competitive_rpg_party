@@ -2608,14 +2608,17 @@ specializes in:
         | Shining Spear (revamped twice) | 45-55 | +15-20% CRIT, +2-3 Extra Attack | 70 DEX, 70 STR | 56 |
         | Ianium-Vantanium Explosive Spear | 70-80 | **Explosive Attacks**, +2-3 Extra Attack | 100 DEX, 50 STR, 1 INT | 67 (drops as 60) |
         | Heaven-Piercing Spear | 50-75 | Ignores 25% PDEF, +3-5 Extra Attack | 120 DEX, 60 STR | 80 (Chest) |
-        | Bloody Self | 20-25 | **Blood Sacrifice** | 150 DEX, 100 INT | 85 (Chest) |
+        | Bloody Self | 20-25 | **Blood Sacrifice**, +2-3 Extra Attack | 150 DEX, 100 INT | 85 (Chest) |
         - **Explosive Attacks** (2026-12-20): each hit with the weapon also
           deals **25% of the damage dealt as physical damage to the target and
           to the attacker**; each side's PDEF reduces its part (at least 1).
           Not on its own blasts (no chain).
         - **Blood Sacrifice** (2026-12-20): a setting picked before going in:
           give up **a % of max HP for the run**; the weapon gets **+5% of its
-          own PATK per 1%** (10% HP -> +50% weapon PATK). DRAFT cap: 99%.
+          own PATK per 1%** (10% HP -> +50% weapon PATK). **Cap 99%**
+          (confirmed). Only the weapon's own PATK. Explosive: confirmed -
+          PDEF reduces each share, the self-damage can kill, every hit with
+          the weapon (skills too; not a dagger's Follow Up).
       - **Crushing Axe** - 90-100 PATK; Armor Break 25-30; 200 STR.
       - **Soaring Staff** - 40-55 MATK; 20-35 MP; 80 INT, 20 DEX; Wind;
         Innate Spell **Soar** (15 MP: the user can pass over enemies for

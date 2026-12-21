@@ -1370,7 +1370,7 @@ BASE_ITEMS = [
              requirements={1: {"DEX": 120, "STR": 60}}, level=80),
     BaseItem("Bloody Self", "weapon:spear",
              inherent={"attack": (20, 25)},
-             implicit={"blood_sacrifice": {1: (1, 1)}},
+             implicit={"blood_sacrifice": {1: (1, 1)}, "extra_attack": {1: (2, 3)}},
              requirements={1: {"DEX": 150, "INT": 100}}, level=85),
     BaseItem("Shining Spear", "weapon:spear",       # revamped 2026-12-20
              inherent={"attack": (45, 55)},
