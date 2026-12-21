@@ -195,6 +195,7 @@ class Unit(object):
         self.shattered = 0          # MDEF lost to Shatter (a debuff)
         self.breaks = []            # [(stat, amount, source uid, cycle)] - off at Cycle End
         self.moved_by_choice = False
+        self.black_flame = (0, 0, None)  # (damage of the hit, %, caster uid)
         self.conduit_stacks = []     # Conduit: [(PATK, last Cycle)] - stack, no refresh
         self.killed_next_to = False
 
@@ -1402,7 +1403,11 @@ class Battle(object):
             element = attacker.character.attack_element(skill)
         else:
             element = getattr(skill, "element", None)
-        if element == "fire" and amount > 0:
+        if skill is not None and skill.black_flame_percent and amount > 0:
+            # Black Flame: its own burn, not pooled; a stronger one replaces it.
+            if amount > target.black_flame[0]:
+                target.black_flame = (amount, skill.black_flame_percent, attacker.uid)
+        elif element == "fire" and amount > 0:
             from .classes import BURN_AFFINITY_PERCENT
             from .elements import BURN_PERCENT
             pct = (BURN_AFFINITY_PERCENT if attacker.character is not None
@@ -1634,7 +1639,14 @@ class Battle(object):
                     if mod.stat:
                         victim.stat_mods[mod.stat] = victim.stat_mods.get(mod.stat, 0) + mod.value
                 if skill.knockback and not self.has_gear_effect(victim, "unmovable"):
-                    victim.tile = knockback(unit.tile, victim.tile, skill.knockback,
+                    origin = unit.tile
+                    if skill.area and target is not None:
+                        # An area push goes the way the spell is aimed (Tidal
+                        # Wave hits tiles diagonal to the caster too).
+                        from .combat import push_direction
+                        dr, dc = push_direction(unit.tile, target.tile)
+                        origin = (victim.tile[0] - dr, victim.tile[1] - dc)
+                    victim.tile = knockback(origin, victim.tile, skill.knockback,
                                             self.occupied(exclude=victim))
                     if (skill.category == SPELL and skill.element == "water"
                             and unit.character is not None
@@ -1706,6 +1718,11 @@ class Battle(object):
         burned = self.burn.start_turn(unit.uid, unit.stats().get("magical_defense", 0))
         if burned:
             self.damage(self._unit(self.burner.get(unit.uid)), unit, burned, "Burn")
+        flame, pct, source = unit.black_flame
+        if flame and unit.alive:              # Black Flame: every turn, never goes out
+            tick = max(MIN_DAMAGE, flame * pct // 100
+                       - max(0, unit.stats().get("magical_defense", 0)))
+            self.damage(self._unit(source), unit, tick, "Black Flame")
         if not unit.alive:
             return
         stats = unit.stats()                  # HP / MP Regen (after Poison and Burn)

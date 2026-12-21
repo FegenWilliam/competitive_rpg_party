@@ -2624,11 +2624,33 @@ specializes in:
       - Staffs (2026-12-21; **"Element: Random"** = the staff rolls one of
         the 4 base elements when it's made, so it exists for all 4. **Rule:
         a Random-element staff has no innate spell; a staff with its own
-        element (Soaring Staff: Wind) has 1**):
+        element (Soaring Staff: Wind) has 1.** **"Element: All"** (Rainbow
+        Staff) counts as every base element: casts every element's spells,
+        gets every element's perks, can roll every element's spell mods; no
+        innate):
         | Staff | MATK | Implicit | Element | Innate | Requires | Lv |
         |---|---|---|---|---|---|---|
         | Wooden Staff | 10-15 | +10-15 MP | Random | - | 30 INT | 1 |
+        | Apprentice Staff | 20-26 | +20-40 MP | Random | - | 50 INT | 15 |
+        | Student Staff | 30-38 | +50-60 MP | Random | - | 70 INT | 28 |
+        | Instructor Staff | 40-55 | +80-100 MP | Random | - | 100 INT | 39 |
+        | Tidal Wave Staff | 40-50 | +50-100 HP | Water | Tidal Wave | 70 INT, 40 STR | 44 |
         | Soaring Staff (revamped) | 40-55 | +1 Movement, +20-35 AGI | Wind | Soar | 90 INT, 50 DEX | 45 |
+        | Black Flame Staff | 50-70 | +30-50% Fire Spell Damage | Fire | Black Flame | 110 INT, 40 DEX | 48 |
+        | Boulder Crush Staff | 60-80 | +20-50 VIT | Earth | Boulder Crush | 100 INT, 70 STR | 51 |
+        | Mana Conduit | 120-130 | +300-400 MP, -10% HP | Random | - | 200 INT | 78 (Chest) |
+        | Rainbow Staff | 100-110 | +30-40 ALL Attributes | **All** | - | 250 INT | 85 (Chest) |
+        - **Black Flame** (Fire, 50 MP): 140% MATK, staff range, no AOE.
+          Then the target takes **20% of that hit's damage every one of its
+          turns, for the battle** (never goes out). Its own burn: **not
+          pooled with Burn** (the hit doesn't feed the Burn pool). A
+          **stronger Black Flame replaces it** (a weaker one is ignored).
+          The tick is magical: MDEF reduces it, at least 1 (like Burn).
+        - **Tidal Wave** (Water, 40 MP): 150% MATK to every enemy in **the 3
+          rows in front of the caster, as wide as the row**; **pushes each
+          one as far as it can go** (the way the spell is aimed).
+        - **Boulder Crush** (Earth, 60 MP): 300% MATK to one target, **Stagger
+          3**.
       - Axes (2026-12-21):
         | Axe | PATK | Implicit | Requires | Lv |
         |---|---|---|---|---|

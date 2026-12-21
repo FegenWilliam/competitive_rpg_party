@@ -348,7 +348,8 @@ class PoolMod(object):
         """Can roll on this item at some rarity the item allows."""
         if self.requires_stat and getattr(item, "inherent", {}).get(self.requires_stat, 0) <= 0:
             return False
-        if self.requires_element and getattr(item, "element", None) != self.requires_element:
+        if self.requires_element and getattr(item, "element", None) not in (
+                self.requires_element, "all"):
             return False
         return (self.fits_kind(item)
                 and any(self.range_for(r, item.item_level) for r in allowed_mod_rarities(item)))

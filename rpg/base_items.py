@@ -47,6 +47,7 @@ def _rolls(entry):
 
 # "Element: Random": the item rolls one of the 4 base elements when it's made.
 RANDOM_ELEMENT = "random"
+ALL_ELEMENTS = "all"           # Rainbow Staff: every element (skills.ALL_ELEMENTS)
 
 # Each item level above 1 adds this % of another inherent roll.
 INHERENT_PERCENT_PER_LEVEL = 20
@@ -94,8 +95,8 @@ class BaseItem(object):
         self.level = level
         self.bundle_level = level if bundle_level is None else bundle_level
         self.extra = dict(extra or {})
-        if slot == "weapon:staff":        # 2026-12-21: Random element = no innate;
-            random_element = self.extra.get("element") == RANDOM_ELEMENT   # a set one = 1
+        if slot == "weapon:staff":        # 2026-12-21: Random / All element = no innate;
+            random_element = self.extra.get("element") in (RANDOM_ELEMENT, ALL_ELEMENTS)
             if random_element and self.extra.get("innate_spell"):
                 raise ValueError("{}: a Random-element staff has no innate spell.".format(name))
             if not random_element and not self.extra.get("innate_spell"):
@@ -309,6 +310,10 @@ SHORT_NAMES = {"physical_defense": "PDEF", "magical_defense": "MDEF",
                "poison": "Poison",
                "heavy_hitter_bonus": "% Heavy Hitter Bonus",
                "spell_damage_percent": "% Spell Damage",
+               "fire_spell_damage_percent": "% Fire Spell Damage",
+               "wind_spell_damage_percent": "% Wind Spell Damage",
+               "water_spell_damage_percent": "% Water Spell Damage",
+               "earth_spell_damage_percent": "% Earth Spell Damage",
                "barrage_cap_bonus": "Barrage Cap",
                "barrage_gain_bonus": "Barrage Gain", "barrage_save_bonus": "Barrage Save",
                "weapon_mastery_exp": "% Weapon Mastery EXP",
@@ -1439,11 +1444,51 @@ BASE_ITEMS = [
              implicit={"mp": {1: (10, 15)}},
              requirements={1: {"INT": 30}}, level=1,
              extra={"element": RANDOM_ELEMENT}),
+    BaseItem("Apprentice Staff", "weapon:staff",
+             inherent={"attack": (20, 26)},
+             implicit={"mp": {1: (20, 40)}},
+             requirements={1: {"INT": 50}}, level=15,
+             extra={"element": RANDOM_ELEMENT}),
+    BaseItem("Student Staff", "weapon:staff",
+             inherent={"attack": (30, 38)},
+             implicit={"mp": {1: (50, 60)}},
+             requirements={1: {"INT": 70}}, level=28,
+             extra={"element": RANDOM_ELEMENT}),
+    BaseItem("Instructor Staff", "weapon:staff",
+             inherent={"attack": (40, 55)},
+             implicit={"mp": {1: (80, 100)}},
+             requirements={1: {"INT": 100}}, level=39,
+             extra={"element": RANDOM_ELEMENT}),
+    BaseItem("Tidal Wave Staff", "weapon:staff",
+             inherent={"attack": (40, 50)},
+             implicit={"hp": {1: (50, 100)}},
+             requirements={1: {"INT": 70, "STR": 40}}, level=44,
+             extra={"element": "water", "innate_spell": "Tidal Wave"}),
     BaseItem("Soaring Staff", "weapon:staff",       # revamped 2026-12-21
              inherent={"attack": (40, 55)},
              implicit={"movement": {1: (1, 1)}, "AGI": {1: (20, 35)}},
              requirements={1: {"INT": 90, "DEX": 50}}, level=45,
              extra={"element": "wind", "innate_spell": "Soar"}),
+    BaseItem("Black Flame Staff", "weapon:staff",
+             inherent={"attack": (50, 70)},
+             implicit={"fire_spell_damage_percent": {1: (30, 50)}},
+             requirements={1: {"INT": 110, "DEX": 40}}, level=48,
+             extra={"element": "fire", "innate_spell": "Black Flame"}),
+    BaseItem("Boulder Crush Staff", "weapon:staff",
+             inherent={"attack": (60, 80)},
+             implicit={"VIT": {1: (20, 50)}},
+             requirements={1: {"INT": 100, "STR": 70}}, level=51,
+             extra={"element": "earth", "innate_spell": "Boulder Crush"}),
+    BaseItem("Mana Conduit", "weapon:staff",
+             inherent={"attack": (120, 130)},
+             implicit={"mp": {1: (300, 400)}, "hp_percent": {1: (-10, -10)}},
+             requirements={1: {"INT": 200}}, level=78,
+             extra={"element": RANDOM_ELEMENT}),
+    BaseItem("Rainbow Staff", "weapon:staff",
+             inherent={"attack": (100, 110)},
+             implicit={"all_attributes": {1: (30, 40)}},
+             requirements={1: {"INT": 250}}, level=85,
+             extra={"element": ALL_ELEMENTS}),
 ]
 
 

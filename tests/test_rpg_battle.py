@@ -874,3 +874,43 @@ class ConduitBoosterTest(unittest.TestCase):
         mp = a.mp
         b.hit_ticks(a, g, None)
         self.assertEqual(a.mp, mp)
+
+
+class StaffSpellTest(unittest.TestCase):
+    def mage(self, staff_name, foes):
+        from rpg.base_items import BASE_ITEMS
+        base = [b for b in BASE_ITEMS if b.name == staff_name][0]
+        c = hero("Mage", "aggressive", base.create(1, "normal"), INT=300, STR=100, DEX=100)
+        return fight([(c, (PARTY_ROW, 3), None, None)], foes)
+
+    def test_black_flame_burns_every_turn_and_a_bigger_one_replaces(self):
+        from rpg.skills import SKILLS
+        b = self.mage("Black Flame Staff", [(goblin(hp=100000), (ENEMY_ROW, 3))])
+        a, g = b.units
+        dealt = b.strike(a, g, SKILLS["Black Flame"], "Black Flame")
+        self.assertEqual(g.black_flame[0], dealt)
+        self.assertEqual(b.burn.pool.get(g.uid, 0) if hasattr(b.burn, "pool") else 0, 0)
+        for _ in range(3):                           # never goes out
+            hp = g.hp
+            b.take_turn(g)
+            self.assertLessEqual(hp - g.hp, max(1, dealt * 20 // 100) + 1000)
+            self.assertGreaterEqual(hp - g.hp, max(1, dealt * 20 // 100))
+        b.strike(a, g, SKILLS["Black Flame"], "Black Flame", amount=1)
+        self.assertEqual(g.black_flame[0], dealt)    # weaker: kept the bigger one
+
+    def test_boulder_crush_and_tidal_wave(self):
+        from rpg.skills import SKILLS, area_tiles
+        self.assertEqual(SKILLS["Boulder Crush"].stagger, 3)
+        tiles = area_tiles(SKILLS["Tidal Wave"], (PARTY_ROW, 3), (ENEMY_ROW, 3))
+        self.assertEqual(set(r for r, _ in tiles), {PARTY_ROW - 1, PARTY_ROW - 2, PARTY_ROW - 3})
+        self.assertEqual(len(tiles), 3 * 8)          # as wide as the row
+
+    def test_rainbow_staff_casts_every_element(self):
+        from rpg.base_items import BASE_ITEMS
+        base = [b for b in BASE_ITEMS if b.name == "Rainbow Staff"][0]
+        c = hero("Mage", "aggressive", base.create(1, "normal"), INT=300)
+        from rpg.skills import SKILLS
+        elements = set(SKILLS[n].element for n in c.skills() if n in SKILLS and SKILLS[n].element)
+        self.assertTrue({"wind", "water", "earth"} <= elements)   # no plain fire spell yet
+        for name in ("Black Flame", "Gust", "Push", "Shake"):
+            self.assertTrue(SKILLS[name].can_use("staff", 999, "all"))

@@ -359,9 +359,12 @@ class Character(object):
                 skills.append(name)
         weapon = self.equipment.get("weapon")
         if weapon_type in SPELL_WEAPONS:
-            if weapon.element:
-                skills.extend(spells(weapon.element,
-                                     self.arts_level(magic_type(weapon.element))))
+            from .skills import ALL_ELEMENTS
+            from .elements import BASE_ELEMENTS
+            elements = (BASE_ELEMENTS if weapon.element == ALL_ELEMENTS
+                        else [weapon.element] if weapon.element else [])
+            for element in elements:       # Rainbow Staff: every element's spells
+                skills.extend(spells(element, self.arts_level(magic_type(element))))
             skills.extend(healing_spells(self.arts_level(HEALING_MAGIC)))
         for slot in ("weapon", "subweapon"):
             item = self.equipment.get(slot)
