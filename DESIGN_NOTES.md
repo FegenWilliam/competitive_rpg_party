@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 762 tests (with the old prototype's), all
+**Status (2026-12-21):** 765 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -44,7 +44,7 @@ game.
 | `rpg/classes.py` | classes, perks, ranks 1-5, inheritance (`effective_class`, `replaces`), class skills, perk choices; every beginner and intermediate class |
 | `rpg/enhancement.py` | enhancement: item level, cost (gold + Enhancement Crystals), buff and mod steps, mod pool, Reforging, Purse |
 | `rpg/loot.py` | Bundles (equipment drops: rarity + item level until opened), Bundle rolls |
-| `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp held until the wipe |
+| `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp handed out right away |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
 weapon types, all four subweapon types plus tomes, items (rarity, mods,
@@ -420,8 +420,12 @@ Confirmed 2026-12-16. Code names follow these where it matters
 
 ### Base rules (`rpg/constants.py`)
 - Level cap **100**.
-- **Exp is gained only when the dungeon run ends** (after the wipe).
-  Nobody levels up mid-dungeon. Extra exp at the cap is discarded.
+- **Exp counts right away** (changed 2026-12-21; it used to be held
+  until the run ended): each counting battle's exp goes to every member
+  at once, levels included. A level up only gives 5 Attribute Points, and
+  **they can't be spent inside a dungeon** (`Character.in_dungeon`). The
+  idea may change. Extra exp at the cap is discarded. **Everything counts
+  right away** now (skill uses too).
 - Each battle has at most **8 enemies** (2x party size).
 - Attributes: **STR, INT, DEX, VIT, AGI, LUK**.
 - Weapon types: **sword, spear, axe, staff, bow, tome**.
@@ -1410,8 +1414,14 @@ specializes in:
     (`Character.skill_uses`, saved), and a **use threshold** raises the
     level. Thresholds are **DRAFT** (`SKILL_LEVEL_USES`: 5, 15, 30... 950
     for level 20; a skill can have its own `level_uses`). Counted when the
-    skill's MP is paid (Extra Attacks too). Bolt is a Basic Attack, so it
-    isn't counted (ask).
+    skill's MP is paid (Extra Attacks too), **right away** (not held).
+  - **Bolt has no Skill Level** (confirmed): it is a Basic Attack, the
+    staff's - 110% MATK at a target in range. It just doesn't look like
+    the other Basic Attacks.
+  - **Innate and class skills level up too.** A skill **stays on the
+    character's skill list once they've had it** (an innate whose item
+    was unequipped), but it's **only usable while it's equipped**
+    (`Character.skill_list()` vs `skills()`; `seen_skills`, saved).
   - An upgraded skill, if one ever exists, is **a separate skill**.
   - **No set max mastery level** and no fixed number of skills per mastery.
   - **No loadout limit** (a 10 limit was dropped the same day): every
@@ -1722,7 +1732,7 @@ specializes in:
   - Rank 3 - **X Experience:** +15% PATK (MATK for the staff Trainees).
   - Rank 5 - **X Graduate:** +1 Initiative and +1 Extra Attack.
   (Mage and Cleric Trainee: X = staff.)
-- Studious applies when the run hands out exp (after the wipe or clear).
+- Studious applies whenever the run hands out exp (right away, per battle).
 - **Intermediate classes** unlock at **Character Level 35+** with the
   **prerequisite class at rank 5**. The **X Adept** classes are the upgrade
   from X Trainee, with **unique perks**.

@@ -30,14 +30,23 @@ class BaseRulesTest(unittest.TestCase):
         self.assertEqual(c.level, LEVEL_CAP)
         self.assertEqual(c.gain_exp(1000), 0)
 
-    def test_no_level_up_until_run_finishes(self):
+    def test_exp_counts_right_away(self):
         party = [Character("A"), Character("B")]
         run = DungeonRun(party, Dungeon("Test", 1, []))
         run.add_exp(exp_to_next(1) * 5)
-        self.assertTrue(all(c.level == 1 for c in party))
-        gained = run.finish()
         self.assertTrue(all(c.level > 1 for c in party))
+        gained = run.finish()
         self.assertGreater(gained["A"], 0)
+        self.assertEqual(gained["A"], party[0].level - 1)
+
+    def test_no_attribute_points_spent_inside(self):
+        a = Character("A")
+        run = DungeonRun([a], Dungeon("Test", 1, []))
+        with self.assertRaises(ValueError):
+            a.allocate("STR")
+        run.finish()
+        a.allocate("STR")
+        self.assertEqual(a.attributes["STR"], 1)
 
     def test_battle_enemy_limit(self):
         run = DungeonRun([Character("A")], Dungeon("Test", 1, []))

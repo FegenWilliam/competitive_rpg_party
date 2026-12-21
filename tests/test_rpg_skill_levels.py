@@ -111,5 +111,29 @@ class CharacterSkillUsesTest(unittest.TestCase):
         self.assertGreater(c.skill_uses["Heavy Strike"], SKILL_LEVEL_USES[0])
 
 
+class SkillListTest(unittest.TestCase):
+    def test_innate_stays_on_the_list_but_not_usable(self):
+        c = Character("Ann")
+        staff = Weapon("Swirling Staff", "staff", attack=10, element="wind",
+                       innate_spell="Gale")
+        c.equip(staff)
+        self.assertIn("Gale", c.skills())
+        c.equipment["weapon"] = None
+        c.equip(Weapon("Axe", "axe", attack=10))
+        self.assertNotIn("Gale", c.skills())
+        self.assertIn("Gale", c.skill_list())
+        back = Character.from_dict(c.to_dict())
+        self.assertIn("Gale", back.skill_list())
+
+    def test_bolt_never_levels(self):
+        c = Character("Ann")
+        c.equip(Weapon("Staff", "staff", attack=10, element="wind", innate_spell="Gale"))
+        foe = Enemy("Goblin", {"hp": 10 ** 6, "physical_damage": 0,
+                               "physical_defense": 0, "magical_defense": 0})
+        b = Battle([(c, (PARTY_ROW, 0), None, None)], [(foe, (ENEMY_ROW, 0))], Dice())
+        b.run()
+        self.assertNotIn("Bolt", c.skill_uses)
+
+
 if __name__ == "__main__":
     unittest.main()

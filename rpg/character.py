@@ -63,6 +63,10 @@ class Character(object):
         # Skill uses ({skill name: times used}); the Skill Level comes from
         # them (skills.Skill.level_for_uses).
         self.skill_uses = {}
+        # Skills it has ever had ({name}): innate and class skills stay on the
+        # list after the item is unequipped, but are only usable with it.
+        self.seen_skills = set()
+        self.in_dungeon = False    # set by DungeonRun: no Attribute Points spent
 
     def skill_level(self, name):
         from .skills import SKILLS
@@ -76,6 +80,13 @@ class Character(object):
 
     def record_skill_use(self, name):
         self.skill_uses[name] = self.skill_uses.get(name, 0) + 1
+        self.seen_skills.add(name)
+
+    def skill_list(self):
+        """Every skill on this character's list: the ones it has now plus
+        any it ever had (an innate from an item since unequipped). Being on
+        the list doesn't make a skill usable - skills() says that."""
+        return sorted(self.seen_skills | set(self.skills()))
 
     def arts_level(self, arts_type):
         return self.arts_levels.get(arts_type, 1)
@@ -314,7 +325,9 @@ class Character(object):
 
     # --- attributes / stats ------------------------------------------
     def allocate(self, attribute, points=1):
-        """Spend ability points on an attribute."""
+        """Spend ability points on an attribute (not inside a dungeon)."""
+        if self.in_dungeon:
+            raise ValueError("Attribute Points can't be spent inside a dungeon.")
         if attribute not in ATTRIBUTES:
             raise ValueError("Unknown attribute: {}".format(attribute))
         if points < 1 or points > self.ability_points:
@@ -425,6 +438,7 @@ class Character(object):
                 item.subweapon_type, " or ".join(needs)))
         old = self.equipment[slot]
         self.equipment[slot] = item
+        self.seen_skills.update(self.skills())   # stays on the skill list
         return old
 
     def _check_dual_wield(self, weapon):
@@ -676,9 +690,8 @@ class Character(object):
 
     # --- exp ----------------------------------------------------------
     def gain_exp(self, amount):
-        """Add exp and level up. Only call this when a dungeon ends
-        (see DungeonRun.finish) - nobody levels up mid-dungeon.
-        Returns the number of levels gained."""
+        """Add exp and level up (right away, also mid-dungeon; the points
+        can only be spent outside). Returns the number of levels gained."""
         if self.at_cap:
             return 0
         self.exp += amount
@@ -708,6 +721,7 @@ class Character(object):
             "conduit_booster": list(self.conduit_booster),
             "arts_levels": dict(self.arts_levels),
             "skill_uses": dict(self.skill_uses),
+            "seen_skills": sorted(self.seen_skills),
             "character_class": self.character_class,
             "class_ranks": dict(self.class_ranks),
             "class_choices": dict(self.class_choices),
@@ -723,6 +737,7 @@ class Character(object):
         c.class_ranks = dict(d.get("class_ranks", {}))
         c.class_choices = dict(d.get("class_choices", {}))
         c.skill_uses = dict(d.get("skill_uses", {}))
+        c.seen_skills = set(d.get("seen_skills", []))
         c.conduit_settings.update(d.get("conduit_settings", {}))
         c.blood_sacrifice = d.get("blood_sacrifice", 0)
         c.conduit_booster = tuple(d.get("conduit_booster", (0, 0)))

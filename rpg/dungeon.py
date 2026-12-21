@@ -11,7 +11,9 @@ Reward Counting: a battle counts for exp, gold and loot when the enemies
 are wiped - the party wins, or both sides are wiped at once (the run still
 ends then). A battle the party loses doesn't count.
 
-Exp is held until the run ends. Nobody can enter while wearing gear they
+Exp is handed out right away, battle by battle (2026-12-21; it used to
+be held until the run ended). Level ups still give Attribute Points,
+but they can't be spent inside a dungeon. Nobody can enter while wearing gear they
 don't meet the requirements for. Members left out of `members` stay home.
 """
 
@@ -226,7 +228,10 @@ class DungeonRun(object):
         if missing:
             raise ValueError("No starting tile for: {}".format(", ".join(missing)))
         self.rng = rng or random.Random()
-        self.pending_exp = 0
+        self.exp_earned = 0    # this run's exp, before personal bonuses
+        self.levels = dict((c.name, 0) for c in self.party)   # levels gained
+        for c in self.party:
+            c.in_dungeon = True                # no Attribute Points spent inside
         self.gold = 0          # rewards: exp, gold and loot (equipment)
         self.loot = []
         self.battles = []      # BattleRecord per battle fought
@@ -280,7 +285,7 @@ class DungeonRun(object):
             for c in self.alive():          # gold / loot gear, like Trials
                 for key, n in c.party_bonus().items():
                     bonus[key] = bonus.get(key, 0) + n
-            exp = exp * (100 + bonus["exp"]) // 100    # personal exp: at finish()
+            exp = exp * (100 + bonus["exp"]) // 100    # personal exp: in add_exp
             finders = sum(c.gold_bonus() for c in self.alive())    # Gold Finder
             gold = gold * (100 + bonus["gold"] + finders) // 100
             # Loot % waits for the rewards session; kept for it (Trials,
@@ -352,14 +357,18 @@ class DungeonRun(object):
         self.loot.extend(loot)
 
     def add_exp(self, amount):
-        """Exp earned during the run is held here, not given out yet."""
-        self.pending_exp += amount
+        """Exp earned in a battle: every member gets it right away (with
+        their personal exp bonus)."""
+        self.exp_earned += amount
+        for c in self.party:
+            self.levels[c.name] += c.gain_exp(c.character_exp_with_bonus(amount))
 
     def finish(self):
-        """The run is over (wipe or clear): hand out the run's exp now.
-        Returns {character name: levels gained}."""
+        """The run is over (wipe or clear). Returns {character name: levels
+        gained during the run}."""
         if self.finished:
             raise RuntimeError("This run is already finished.")
         self.finished = True
-        return dict((c.name, c.gain_exp(c.character_exp_with_bonus(self.pending_exp)))
-                    for c in self.party)
+        for c in self.party:
+            c.in_dungeon = False
+        return dict(self.levels)

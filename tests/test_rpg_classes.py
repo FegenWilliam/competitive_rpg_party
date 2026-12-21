@@ -54,12 +54,11 @@ class CharacterClassTest(unittest.TestCase):
         a = Character("A", character_class="Bow Trainee")
         self.assertEqual(Character.from_dict(a.to_dict()).character_class, "Bow Trainee")
 
-    def test_studious_at_run_end(self):
+    def test_studious_on_run_exp(self):
         a = Character("A", character_class="Sword Trainee")
         b = Character("B")
         run = DungeonRun([a, b], Dungeon("Test", 1, []))
         run.add_exp(80)
-        run.finish()
         # 80 exp, +25% = 100: exactly one level for A (100 exp to level 2).
         self.assertEqual((a.level, a.exp), (2, 0))
         self.assertEqual((b.level, b.exp), (1, 80))
