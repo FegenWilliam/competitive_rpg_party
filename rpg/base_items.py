@@ -47,6 +47,8 @@ def _rolls(entry):
 
 # "Element: Random": the item rolls one of the 4 base elements when it's made.
 RANDOM_ELEMENT = "random"
+# "PATK/MATK" (Sama's Bow): the bow rolls physical or magical when it's made.
+RANDOM_DAMAGE_TYPE = "random"
 ALL_ELEMENTS = "all"           # Rainbow Staff: every element (skills.ALL_ELEMENTS)
 
 # Each item level above 1 adds this % of another inherent roll.
@@ -160,6 +162,8 @@ class BaseItem(object):
         if extra.get("element") == RANDOM_ELEMENT:     # rolled when the item is made
             from .elements import BASE_ELEMENTS
             self.extra = dict(extra, element=rng.choice(BASE_ELEMENTS))
+        if extra.get("damage_type") == RANDOM_DAMAGE_TYPE:   # Sama's Bow: PATK/MATK
+            self.extra = dict(self.extra, damage_type=rng.choice(("physical", "magical")))
         try:
             item = self._make(inherent, common)
         finally:
@@ -196,6 +200,8 @@ class BaseItem(object):
         kind, _, sub = self.slot.partition(":")
         if kind == "subweapon":
             return "ATK to Bow" if sub == "quiver" else "PATK"   # daggers: PATK
+        if self.extra.get("damage_type") == RANDOM_DAMAGE_TYPE:
+            return "PATK/MATK"
         magical = self.extra.get("damage_type") == "magical" or sub == "staff"
         return "MATK" if magical else "PATK"
 
@@ -1354,11 +1360,46 @@ BASE_ITEMS = [
              inherent={"attack": (70, 90)},
              implicit={"cleave": {1: (2, 4)}, "extra_attack": {1: (-10, -5)}},
              requirements={1: {"STR": 150}}, level=45),
+    BaseItem("Wooden Bow", "weapon:bow",
+             inherent={"attack": (10, 15)},
+             implicit={"physical_damage_percent": {1: (1, 2)}},
+             requirements={1: {"DEX": 40}}, level=1),
+    BaseItem("Junassi Bow", "weapon:bow",
+             inherent={"attack": (18, 27)},
+             implicit={"VIT": {1: (10, 15)}},
+             requirements={1: {"DEX": 60}}, level=18),
+    BaseItem("Silverbark Bow", "weapon:bow",
+             inherent={"attack": (15, 20)},
+             implicit={"mp": {1: (50, 80)}},
+             requirements={1: {"INT": 60, "DEX": 40}}, level=21, extra={"damage_type": "magical"}),
+    BaseItem("Disanium Bow", "weapon:bow",
+             inherent={"attack": (26, 35)},
+             implicit={"AGI": {1: (20, 25)}},
+             requirements={1: {"DEX": 80}}, level=29),
+    BaseItem("Vantanium Bow", "weapon:bow",
+             inherent={"attack": (40, 48)},
+             implicit={"AGI": {1: (30, 35)}, "barrage_cap_bonus": {1: (1, 1)}},
+             requirements={1: {"DEX": 100}}, level=36),
+    BaseItem("Black Hail Bow", "weapon:bow",
+             inherent={"attack": (30, 40)},
+             implicit={"barrage_cap_bonus": {1: (2, 2)}},
+             requirements={1: {"INT": 80, "DEX": 45}}, level=37, extra={"damage_type": "magical"}),
     BaseItem("Bardainn's Bow", "weapon:bow",
              inherent={"attack": (50, 60)},
-             implicit={"mp": {1: (40, 60)}},
-             requirements={1: {"DEX": 80, "INT": 35}}, level=30,
-             extra={"damage_type": "magical"}),
+             implicit={"mp": {1: (80, 120)}},
+             requirements={1: {"INT": 100, "DEX": 50}}, level=48, extra={"damage_type": "magical"}),
+    BaseItem("Star Shooter", "weapon:bow",
+             inherent={"attack": (80, 90)},
+             implicit={"barrage_cap_bonus": {1: (3, 3)}, "barrage_gain_bonus": {1: (1, 1)}},
+             requirements={1: {"INT": 110, "DEX": 70}}, level=66, extra={"damage_type": "magical"}),
+    BaseItem("Fortima Alloy Shooter", "weapon:bow",
+             inherent={"attack": (100, 110)},
+             implicit={"movement": {1: (-1, -1)}, "extra_attack": {1: (-4, -2)}, "barrage_cap_bonus": {1: (-1, -1)}, "barrage_save_bonus": {1: (1, 1)}},
+             requirements={1: {"STR": 100, "DEX": 100}}, level=72),
+    BaseItem("Sama's Bow", "weapon:bow",
+             inherent={"attack": (75, 80)},
+             implicit={"barrage_cap_bonus": {1: (4, 4)}, "barrage_save_bonus": {1: (1, 1)}, "barrage_gain_bonus": {1: (1, 1)}},
+             requirements={1: {"DEX": 200, "INT": 100}}, level=85, extra={"damage_type": RANDOM_DAMAGE_TYPE}),
     BaseItem("Iron Spear", "weapon:spear",
              inherent={"attack": (7, 10)},
              implicit={"extra_attack": {1: (0, 1)}},

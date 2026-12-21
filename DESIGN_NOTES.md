@@ -16,8 +16,8 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-18):** 639 tests (with the old prototype's), all
-passing. **A whole dungeon run plays out:** battle after battle, floor
+**Status (2026-12-21):** 752 tests (with the old prototype's), all
+passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
 placeholders. Not yet: menus, the main game loop, a save file for a whole
@@ -121,6 +121,44 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   60-slot Inventory exist (`rpg/loot.py`, economy chat 2026-12-18).
 - **Stat order:** flats first (weapon ATK included), then one additive %
   pool per stat. Old notes saying "class perks before gear" are outdated.
+
+**Base items chat (2026-12-18 to 12-21) - DONE. Read this first.**
+- **282 base items** in `rpg/base_items.py` (`BASE_ITEMS`, grouped by
+  slot): rings 51, amulets 30, marks 24, body armor 20, belts 18, gloves
+  17, boots 16, helmets 15, pants 15, quivers 10, daggers 8, orbs 8, and
+  **10 of each main weapon** (sword, spear, axe, staff, bow). Every slot
+  covers Bundle levels 1-50 (playtest 1 = floors 1-100). 23 are
+  Dungeon Reward Chest only (Level 70+; `DUNGEON_REWARD_CHEST_POOL`).
+  **752 tests, all passing.** The Items list (Decisions log) has a table
+  per slot.
+- **Rules built along the way** (details in the Decisions log): Inherent
+  vs Implicit; inherent growth (20% of a roll per item level, rarity
+  boost); **buff step = 12-15% of a re-roll of the base inherent range**
+  (2026-12-20, replaced the flat numbers that broke by +10); negative
+  inherents fixed; belts = 2 implicits, never buffed; boots Movement by
+  item level; marks: tiers, Legendary +1 stack / Nimble +1 Movement, +1
+  stack every 12 buffs, one stack's worth per buff, Nimble -5% downside
+  per buff; Bundle slot weights; Area Level and Bundle level; the
+  playtest 1 rule (61-69 drop as 60, 70+ in the Chest); staffs: Random
+  element = no innate, own element = 1 innate, Element: All; Sama's Bow
+  PATK/MATK rolls one.
+- **New mechanics in battle:** Thorns, Finisher (+ threshold), Lord's
+  Presence, Vengeance Parry, Immortality, Bloodthirst, Unmovable,
+  Suppression, All-Equipping, Over-Limit, The World's Time, quiver
+  elements (Wind splash 25%, Water crit knockback, Earth crit Stagger 2),
+  Conduit and Conduit-Booster (per-character settings), Hero's Power
+  (Fake), Explosive Attacks, Blood Sacrifice (setting), Black Flame,
+  Tidal Wave, Boulder Crush.
+- **Per-character settings picked before a run** (new; menus will need
+  them): `Character.conduit_settings`, `blood_sacrifice`,
+  `conduit_booster`.
+- **NEXT (designer, 2026-12-21): more skills** (a new chat), **then back to
+  the economy** in another chat: character / weapon / element mastery
+  EXP and curves (rename Weapon / Element Mastery in code), gold, crystal
+  drops and stack size, selling, the loot bonus, Crafting (the implicit
+  crystal), Dungeon Reward Chest picking rules. There's no plain Fire
+  spell yet (only innates), so a Random staff that rolls Fire has Bolt
+  and healing only until one is designed.
 
 **Economy chat (2026-12-18) - where it stopped (designer logged off for
 the night; "I'll drop a lot tomorrow"):** built Bundles (`rpg/loot.py`),
@@ -2596,7 +2634,21 @@ specializes in:
           included), **replacing** last Cycle's. **Doesn't stack:** two
           wearers (Chest items can exist twice) give the same buff; the
           latest roll is kept. Gone while no wearer is alive.
-      - **Bardainn's Bow** (magical bow) - 50-60 MATK; 40-60 MP; 80 DEX,
+      - Bows (2026-12-21; physical = PATK, magical = MATK; **"PATK/MATK"**
+        (Sama's Bow) = the bow rolls physical or magical when it's made):
+        | Bow | ATK | Implicit | Requires | Lv |
+        |---|---|---|---|---|
+        | Wooden Bow | 10-15 PATK | +1-2% PATK | 40 DEX | 1 |
+        | Junassi Bow | 18-27 PATK | +10-15 VIT | 60 DEX | 18 |
+        | Silverbark Bow | 15-20 MATK | +50-80 MP | 60 INT, 40 DEX | 21 |
+        | Disanium Bow | 26-35 PATK | +20-25 AGI | 80 DEX | 29 |
+        | Vantanium Bow | 40-48 PATK | +30-35 AGI, +1 Barrage Cap | 100 DEX | 36 |
+        | Black Hail Bow | 30-40 MATK | +2 Barrage Cap | 80 INT, 45 DEX | 37 |
+        | Bardainn's Bow (revamped) | 50-60 MATK | +80-120 MP | 100 INT, 50 DEX | 48 |
+        | Star Shooter | 80-90 MATK | +3 Barrage Cap, +1 Barrage Gain | 110 INT, 70 DEX | 66 (drops as 60) |
+        | Fortima Alloy Shooter | 100-110 PATK | -1 Movement, -2-4 Extra Attack, -1 Barrage Cap, +1 Barrage Save | 100 STR, 100 DEX | 72 (Chest) |
+        | Sama's Bow | 75-80 PATK/MATK | +4 Barrage Cap, +1 Barrage Save, +1 Barrage Gain | 200 DEX, 100 INT | 85 (Chest) |
+      - **Bardainn's Bow** (old version, revamped above) - 50-60 MATK; 40-60 MP; 80 DEX,
         35 INT.
       - Spears (2026-12-20):
         | Spear | PATK | Implicit | Requires | Lv |

@@ -340,7 +340,7 @@ class DesignerBasesTest(unittest.TestCase):
         self.assertEqual((gs.attack, gs.cleave, gs.level_requirement), (90, 4, 45))
         self.assertEqual(gs.total_stat_bonuses()["extra_attack"], -5)
         bow = by["Bardainn's Bow"].create(1, "normal", rng=Fixed())
-        self.assertEqual((bow.damage_type, bow.total_stat_bonuses()["mp"]), ("magical", 60))
+        self.assertEqual((bow.damage_type, bow.total_stat_bonuses()["mp"]), ("magical", 120))
         spear = by["Shining Spear"].create(1, "normal", rng=Fixed())
         self.assertEqual(spear.requirements, {"DEX": 70, "STR": 70})
         self.assertEqual(spear.total_stat_bonuses()["crit_rate"], 20)
@@ -374,6 +374,12 @@ class DesignerBasesTest(unittest.TestCase):
         self.assertEqual(sorted(cursed.effects("poison") + cursed.effects("shatter")
                                 + cursed.effects("armor_break")) != [], True)
         self.assertIn("50-60 MATK", by["Bardainn's Bow"].card())
+        self.assertEqual(len([b for b in BASE_ITEMS if b.slot == "weapon:bow"]), 10)
+        self.assertIn("75-80 PATK/MATK", by["Sama's Bow"].card())
+        import random as _r
+        kinds = set(by["Sama's Bow"].create(1, "normal", rng=_r.Random(s)).damage_type
+                    for s in range(20))
+        self.assertEqual(kinds, {"physical", "magical"})
 
 
 
