@@ -1589,6 +1589,10 @@ specializes in:
   PDEF** (replaces the 10%); **level 20: Skill Extra Attack 2** (see
   glossary). No Armor Break when evaded. Level 20: 148%, 29 MP. (Code:
   `Skill(after_break=, skill_extra_attack=)`.)
+  **Strategies (confirmed):** like Sunder (Aggressive / Focus by biggest
+  hit, counting the before-hit Armor Break and PDEF ignore; Guardian /
+  Turtle never; Kiting / Support only to kill). **Skill Extra Attack's
+  meter points aren't counted when ranking** (kept simple).
 - **Barrierless** (debuff, 2026-12-21): **MDEF 0** - Unarmored's MDEF
   twin; after the hit, until Cycle End, Purify removes it.
   (`Unit.barrierless`)
