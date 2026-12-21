@@ -207,6 +207,17 @@ class Skill(object):
         return sum(pct for level, uses, pct in self.consecutive
                    if self.skill_level >= level and in_a_row >= uses)
 
+    def with_chain(self, in_a_row):
+        """This skill as its in_a_row-th use in a row: a copy with the
+        Consecutive bonus added (itself if none)."""
+        extra = self.chain_bonus(in_a_row)
+        if not extra or self.damage_percent is None:
+            return self
+        import copy
+        chained = copy.copy(self)
+        chained.damage_percent += extra
+        return chained
+
     def uses_needed(self, skill_level):
         """Total uses needed to reach this Skill Level."""
         table = self.level_uses or SKILL_LEVEL_USES

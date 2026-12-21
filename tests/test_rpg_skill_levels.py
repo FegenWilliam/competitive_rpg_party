@@ -225,3 +225,22 @@ class SpinningStrikeTest(unittest.TestCase):
         from rpg.battle import Plan
         b.execute(ann, Plan(None, ann.tile, [], target=[u for u in b.units if u.enemy][0]))
         self.assertEqual(ann.skill_chain, (None, 0))     # a Basic Attack breaks it
+
+
+class ChainEstimateTest(unittest.TestCase):
+    def test_usable_skills_show_the_next_spin(self):
+        c = Character("Ann", arts_levels={"axe": 3})
+        c.equip(Weapon("Axe", "axe", attack=10))
+        c.skill_uses["Spinning Strike"] = 10 ** 6          # level 20
+        foe = Enemy("Ogre", {"hp": 100})
+        b = Battle([(c, (PARTY_ROW, 3), None, None)], [(foe, (ENEMY_ROW, 3))], Dice())
+        ann = [u for u in b.units if u.character is c][0]
+        ann.mp = 10 ** 6
+        pct = lambda: [s.damage_percent for s in ann.usable_skills() if s.name == "Spinning Strike"][0]
+        self.assertEqual(pct(), 430)
+        ann.skill_chain = ("Spinning Strike", 1)
+        self.assertEqual(pct(), 490)
+        ann.skill_chain = ("Spinning Strike", 2)
+        self.assertEqual(pct(), 590)
+        ann.skill_chain = ("Heavy Strike", 5)
+        self.assertEqual(pct(), 430)

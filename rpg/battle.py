@@ -316,6 +316,8 @@ class Unit(object):
             if name not in SKILLS:
                 continue                  # not designed yet
             skill = self.character.leveled_skill(name)   # at its Skill Level
+            last, count = self.skill_chain                # as the next use in a row
+            skill = skill.with_chain(count + 1 if last == name else 1)
             if skill.category == BASIC_ATTACK:
                 continue
             if only and skill.category == SPELL and skill.element not in only:
@@ -1543,13 +1545,10 @@ class Battle(object):
             if unit.character is not None:
                 unit.mp -= unit.character.skill_mp_cost(skill)
                 unit.character.record_skill_use(skill.name)   # Skill Level uses
+            # Consecutive uses (Spinning Strike): usable_skills already added
+            # this use's bonus; count it.
             name, count = unit.skill_chain
             unit.skill_chain = (skill.name, count + 1 if name == skill.name else 1)
-            extra = skill.chain_bonus(unit.skill_chain[1])
-            if extra and skill.damage_percent is not None:
-                import copy
-                skill = copy.copy(skill)              # Consecutive Spins: this use only
-                skill.damage_percent += extra
         elif plan.is_basic:
             unit.skill_chain = (None, 0)              # a Basic Attack breaks the chain
         if skill is not None and skill.aggro and plan.aggro_targets:
