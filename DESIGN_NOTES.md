@@ -2634,8 +2634,14 @@ specializes in:
         | Rieva's Mythical Axe | 120-150 | +2-5 Extra Attack, +20-40% Heavy Hitter Bonus, Ignores 10% PDEF, +10-15% STR | 280 STR | 85 (Chest) |
         - **+% Finisher Threshold** (new): adds to the Finisher % (5 + 5 =
           10%), only with Finisher.
-        - **Conduit-Booster** (new, rules being confirmed): +1% Heavy Hitter
-          damage per 2 MP spent on a hit; the player picks how much.
+        - **Conduit-Booster** (2026-12-21): a setting picked before going in:
+          **a flat MP range per attack** (e.g. 30-50; **at least 2**). Every
+          attack with the weapon spends a roll in that range ("or based on
+          strategy" - random for now) for **+1% Heavy Hitter Bonus per 2 MP**
+          on that hit. Only when the hit has Heavy Hitter damage. Short of
+          MP: spends what's left; at 0 MP it's skipped. Damage estimates
+          (strategy picks) spend nothing. (`Character.conduit_booster`,
+          `Battle.conduit_booster`)
       - **Soaring Staff** - 40-55 MATK; 20-35 MP; 80 INT, 20 DEX; Wind;
         Innate Spell **Soar** (15 MP: the user can pass over enemies for
         the turn; costs the turn; good for running - an exception to the

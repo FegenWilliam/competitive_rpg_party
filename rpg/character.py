@@ -53,6 +53,9 @@ class Character(object):
         # Blood Sacrifice (picked before going in): % of max HP given up for
         # the run; the weapon gets +5% of its own PATK per 1%.
         self.blood_sacrifice = 0
+        # Conduit-Booster (picked before going in): (min, max) MP spent per
+        # attack; (0, 0) = off. The least is 2.
+        self.conduit_booster = (0, 0)
         # Level per arts type ("axe", "wind magic"...). Every type starts at
         # level 1, so only raised ones are stored. Each has its own exp bar
         # (progression - not designed yet).
@@ -679,6 +682,7 @@ class Character(object):
             "strategy": self.strategy,
             "conduit_settings": dict(self.conduit_settings),
             "blood_sacrifice": self.blood_sacrifice,
+            "conduit_booster": list(self.conduit_booster),
             "arts_levels": dict(self.arts_levels),
             "character_class": self.character_class,
             "class_ranks": dict(self.class_ranks),
@@ -696,4 +700,5 @@ class Character(object):
         c.class_choices = dict(d.get("class_choices", {}))
         c.conduit_settings.update(d.get("conduit_settings", {}))
         c.blood_sacrifice = d.get("blood_sacrifice", 0)
+        c.conduit_booster = tuple(d.get("conduit_booster", (0, 0)))
         return c

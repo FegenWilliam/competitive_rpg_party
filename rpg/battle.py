@@ -138,7 +138,9 @@ MAX_EXTRA_ATTACKS_IN_A_ROW = 25
 # Water: a crit knocks the target back 1. Earth: a crit Staggers 2, not 1.
 EXPLOSION = "Explosion"
 EXPLOSIVE_PERCENT = 25            # Explosive Attacks: of the damage dealt
-CONDUIT_CYCLES = 3                # each Conduit stack lasts 3 Cycles, no refresh
+CONDUIT_CYCLES = 3
+CONDUIT_BOOSTER_MIN_MP = 2        # the least a Conduit-Booster hit spends
+CONDUIT_BOOSTER_MP_PER_PERCENT = 2   # +1% Heavy Hitter Bonus per 2 MP                # each Conduit stack lasts 3 Cycles, no refresh
 HEROS_POWER_RANGE = (10, 20)      # Hero's Power (Fake), rolled each Cycle
 WIND_ARROW = "Wind Arrow"
 WIND_ARROW_PERCENT = 25        # "for now" (2026-12-20)
@@ -471,8 +473,13 @@ class Battle(object):
     # --- damage estimates and hits -----------------------------------
     def hit_amount(self, attacker, defender, skill, crit_pct=None, weapon=None,
                    damage_boost=0):
-        """Total damage of one hit (every tick, before evasion)."""
-        return sum(self.hit_ticks(attacker, defender, skill, crit_pct, weapon, damage_boost))
+        """Total damage of one hit (every tick, before evasion). An estimate:
+        spends no MP (Conduit-Booster)."""
+        self.estimating = True
+        try:
+            return sum(self.hit_ticks(attacker, defender, skill, crit_pct, weapon, damage_boost))
+        finally:
+            self.estimating = False
 
     def hit_ticks(self, attacker, defender, skill, crit_pct=None, weapon=None,
                   damage_boost=0):
@@ -492,6 +499,10 @@ class Battle(object):
                              damage_boost=damage_boost)
         weapon = weapon or attacker.weapon
         stats = attacker.stats(weapon)
+        if weapon is attacker.weapon and not getattr(self, "estimating", False):
+            boost = self.conduit_booster(attacker, stats)
+            if boost:                      # this hit only
+                stats = dict(stats, heavy_hitter_bonus=stats.get("heavy_hitter_bonus", 0) + boost)
         # Backstab: Basic Attacks only (Assassinate checks it itself).
         backstab = self.backstab_bonus(attacker, defender, stats) if skill is None else 0
         if skill is not None:
@@ -1416,6 +1427,23 @@ class Battle(object):
             if unit.alive:
                 hit = max(MIN_DAMAGE, blast - unit.stats().get("physical_defense", 0))
                 self.damage(attacker, unit, hit, EXPLOSION)
+
+    def conduit_booster(self, attacker, stats):
+        """Conduit-Booster: each attack spends MP from the character's chosen
+        range (min 2), up to what's left (0 MP: skipped), for +1% Heavy
+        Hitter Bonus per 2 MP on that hit. Only when the hit has Heavy Hitter
+        damage. Returns the % added."""
+        c = attacker.character
+        if c is None or not c.implicit_total("conduit_booster"):
+            return 0
+        low, high = c.conduit_booster
+        if high <= 0 or attacker.mp <= 0 or stats.get("heavy_hitter_damage", 0) <= 0:
+            return 0
+        low = max(CONDUIT_BOOSTER_MIN_MP, low)
+        high = max(low, high)
+        spend = min(attacker.mp, low + int(self.rng.random() * (high - low + 1)))
+        attacker.mp -= spend
+        return spend // CONDUIT_BOOSTER_MP_PER_PERCENT
 
     def conduit(self):
         """Cycle Start: each character with Conduit N spends its chosen % of

@@ -840,3 +840,37 @@ class BloodSacrificeTest(unittest.TestCase):
         self.assertEqual(after["hp"], before["hp"] * 90 // 100)
         ann.equip(Weapon("Plain", "spear", attack=20))    # no Blood Sacrifice: ignored
         self.assertEqual(ann.stats()["hp"], before["hp"])
+
+
+class ConduitBoosterTest(unittest.TestCase):
+    def setup(self, mp=None, booster=(30, 30)):
+        axe = Weapon("Axe", "axe", attack=50, implicits={"conduit_booster": 1,
+                                                         "extra_attack": 5})
+        ann = hero("Ann", "aggressive", axe, STR=100, INT=100)
+        ann.conduit_booster = booster
+        b = fight([(ann, (FRONT_ROW, 3), None, mp)], [(goblin(hp=10000), (ENEMY_ROW, 3))])
+        return b, b.units[0], b.units[1]
+
+    def test_spends_mp_per_hit_for_heavy_hitter(self):
+        b, a, g = self.setup()
+        self.assertGreater(a.stats().get("heavy_hitter_damage", 0), 0)
+        mp = a.mp
+        estimate = b.hit_amount(a, g, None)          # estimates spend nothing
+        self.assertEqual(a.mp, mp)
+        boosted = sum(b.hit_ticks(a, g, None))
+        self.assertEqual(a.mp, mp - 30)
+        self.assertGreater(boosted, estimate)
+
+    def test_up_to_what_is_left_then_skips(self):
+        b, a, g = self.setup()
+        a.mp = 10
+        b.hit_ticks(a, g, None)
+        self.assertEqual(a.mp, 0)
+        estimate = b.hit_amount(a, g, None)
+        self.assertEqual(sum(b.hit_ticks(a, g, None)), estimate)   # 0 MP: skipped
+
+    def test_off_by_default(self):
+        b, a, g = self.setup(booster=(0, 0))
+        mp = a.mp
+        b.hit_ticks(a, g, None)
+        self.assertEqual(a.mp, mp)
