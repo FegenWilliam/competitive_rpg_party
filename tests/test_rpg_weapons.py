@@ -171,9 +171,8 @@ class HeavyHitterTest(unittest.TestCase):
 
 
 class InnateSpellTest(unittest.TestCase):
-    def test_every_staff_needs_one(self):
-        with self.assertRaises(ValueError):
-            Weapon("Plain Staff", "staff")
+    def test_optional_on_staffs(self):
+        self.assertEqual(Weapon("Plain Staff", "staff").innate_spell, None)
         Weapon("Ember Staff", "staff", {"INT": 20}, innate_spell="Fireball")
 
     def test_only_staffs(self):

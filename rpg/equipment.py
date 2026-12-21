@@ -565,7 +565,7 @@ DEFAULT_BASIC_ATTACK = "Attack"
 WEAPON_PROPERTIES = {
     "cleave": ("sword",),        # see weapon_mechanics.cleave_targets
     "barrage": ("bow",),         # gain/cap/save, see weapon_mechanics.BarrageTracker
-    "innate_spell": ("staff",),  # required: every staff grants its own skill
+    "innate_spell": ("staff",),  # optional: a staff may grant its own skill
     "attack_range": ("tome",),          # a tome may override its mimicked range
     "unique_skills": ("tome",),  # usually a skill or two
 }
@@ -620,9 +620,9 @@ class Weapon(Equipment):
             barrage_save = BASE_BARRAGE_SAVE if barrage_save is None else barrage_save
         elif any(v is not None for v in barrage):
             raise ValueError("Only bows have barrage.")
+        # Not every staff has an innate spell (2026-12-21: "to avoid making
+        # too many spells").
         has_innate = acts_as in WEAPON_PROPERTIES["innate_spell"]
-        if has_innate and not innate_spell:
-            raise ValueError("Every staff (and staff-tome) needs an innate spell.")
         if innate_spell and not has_innate:
             raise ValueError("Only staffs (and staff-tomes) have an innate spell.")
         has_attack_range = weapon_type in WEAPON_PROPERTIES["attack_range"]

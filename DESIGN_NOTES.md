@@ -506,7 +506,9 @@ feeds Heavy Hitter.
   - Only switching targets breaks it. A skill on the same target keeps
     stacks but doesn't add (unless the skill says so).
   - The Extra Attack Meter **multiplies**: double attack at 3 stacks = 6 hits.
-- **Staff - Innate Spell.** Every staff has a skill you get by equipping it.
+- **Staff - Innate Spell.** ~~Every staff has~~ **A staff may have**
+  (2026-12-21: "not all staffs have an innate", to avoid making too many
+  spells) a skill you get by equipping it.
   Every staff's basic attack is the skill **Bolt**.
 - **Tome - Unique.** **Tomes mimic another weapon type, and are always
   Unique.** Its own special category: usually a unique skill or two and

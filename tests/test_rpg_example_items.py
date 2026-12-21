@@ -396,9 +396,8 @@ class TomeOfVolcanoTest(unittest.TestCase):
         c.equip(create_item("Tome of Volcano"))
         self.assertIn("Volcano", c.skills())
 
-    def test_staffs_still_need_one(self):
-        with self.assertRaises(ValueError):
-            Weapon("Stick", "staff")
+    def test_only_staffs_have_one(self):
+        Weapon("Stick", "staff")                  # optional since 2026-12-21
         with self.assertRaises(ValueError):
             Weapon("Blade", "sword", innate_spell="Slash")
 
@@ -433,8 +432,7 @@ class TomeMimicTest(unittest.TestCase):
         self.assertEqual((sword_tome.cleave, sword_tome.attack_range), (2, (0, 1)))
         with self.assertRaises(ValueError):
             Weapon("Blade Codex", "tome", mimics="sword", element="fire")
-        with self.assertRaises(ValueError):
-            Weapon("Ember Codex", "tome", mimics="staff")    # staff-tome needs an innate
+        Weapon("Ember Codex", "tome", mimics="staff")    # innate optional now
         bow_tome = Weapon("Wind Codex", "tome", mimics="bow")
         self.assertEqual((bow_tome.barrage_gain, bow_tome.barrage_cap), (1, 2))
         c = Character("Archer")
