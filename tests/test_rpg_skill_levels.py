@@ -806,3 +806,14 @@ class SpinSlashTest(unittest.TestCase):
         b.spin_slash(ann, spin, self.NAME)
         ogre = [u for u in b.units if u.enemy][0]
         self.assertEqual(10 ** 6 - ogre.hp, per + max(0, per * 25 // 100 - 20))
+
+    def test_aggressive_counts_the_bonus_for_damage_only(self):
+        from rpg.battle import Plan
+        foes = [(1, 2), (1, 3), (1, 4), (3, 3)]
+        b, ann, spin = self.setup(10, foes)
+        plan = [p for p in b.plans(ann) if p.skill is not None and p.skill.name == self.NAME][0]
+        per = plan.hits[0][1]
+        pool = per * 4 * 25 // 100
+        self.assertAlmostEqual(b.pool_bonus_estimate(ann, plan), pool * 4 * 0.75)
+        self.assertAlmostEqual(b.aggressive_damage(ann, plan), per * 4 + pool * 3)
+        self.assertEqual(plan.kills, 0)

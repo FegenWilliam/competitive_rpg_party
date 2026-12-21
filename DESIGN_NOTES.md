@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 820 tests (with the old prototype's), all
+**Status (2026-12-21):** 821 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1463,6 +1463,12 @@ specializes in:
   character's own Cleave. Level 20: 128% PATK, 31 MP. (Code:
   `Skill(ring=, cleave_ring_step=, cleave_ring_max=, pool_bonus_*=)`,
   `Battle.spin_slash`.)
+  **Strategies (confirmed):** **Aggressive** counts the pooled Bonus
+  Damage **for damage only, on average** (each enemy hit has targets /
+  enemies-hit odds), **never for kills** (random) - it walks to where the
+  ring catches the most (`pool_bonus_estimate`). Focus: when it's the
+  biggest hit on its target. Guardian, Turtle never; Kiting, Support only
+  to kill.
 - **Divine** (2026-12-21) - an **ultimate skill: usable once per floor**
   (`Skill.divine`, `Character.divine_used`; reset when a run starts).
   **Strategies (confirmed 2026-12-21):** **Aggressive and Focus save it

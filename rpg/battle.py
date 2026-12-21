@@ -1443,6 +1443,7 @@ class Battle(object):
         counts at its full spin if there's MP for the uses to get there
         (kills still go by this use's real damage)."""
         damage = self.ranking_damage(unit, plan)        # with crits (average)
+        damage += self.pool_bonus_estimate(unit, plan)  # Spin Slash (damage only)
         target = plan.target
         if (plan.skill is None or not plan.skill.consecutive or target is None
                 or target.enemy is None or not target.enemy.boss):
@@ -1453,6 +1454,19 @@ class Battle(object):
         ratio = self.crit_ratio(unit, target, plan.skill, plan.tile)
         now = dict((u.uid, d) for u, d in plan.hits).get(target.uid, 0)
         return max(damage, damage + (self.hit_amount(unit, target, full) - now) * ratio)
+
+    def pool_bonus_estimate(self, unit, plan):
+        """Spin Slash's pooled Bonus Damage, on average: each enemy hit has
+        targets / enemies-hit odds of being picked. For ranking only -
+        random, so it never counts toward kills."""
+        skill = plan.skill
+        if skill is None or not skill.pool_bonus_percent or not plan.hits:
+            return 0
+        pool = plan.total_damage * skill.pool_bonus_percent // 100
+        odds = min(1.0, float(skill.pool_bonus_targets) / len(plan.hits))
+        stats = unit.stats()
+        return sum(max(0, pool - defense_of(v.stats(), "physical", unit.weapon, stats))
+                   for v, _ in plan.hits) * odds
 
     def full_chain_skill(self, unit, skill):
         """The chain skill at its biggest Consecutive bonus, if that's still
