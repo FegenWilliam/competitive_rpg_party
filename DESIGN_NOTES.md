@@ -1492,9 +1492,9 @@ specializes in:
   / 4) times (max 5)**" - rounded down; the max counts **repeats only**
   (max 5 = 6 spins with the first). Extra Attack = the stat, Cleave = the
   character's. One action; hits worked out one by one, each its own
-  evasion and crit; **who's in the area is decided once, at the first
-  spin** (assumed reading of "only once at the main hit" - ask); the dead
-  drop out. Doesn't fill the Extra Attack Meter. **Skill Gains:** +2 MP
+  evasion and crit (**kept per hit**, confirmed - copying the first hit's
+  rolls was only to save time, which isn't needed); **who's in the area
+  is decided once, at the first spin**; the dead drop out. Doesn't fill the Extra Attack Meter. **Skill Gains:** +2 MP
   and +5% PATK per level; **level 5: Armor Break 5 per hit** (after each
   hit that lands); **level 10: a lone target takes 2 hits per hit** -
   checked **once, at the start** (2 enemies at the start = 1 hit each
