@@ -2625,9 +2625,11 @@ specializes in:
         the 4 base elements when it's made, so it exists for all 4. **Rule:
         a Random-element staff has no innate spell; a staff with its own
         element (Soaring Staff: Wind) has 1.** **"Element: All"** (Rainbow
-        Staff) counts as every base element: casts every element's spells,
-        gets every element's perks, can roll every element's spell mods; no
-        innate):
+        Staff) counts as every base element (confirmed): casts every
+        element's spells; the character's own class element perks work (a
+        fire class's fire perks, etc.); a +% Fire / Wind / Water / Earth
+        Spell Damage mod still only boosts that element's spells (it can
+        roll any of them); no innate):
         | Staff | MATK | Implicit | Element | Innate | Requires | Lv |
         |---|---|---|---|---|---|---|
         | Wooden Staff | 10-15 | +10-15 MP | Random | - | 30 INT | 1 |
@@ -2646,6 +2648,9 @@ specializes in:
           pooled with Burn** (the hit doesn't feed the Burn pool). A
           **stronger Black Flame replaces it** (a weaker one is ignored).
           The tick is magical: MDEF reduces it, at least 1 (like Burn).
+          Confirmed: "a unique burn", no duration, burns every Cycle; it
+          burns for 100, the next one hits for 140 -> 140 is the new
+          benchmark.
         - **Tidal Wave** (Water, 40 MP): 150% MATK to every enemy in **the 3
           rows in front of the caster, as wide as the row**; **pushes each
           one as far as it can go** (the way the spell is aimed).
