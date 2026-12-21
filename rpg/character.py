@@ -24,6 +24,9 @@ EQUIPPED = object()   # Character.stats: use the equipped weapon
 # Conduit settings: % of max MP spent at Cycle Start (normal / boss
 # battles), and exact (skip when short) or up to (spend what's left).
 CONDUIT_DEFAULTS = {"normal": 0, "boss": 0, "exact": False}
+# Blood Sacrifice: +5% of the weapon's own PATK per 1% of max HP given up.
+BLOOD_SACRIFICE_ATK_PER_PERCENT = 5
+BLOOD_SACRIFICE_MAX = 99          # DRAFT: at least 1% of max HP stays
 
 class Character(object):
     def __init__(self, name, level=1, exp=0, attributes=None,
@@ -47,6 +50,9 @@ class Character(object):
         # max MP spent at each Cycle Start, in normal and boss battles; exact:
         # skip when short of MP (else spend what's left, "up to").
         self.conduit_settings = dict(CONDUIT_DEFAULTS)
+        # Blood Sacrifice (picked before going in): % of max HP given up for
+        # the run; the weapon gets +5% of its own PATK per 1%.
+        self.blood_sacrifice = 0
         # Level per arts type ("axe", "wind magic"...). Every type starts at
         # level 1, so only raised ones are stored. Each has its own exp bar
         # (progression - not designed yet).
@@ -496,6 +502,12 @@ class Character(object):
         """Effects every attack and skill gets from the quiver."""
         return list(getattr(self.equipment.get("subweapon"), "arrow_effects", []) or [])
 
+    def blood_sacrifice_percent(self):
+        """The chosen Blood Sacrifice %, if the gear has it (0 otherwise)."""
+        if not self.implicit_total("blood_sacrifice"):
+            return 0
+        return max(0, min(BLOOD_SACRIFICE_MAX, self.blood_sacrifice))
+
     def stats(self, mark_stacks=0, extra_attributes=None, attack_weapon=EQUIPPED,
               extra_percent=None):
         """Stats with gear. mark_stacks: current Aggression/Turtle stacks in
@@ -560,6 +572,9 @@ class Character(object):
                 atk += self.weapon_attack_bonus()
             for pct in weapon.effects("magical_damage_to_attack"):
                 atk += stats["magical_damage"] * pct // 100
+            sacrifice = self.blood_sacrifice_percent()
+            if sacrifice:                        # Blood Sacrifice: +5% weapon PATK per 1%
+                atk += weapon.attack * sacrifice * BLOOD_SACRIFICE_ATK_PER_PERCENT // 100
             stats[dtype + "_damage"] += atk
         for key, stat in (("hp_percent", "hp"), ("mp_percent", "mp"),
                           ("physical_defense_percent", "physical_defense"),
@@ -588,6 +603,9 @@ class Character(object):
             stacks = getattr(self, "bloodthirst_stacks", 0)
             stats["damage_bonus"] += stacks * BLOODTHIRST_DAMAGE
             stats["hp"] = max(0, stats["hp"] - stacks * BLOODTHIRST_MAX_HP)
+        sacrifice = self.blood_sacrifice_percent()
+        if sacrifice:                            # Blood Sacrifice: max HP for the run
+            stats["hp"] = stats["hp"] * (100 - sacrifice) // 100
         if wtype == "spear":     # built in: Extra Attacks feed the meter (spam more)
             from .attributes import SPEAR_EXTRA_ATTACK_EXTRA_ATTACK
             stats["extra_attack_extra_attack"] = (stats.get("extra_attack_extra_attack", 0)
@@ -660,6 +678,7 @@ class Character(object):
                               for slot, item in self.equipment.items()),
             "strategy": self.strategy,
             "conduit_settings": dict(self.conduit_settings),
+            "blood_sacrifice": self.blood_sacrifice,
             "arts_levels": dict(self.arts_levels),
             "character_class": self.character_class,
             "class_ranks": dict(self.class_ranks),
@@ -676,4 +695,5 @@ class Character(object):
         c.class_ranks = dict(d.get("class_ranks", {}))
         c.class_choices = dict(d.get("class_choices", {}))
         c.conduit_settings.update(d.get("conduit_settings", {}))
+        c.blood_sacrifice = d.get("blood_sacrifice", 0)
         return c

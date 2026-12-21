@@ -170,6 +170,10 @@ EFFECTS = {
                      "while equipped (Character.unmet_requirements)",
     "over_limit": "Over-Limit: this item can be enhanced to +200 (enhancement.max_enhancement)",
     "dual_suppression": "Dual Suppression: immune to physical and magical damage",
+    "explosive_attacks": "Explosive Attacks: each hit also deals 25% of the damage dealt "
+                         "as physical damage to the target and the attacker",
+    "blood_sacrifice": "Blood Sacrifice: give up a chosen % of max HP for the run, the "
+                       "weapon gets +5% of its PATK per 1%",
     "conduit": "Conduit N: takes MP at Cycle Start for 3 Cycles of PATK (rules pending)",
     "heros_power_fake": "Hero's Power (Fake): +10-20 to all attributes for the whole "
                         "party, rolled once per Cycle (rules pending)",

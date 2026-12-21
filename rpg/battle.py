@@ -136,6 +136,8 @@ MAX_EXTRA_ATTACKS_IN_A_ROW = 25
 # Quiver elements on bow hits (designer, 2026-12-20). Fire: every bow hit is
 # fire damage (Burn). Wind: each hit also hits 1 enemy beside the target.
 # Water: a crit knocks the target back 1. Earth: a crit Staggers 2, not 1.
+EXPLOSION = "Explosion"
+EXPLOSIVE_PERCENT = 25            # Explosive Attacks: of the damage dealt
 CONDUIT_CYCLES = 3                # each Conduit stack lasts 3 Cycles, no refresh
 HEROS_POWER_RANGE = (10, 20)      # Hero's Power (Fake), rolled each Cycle
 WIND_ARROW = "Wind Arrow"
@@ -1363,6 +1365,8 @@ class Battle(object):
                                     self.occupied(exclude=target))
         if quiver == "wind" and source != WIND_ARROW:
             self.wind_arrow(attacker, target)
+        if amount > 0 and source != EXPLOSION:
+            self.explode(attacker, target, amount, weapon)
         self.thorns(target, attacker, amount, skill)
         self.finisher(attacker, target)
         if parry and attacker is not None and target.character is not None:
@@ -1393,6 +1397,23 @@ class Battle(object):
             self.burn.fire_hit(target.uid, amount, pct)
             self.burner[target.uid] = attacker.uid
         return amount
+
+    def explode(self, attacker, target, amount, weapon=None):
+        """Explosive Attacks (the main weapon): 25% of the damage dealt, as
+        physical damage, to the target and to the attacker. Each side's PDEF
+        reduces its part (at least 1)."""
+        if attacker.character is None or weapon is not None:
+            return
+        main = attacker.character.equipment.get("weapon")
+        if main is None or not main.effects("explosive_attacks"):
+            return
+        blast = amount * EXPLOSIVE_PERCENT // 100
+        if blast <= 0:
+            return
+        for unit in (target, attacker):
+            if unit.alive:
+                hit = max(MIN_DAMAGE, blast - unit.stats().get("physical_defense", 0))
+                self.damage(attacker, unit, hit, EXPLOSION)
 
     def conduit(self):
         """Cycle Start: each character with Conduit N spends its chosen % of

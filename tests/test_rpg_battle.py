@@ -808,3 +808,28 @@ class HerosPowerTest(unittest.TestCase):
         a.hp = 0
         b.heros_power()                          # no wearer alive: gone
         self.assertEqual(b.hero_power, 0)
+
+
+class ExplosiveTest(unittest.TestCase):
+    def test_25_percent_to_target_and_self(self):
+        spear = Weapon("Boom", "spear", attack=10, implicits={"explosive_attacks": 1})
+        ann = hero("Ann", "aggressive", spear)
+        b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=1000), (ENEMY_ROW, 3))])
+        a, g = b.units
+        hp = a.hp
+        b.strike(a, g, None, "attack", amount=100)
+        self.assertEqual(g.hp, 1000 - 100 - 25)
+        self.assertEqual(a.hp, hp - max(1, 25 - a.stats()["physical_defense"]))
+
+
+class BloodSacrificeTest(unittest.TestCase):
+    def test_max_hp_for_weapon_patk(self):
+        spear = Weapon("Self", "spear", attack=20, implicits={"blood_sacrifice": 1})
+        ann = hero("Ann", "aggressive", spear, VIT=50)
+        before = ann.stats()
+        ann.blood_sacrifice = 10
+        after = ann.stats()
+        self.assertEqual(after["physical_damage"] - before["physical_damage"], 20 * 50 // 100)
+        self.assertEqual(after["hp"], before["hp"] * 90 // 100)
+        ann.equip(Weapon("Plain", "spear", attack=20))    # no Blood Sacrifice: ignored
+        self.assertEqual(ann.stats()["hp"], before["hp"])
