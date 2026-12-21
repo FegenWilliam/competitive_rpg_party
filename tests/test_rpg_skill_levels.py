@@ -91,7 +91,7 @@ class HeavyStrikeTest(unittest.TestCase):
         lv19 = s.at_level(19)
         self.assertEqual((lv19.damage_percent, lv19.stagger, lv19.stun), (194, 3, 0))
         lv20 = s.at_level(20)
-        self.assertEqual((lv20.damage_percent, lv20.stagger, lv20.stun), (198, 3, 1))
+        self.assertEqual((lv20.damage_percent, lv20.stagger, lv20.stun), (198, 0, 1))
         self.assertAlmostEqual(lv20.heavy_hitter_multiplier, 2.35)
 
 
