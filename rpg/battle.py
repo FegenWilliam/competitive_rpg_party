@@ -184,6 +184,7 @@ class Unit(object):
         self.unarmored = False         # Unarmored: PDEF 0 until Cycle End
         self.disoriented = False       # Disoriented: deals 50% damage until Cycle End
         self.slowed = False            # Slowness: -50 EVA until Cycle End
+        self.barrierless = False       # Barrierless: MDEF 0 until Cycle End
         self.holy = None               # Holy Sword State: the (leveled) skill
         self.holy_until = 0            # its last Cycle
         # Stun immunity: after a stunned turn, it can't be stunned again for
@@ -287,6 +288,8 @@ class Unit(object):
             stats["physical_defense"] = 0
         if getattr(self, "slowed", False):
             stats["evasion"] = max(0, stats.get("evasion", 0) - SLOWNESS_EVA)
+        if getattr(self, "barrierless", False):
+            stats["magical_defense"] = 0
         holy = self.holy_state()
         if holy is not None and holy.holy_extra_attack:
             stats["extra_attack"] = stats.get("extra_attack", 0) + holy.holy_extra_attack
@@ -347,6 +350,8 @@ class Unit(object):
             skill = skill.with_chain(count + 1 if last == name else 1)
             if skill.category == BASIC_ATTACK:
                 continue
+            if skill.requires_holy and self.holy_state() is None:
+                continue                  # only in Holy Sword State
             battle = getattr(self, "battle", None)
             if (skill.divine and battle is not None
                     and self.character.divine_used.get(name) == battle.floor):
@@ -556,6 +561,8 @@ class Battle(object):
                 stats = dict(stats, heavy_hitter_bonus=stats.get("heavy_hitter_bonus", 0) + boost)
         # Backstab: Basic Attacks only (Assassinate checks it itself).
         backstab = self.backstab_bonus(attacker, defender, stats) if skill is None else 0
+        if skill is not None and skill.true_conversion:
+            dstats = dict(dstats, physical_defense=0, magical_defense=0)   # True Damage
         if skill is not None:
             if skill.armor_break and getattr(self, "estimating", False):
                 # Sunder's own Armor Break lands before the hit: count it.
@@ -1162,6 +1169,8 @@ class Battle(object):
             found.append("disoriented")
         if unit.slowed:
             found.append("slowness")
+        if unit.barrierless:
+            found.append("barrierless")
         if unit.shattered:
             found.append("shatter")
         if unit.earth_marked:
@@ -1174,6 +1183,7 @@ class Battle(object):
         unit.unarmored = False
         unit.disoriented = False
         unit.slowed = False
+        unit.barrierless = False
         unit.poison = []
         self.burn.pooled.pop(unit.uid, None)
         self.burn.boosted.pop(unit.uid, None)
@@ -1805,7 +1815,15 @@ class Battle(object):
                 unit.holy, unit.holy_until = saved
             if caught < GUARDIAN_HOLY_ENEMIES:
                 return None
-        elif not self.boss_battle and others and unit.mp < cost + min(others):
+        elif self.boss_battle:
+            burst = [s for s in unit.character.skills() if SKILLS.get(s) is not None
+                     and SKILLS[s].requires_holy and SKILLS[s].divine
+                     and unit.character.divine_used.get(s) != self.floor]
+            if burst:                         # keep MP for the Holy Light Burst
+                need = unit.character.skill_mp_cost(unit.character.leveled_skill(burst[0]))
+                if unit.mp < cost + need and others and unit.mp < cost + min(others):
+                    return None
+        elif others and unit.mp < cost + min(others):
             return None
         return Plan(skill, unit.tile, [])
 
@@ -2032,6 +2050,8 @@ class Battle(object):
         if blocked:
             reductions.append(blocked)
         immune = ticks[0] == 0                # Suppression: immune to this type
+        if skill is not None and skill.true_conversion:
+            reductions, immune = [], False    # True Damage: nothing reduces it
         for pct in reductions:                # multiplicative, always
             ticks = [t * (100 - pct) // 100 for t in ticks]
         if not immune:
@@ -2353,6 +2373,15 @@ class Battle(object):
                     victim.movement.stagger(unit.enemy.skill_stagger)   # Trial: Earthen
                 if skill.stun:
                     self.stun(victim, skill.stun)
+                if victim.uid in landed:      # Holy Light Burst: everything it hit
+                    if skill.landed_stun:
+                        self.stun(victim, skill.landed_stun)
+                    if skill.landed_unarmored:
+                        victim.unarmored = True
+                    if skill.landed_barrierless:
+                        victim.barrierless = True
+                    if skill.landed_disorient:
+                        victim.disoriented = True
                 for mod in (unit.weapon.skill_mods("innate_spell")
                             if unit.weapon is not None and skill.innate else []):
                     if mod.stat:
@@ -2552,6 +2581,7 @@ class Battle(object):
                 u.unarmored = False           # these end at Cycle End too
                 u.disoriented = False
                 u.slowed = False
+                u.barrierless = False
             quiet = quiet + 1 if self.real_hits == hits_before else 0
             if quiet >= STALL_CYCLES:
                 self.stall_damage()

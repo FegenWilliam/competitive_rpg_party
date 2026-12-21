@@ -80,7 +80,9 @@ class Skill(object):
                  wave_from=0, disorient=False, slow=False, hit_shatter=0,
                  holy_cycles=0, holy_bonus_percent=0, holy_slowness=False,
                  holy_ignore_pdef=0, holy_cleave=0, holy_extra_attack=0,
-                 holy_true_percent=0):
+                 holy_true_percent=0, requires_holy=False, landed_stun=0,
+                 landed_unarmored=False, landed_barrierless=False,
+                 landed_disorient=False, true_conversion=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -240,6 +242,17 @@ class Skill(object):
         self.holy_cleave = holy_cleave
         self.holy_extra_attack = holy_extra_attack
         self.holy_true_percent = holy_true_percent
+        # Fukuta's Holy Light Burst: only while in Holy Sword State. On every
+        # enemy the hit lands on (and that survives): Stun, Unarmored,
+        # Barrierless, Disoriented. true_conversion: the whole hit is True
+        # Damage - worked out as usual, then no defense and nothing reduces it
+        # (Block, Parry, Disoriented...); only evasion stops it.
+        self.requires_holy = requires_holy
+        self.landed_stun = landed_stun
+        self.landed_unarmored = landed_unarmored
+        self.landed_barrierless = landed_barrierless
+        self.landed_disorient = landed_disorient
+        self.true_conversion = true_conversion
         if hit_count:
             self.damage_percent = (damage_min + damage_max) // 2
         # Skill Level bonuses (defined per skill): per_level = {attribute:
@@ -552,6 +565,20 @@ SKILLS = {
                    10: {"holy_ignore_pdef": 50},
                    15: {"holy_cleave": 3, "holy_extra_attack": 5},
                    20: {"mp_cost": 5, "holy_true_percent": 5}}),
+    "Fukuta's Holy Light Burst": Skill(
+        "Fukuta's Holy Light Burst", WEAPON_ART, mp_cost=100, weapon_type="sword",
+        description="Divine. Needs Holy Sword State. Unleashes Fukuta's signature Holy "
+                    "Light: 2500% PATK to ALL enemies on the battlefield.",
+        level=20, damage_type="physical", damage_percent=2500, all_enemies=True,
+        divine=True, requires_holy=True,
+        # Skill Gains (2026-12-21): +20 MP and +80% PATK per level; on every
+        # enemy it hits that survives: level 5 Stun 1 Cycle; 10 Unarmored and
+        # Barrierless; 15 Disoriented; level 20: all of it True Damage.
+        per_level={"mp_cost": 20, "damage_percent": 80},
+        at_levels={5: {"landed_stun": 1},
+                   10: {"landed_unarmored": True, "landed_barrierless": True},
+                   15: {"landed_disorient": True},
+                   20: {"true_conversion": True}}),
     "Spinning Strike": Skill(
         "Spinning Strike", WEAPON_ART, mp_cost=18, weapon_type="axe",
         description="Deal 240% PATK with +10% Heavy Hitter Bonus. The user spins on "

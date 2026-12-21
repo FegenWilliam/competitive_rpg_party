@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 846 tests (with the old prototype's), all
+**Status (2026-12-21):** 851 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1554,6 +1554,27 @@ specializes in:
   stands, with MP for both (DRAFT numbers: `GUARDIAN_HOLY_LOW_ALLIES`,
   `GUARDIAN_HOLY_ENEMIES`). Turtle, Kiting, Support never. It's
   **Divine-sourced but not a Divine skill** (no once per floor).
+- **Fukuta's Holy Light Burst** - Sword Weapon Art, **Mastery 20, Holy
+  Sword State - Divine, MP 100** (2026-12-21): "Unleashes Fukuta's
+  signature Holy Light: **2500% PATK to ALL enemies** on the battlefield"
+  (like Volcano: anywhere, never allies). **Only usable in Holy Sword
+  State** (using it doesn't end the state). Each enemy rolls its own
+  evasion and crit. **Skill Gains:** +20 MP and +80% PATK per level; on
+  **every enemy it hits** (landed) that survives: **level 5 Stun 1 Cycle**
+  (immunity applies), **level 10 Unarmored and Barrierless**, **level 15
+  Disoriented**; **level 20: fully True Damage** - worked out as usual
+  (boosts, crit, Holy Sword's Bonus Damage...), then **no defense and
+  nothing reduces it** (Block, Parry, Disoriented...); **only evasion**
+  stops it. Level 20: 4020%, 480 MP. ("I'd be surprised if anything that
+  isn't a boss survives this one.")
+  **Strategies (confirmed):** the Divine rules (boss room; Aggressive at 5+
+  enemies; never way overkill; everyone but Turtle to save an ally).
+  Aggressive / Focus cast Holy Sword first, then the Burst; **in the boss
+  room they keep MP for both** when the Burst is ready (else Holy Sword
+  only if the MP left pays for another skill).
+- **Barrierless** (debuff, 2026-12-21): **MDEF 0** - Unarmored's MDEF
+  twin; after the hit, until Cycle End, Purify removes it.
+  (`Unit.barrierless`)
 - **Divine** (2026-12-21) - an **ultimate skill: usable once per floor**
   (`Skill.divine`, `Character.divine_used`; reset when a run starts).
   **Strategies (confirmed 2026-12-21):** **Aggressive and Focus save it

@@ -1167,3 +1167,88 @@ class HolySwordTest(unittest.TestCase):
         self.assertIsNone(b.holy_plan(ann, guardian=True))
         b, ann = battle(2, 2, cleave=2)          # only 2 enemies
         self.assertIsNone(b.holy_plan(ann, guardian=True))
+
+
+class HolyLightBurstTest(unittest.TestCase):
+    NAME = "Fukuta's Holy Light Burst"
+    HOLY = "Summon Holy Sword"
+
+    def test_numbers(self):
+        s = get_skill(self.NAME)
+        self.assertEqual((s.mp_cost, s.level, s.damage_percent, s.all_enemies, s.divine,
+                          s.requires_holy), (100, 20, 2500, True, True, True))
+        lv = s.at_level
+        self.assertEqual((lv(20).mp_cost, lv(20).damage_percent), (480, 4020))
+        self.assertEqual([lv(n).landed_stun for n in (4, 5)], [0, 1])
+        self.assertEqual([(lv(n).landed_unarmored, lv(n).landed_barrierless) for n in (9, 10)],
+                         [(False, False), (True, True)])
+        self.assertEqual([lv(n).landed_disorient for n in (14, 15)], [False, True])
+        self.assertEqual([lv(n).true_conversion for n in (19, 20)], [False, True])
+
+    def setup(self, level, foes=((0, 0), (1, 7)), hp=10 ** 7, pdef=0, boss=True, mp=10 ** 6):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy="aggressive",
+                      arts_levels={"sword": 20})
+        c.equip(Weapon("Sword", "sword", attack=10))
+        c.cleave = lambda: 0
+        c.skill_uses[self.NAME] = get_skill(self.NAME).uses_needed(level)
+        enemies = [(Enemy("G%d" % i, {"hp": hp, "physical_defense": pdef}, boss=boss and i == 0), t)
+                   for i, t in enumerate(foes)]
+        b = Battle([(c, (4, 3), None, None)], enemies, Dice())
+        ann = [u for u in b.units if u.character is c][0]
+        ann.mp = mp
+        b.cycles = 1
+        b.reachable = lambda unit, **kw: {unit.tile: []}
+        return b, ann
+
+    def holy_up(self, b, ann):
+        from rpg.battle import Plan
+        b.execute(ann, Plan(get_skill(self.HOLY), ann.tile, []))
+
+    def burst(self, b, ann):
+        return [p for p in b.plans(ann) if p.skill is not None and p.skill.name == self.NAME]
+
+    def test_needs_holy_sword(self):
+        b, ann = self.setup(1)
+        self.assertNotIn(self.NAME, [s.name for s in ann.usable_skills()])
+        self.holy_up(b, ann)
+        self.assertIn(self.NAME, [s.name for s in ann.usable_skills()])
+        plan = self.burst(b, ann)[0]
+        self.assertEqual(len(plan.hits), 2)                  # every enemy, anywhere
+
+    def test_effects_on_survivors(self):
+        b, ann = self.setup(15)
+        self.holy_up(b, ann)
+        b.execute(ann, self.burst(b, ann)[0])
+        for foe in [u for u in b.units if u.enemy is not None]:
+            self.assertLess(foe.hp, 10 ** 7)
+            self.assertEqual(foe.stunned, 1)
+            self.assertTrue(foe.unarmored and foe.barrierless and foe.disoriented)
+            self.assertIn("barrierless", b.debuffs(foe))
+            self.assertEqual(foe.stats()["magical_defense"], 0)
+        self.assertIn(self.NAME, ann.character.divine_used)
+        self.assertNotIn(self.NAME, [s.name for s in ann.usable_skills()])    # once per floor
+
+    def test_true_damage_at_20(self):
+        took = []
+        for pdef in (0, 500):
+            b, ann = self.setup(20, foes=((0, 0),), pdef=pdef)
+            self.holy_up(b, ann)
+            foe = [u for u in b.units if u.enemy is not None][0]
+            b.block = lambda target: 90                      # would cut a normal hit by 90%
+            b.execute(ann, self.burst(b, ann)[0])
+            took.append(10 ** 7 - foe.hp)
+        self.assertEqual(took[0], took[1])                   # defense and Block do nothing
+        b, ann = self.setup(19, foes=((0, 0),), pdef=500)
+        self.holy_up(b, ann)
+        foe = [u for u in b.units if u.enemy is not None][0]
+        b.execute(ann, self.burst(b, ann)[0])
+        self.assertLess(10 ** 7 - foe.hp, took[0])
+
+    def test_boss_room_keeps_mp_for_it(self):
+        holy = Character("x").skill_mp_cost(get_skill(self.HOLY))
+        b, ann = self.setup(1, mp=holy + 100)
+        self.assertEqual(b.decide(ann).skill.name, self.HOLY)
+        self.holy_up(b, ann)
+        ann.mp = 10 ** 6
+        self.assertEqual(b.decide(ann).skill.name, self.NAME)
