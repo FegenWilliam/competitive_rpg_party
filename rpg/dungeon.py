@@ -220,6 +220,8 @@ class DungeonRun(object):
         for c in self.party:                  # Immortality is ready when a run starts
             c.immortality_ready = True
             c.bloodthirst_stacks = 0          # Bloodthirst counts this run's kills
+            c.divine_used = {}                # Divine skills: once per floor
+            c.divine_form_floor = None
         self.dungeon = dungeon
         if formation is None:
             formation = dict((c.name, 1 + 2 * i) for i, c in enumerate(self.party))

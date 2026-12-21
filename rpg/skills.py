@@ -69,7 +69,9 @@ class Skill(object):
                  per_level=None, at_levels=None, level_uses=None, every_levels=None,
                  consecutive=None, armor_break=0, crit_rate_bonus=0, front_bonus_percent=0,
                  undodgeable=False, crit_rate_multiplier=1, crit_unarmored=False,
-                 crit_stun=0, fire_damage=False):
+                 crit_stun=0, fire_damage=False, divine=False, melee_only=False,
+                 combo_hits=None, final_percent=0, final_undodgeable=False,
+                 final_unarmored=False, final_defense_ignore=0, divine_form=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -165,6 +167,20 @@ class Skill(object):
         self.crit_unarmored = crit_unarmored
         self.crit_stun = crit_stun
         self.fire_damage = fire_damage
+        # Divine (ultimate) skills: usable once per floor.
+        self.divine = divine
+        self.melee_only = melee_only          # the target must be next to the user
+        # Varusa's Divine Arts: combo_hits = % of PATK of each hit on the
+        # melee target (each its own attack); then the Final Hit: final_percent
+        # on every enemy in `area` (the cone), at once - also the moment the
+        # melee target dies. Its own options: can't be evaded, Unarmored
+        # after it, % PDEF ignored. divine_form: Varusa's Divine Form after.
+        self.combo_hits = tuple(combo_hits) if combo_hits else None
+        self.final_percent = final_percent
+        self.final_undodgeable = final_undodgeable
+        self.final_unarmored = final_unarmored
+        self.final_defense_ignore = final_defense_ignore
+        self.divine_form = divine_form
         # Skill Level bonuses (defined per skill): per_level = {attribute:
         # amount} added for every level above 1; at_levels = {level:
         # {attribute: amount}} added once that level is reached (the bigger
@@ -316,6 +332,10 @@ def magic_type(element):
 SLAM_LINE = ((1, 0), (2, 0), (3, 0))
 SLAM_BLOCK = tuple((ahead, side) for ahead in (1, 2, 3) for side in (-1, 0, 1))
 
+# Varusa's Divine Arts' Final Hit: a cone 4 tiles ahead (1, 3, 5, 7 wide).
+DIVINE_CONE = tuple((ahead, side) for ahead in (1, 2, 3, 4)
+                    for side in range(-(ahead - 1), ahead))
+
 SKILLS = {
     "Heavy Strike": Skill(
         "Heavy Strike", WEAPON_ART, mp_cost=10, weapon_type="axe",
@@ -388,6 +408,21 @@ SKILLS = {
                    10: {"crit_unarmored": True},
                    15: {"crit_stun": 1},
                    20: {"fire_damage": True}}),
+    "Varusa's Divine Arts": Skill(
+        "Varusa's Divine Arts", WEAPON_ART, mp_cost=80, weapon_type="axe",
+        description="Divine. Deal 4 hits: 250%, 500%, 750%, 1000% PATK to the enemy in "
+                    "melee range, then a final slam of 1000% PATK to a cone in front.",
+        level=20, damage_type="physical", damage_percent=1000, divine=True,
+        melee_only=True, combo_hits=(250, 500, 750, 1000), final_percent=1000,
+        area=DIVINE_CONE,
+        # Skill Gains (2026-12-21): +5 MP and Final Hit +50% PATK per level;
+        # Final Hit: can't be evaded at 5, Unarmored at 10, ignores 50% PDEF
+        # at 15; Varusa's Divine Form after use at 20.
+        per_level={"mp_cost": 5, "final_percent": 50},
+        at_levels={5: {"final_undodgeable": True},
+                   10: {"final_unarmored": True},
+                   15: {"final_defense_ignore": 50},
+                   20: {"divine_form": True}}),
     "Spinning Strike": Skill(
         "Spinning Strike", WEAPON_ART, mp_cost=18, weapon_type="axe",
         description="Deal 240% PATK with +10% Heavy Hitter Bonus. The user spins on "

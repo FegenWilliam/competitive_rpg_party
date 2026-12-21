@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 799 tests (with the old prototype's), all
+**Status (2026-12-21):** 806 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1435,6 +1435,28 @@ specializes in:
   the biggest average hit; Turtle never; Kiting / Support only to kill).
   **Guardian counts it as a Stun skill only when the crit Stun is
   unlocked and its CRIT on that target is 100%.**
+- **Varusa's Divine Arts** - Axe Weapon Art, **Mastery 20 - Divine, MP
+  80** (2026-12-21): **4 hits - 250%, 500%, 750%, 1000% PATK** - on **the
+  enemy in melee range** (next to the user, no diagonal), **each its own
+  attack** (own evasion, crit, on-hit effects; Heavy Hitter tick on each),
+  then **the Final Hit: a slam of 1000% PATK** on every enemy in a **cone
+  in front** - 4 tiles ahead, 1 / 3 / 5 / 7 wide (the melee target's tile
+  is the cone's first). **The moment the melee target dies the remaining
+  hits are lost and the Final Hit comes at once.** **Skill Gains:** +5 MP
+  per level; **Final Hit +50% PATK per level** (hits 1-4 never change);
+  Final Hit **can't be evaded at 5**, **inflicts Unarmored at 10** (every
+  enemy it lands on, crit or not, after the hit), **ignores 50% PDEF at
+  15**; **level 20: Varusa's Divine Form** after use. Level 20: 175 MP,
+  Final Hit 1950%. (Code: `Skill(combo_hits=, final_*=, melee_only=)`,
+  `DIVINE_CONE`, `Battle.divine_combo`.)
+- **Divine** (2026-12-21) - an **ultimate skill: usable once per floor**
+  (`Skill.divine`, `Character.divine_used`; reset when a run starts).
+- **Varusa's Divine Form** - **STR doubled** (all of it: allocated + gear)
+  and **Heavy Hitter triggers twice** (2 Heavy Hitter ticks per hit);
+  **lasts the whole floor** (`Character.divine_form_floor`).
+- **Mastery levels (2026-12-21):** **20 is the last Weapon Arts skill
+  level** (main line). **Max mastery is probably 50**; past 20 it only
+  gives stat bonuses - **to be talked about later**.
 - **Unarmored** (debuff, 2026-12-21): **the target's PDEF is 0.** Applied
   **after the hit** (that hit doesn't benefit). Lasts **until Cycle End**,
   like Armor Break. Purify removes it. (`Unit.unarmored`)

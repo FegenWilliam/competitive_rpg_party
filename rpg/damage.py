@@ -106,9 +106,11 @@ def hit_ticks(attacker_stats, defender_stats, damage_type, weapon=None,
         heavy = int(attacker_stats.get("heavy_hitter_damage", 0)
                     * (heavy_hitter_multiplier + bonus_pct / 100.0))
         if heavy > 0:                       # Heavy Hitter: its own tick
-            ticks.append(bonus_tick(heavy, attacker_stats, defender_stats, "physical",
-                                    weapon, damage_boost,
-                                    crit_damage_percent if heavy_hitter_crits else None))
+            # Varusa's Divine Form: Heavy Hitter triggers twice.
+            for _ in range(max(1, int(attacker_stats.get("heavy_hitter_times", 1)))):
+                ticks.append(bonus_tick(heavy, attacker_stats, defender_stats, "physical",
+                                        weapon, damage_boost,
+                                        crit_damage_percent if heavy_hitter_crits else None))
     if bonus_damage > 0:                    # Backstab: its own tick, no crit
         ticks.append(bonus_tick(bonus_damage, attacker_stats, defender_stats, damage_type,
                                 weapon, damage_boost))

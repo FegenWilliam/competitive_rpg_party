@@ -255,6 +255,11 @@ class Unit(object):
                 if pct and not any(is_beside(self.tile, o.tile) for o in battle.opponents(self)):
                     extra = {"physical_damage": pct, "magical_damage": pct}  # Proper Position
             attrs = self.attr_buffs
+            form = (battle is not None and self.character.divine_form_floor is not None
+                    and self.character.divine_form_floor == battle.floor)
+            if form:                       # Varusa's Divine Form: STR doubled
+                attrs = dict(attrs)
+                attrs["STR"] = attrs.get("STR", 0) + self.character.total_attributes().get("STR", 0)
             hero = battle.hero_power if battle is not None and self.side == ALLY else 0
             if hero:                       # Hero's Power (Fake): +N to all 6
                 attrs = dict(attrs)
@@ -276,6 +281,9 @@ class Unit(object):
             stats[stat] = max(0, stats.get(stat, 0))
         if getattr(self, "unarmored", False):
             stats["physical_defense"] = 0
+        if (self.character is not None and getattr(self, "battle", None) is not None
+                and self.character.divine_form_floor == self.battle.floor):
+            stats["heavy_hitter_times"] = 2   # Divine Form: Heavy Hitter twice
         if getattr(self, "earth_marked", 0):
             stats["damage_taken"] = stats.get("damage_taken", 0) + self.earth_marked
         return stats
@@ -323,6 +331,10 @@ class Unit(object):
             skill = skill.with_chain(count + 1 if last == name else 1)
             if skill.category == BASIC_ATTACK:
                 continue
+            battle = getattr(self, "battle", None)
+            if (skill.divine and battle is not None
+                    and self.character.divine_used.get(name) == battle.floor):
+                continue                  # Divine: once per floor
             if only and skill.category == SPELL and skill.element not in only:
                 continue                  # "Non-Fire spells are disabled"
             if skill.innate:
@@ -711,6 +723,62 @@ class Battle(object):
         elven = elven_bonus_damage(stats, dstats, unit.weapon,
                                    unit.character.attack_element(skill))
         return ticks + [elven] if elven else ticks
+
+    # --- Varusa's Divine Arts -------------------------------------------
+    def combo_part(self, skill, percent, final=False):
+        """One hit of a combo skill as its own skill copy."""
+        import copy
+        part = copy.copy(skill)
+        part.combo_hits = None
+        part.damage_percent = percent
+        part.area = None
+        if final:
+            part.undodgeable = skill.final_undodgeable
+            part.defense_ignore_percent = skill.final_defense_ignore
+        return part
+
+    def combo_cone(self, skill, tile, target_tile, opponents):
+        area = set(area_tiles(skill, tile, target_tile))
+        return [o for o in opponents if o.tile in area and o.alive]
+
+    def combo_estimate(self, unit, tile, target, skill, opponents):
+        """[(unit, damage)]: the melee target takes every hit and the
+        Final Hit; the rest of the cone the Final Hit only."""
+        final = self.combo_part(skill, skill.final_percent, final=True)
+        hits = []
+        for o in self.combo_cone(skill, tile, target.tile, opponents) or [target]:
+            dmg = self.hit_amount(unit, o, final)
+            if o is target:
+                dmg += sum(self.hit_amount(unit, o, self.combo_part(skill, p))
+                           for p in skill.combo_hits)
+            hits.append((o, dmg))
+        if target not in [o for o, _ in hits]:
+            hits.append((target, sum(self.hit_amount(unit, target, self.combo_part(skill, p))
+                                     for p in skill.combo_hits)))
+        return hits
+
+    def divine_combo(self, unit, target, skill, name):
+        """The hits on the melee target, each its own attack (evasion,
+        crit, on-hit effects); the moment it dies the rest are lost and the
+        Final Hit comes at once: every enemy in the cone, then Unarmored
+        (after the hit) and Varusa's Divine Form."""
+        aim = target.tile
+        for percent in skill.combo_hits:
+            if not target.alive:
+                break
+            self.strike(unit, target, self.combo_part(skill, percent), name)
+        final = self.combo_part(skill, skill.final_percent, final=True)
+        cone = self.combo_cone(skill, unit.tile, aim, self.opponents(unit))
+        self.aoe_targets = len(cone)
+        try:
+            for victim in cone:
+                if victim.alive and self.strike(unit, victim, final, name) > 0:
+                    if skill.final_unarmored and victim.alive:
+                        victim.unarmored = True
+        finally:
+            self.aoe_targets = 1
+        if skill.divine_form and unit.character is not None:
+            unit.character.divine_form_floor = self.floor
 
     def multi_strike_estimate(self, unit, target, skill):
         return sum(sum(self.strike_amount(unit, target, skill, p)) for p in skill.strikes)
@@ -1111,6 +1179,12 @@ class Battle(object):
                 if s.all_enemies or s.centered_area:
                     continue
                 if s.is_self and not can_target(s, tile, t.tile):
+                    continue
+                if s.melee_only and abs(tile[0] - t.tile[0]) + abs(tile[1] - t.tile[1]) != 1:
+                    continue                  # the enemy in melee range only
+                if s.combo_hits:
+                    plans.append(Plan(s, tile, path, t, hits=self.combo_estimate(
+                        unit, tile, t, s, opponents)))
                     continue
                 if s.area:
                     area = set(area_tiles(s, tile, t.tile))
@@ -1685,6 +1759,8 @@ class Battle(object):
             if unit.character is not None:
                 unit.mp -= unit.character.skill_mp_cost(skill)
                 unit.character.record_skill_use(skill.name)   # Skill Level uses
+                if skill.divine:
+                    unit.character.divine_used[skill.name] = self.floor
             # Consecutive uses (Spinning Strike): usable_skills already added
             # this use's bonus; count it.
             name, count = unit.skill_chain
@@ -1773,6 +1849,8 @@ class Battle(object):
                 # Extra Attack Extra Attack (spear mod): an Extra Attack adds
                 # this much to the meter (still 10 per Extra Attack).
                 bonus += unit.meter.gain(unit.stats().get("extra_attack_extra_attack", 0))
+        elif skill.combo_hits:
+            self.divine_combo(unit, target, skill, name)
         elif skill.strikes and unit.character is not None:
             self.multi_strike(unit, [v for v, _ in plan.hits], skill, name)
             if skill.fills_meter_once and not extra_attack:

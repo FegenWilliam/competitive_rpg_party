@@ -67,6 +67,10 @@ class Character(object):
         # list after the item is unequipped, but are only usable with it.
         self.seen_skills = set()
         self.in_dungeon = False    # set by DungeonRun: no Attribute Points spent
+        # Divine skills: {skill name: floor it was used on} (once per floor);
+        # Varusa's Divine Form: the floor it lasts. Reset when a run starts.
+        self.divine_used = {}
+        self.divine_form_floor = None
 
     def skill_level(self, name):
         from .skills import SKILLS

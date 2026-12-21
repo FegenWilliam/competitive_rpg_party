@@ -532,3 +532,95 @@ class MeteorStrikeTest(unittest.TestCase):
             picks[crit] = plan.skill.name if plan.skill is not None else None
         self.assertEqual(picks[50], "Meteor Strike")
         self.assertNotEqual(picks[49], "Meteor Strike")
+
+
+class VarusaTest(unittest.TestCase):
+    NAME = "Varusa's Divine Arts"
+
+    def test_numbers(self):
+        s = get_skill(self.NAME)
+        self.assertEqual((s.mp_cost, s.level, s.combo_hits, s.final_percent, s.divine),
+                         (80, 20, (250, 500, 750, 1000), 1000, True))
+        lv = s.at_level
+        self.assertEqual((lv(20).mp_cost, lv(20).final_percent, lv(20).combo_hits),
+                         (175, 1950, (250, 500, 750, 1000)))
+        self.assertEqual([lv(n).final_undodgeable for n in (4, 5)], [False, True])
+        self.assertEqual([lv(n).final_unarmored for n in (9, 10)], [False, True])
+        self.assertEqual([lv(n).final_defense_ignore for n in (14, 15)], [0, 50])
+        self.assertEqual([lv(n).divine_form for n in (19, 20)], [False, True])
+
+    def test_cone(self):
+        from rpg.skills import area_tiles
+        s = get_skill(self.NAME)
+        tiles = set(area_tiles(s, (4, 3), (3, 3)))
+        want = {(3, 3), (2, 2), (2, 3), (2, 4), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5),
+                (0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (0, 6)}
+        self.assertEqual(tiles, want)
+
+    def setup(self, level, foes, hp=10 ** 7, floor=1):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy="aggressive",
+                      arts_levels={"axe": 20})
+        c.equip(Weapon("Axe", "axe", attack=10))
+        c.skill_uses[self.NAME] = get_skill(self.NAME).uses_needed(level)
+        enemies = [(Enemy("G%d" % i, {"hp": hp}), t) for i, t in enumerate(foes)]
+        b = Battle([(c, (4, 3), None, None)], enemies, Dice(), floor=floor)
+        ann = [u for u in b.units if u.character is c][0]
+        ann.mp = 10 ** 6
+        b.reachable = lambda unit, **kw: {unit.tile: []}
+        return b, ann, c
+
+    def plan(self, b, ann):
+        return [p for p in b.plans(ann) if p.skill is not None and p.skill.name == self.NAME]
+
+    def test_melee_only_and_hits(self):
+        b, ann, c = self.setup(1, [(3, 3), (1, 3)])
+        plans = self.plan(b, ann)
+        self.assertEqual(len(plans), 1)                  # only the adjacent enemy
+        hits = dict((u.tile, d) for u, d in plans[0].hits)
+        self.assertGreater(hits[(3, 3)], hits[(1, 3)])   # 4 hits + the slam vs the slam
+        far, _, _ = self.setup(1, [(2, 3)])
+        self.assertEqual(self.plan(far, [u for u in far.units if u.character][0]), [])
+
+    def test_execute_and_once_per_floor(self):
+        b, ann, c = self.setup(10, [(3, 3), (1, 3)])
+        plan = self.plan(b, ann)[0]
+        front, back = [u for u in b.units if u.enemy is not None]
+        b.execute(ann, plan)
+        self.assertLess(front.hp, 10 ** 7)
+        self.assertLess(back.hp, 10 ** 7)
+        self.assertTrue(front.unarmored and back.unarmored)     # level 10
+        self.assertEqual(c.divine_used, {self.NAME: 1})
+        self.assertNotIn(self.NAME, [s.name for s in ann.usable_skills()])
+        b2, ann2, _ = self.setup(10, [(3, 3)], floor=2)
+        b2.units = [u for u in b2.units if u.character is None] + [ann2]
+        ann2.character = c
+        self.assertIn(self.NAME, [s.name for s in ann2.usable_skills()])
+
+    def test_final_hit_when_target_dies(self):
+        b, ann, c = self.setup(1, [(3, 3), (1, 3)], hp=1)
+        front, back = [u for u in b.units if u.enemy is not None]
+        b.execute(ann, self.plan(b, ann)[0])
+        self.assertFalse(front.alive)
+        self.assertFalse(back.alive)                     # the slam still came
+
+    def test_divine_form(self):
+        b, ann, c = self.setup(20, [(3, 3)])
+        before = ann.stats()
+        b.execute(ann, self.plan(b, ann)[0])
+        self.assertEqual(c.divine_form_floor, 1)
+        after = ann.stats()
+        self.assertEqual(after["heavy_hitter_times"], 2)
+        self.assertGreater(after["physical_damage"], before["physical_damage"])
+        self.assertNotIn("heavy_hitter_times", before)
+
+
+class HeavyHitterTwiceTest(unittest.TestCase):
+    def test_two_ticks(self):
+        from rpg.damage import hit_ticks
+        stats = {"physical_damage": 100, "heavy_hitter_damage": 40}
+        foe = {"physical_defense": 0, "magical_defense": 0}
+        once = hit_ticks(stats, foe, "physical")
+        twice = hit_ticks(dict(stats, heavy_hitter_times=2), foe, "physical")
+        self.assertEqual(len(twice), len(once) + 1)
+        self.assertEqual(twice[-1], once[-1])
