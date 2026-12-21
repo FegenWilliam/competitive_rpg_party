@@ -1513,7 +1513,7 @@ specializes in:
   enemy in it, the user can move first. **Width = half the Cleave**,
   worked like Cleave: 4 Cleave = 2 = **1 column each side**; an odd one
   goes to the side Cleave would pick (the lower-HP enemy; ties to the
-  higher row / column - assumed, ask). **Skill Gains:** +3 MP and +10%
+  higher row / column - confirmed). **Skill Gains:** +3 MP and +10%
   PATK per level; on every enemy it lands on (after the hit): **level 5
   Stagger 1**, **level 10 Disoriented**, **level 15 Armor Break and
   Shatter 30** (normal rules), **level 20 Slowness**. Level 20: 340%, 87
