@@ -45,6 +45,9 @@ def _rolls(entry):
     return entry if isinstance(entry, list) else [entry]
 
 
+# "Element: Random": the item rolls one of the 4 base elements when it's made.
+RANDOM_ELEMENT = "random"
+
 # Each item level above 1 adds this % of another inherent roll.
 INHERENT_PERCENT_PER_LEVEL = 20
 
@@ -145,7 +148,14 @@ class BaseItem(object):
         reqs = self.requirements_for(difficulty)
         common = dict(requirements=reqs, rarity=rarity, item_level=item_level,
                       implicits=implicits)
-        item = self._make(inherent, common)
+        extra = self.extra
+        if extra.get("element") == RANDOM_ELEMENT:     # rolled when the item is made
+            from .elements import BASE_ELEMENTS
+            self.extra = dict(extra, element=rng.choice(BASE_ELEMENTS))
+        try:
+            item = self._make(inherent, common)
+        finally:
+            self.extra = extra
         item.level_requirement = self.level
         if self.slot not in ("boots", "belt", "subweapon:mark"):
             item.inherent_ranges = dict(self.inherent)   # buff steps re-roll these
@@ -1417,6 +1427,11 @@ BASE_ITEMS = [
              inherent={"attack": (120, 150)},
              implicit={"extra_attack": {1: (2, 5)}, "heavy_hitter_bonus": {1: (20, 40)}, "physical_defense_ignore": {1: (10, 10)}, "STR_percent": {1: (10, 15)}},
              requirements={1: {"STR": 280}}, level=85),
+    BaseItem("Wooden Staff", "weapon:staff",
+             inherent={"attack": (10, 15)},
+             implicit={"mp": {1: (10, 15)}},
+             requirements={1: {"INT": 30}}, level=1,
+             extra={"element": RANDOM_ELEMENT}),
     BaseItem("Soaring Staff", "weapon:staff",
              inherent={"attack": (40, 55)},
              implicit={"mp": {1: (20, 35)}},

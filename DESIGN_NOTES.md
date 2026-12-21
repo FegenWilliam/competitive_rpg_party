@@ -2621,6 +2621,12 @@ specializes in:
           (confirmed). Only the weapon's own PATK. Explosive: confirmed -
           PDEF reduces each share, the self-damage can kill, every hit with
           the weapon (skills too; not a dagger's Follow Up).
+      - Staffs (2026-12-21; innate spell optional; **"Element: Random"** =
+        the staff rolls one of the 4 base elements when it's made, so it
+        exists for all 4):
+        | Staff | MATK | Implicit | Element | Innate | Requires | Lv |
+        |---|---|---|---|---|---|---|
+        | Wooden Staff | 10-15 | +10-15 MP | Random | - | 30 INT | 1 |
       - Axes (2026-12-21):
         | Axe | PATK | Implicit | Requires | Lv |
         |---|---|---|---|---|

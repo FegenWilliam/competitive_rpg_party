@@ -355,6 +355,12 @@ class DesignerBasesTest(unittest.TestCase):
                          "Greatsword\n70-90 PATK\n2-4 Cleave, -5-10 Extra Attack\n"
                          "Requires: 150 STR, Level: 45")
         self.assertIn("Innate Spell: Soar", item_card(staff))
+        wooden = by["Wooden Staff"]
+        self.assertIn("Element: Random", wooden.card())
+        import random as _random
+        rolled = set(wooden.create(1, "normal", rng=_random.Random(s)).element for s in range(40))
+        self.assertEqual(rolled, {"fire", "wind", "water", "earth"})
+        self.assertEqual(wooden.create(1, "normal").innate_spell, None)
         swords = [b for b in BASE_ITEMS if b.slot == "weapon:sword"]
         self.assertEqual(len(swords), 10)
         self.assertFalse(by["Sword of the Hero(Replica)"].in_bundles)     # Lv 85: chest
