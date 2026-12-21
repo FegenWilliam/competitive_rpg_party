@@ -67,7 +67,9 @@ class Skill(object):
                  aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
                  cleanse=False, black_flame_percent=0, pass_over_enemies=False,
                  per_level=None, at_levels=None, level_uses=None, every_levels=None,
-                 consecutive=None, armor_break=0, crit_rate_bonus=0, front_bonus_percent=0):
+                 consecutive=None, armor_break=0, crit_rate_bonus=0, front_bonus_percent=0,
+                 undodgeable=False, crit_rate_multiplier=1, crit_unarmored=False,
+                 crit_stun=0, fire_damage=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -154,6 +156,15 @@ class Skill(object):
         # Slam: +% damage scaling on the enemy on the tile directly in front
         # (melee range: next to the user, in the aim's direction).
         self.front_bonus_percent = front_bonus_percent
+        # Meteor Strike: can't be evaded; its CRIT (every source) x this;
+        # a crit applies Unarmored (PDEF 0 until Cycle End, after the hit)
+        # and stuns for crit_stun turns; fire_damage: the hit is fire damage
+        # (it goes into the target's Burn pool).
+        self.undodgeable = undodgeable
+        self.crit_rate_multiplier = crit_rate_multiplier
+        self.crit_unarmored = crit_unarmored
+        self.crit_stun = crit_stun
+        self.fire_damage = fire_damage
         # Skill Level bonuses (defined per skill): per_level = {attribute:
         # amount} added for every level above 1; at_levels = {level:
         # {attribute: amount}} added once that level is reached (the bigger
@@ -365,6 +376,18 @@ SKILLS = {
         per_level={"mp_cost": 2, "damage_percent": 10},
         at_levels={10: {"front_bonus_percent": 100},
                    20: {"area": SLAM_BLOCK}}),
+    "Meteor Strike": Skill(
+        "Meteor Strike", WEAPON_ART, mp_cost=40, weapon_type="axe",
+        description="Deal 1200% PATK that cannot be Evaded.",
+        level=15, damage_type="physical", damage_percent=1200, undodgeable=True,
+        # Skill Gains (2026-12-21): +3 MP and +40% PATK per level; level 5:
+        # double CRIT (chance) for this skill; 10: a crit applies Unarmored;
+        # 15: a crit stuns; 20 - True Meteor: fire damage (pooled into Burn).
+        per_level={"mp_cost": 3, "damage_percent": 40},
+        at_levels={5: {"crit_rate_multiplier": 1},
+                   10: {"crit_unarmored": True},
+                   15: {"crit_stun": 1},
+                   20: {"fire_damage": True}}),
     "Spinning Strike": Skill(
         "Spinning Strike", WEAPON_ART, mp_cost=18, weapon_type="axe",
         description="Deal 240% PATK with +10% Heavy Hitter Bonus. The user spins on "

@@ -181,6 +181,7 @@ class Unit(object):
         self.poison = []            # [(amount, source uid)] - one tick each
         self.stunned = 0
         self.skill_chain = (None, 0)   # (skill name, uses in a row) - Spinning Strike
+        self.unarmored = False         # Unarmored: PDEF 0 until Cycle End
         # Stun immunity: after a stunned turn, it can't be stunned again for
         # the next Cycle (no perma stuns). The first Cycle it can be again.
         self.stun_free_from = 0
@@ -273,6 +274,8 @@ class Unit(object):
             stats[stat] = stats.get(stat, 0) + value
         for stat in ("physical_defense", "magical_defense"):
             stats[stat] = max(0, stats.get(stat, 0))
+        if getattr(self, "unarmored", False):
+            stats["physical_defense"] = 0
         if getattr(self, "earth_marked", 0):
             stats["damage_taken"] = stats.get("damage_taken", 0) + self.earth_marked
         return stats
@@ -585,7 +588,7 @@ class Battle(object):
                 and self.is_backstab(attacker, target)):
             c = attacker.character.class_info()
             rate += c.backstab_crit(attacker.character.class_rank())
-        return rate
+        return rate * (getattr(skill, "crit_rate_multiplier", 1) if skill else 1)
 
     def roll_crit(self, attacker, target, skill=None):
         """CRIT DMG if the hit crits, else None."""
@@ -804,6 +807,8 @@ class Battle(object):
             found.append("stagger")
         if unit.armor_broken:
             found.append("armor break")
+        if unit.unarmored:
+            found.append("unarmored")
         if unit.shattered:
             found.append("shatter")
         if unit.earth_marked:
@@ -813,6 +818,7 @@ class Battle(object):
     def purify(self, unit):
         """Remove every debuff from the unit."""
         unit.stunned = 0
+        unit.unarmored = False
         unit.poison = []
         self.burn.pooled.pop(unit.uid, None)
         self.burn.boosted.pop(unit.uid, None)
@@ -1372,10 +1378,16 @@ class Battle(object):
         plans = self.plans(unit, tiles={block})
         threat = min(opponents, key=lambda o: abs(o.tile[0] - ward.tile[0]) +
                      abs(o.tile[1] - ward.tile[1]))
-        cc = [p for p in plans if not p.is_basic and guardian_skill_priority(p.skill) < 4]
+        def priority(p):
+            # Meteor Strike: a Stun skill only once its crit Stun is
+            # unlocked and its CRIT on this target is 100%.
+            if (p.skill.crit_stun and p.target is not None
+                    and self.crit_rate(unit, p.target, p.skill) >= 100):
+                return 0
+            return guardian_skill_priority(p.skill)
+        cc = [p for p in plans if not p.is_basic and priority(p) < 4]
         if cc:
-            return min(cc, key=lambda p: (guardian_skill_priority(p.skill),
-                                          p.target is not threat, p.target.hp))
+            return min(cc, key=lambda p: (priority(p), p.target is not threat, p.target.hp))
         path = self.reachable(unit).get(block, [])
         aggro = self.pick_aggro(unit, self.aggro_plans(unit, block, path), prefer=threat)
         if aggro is not None:                # Aggro skills after CC
@@ -1462,6 +1474,8 @@ class Battle(object):
         if not target.alive:
             return 0
         crit_pct = None
+        if skill is not None and skill.undodgeable:
+            dodgeable = False                 # Meteor Strike
         if amount is None:
             crit_pct = self.roll_crit(attacker, target, skill)
             if skill is not None and skill.armor_break and attacker is not None:
@@ -1519,6 +1533,11 @@ class Battle(object):
         for tick in ticks:
             if tick > 0:
                 self.damage(attacker, target, tick, source)
+        if is_crit and skill is not None and target.alive:
+            if skill.crit_unarmored:          # after the hit: it doesn't benefit
+                target.unarmored = True
+            if skill.crit_stun:
+                self.stun(target, skill.crit_stun)
         if (quiver == "water" and is_crit and target.alive
                 and not self.has_gear_effect(target, "unmovable")):
             target.tile = knockback(attacker.tile, target.tile, WATER_QUIVER_KNOCKBACK,
@@ -1549,6 +1568,8 @@ class Battle(object):
             element = attacker.character.attack_element(skill)
         else:
             element = getattr(skill, "element", None)
+        if skill is not None and skill.fire_damage:
+            element = "fire"                  # True Meteor
         if skill is not None and skill.black_flame_percent and amount > 0:
             # Black Flame: its own burn, not pooled; a stronger one replaces it.
             if amount > target.black_flame[0]:
@@ -1982,6 +2003,8 @@ class Battle(object):
             # Cycle End: every Armor Break / Shatter stack comes off (so they
             # help whoever attacks after them in the same Cycle).
             self.expire_breaks(lambda e: True)
+            for u in self.units:
+                u.unarmored = False           # Unarmored ends at Cycle End too
             quiet = quiet + 1 if self.real_hits == hits_before else 0
             if quiet >= STALL_CYCLES:
                 self.stall_damage()

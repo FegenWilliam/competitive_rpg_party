@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 792 tests (with the old prototype's), all
+**Status (2026-12-21):** 799 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1422,6 +1422,22 @@ specializes in:
   enemy hit and picks the tile where the line / block catches the most
   (kills first); Focus counts its target only; Guardian, Turtle never;
   Kiting, Support only to kill.
+- **Meteor Strike** - Axe Weapon Art, **Mastery 15, MP 40** (2026-12-21):
+  "Deal **1200% PATK** that **cannot be Evaded**." **Skill Gains:** +3 MP
+  and +40% PATK per level; **level 5: CRIT (chance) is doubled** for this
+  skill only (every source - 50% CRIT = 100%; capped at 100% like any
+  CRIT); **level 10: a crit applies Unarmored**; **level 15: a crit
+  stuns** (Stun immunity applies); **level 20 - True Meteor:** the hit is
+  **fire damage** - it goes into the target's Burn pool (20% ticks on its
+  turn) and still deals its full damage. Crits still Stagger 1. Level 20:
+  1960% PATK, 97 MP.
+  **Strategies (confirmed):** like Sunder (Aggressive / Focus when it's
+  the biggest average hit; Turtle never; Kiting / Support only to kill).
+  **Guardian counts it as a Stun skill only when the crit Stun is
+  unlocked and its CRIT on that target is 100%.**
+- **Unarmored** (debuff, 2026-12-21): **the target's PDEF is 0.** Applied
+  **after the hit** (that hit doesn't benefit). Lasts **until Cycle End**,
+  like Armor Break. Purify removes it. (`Unit.unarmored`)
 - **Crits in strategy estimates (confirmed 2026-12-21): the average.**
   When a strategy ranks plans by damage (Aggressive, Focus), every hit
   counts as **no-crit damage + CRIT chance x what a crit adds** (CRIT =

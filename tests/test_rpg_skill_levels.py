@@ -451,3 +451,84 @@ class SlamTest(unittest.TestCase):
         b, ann = self.battle(20, foes)
         hit = set(u.tile for u, _ in self.slam_plan(b, ann, (3, 3)).hits)
         self.assertEqual(hit, {(3, 3), (2, 2), (1, 4)})
+
+
+class MeteorStrikeTest(unittest.TestCase):
+    def test_numbers(self):
+        s = get_skill("Meteor Strike")
+        self.assertEqual((s.mp_cost, s.level, s.damage_percent, s.undodgeable), (40, 15, 1200, True))
+        lv = lambda n: s.at_level(n)
+        self.assertEqual([lv(n).crit_rate_multiplier for n in (4, 5, 20)], [1, 2, 2])
+        self.assertEqual([lv(n).crit_unarmored for n in (9, 10)], [False, True])
+        self.assertEqual([lv(n).crit_stun for n in (14, 15)], [0, 1])
+        self.assertEqual([lv(n).fire_damage for n in (19, 20)], [False, True])
+        self.assertEqual((lv(20).mp_cost, lv(20).damage_percent), (97, 1960))
+
+    def setup(self, level, crit_rate, rng=0.99, evade=False, strategy="aggressive"):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy=strategy,
+                      arts_levels={"axe": 15})
+        c.equip(Weapon("Axe", "axe", attack=10))
+        c.skill_uses["Meteor Strike"] = get_skill("Meteor Strike").uses_needed(level)
+        foe = Enemy("Ogre", {"hp": 10 ** 7, "physical_defense": 50,
+                             "evasion": 100 if evade else 0, "evasion_cap": 100})
+        b = Battle([(c, (PARTY_ROW, 3), None, None)], [(foe, (PARTY_ROW - 1, 3))],
+                   type("D", (), {"random": lambda self: rng})())
+        ann = [u for u in b.units if u.character is c][0]
+        ogre = [u for u in b.units if u.enemy is not None][0]
+        ann.mp = 10 ** 6
+        base = ann.stats()
+        ann.stat_mods["crit_rate"] = crit_rate - base.get("crit_rate", 0)
+        ann.stat_mods["crit_damage"] = 50 - base.get("crit_damage", 0)
+        meteor = [s for s in ann.usable_skills() if s.name == "Meteor Strike"][0]
+        return b, ann, ogre, meteor
+
+    def test_cannot_be_evaded(self):
+        b, ann, ogre, meteor = self.setup(1, 0, rng=0.0, evade=True)
+        self.assertGreater(b.strike(ann, ogre, meteor, "Meteor Strike"), 0)
+
+    def test_double_crit_chance(self):
+        b, ann, ogre, meteor = self.setup(5, 30)
+        self.assertEqual(b.crit_rate(ann, ogre, meteor), 60)
+        b, ann, ogre, meteor = self.setup(4, 30)
+        self.assertEqual(b.crit_rate(ann, ogre, meteor), 30)
+
+    def test_crit_unarmored_after_the_hit_and_stun(self):
+        b, ann, ogre, meteor = self.setup(15, 100, rng=0.0)
+        b.cycles = 1
+        no_break = b.hit_amount(ann, ogre, meteor, crit_pct=50)
+        dealt = b.strike(ann, ogre, meteor, "Meteor Strike")
+        self.assertEqual(dealt, no_break)               # Unarmored didn't help this hit
+        self.assertTrue(ogre.unarmored)
+        self.assertEqual(ogre.stats()["physical_defense"], 0)
+        self.assertEqual(ogre.stunned, 1)
+        self.assertIn("unarmored", b.debuffs(ogre))
+
+    def test_no_crit_no_effects(self):
+        b, ann, ogre, meteor = self.setup(15, 0)
+        b.strike(ann, ogre, meteor, "Meteor Strike")
+        self.assertFalse(ogre.unarmored)
+        self.assertEqual(ogre.stunned, 0)
+
+    def test_true_meteor_burns(self):
+        b, ann, ogre, meteor = self.setup(20, 0)
+        b.strike(ann, ogre, meteor, "Meteor Strike")
+        self.assertGreater(b.burn.pooled.get(ogre.uid, 0), 0)
+        b, ann, ogre, meteor = self.setup(19, 0)
+        b.strike(ann, ogre, meteor, "Meteor Strike")
+        self.assertEqual(b.burn.pooled.get(ogre.uid, 0), 0)
+
+    def test_guardian_counts_it_as_a_stun_at_100_crit(self):
+        picks = {}
+        for crit in (50, 49):                               # 50 x 2 = 100%
+            b, ann, ogre, meteor = self.setup(15, crit, strategy="guardian")
+            bob = Character("Bob", strategy="aggressive")
+            from rpg.battle import Unit, ALLY
+            friend = Unit("Bob", ALLY, (PARTY_ROW, 0), character=bob)
+            friend.battle = b
+            b.units.append(friend)
+            b.reachable = lambda unit, **kw: {unit.tile: []}
+            plan = b.decide(ann)
+            picks[crit] = plan.skill.name if plan.skill is not None else None
+        self.assertEqual(picks[50], "Meteor Strike")
+        self.assertNotEqual(picks[49], "Meteor Strike")
