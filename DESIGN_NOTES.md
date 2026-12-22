@@ -33,7 +33,7 @@ floor) is checked at each decision. (Code: `Character.ready_skills`.)
 **Class perks and gear facts:** also worked out once: see "Locked on dungeon enter".
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-22):** 942 tests (with the old prototype's), all
+**Status (2026-12-22):** 947 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -260,7 +260,7 @@ can it change something in this table while in a dungeon?**
 |---|---|---|---|
 | Stat sheet (before buffs) | attributes, gear, class, rank | spending Attribute Points or swapping gear mid-run | `sheet` |
 | Cleave (gear + class) | sword, mods, amulet, Sword perks | a skill or trial that gives Cleave | `cleave` |
-| Barrage gain / cap / save | bow, quiver, mods, Bow perks | a skill that raises the Barrage cap (Focus's Gain and Sharpshooter's Cap are buffs on top: `Unit.barrage_stats`) | `barrage` |
+| Barrage gain / cap / save | bow, quiver, mods, Bow perks | a skill that raises the Barrage cap (bow buffs go on top: `Unit.barrage_stats`) | `barrage` |
 | Gear effects (implicits) | every equipped item | an item broken, disabled or upgraded mid-run | `implicit_total` |
 | Focused Slash cap | Sword perks | a buff that raises it | `focused_slash_cap` |
 | Has the Backstab perk | class, rank | a skill that lends Backstab | `class_flag` |
@@ -1810,8 +1810,8 @@ specializes in:
   116 as a bonus action. When it ends, stacks above the normal Cap are lost.
   (Code: buff stats `barrage_cap`, `bow_attack_percent`.)
   **Strategies (assumed the same as Focus (Bow)):** Aggressive, Focus,
-  Kiting. With MP for only one of the two, the one that kills the target
-  sooner goes first (`Battle.turns_to_kill`).
+  Kiting. With MP for only some of the bow buffs, the one that saves the most
+  turns per MP goes first (`Battle.turns_to_kill`).
   *Watch:* at level 20 with lots of MP, both buffs together make a Cap 2 bow
   about 3x as fast on a boss (222 MP for both as bonus actions).
 - **Arrow Rain** - Bow Weapon Art, **Mastery 10, MP 40** (2026-12-22): "Deal
@@ -1836,6 +1836,21 @@ specializes in:
 - **Skill Barrage** (stat exception, 2026-12-22, like Skill Extra Attack):
   Barrage stacks a skill adds **after** it's used, up to the Cap. Only skills
   that say so (Arrow Rain), and only by using that skill.
+- **Arrow of Optika** - Bow Weapon Art, **Mastery 15, MP 25** (2026-12-22):
+  "Channel the powers of Optika, The Bow Goddess": **+1 Barrage Save for 3
+  Cycles** (timed like Focus (Bow)). **Can be a bonus action for 2x MP.** Not
+  Divine. **Skill Gains:** +5 MP per level; while active: **level 5 +2
+  Barrage Cap; 10 +1 Barrage Gain; 15 +3 Barrage Cap instead; 20 +2 Barrage
+  Save in total.** **Level 20 also gives +1 Minimum Barrage, always on** while
+  the skill is owned. Level 20: 120 MP, 240 as a bonus action.
+  **Strategies (assumed the same as Focus (Bow)):** Aggressive, Focus,
+  Kiting; not on a lone enemy while it only gives Save (levels 1-4). With MP
+  for only some of the buffs, the most turns saved per MP goes first.
+- **Minimum Barrage** (term, 2026-12-22): stacks a bow user **always has at
+  least**, even before its first action. +1 = 2 stacks on turn 1: the first
+  Basic Attack on any target hits twice (assumed: 2, not 3) and Arrow Rain can
+  be used at once. A switch or reset never goes below it. (Code:
+  `Unit.barrage_floor`, `BarrageTracker.next_hits`.)
 - **Bonus action** (term, 2026-12-22): **doesn't use the turn.** Before the
   normal action; it counts right away. Only skills that say so. **Several
   different ones can be used in the same turn** (designer), each for its MP.

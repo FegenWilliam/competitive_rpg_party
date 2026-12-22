@@ -351,5 +351,63 @@ class ArrowRainTest(unittest.TestCase):
             self.assertEqual(plan.skill is not None and plan.skill.name == "Arrow Rain", rain)
 
 
+class ArrowOfOptikaTest(unittest.TestCase):
+    def setup(self, level, mp=2000, cap=2, foes=2, mastery=15, strategy="aggressive"):
+        c = Character("Ann", attributes={"DEX": 50}, strategy=strategy,
+                      arts_levels={"bow": mastery})
+        bow = Weapon("Bow", "bow", attack=100)
+        bow.barrage_cap = cap
+        c.equip(bow)
+        c.skill_uses["Arrow of Optika"] = SKILLS["Arrow of Optika"].uses_needed(level)
+        b = Battle([(c, (3, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6}), (1, 3 + i)) for i in range(foes)],
+                   random.Random(1))
+        ann = b.units[0]
+        ann.mp = ann.max_mp = mp
+        return b, ann, b.units[1:]
+
+    def cast(self, b, ann):
+        skill = [s for s in ann.usable_skills() if s.name == "Arrow of Optika"][0]
+        b.execute(ann, Plan(skill, ann.tile, []))
+        return skill
+
+    def test_levels(self):
+        for level, mp, want in ((1, 25, (1, 2, 1)), (5, 45, (1, 4, 1)), (10, 70, (2, 4, 1)),
+                                (15, 95, (2, 5, 1)), (20, 120, (2, 5, 2))):
+            b, ann, _ = self.setup(level)
+            self.assertEqual(self.cast(b, ann).mp_cost, mp)
+            self.assertEqual(ann.barrage_stats(), want, level)    # (gain, cap, save)
+
+    def test_save_keeps_stacks_on_a_new_target(self):
+        b, ann, (x, y) = self.setup(1, cap=5)
+        ann.barrage.last_target, ann.barrage.stacks = x.uid, 5
+        self.assertEqual(b.barrage_hits(ann, y), 1)
+        self.cast(b, ann)
+        self.assertEqual(b.barrage_hits(ann, y), 2)
+
+    def test_minimum_barrage_is_passive_at_20(self):
+        for level, first, second in ((19, 1, 2), (20, 2, 3)):
+            b, ann, (x, y) = self.setup(level, cap=8)       # never cast
+            self.assertEqual(b.barrage_hits(ann, x), first)
+            b.execute(ann, Plan(None, ann.tile, [], x, hits=[(x, 0)]))
+            self.assertEqual((ann.barrage.stacks, b.barrage_hits(ann, x)), (first, second))
+            self.assertEqual(b.barrage_hits(ann, y), first)  # a new target too
+        b, ann, _ = self.setup(20)                           # 2 stacks before turn 1
+        rain = [s for s in ann.usable_skills() if s.name == "Arrow Rain"]
+        self.assertEqual(rain[0].rain_hits, 1)
+        self.assertEqual(self.setup(20, mastery=14)[1].barrage_floor(), 0)   # not owned
+
+    def test_all_three_bonus_actions_in_one_turn(self):
+        b, ann, _ = self.setup(1)
+        b.take_turn(ann)
+        self.assertEqual(sorted(ann.buffs), ["Arrow of Optika", "Focus (Bow)", "Sharpshooter"])
+
+    def test_not_for_nothing_on_a_lone_enemy(self):
+        for level, foes, uses in ((1, 1, False), (1, 2, True), (5, 1, True)):
+            b, ann, _ = self.setup(level, foes=foes)
+            b.take_turn(ann)
+            self.assertEqual(ann.has_buff("Arrow of Optika"), uses, (level, foes))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -475,12 +475,19 @@ class Unit(object):
             return []
         return [stats for stats, until in self.buffs.values() if battle.cycles <= until]
 
+    def barrage_floor(self):
+        """Minimum Barrage: stacks it always has at least (0 = none). Every
+        bow attack hits once anyway, so +1 makes it 2."""
+        more = sum(s.min_barrage for s in self.character.ready_skills())
+        return 1 + more if more else 0
+
     def barrage_stats(self):
-        """The character's (gain, cap, save) plus Barrage Gain and Cap buffs.
+        """The character's (gain, cap, save) plus Barrage Gain, Cap and Save buffs.
         A "Max Barrage Gain" weapon still limits the total."""
         gain, cap, save = self.character.barrage()
         buffs = self.active_buffs()
         cap += sum(stats.get("barrage_cap", 0) for stats in buffs)      # Sharpshooter
+        save += sum(stats.get("barrage_save", 0) for stats in buffs)    # Arrow of Optika
         more = sum(stats.get("barrage_gain", 0) for stats in buffs)
         if more:
             gain = min([gain + more] + list(self.weapon.effects("max_barrage_gain")))
@@ -552,7 +559,8 @@ class Unit(object):
                         skill = copy.copy(skill)
                         skill.damage_percent += skill.per_barrage_gain * more
                 if skill.rain_per_stacks:     # Arrow Rain: by Barrage stacks
-                    skill = skill.with_rain(min(self.barrage.stacks, self.barrage_stats()[1]))
+                    skill = skill.with_rain(min(self.barrage.now(self.barrage_floor()),
+                                                self.barrage_stats()[1]))
                     if skill.rain_hits < 1:
                         continue
                 if skill.stance_max:          # Pierce the Heavens: by HPS, none = no use
@@ -971,10 +979,7 @@ class Battle(object):
     def barrage_hits(self, unit, target):
         """Predicted stacks for a bow Basic Attack on target."""
         gain, cap, save = unit.barrage_stats()
-        b = unit.barrage
-        if target.uid == b.last_target:
-            return min(b.stacks + gain, cap)
-        return min(min(b.stacks, save) + 1, cap)
+        return unit.barrage.next_hits(target.uid, gain, cap, save, unit.barrage_floor())
 
     def cleave_victims(self, unit, target):
         """Side targets of a sword Basic Attack (same row as the target)."""
@@ -1112,7 +1117,8 @@ class Battle(object):
         kept = unit.barrage.last_target
         if kept not in [v.uid for v in victims]:
             kept = plan.target.uid
-        unit.barrage.skill(kept, save, adds=skill.skill_barrage, cap=cap)
+        unit.barrage.skill(kept, save, adds=skill.skill_barrage, cap=cap,
+                           floor=unit.barrage_floor())
 
     def dance_estimate(self, unit, target, skill, crit_pct=None):
         """All the Spear Dance's hits (the hits of a part are all alike)."""
@@ -2351,8 +2357,15 @@ class Battle(object):
                   if s.damage_type is not None and not s.divine]
         keep = max(min(others), self.stance_reserve(unit)[1]) if others else 0
         buffs = [s for s in usable if s.buff_cycles and not unit.has_buff(s.name) and others]
-        if len(buffs) > 1 and all(s.bonus_action for s in buffs):   # the better one first
-            buffs.sort(key=lambda s: self.turns_to_kill(unit, s.buff_stats, s.buff_cycles + 1))
+        if len(self.opponents(unit)) == 1:    # Barrage Save does nothing on a lone enemy
+            buffs = [s for s in buffs if "barrage_save" not in s.buff_stats
+                     or self.turns_to_kill(unit, s.buff_stats, s.buff_cycles + 1)
+                     < self.turns_to_kill(unit) - 0.01]
+        if len(buffs) > 1 and all(s.bonus_action for s in buffs):   # most turns saved per MP first
+            now = self.turns_to_kill(unit)
+            buffs.sort(key=lambda s: (
+                self.turns_to_kill(unit, s.buff_stats, s.buff_cycles + 1) - now)
+                / float(max(1, unit.character.skill_mp_cost(s))))
         for s in buffs:
             cost = unit.character.skill_mp_cost(s)
             if bonus:
@@ -2880,7 +2893,8 @@ class Battle(object):
         if plan.is_basic:
             if skill is None and unit.character is not None and unit.weapon_type == "bow":
                 gain, cap, save = unit.barrage_stats()
-                hits = unit.barrage.attack(target.uid, gain, cap, save)
+                hits = unit.barrage.attack(target.uid, gain, cap, save,
+                                           floor=unit.barrage_floor())
                 rapid = unit.character.perk_flag("rapid_fire")
                 from .classes import RAPID_FIRE_PERCENT
                 for shot in range(hits):
@@ -2959,7 +2973,7 @@ class Battle(object):
         else:
             if unit.character is not None and unit.weapon_type == "bow":
                 gain, cap, save = unit.barrage_stats()
-                unit.barrage.skill(target.uid, save, cap=cap)
+                unit.barrage.skill(target.uid, save, cap=cap, floor=unit.barrage_floor())
             landed = set()
             aoe = skill.area or skill.centered_area or skill.all_enemies
             self.aoe_targets = len(plan.hits) if aoe else 1

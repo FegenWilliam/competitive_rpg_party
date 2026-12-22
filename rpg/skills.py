@@ -90,7 +90,8 @@ class Skill(object):
                  landed_disorient=False, true_conversion=False,
                  bow_break=0, bow_bleed=0, bow_defense_ignore=0, per_barrage_gain=0,
                  after_shatter=0, burn_percent=0, magic_defense_ignore_percent=0,
-                 bonus_action=False, rain_per_stacks=0, rain_extra=0, skill_barrage=0):
+                 bonus_action=False, rain_per_stacks=0, rain_extra=0, skill_barrage=0,
+                 min_barrage=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -199,6 +200,8 @@ class Skill(object):
         self.rain_per_stacks = rain_per_stacks
         self.rain_extra = rain_extra
         self.rain_hits = 0
+        # Minimum Barrage: passive while the skill is owned at this level.
+        self.min_barrage = min_barrage
         self.skill_barrage = skill_barrage
         self.bow_break = bow_break                    # Armor Break / Shatter after the hit
         self.bow_bleed = bow_bleed                    # Bleed / Burn %
@@ -656,6 +659,20 @@ SKILLS = {
                    10: {"rain_extra": 1, "skill_barrage": 1},
                    15: {"bow_bleed": 20},
                    20: {"rain_extra": 1, "damage_percent": 50}}),
+    "Arrow of Optika": Skill(
+        "Arrow of Optika", WEAPON_ART, mp_cost=25, weapon_type="bow",
+        description="Channel the powers of Optika, the Bow Goddess: +1 Barrage Save for 3 "
+                    "Cycles. Can be a bonus action (doesn't use the turn) for 2x MP.",
+        level=15, buff_cycles=3, buff_stats={"barrage_save": 1}, bonus_action=True,
+        # Skill Gains (2026-12-22): +5 MP per level; while active: +2 Barrage
+        # Cap at 5 (+3 instead at 15), +1 Barrage Gain at 10, +2 Save in
+        # total at 20. At 20 also a passive: +1 Minimum Barrage.
+        per_level={"mp_cost": 5},
+        at_levels={5: {"buff_stats": {"barrage_save": 1, "barrage_cap": 2}},
+                   10: {"buff_stats": {"barrage_save": 1, "barrage_cap": 2, "barrage_gain": 1}},
+                   15: {"buff_stats": {"barrage_save": 1, "barrage_cap": 3, "barrage_gain": 1}},
+                   20: {"buff_stats": {"barrage_save": 2, "barrage_cap": 3, "barrage_gain": 1},
+                        "min_barrage": 1}}),
     "Spear Throw": Skill(
         "Spear Throw", WEAPON_ART, mp_cost=12, weapon_type="spear",
         description="Deal 160% PATK to a target with the same range as a bow.",
