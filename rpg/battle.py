@@ -1554,8 +1554,9 @@ class Battle(object):
         opponents = self.opponents(unit)
         basic = unit.basic_skill()
         skills = [s for s in unit.usable_skills() if s.damage_type is not None
-                  and (not s.favour_max or unit.character.irene_favour >= s.favour_max)]
-        # (Every strategy waits for full Favour before a Spear Dance.)
+                  and (divine_only or not s.favour_max
+                       or unit.character.irene_favour >= s.favour_max)]
+        # (A Spear Dance waits for full Favour, except to save an ally.)
         plans = []
         home = unit.tile
         for tile, path in reach.items():
@@ -1662,7 +1663,8 @@ class Battle(object):
         damage: on the highest-HP enemy (of `targets`) it isn't majorly
         overkill on, or None."""
         if (unit.character is None
-                or not any(s.favour_max for s in unit.usable_skills())):
+                or not any(s.favour_max and unit.character.irene_favour >= s.favour_max
+                           for s in unit.usable_skills())):
             return None
         plans = [p for p in self.plans(unit, tiles, divine_only=True) if p.skill.favour_max
                  and p.total_damage <= DIVINE_OVERKILL * p.target.hp

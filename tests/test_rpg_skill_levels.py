@@ -1866,6 +1866,22 @@ class SpearDanceTest(unittest.TestCase):
         self.assertTrue(self.uses(1, 20, "guardian", boss=True, ally_hp=1))
         self.assertFalse(self.uses(1, 19, "guardian", boss=True, ally_hp=1))
 
+    def test_early_save(self):
+        # 10-19 Favour: only when it kills an enemy about to kill an ally.
+        for strategy, saves in (("aggressive", True), ("focus", True), ("kiting", True),
+                                ("support", True), ("guardian", True), ("turtle", False)):
+            for favour, ally_hp, hp, casts in ((10, 1, 9000, saves), (9, 1, 9000, False),
+                                               (19, None, 9000, False), (10, 1, 20000, False)):
+                b, ann, ogre = self.setup(1, favour, strategy, hp=hp, ally_hp=ally_hp)
+                ogre.stat_mods["physical_damage"] = 500
+                ann.mp = 100
+                plan = b.decide(ann)
+                self.assertEqual(getattr(getattr(plan, "skill", None), "name", None) == self.NAME,
+                                 casts, (strategy, favour, ally_hp, hp))
+        b, ann, ogre = self.setup(1, 10, hp=9000, ally_hp=1)
+        ogre.stat_mods["physical_damage"], ann.mp = 500, 69          # can't pay 70 MP
+        self.assertNotEqual(getattr(b.decide(ann).skill, "name", None), self.NAME)
+
     def test_favour_lasts_the_run(self):
         c = Character("Ann", arts_levels={"spear": 20})
         c.irene_favour = 7

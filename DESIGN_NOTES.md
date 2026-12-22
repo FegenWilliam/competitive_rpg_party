@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-22):** 897 tests (with the old prototype's), all
+**Status (2026-12-22):** 898 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1687,15 +1687,16 @@ specializes in:
   no hit can be evaded and all crit** (so Stagger 45 - intended).
   (Code: `Skill(dance=, favour_min=, favour_max=, favour_rate=)`,
   `Character.irene_favour`.)
-  **Strategies (confirmed):** **everyone uses it, only at 20 Favour**, never
+  **Strategies (confirmed):** **everyone uses it, at 20 Favour**, never
   when it's majorly overkill (over 3x the target's HP); in any room, not
   just the boss room. Timing: Aggressive / Focus by damage as usual;
   **Guardian to save an ally** at Low HP, from a boss or from an enemy that
   could kill them in one hit. *Assumed:* Kiting and Support (after heals)
   as soon as they can, on the highest-HP enemy; Turtle the same from its
   own tile, after Aggro and Parry; a lone Guardian as soon as it can.
-  Consequence: strategies always cast it free, so its MP cost and the
-  10-Favour minimum never come up in play.
+  **Early save (confirmed):** at **10-19 Favour** everyone but Turtle casts
+  it for its MP when it kills an enemy that could kill a Low HP ally in one
+  hit and nothing else would kill it (the Divine save rule).
 - **Bleed is 20%** unless a skill says otherwise (designer, 2026-12-22).
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next
