@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 866 tests (with the old prototype's), all
+**Status (2026-12-22):** 872 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -64,7 +64,8 @@ wins (temporary).
 
 **Right now (2026-12-21): the skills chat.** Classes, enhancement, the 55
 mods and the base items are done. Weapon Arts lines so far: **axe and sword
-done** (Mastery 1-20), **spear in progress** (Puncture, Spear Throw); then
+done** (Mastery 1-20), **spear in progress** (Puncture, Spear Throw,
+Quickening); then
 bow, staff elements, healing. The economy comes after skills.
 The designer makes the PR; don't open one yourself.
 **Playtest plan:** once every system is in, Claude runs a few full runs
@@ -458,7 +459,8 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - **Base stats:** 100 HP, 0 MP, 5 phys defense, 5 mag defense,
   1 attack per turn, movement 4, evasion cap 50%. Everything else 0.
 - **Evasion cap:** base 50%, going higher is a premium. **Hard cap 95%,
-  can never be bypassed by any means.**
+  can never be bypassed by any means.** Battle EVA (Stealth, Quickening) is
+  capped by MAX EVA too (a bug let Stealth pass it; fixed 2026-12-22).
 - **Crit damage base is 0.** That's fine: weapon-related stats have crit
   synergies that don't deal extra damage.
 - Percent stats are whole numbers (crit_rate 3 = 3%).
@@ -1603,6 +1605,22 @@ specializes in:
   all throws counted, Bleed not; Kiting also to save movement; Guardian /
   Turtle never; Support only to kill). (Code: `Skill(attack_range=,
   ranged=, bleed_percent=)`, built on `hit_count`.)
+- **Quickening (Spear)** - Spear Weapon Art, **Mastery 5, MP 20**
+  (2026-12-22): **+2 Extra Attack for 3 Cycles** - 3 full Cycles after the
+  one it's cast in. **Takes the whole action** (like Parry; designer chose
+  this over a free action and raised it from 2 Cycles). Recasting refreshes
+  it, no stacking, ends with the battle. **Skill Gains:** +2 MP per level;
+  **+1 Extra Attack at 5, 10, 15, 20** (+6 at 20); while active: **level 5
+  +1 Movement** (counts right away on the cast turn), **level 10 +15 EVA**
+  (points, limited by MAX EVA), **level 15 +1 Skill Extra Attack** (every
+  skill used while active; casting Quickening never adds any), **level 20
+  +1 Extra Attack Extra Attack** (2 with the spear's built-in 1). Level 20:
+  58 MP. **Other weapons get their own Quickening later**, as separate
+  skills. (Code: `Skill(buff_cycles=, buff_stats=)`, `Unit.buffs` -
+  reusable.)
+  **Strategies (confirmed):** Aggressive, Focus and Kiting cast it when it
+  isn't up and the MP left pays for a damage skill, **unless they can kill
+  now** (assumed, like Stealth). Turtle, Guardian, Support: never.
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next
   Turn Start** it takes the pool as one tick, then it empties. **Physical:

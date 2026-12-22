@@ -19,7 +19,7 @@ them. A summary (rpg/battle_summary.py) collects the highlights.
 
 from collections import deque
 
-from .attributes import uses_extra_attack_meter, ExtraAttackMeter
+from .attributes import EVASION_HARD_CAP, uses_extra_attack_meter, ExtraAttackMeter
 from .battle_summary import BattleSummary
 from .battlefield import (COLUMNS, ENEMY_FACING, PARTY_FACING, ROWS, WEAPON_RANGE, attack_tiles,
                           weapon_attack_tiles)
@@ -51,6 +51,7 @@ MAX_CYCLES = 100000      # absolute backstop only
 HEALERS = ("support", "guardian")   # strategies that cast healing spells
 RETREATING = ("kiting", "support", "focus")   # retreat at Low HP
 SOAR_STRATEGIES = ("kiting", "support")       # cast Soar (Kiting mainly)
+BUFFING = ("aggressive", "focus", "kiting")   # cast Quickening
 
 
 AGGRO_TURNS = 1                  # Aggro lasts the enemy's next turn
@@ -189,6 +190,7 @@ class Unit(object):
         self.bleeder = None            # who last made it bleed
         self.holy = None               # Holy Sword State: the (leveled) skill
         self.holy_until = 0            # its last Cycle
+        self.buffs = {}                # Quickening...: skill name -> (stats, last Cycle)
         # Stun immunity: after a stunned turn, it can't be stunned again for
         # the next Cycle (no perma stuns). The first Cycle it can be again.
         self.stun_free_from = 0
@@ -284,6 +286,12 @@ class Unit(object):
             stats = dict(self.enemy.stats)
         for stat, value in self.stat_mods.items():
             stats[stat] = stats.get(stat, 0) + value
+        for buff in self.active_buffs():
+            for stat, value in buff.items():
+                stats[stat] = stats.get(stat, 0) + value
+        if self.character is not None:        # battle EVA (Stealth, Quickening) is capped too
+            stats["evasion"] = min(stats.get("evasion", 0), stats["evasion_cap"],
+                                   EVASION_HARD_CAP)
         for stat in ("physical_defense", "magical_defense"):
             stats[stat] = max(0, stats.get(stat, 0))
         if getattr(self, "unarmored", False):
@@ -301,6 +309,17 @@ class Unit(object):
         if getattr(self, "earth_marked", 0):
             stats["damage_taken"] = stats.get("damage_taken", 0) + self.earth_marked
         return stats
+
+    def active_buffs(self):
+        """The stats of every buff skill that's up (Quickening)."""
+        battle = getattr(self, "battle", None)
+        if battle is None:
+            return []
+        return [stats for stats, until in self.buffs.values() if battle.cycles <= until]
+
+    def has_buff(self, name):
+        return (name in self.buffs and getattr(self, "battle", None) is not None
+                and self.battle.cycles <= self.buffs[name][1])
 
     def holy_state(self):
         """The Holy Sword State's skill if it's up, else None."""
@@ -1681,6 +1700,10 @@ class Battle(object):
             stealth = self.stealth_plan(unit)     # Stealth first, unless it can kill now
             if stealth is not None and not any(p.kills for p in self.plans(unit)):
                 return stealth
+        if strategy in BUFFING:
+            buff = self.buff_plan(unit)           # Quickening, unless it can kill now
+            if buff is not None and not any(p.kills for p in self.plans(unit)):
+                return buff
         return getattr(self, "_" + strategy)(unit, opponents)
 
     def _aggressive(self, unit, opponents):
@@ -1838,6 +1861,20 @@ class Battle(object):
         elif others and unit.mp < cost + min(others):
             return None
         return Plan(skill, unit.tile, [])
+
+    def buff_plan(self, unit):
+        """A buff skill (Quickening) that isn't up, if the MP left still pays
+        for a damage skill."""
+        if unit.character is None:
+            return None
+        usable = unit.usable_skills()
+        others = [unit.character.skill_mp_cost(s) for s in usable
+                  if s.damage_type is not None and not s.divine]
+        for s in usable:
+            if (s.buff_cycles and not unit.has_buff(s.name) and others
+                    and unit.mp >= unit.character.skill_mp_cost(s) + min(others)):
+                return Plan(s, unit.tile, [])
+        return None
 
     def stance_plan(self, unit):
         """Parry, if it can be used and no stance is up."""
@@ -2277,6 +2314,12 @@ class Battle(object):
         if skill is not None and skill.holy_cycles:
             unit.holy = skill                 # Holy Sword State: 3+ full Cycles after this
             unit.holy_until = self.cycles + skill.holy_cycles
+            return 0
+        if skill is not None and skill.buff_cycles:
+            before = unit.stats().get("movement", 0)
+            unit.buffs[skill.name] = (dict(skill.buff_stats), self.cycles + skill.buff_cycles)
+            # Its Movement counts right away (a refresh gives nothing extra).
+            unit.movement.left += max(0, unit.stats().get("movement", 0) - before)
             return 0
         if plan.heal_target is not None and skill.cleanse:
             self.purify(plan.heal_target)

@@ -1429,3 +1429,94 @@ class SpearThrowTest(unittest.TestCase):
         basic = [p for p in b2.plans(ann2) if p.skill is None and p.target is ogre2][0]
         b2._execute(ann2, basic)
         self.assertGreater(ogre2.max_hp - ogre2.hp, basic.hits[0][1])
+
+
+class QuickeningTest(unittest.TestCase):
+    NAME = "Quickening (Spear)"
+
+    def test_numbers(self):
+        s = get_skill(self.NAME)
+        self.assertEqual((s.mp_cost, s.level, s.buff_cycles, s.buff_stats),
+                         (20, 5, 3, {"extra_attack": 2}))
+        lv = s.at_level
+        self.assertEqual(lv(20).mp_cost, 58)
+        self.assertEqual([lv(n).buff_stats["extra_attack"] for n in (4, 5, 10, 15, 20)],
+                         [2, 3, 4, 5, 6])
+        for stat, amount, level in (("movement", 1, 5), ("evasion", 15, 10),
+                                    ("skill_extra_attack", 1, 15),
+                                    ("extra_attack_extra_attack", 1, 20)):
+            self.assertEqual([lv(n).buff_stats.get(stat, 0) for n in (level - 1, level)],
+                             [0, amount])
+
+    def setup(self, level=1, strategy="aggressive", hp=10 ** 6, mp=10 ** 6):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy=strategy,
+                      arts_levels={"spear": 5})
+        c.equip(Weapon("Spear", "spear", attack=10))
+        c.skill_uses[self.NAME] = get_skill(self.NAME).uses_needed(level) if level > 1 else 0
+        b = Battle([(c, (2, 3), None, None)], [(Enemy("Ogre", {"hp": hp}), (1, 3))], Dice())
+        ann = [u for u in b.units if u.character is c][0]
+        ann.mp = mp
+        b.cycles = 1
+        skill = [s for s in ann.usable_skills() if s.name == self.NAME][0]
+        return b, ann, [u for u in b.units if u.enemy is not None][0], skill
+
+    def cast(self, b, ann, skill):
+        from rpg.battle import Plan
+        return b.execute(ann, Plan(skill, ann.tile, []))
+
+    def test_stats_duration_and_refresh(self):
+        b, ann, ogre, skill = self.setup(20)
+        before = ann.stats()
+        self.assertEqual(self.cast(b, ann, skill), 0)
+        gained = lambda: dict((s, ann.stats().get(s, 0) - before.get(s, 0))
+                              for s in skill.buff_stats)
+        self.assertEqual(gained(), skill.buff_stats)
+        b.cycles = 4                                  # 3 full Cycles after Cycle 1
+        self.assertEqual(gained(), skill.buff_stats)
+        self.cast(b, ann, skill)                      # refresh: no stacking
+        self.assertEqual(gained(), skill.buff_stats)
+        b.cycles = 7
+        self.assertTrue(ann.has_buff(self.NAME))
+        b.cycles = 8
+        self.assertEqual(set(gained().values()), {0})
+
+    def test_movement_right_away_and_no_meter(self):
+        b, ann, ogre, skill = self.setup(20)
+        ann.movement.left, ann.meter.fill = 2, 0
+        self.cast(b, ann, skill)
+        self.assertEqual((ann.movement.left, ann.meter.fill), (3, 0))
+        self.cast(b, ann, skill)                      # a refresh gives neither
+        self.assertEqual((ann.movement.left, ann.meter.fill), (3, 0))
+
+    def test_skills_fill_the_meter_while_active(self):
+        b, ann, ogre, skill = self.setup(15)
+        self.cast(b, ann, skill)
+        plan = [p for p in b.plans(ann) if p.skill is not None and p.skill.name == "Puncture"][0]
+        ann.meter.fill = 0
+        b.execute(ann, plan)
+        self.assertEqual(ann.meter.fill, 1)
+
+    def test_eva_never_passes_the_cap(self):
+        b, ann, ogre, skill = self.setup(10)
+        ann.stat_mods["evasion"] = 45                 # e.g. Stealth
+        self.cast(b, ann, skill)
+        self.assertEqual(ann.stats()["evasion"], ann.stats()["evasion_cap"])
+        ann.stat_mods["evasion_cap"] = 100
+        ann.stat_mods["evasion"] = 200
+        self.assertEqual(ann.stats()["evasion"], 95)
+
+    def test_strategies(self):
+        for strategy, casts in (("aggressive", True), ("focus", True), ("kiting", True),
+                                ("turtle", False), ("guardian", False), ("support", False)):
+            b, ann, ogre, skill = self.setup(1, strategy)
+            plan = b.decide(ann)
+            self.assertEqual(plan is not None and plan.skill is not None
+                             and plan.skill.name == self.NAME, casts, strategy)
+        b, ann, ogre, skill = self.setup(1)
+        self.cast(b, ann, skill)                      # already up
+        self.assertNotEqual(getattr(b.decide(ann).skill, "name", None), self.NAME)
+        b, ann, ogre, skill = self.setup(1, mp=29)    # 20 + Puncture's 10 = 30
+        self.assertNotEqual(getattr(b.decide(ann).skill, "name", None), self.NAME)
+        b, ann, ogre, skill = self.setup(1, hp=1)     # a kill comes first
+        self.assertEqual(b.decide(ann).kills, 1)

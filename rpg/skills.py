@@ -79,7 +79,7 @@ class Skill(object):
                  repeat_divisor=0, repeat_max=0, single_double=False,
                  wave_from=0, disorient=False, slow=False, hit_shatter=0,
                  after_break=0, skill_extra_attack=0, attack_range=None, ranged=False,
-                 bleed_percent=0,
+                 bleed_percent=0, buff_cycles=0, buff_stats=None,
                  holy_cycles=0, holy_bonus_percent=0, holy_slowness=False,
                  holy_ignore_pdef=0, holy_cleave=0, holy_extra_attack=0,
                  holy_true_percent=0, requires_holy=False, landed_stun=0,
@@ -182,6 +182,12 @@ class Skill(object):
         # Bleed: this % of the damage dealt pools on the target (like Burn,
         # its own pool); at its next Turn Start it takes it, PDEF reduces it.
         self.bleed_percent = bleed_percent
+        # Quickening: a buff action (like Parry) - the user gets buff_stats
+        # for buff_cycles full Cycles after this one. Recasting refreshes it
+        # (no stacking); it ends with the battle. at_levels gives the whole
+        # new dict (it replaces the old one).
+        self.buff_cycles = buff_cycles
+        self.buff_stats = dict(buff_stats or {})
         self.crit_rate_bonus = crit_rate_bonus    # +% CRIT for this skill's hits
         # Slam: +% damage scaling on the enemy on the tile directly in front
         # (melee range: next to the user, in the aim's direction).
@@ -483,6 +489,21 @@ SKILLS = {
                    10: {"defense_ignore_percent": 10},
                    15: {"hit_count": 1},
                    20: {"hit_count": 1}}),
+    "Quickening (Spear)": Skill(
+        "Quickening (Spear)", WEAPON_ART, mp_cost=20, weapon_type="spear",
+        description="Gain +2 Extra Attack for 3 Cycles.",
+        level=5, buff_cycles=3, buff_stats={"extra_attack": 2},
+        # Skill Gains (2026-12-22): +2 MP per level; +1 Extra Attack every 5
+        # levels; while active: +1 Movement at 5, +15 EVA at 10, +1 Skill
+        # Extra Attack at 15, +1 Extra Attack Extra Attack at 20.
+        per_level={"mp_cost": 2},
+        at_levels={5: {"buff_stats": {"extra_attack": 3, "movement": 1}},
+                   10: {"buff_stats": {"extra_attack": 4, "movement": 1, "evasion": 15}},
+                   15: {"buff_stats": {"extra_attack": 5, "movement": 1, "evasion": 15,
+                                       "skill_extra_attack": 1}},
+                   20: {"buff_stats": {"extra_attack": 6, "movement": 1, "evasion": 15,
+                                       "skill_extra_attack": 1,
+                                       "extra_attack_extra_attack": 1}}}),
     "Cross Swipe": Skill(
         "Cross Swipe", WEAPON_ART, mp_cost=35, weapon_type="spear", dual_wield=True,
         description="Dual Wield only. Deal 125%+125% of PATK as damage. Ignores "
