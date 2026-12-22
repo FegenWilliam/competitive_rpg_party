@@ -1709,13 +1709,12 @@ class PierceTheHeavensTest(unittest.TestCase):
         for strategy in ("aggressive", "focus", "kiting", "support"):
             self.assertFalse(self.uses(strategy, 5, hp=50))
 
-    def test_reserves_mp_from_one_stack(self):
+    def test_reserves_mp_from_the_start(self):
         for strategy in ("aggressive", "focus"):
             b, ann, ogre = self.setup(1, 0, strategy)
             ann.mp = 54                                       # Pierce costs 45
-            self.assertEqual(b.decide(ann).skill.level < 15, True)       # 0 HPS: spends freely
-            ann.hps = 1
-            self.assertIsNone(b.decide(ann).skill.name if b.decide(ann).skill else None)
+            for ann.hps in (0, 1):
+                self.assertIsNone(b.decide(ann).skill)
             ann.mp = 45 + 30                                  # enough for both
             self.assertIsNotNone(b.decide(ann).skill)
             ann.mp = 44                                       # can't pay for it anyway
@@ -1751,9 +1750,9 @@ class PierceTheHeavensTest(unittest.TestCase):
             battle.STANCE_OVERKILL = saved
 
     def test_quickening_leaves_the_reserve(self):
-        for hps, casts in ((0, True), (1, False)):
-            b, ann, ogre = self.setup(1, hps)
-            ann.buffs, ann.mp = {}, 60                        # 20 + Pierce's 45 = 65
+        for mp, casts in ((65, True), (64, False)):           # 20 + Pierce's 45
+            b, ann, ogre = self.setup(1, 0)
+            ann.buffs, ann.mp = {}, mp
             self.assertEqual(b.buff_plan(ann) is not None, casts)
 
     def uses(self, strategy, hps, **kw):

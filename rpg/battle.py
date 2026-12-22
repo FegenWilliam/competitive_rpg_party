@@ -52,7 +52,7 @@ HEALERS = ("support", "guardian")   # strategies that cast healing spells
 RETREATING = ("kiting", "support", "focus")   # retreat at Low HP
 SOAR_STRATEGIES = ("kiting", "support")       # cast Soar (Kiting mainly)
 BUFFING = ("aggressive", "focus", "kiting")   # cast Quickening
-RESERVE_FROM_HPS = 1      # Aggressive / Focus save MP for Pierce the Heavens from here
+RESERVE_FROM_HPS = 0      # HPS from which Aggressive / Focus save MP for Pierce the Heavens
 STANCE_OVERKILL = 3       # DRAFT: over this x the target's HP = majorly overkill
 
 
@@ -1541,7 +1541,7 @@ class Battle(object):
 
     def stance_reserve(self, unit):
         """(Pierce the Heavens, its MP cost) while Aggressive or Focus is
-        saving MP for a cast: from 1 HPS on, if it can pay for one."""
+        saving MP for a cast: from the start of battle, if it can pay for one."""
         if (unit.character is None or unit.strategy not in ("aggressive", "focus")
                 or unit.hps < RESERVE_FROM_HPS):
             return None, 0

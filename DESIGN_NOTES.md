@@ -1658,17 +1658,16 @@ specializes in:
   (Code: `Skill(stance_max=)`, `Unit.hps`, `Unit.fill_meter`.)
   **Strategies (confirmed):** Aggressive / Focus save it for 5 HPS unless
   it kills sooner; Kiting / Support only to kill; Guardian / Turtle never.
-  **MP reserve (confirmed 2026-12-22):** from **1 HPS** on, Aggressive /
-  Focus keep the MP for 1 cast (Quickening leaves it too). **Overridden**
+  **MP reserve (confirmed 2026-12-22):** from **the start of
+  battle**, Aggressive / Focus keep the MP for 1 cast (Quickening leaves it too). **Overridden**
   when the other skill kills, when the other skills kill the target before
   the HPS would be full, or when Pierce at 5 HPS would be **majorly
   overkill** (over 3x the target's HP - DRAFT, `STANCE_OVERKILL`). Pierce
   itself is never used when it's majorly overkill and something else kills
   the target.
-  **OPEN (asked 2026-12-22):** in boss simulations (160 MP) reserving from
-  1 HPS still gave 0 casts: skills don't fill the meter, so the MP is gone
-  before the 1st HPS. From 0 HPS: 1 cast, and a 24-54% faster kill.
-  (Code: `RESERVE_FROM_HPS`.)
+  It first started at 1 HPS, but skills don't fill the meter, so the MP was
+  gone before the 1st HPS: 0 casts in boss simulations (160 MP). From the
+  start: 1 cast, and a 24-54% faster kill. (Code: `RESERVE_FROM_HPS`.)
 - **Bleed is 20%** unless a skill says otherwise (designer, 2026-12-22).
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next
