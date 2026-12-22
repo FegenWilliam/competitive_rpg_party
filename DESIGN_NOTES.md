@@ -1858,7 +1858,7 @@ specializes in:
   15: +5 Barrage Cap; 20: Gain and Save +7, and every Basic Attack hit deals
   its damage again as Bonus Damage** (P/M by the bow; not skills). "Attacks" =
   Basic, Extra Attacks and skills. Level 20: 260 MP.
-  **Assumed:** an Extra Attack is a Basic Attack, so it uses 1 of the 3;
+  **An Extra Attack uses 1 of the 3** (confirmed 2026-12-22). **Assumed:**
   skills use none, but get the Cap, DEF and evasion parts meanwhile.
   (Code: `Skill(blessing=, blessing_attacks=)`, `Unit.blessing`,
   `Character.divine_barrage`.)
