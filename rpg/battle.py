@@ -52,6 +52,8 @@ HEALERS = ("support", "guardian")   # strategies that cast healing spells
 RETREATING = ("kiting", "support", "focus")   # retreat at Low HP
 SOAR_STRATEGIES = ("kiting", "support")       # cast Soar (Kiting mainly)
 BUFFING = ("aggressive", "focus", "kiting")   # cast Quickening
+RESERVE_FROM_HPS = 1      # Aggressive / Focus save MP for Pierce the Heavens from here
+STANCE_OVERKILL = 3       # DRAFT: over this x the target's HP = majorly overkill
 
 
 AGGRO_TURNS = 1                  # Aggro lasts the enemy's next turn
@@ -1529,14 +1531,70 @@ class Battle(object):
                 unit.tile = home
         if divine_only:
             return [p for p in plans if p.skill is not None and p.skill.divine]
-        return [p for p in plans if p.skill is None
-                or ((not p.skill.divine or self.divine_ok(unit, p))
-                    and (not p.skill.stance_max or self.stance_ok(unit, p)))]
+        plans = [p for p in plans if p.skill is None or not p.skill.divine
+                 or self.divine_ok(unit, p)]
+        others = set(u.uid for p in plans if p.skill is None or not p.skill.stance_max
+                     for u, d in p.hits if d >= u.hp)
+        plans = [p for p in plans if p.skill is None or not p.skill.stance_max
+                 or self.stance_ok(unit, p, others)]
+        return self.keep_reserve(unit, plans)
 
-    def stance_ok(self, unit, plan):
+    def stance_reserve(self, unit):
+        """(Pierce the Heavens, its MP cost) while Aggressive or Focus is
+        saving MP for a cast: from 1 HPS on, if it can pay for one."""
+        if (unit.character is None or unit.strategy not in ("aggressive", "focus")
+                or unit.hps < RESERVE_FROM_HPS):
+            return None, 0
+        for name in unit.character.skills():
+            if getattr(SKILLS.get(name), "stance_max", 0):
+                skill = unit.character.leveled_skill(name)
+                cost = unit.character.skill_mp_cost(skill)
+                return (skill, cost) if unit.mp >= cost else (None, 0)
+        return None, 0
+
+    def keep_reserve(self, unit, plans):
+        """Drop skills that would leave too little MP for Pierce the Heavens.
+        Not when the skill kills, when a full Pierce would be majorly
+        overkill on its target, or when using the skill kills the target
+        before the HPS would be full."""
+        pierce, cost = self.stance_reserve(unit)
+        if pierce is None:
+            return plans
+        full = pierce.with_stance(pierce.stance_max)
+        gain = unit.stats().get("extra_attack", 0)
+        missing = 10 * (pierce.stance_max - unit.hps) - unit.meter.fill
+        build = 0 if missing <= 0 else (-(-missing // gain) if gain > 0 else 10 ** 6)
+        overkill = {}
+
+        def allowed(p):
+            if p.is_basic or p.skill is None or p.skill.stance_max or p.kills:
+                return True
+            mp_cost = unit.character.skill_mp_cost(p.skill)
+            if unit.mp - mp_cost >= cost:
+                return True
+            victim = p.target or (p.hits[0][0] if p.hits else None)
+            if victim is None:
+                return True
+            if victim.uid not in overkill:
+                overkill[victim.uid] = (self.hit_amount(unit, victim, full)
+                                        > STANCE_OVERKILL * victim.hp)
+            if overkill[victim.uid]:
+                return True
+            damage = dict((u.uid, d) for u, d in p.hits).get(victim.uid, 0)
+            if damage <= 0:
+                return False
+            uses = -(-victim.hp // damage)        # to kill it with this alone
+            return uses <= build and (not mp_cost or uses * mp_cost <= unit.mp)
+        return [p for p in plans if allowed(p)]
+
+    def stance_ok(self, unit, plan, others):
         """Pierce the Heavens: any strategy to kill; otherwise only
         Aggressive and Focus (and a lone Guardian, who plays Aggressive),
-        saved until the HPS are full."""
+        saved until the HPS are full. Never when it's majorly overkill
+        and something else can kill the target (`others`: uids) too."""
+        victim, damage = plan.hits[0]
+        if damage > STANCE_OVERKILL * victim.hp and victim.uid in others:
+            return False
         if plan.kills:
             return True
         return unit.strategy not in ("kiting", "support") and unit.hps >= plan.skill.stance_max
@@ -1923,9 +1981,10 @@ class Battle(object):
         usable = unit.usable_skills()
         others = [unit.character.skill_mp_cost(s) for s in usable
                   if s.damage_type is not None and not s.divine]
+        keep = max(min(others), self.stance_reserve(unit)[1]) if others else 0
         for s in usable:
             if (s.buff_cycles and not unit.has_buff(s.name) and others
-                    and unit.mp >= unit.character.skill_mp_cost(s) + min(others)):
+                    and unit.mp >= unit.character.skill_mp_cost(s) + keep):
                 return Plan(s, unit.tile, [])
         return None
 

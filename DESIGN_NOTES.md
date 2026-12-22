@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-22):** 886 tests (with the old prototype's), all
+**Status (2026-12-22):** 890 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1658,9 +1658,17 @@ specializes in:
   (Code: `Skill(stance_max=)`, `Unit.hps`, `Unit.fill_meter`.)
   **Strategies (confirmed):** Aggressive / Focus save it for 5 HPS unless
   it kills sooner; Kiting / Support only to kill; Guardian / Turtle never.
-  **OPEN (asked 2026-12-22):** in boss simulations Aggressive / Focus never
-  got to use it: they spend all their MP on other skills first, and skills
-  don't fill the meter. Proposed: keep enough MP for it.
+  **MP reserve (confirmed 2026-12-22):** from **1 HPS** on, Aggressive /
+  Focus keep the MP for 1 cast (Quickening leaves it too). **Overridden**
+  when the other skill kills, when the other skills kill the target before
+  the HPS would be full, or when Pierce at 5 HPS would be **majorly
+  overkill** (over 3x the target's HP - DRAFT, `STANCE_OVERKILL`). Pierce
+  itself is never used when it's majorly overkill and something else kills
+  the target.
+  **OPEN (asked 2026-12-22):** in boss simulations (160 MP) reserving from
+  1 HPS still gave 0 casts: skills don't fill the meter, so the MP is gone
+  before the 1st HPS. From 0 HPS: 1 cast, and a 24-54% faster kill.
+  (Code: `RESERVE_FROM_HPS`.)
 - **Bleed is 20%** unless a skill says otherwise (designer, 2026-12-22).
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next

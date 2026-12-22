@@ -1705,6 +1705,57 @@ class PierceTheHeavensTest(unittest.TestCase):
             self.assertFalse(uses(strategy, 5))
             self.assertFalse(uses(strategy, 5, hp=2000))
 
+    def test_no_overkill_when_something_else_kills(self):
+        for strategy in ("aggressive", "focus", "kiting", "support"):
+            self.assertFalse(self.uses(strategy, 5, hp=50))
+
+    def test_reserves_mp_from_one_stack(self):
+        for strategy in ("aggressive", "focus"):
+            b, ann, ogre = self.setup(1, 0, strategy)
+            ann.mp = 54                                       # Pierce costs 45
+            self.assertEqual(b.decide(ann).skill.level < 15, True)       # 0 HPS: spends freely
+            ann.hps = 1
+            self.assertIsNone(b.decide(ann).skill.name if b.decide(ann).skill else None)
+            ann.mp = 45 + 30                                  # enough for both
+            self.assertIsNotNone(b.decide(ann).skill)
+            ann.mp = 44                                       # can't pay for it anyway
+            self.assertIsNotNone(b.decide(ann).skill)
+
+    def test_reserve_overrides(self):
+        def skill_used(hp, extra_attack=0):
+            b, ann, ogre = self.setup(1, 1, hp=hp)
+            ann.stat_mods["extra_attack"] = extra_attack - ann.stats()["extra_attack"]
+            ann.meter.fill = 0
+            ann.mp = 54
+            return b.decide(ann).skill is not None
+        self.assertTrue(skill_used(150))                      # the skill kills
+        self.assertTrue(skill_used(1500))                     # 5000 on 1500 = overkill
+        self.assertFalse(skill_used(4000))
+        # Other skills kill sooner than the HPS would fill: spend freely.
+        # Spear Throw (160, 12 MP) x 11 kills 1700; 4 HPS take 40 / EA attacks.
+        for extra_attack, spends in ((2, True), (10, False)):
+            b, ann, ogre = self.setup(1, 1, hp=1700)
+            ann.stat_mods["extra_attack"] = extra_attack - ann.stats()["extra_attack"]
+            ann.meter.fill, ann.mp = 0, 135
+            plans = [p for p in b._plans_from(ann, ann.tile, [], [ogre], None,
+                     [s for s in ann.usable_skills() if s.name == "Spear Throw"], ann.tile)]
+            self.assertEqual(bool(self.kept(b, ann, plans)), spends)
+
+    def kept(self, b, ann, plans):
+        from rpg import battle
+        saved, battle.STANCE_OVERKILL = battle.STANCE_OVERKILL, 10     # not that rule
+        try:
+            ann.character.skill_mp_cost = lambda s: 130 if s.name == self.NAME else 12
+            return [p for p in b.keep_reserve(ann, plans) if not p.is_basic]
+        finally:
+            battle.STANCE_OVERKILL = saved
+
+    def test_quickening_leaves_the_reserve(self):
+        for hps, casts in ((0, True), (1, False)):
+            b, ann, ogre = self.setup(1, hps)
+            ann.buffs, ann.mp = {}, 60                        # 20 + Pierce's 45 = 65
+            self.assertEqual(b.buff_plan(ann) is not None, casts)
+
     def uses(self, strategy, hps, **kw):
         b, ann, ogre = self.setup(1, hps, strategy, **kw)
         return getattr(b.decide(ann).skill, "name", None) == self.NAME
