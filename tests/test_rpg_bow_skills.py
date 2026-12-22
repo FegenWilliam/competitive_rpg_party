@@ -80,9 +80,10 @@ class AimedShotTest(unittest.TestCase):
         b.execute(ann, Plan(skill, ann.tile, [], ogre, hits=[(ogre, 0)]))
         self.assertEqual(ann.barrage.stacks, 2)
 
-    def picks(self, strategy, level, cap, hp):
-        b, ann, ogre, _ = self.setup(level, foe={"hp": hp})
+    def picks(self, strategy, level, cap, hp, extra=False):
+        b, ann, ogre, _ = self.setup(level, foe={"hp": hp, "physical_defense": 0})
         ann.character.strategy = strategy
+        ann.on_extra_attack = extra               # an Extra Attack fills nothing
         ann.weapon.barrage_cap = cap
         ann.character.open_sheet()
         ogre.hp = hp
@@ -91,10 +92,101 @@ class AimedShotTest(unittest.TestCase):
     def test_only_when_it_beats_the_barrage_it_delays(self):
         for strategy in ("aggressive", "focus"):
             self.assertEqual(self.picks(strategy, 1, 5, 10 ** 6), [])       # 150% < 500%
-            self.assertEqual(self.picks(strategy, 20, 2, 10 ** 6), ["Aimed Shot"])  # > 200%
+            # 226% beats 200%, but not with the 5 Extra Attack it would fill (300%).
+            self.assertEqual(self.picks(strategy, 20, 2, 10 ** 6), [])
+            self.assertEqual(self.picks(strategy, 20, 2, 10 ** 6, extra=True), ["Aimed Shot"])
             self.assertEqual(self.picks(strategy, 20, 5, 10 ** 6), [])
             self.assertEqual(self.picks(strategy, 1, 5, 10), ["Aimed Shot"])        # kills
         self.assertEqual(self.picks("kiting", 1, 5, 10 ** 6), ["Aimed Shot"])
+
+
+class FocusTest(unittest.TestCase):
+    def setup(self, level, mp=1000, cap=8, gain=1, strategy="aggressive", hp=10 ** 6):
+        c = Character("Ann", attributes={"DEX": 50}, strategy=strategy, arts_levels={"bow": 3})
+        bow = Weapon("Bow", "bow", attack=100)
+        bow.barrage_gain, bow.barrage_cap = gain, cap
+        c.equip(bow)
+        for name in ("Focus (Bow)", "Aimed Shot"):
+            c.skill_uses[name] = SKILLS[name].uses_needed(level)
+        b = Battle([(c, (3, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": hp, "movement": 0}), (1, 3))], random.Random(1))
+        ann = b.units[0]
+        ann.mp = ann.max_mp = mp
+        return b, ann, b.units[1]
+
+    def cast(self, b, ann, bonus=False):
+        skill = [s for s in ann.usable_skills() if s.buff_cycles][0]
+        b.execute(ann, Plan(skill, ann.tile, [], bonus=bonus))
+        return skill
+
+    def test_levels(self):
+        for level, mp, stats in (
+                (1, 15, (1, 0, 0, 0)), (5, 23, (1, 10, 0, 0)), (10, 33, (1, 10, 25, 0)),
+                (15, 43, (1, 10, 25, 2)), (20, 53, (2, 20, 25, 2))):
+            b, ann, _ = self.setup(level)
+            before, gain = dict(ann.stats()), ann.barrage_stats()[0]
+            self.assertEqual(self.cast(b, ann).mp_cost, mp)
+            now = ann.stats()
+            got = (ann.barrage_stats()[0] - gain,) + tuple(
+                now.get(s, 0) - before.get(s, 0)
+                for s in ("crit_rate", "crit_damage", "extra_attack"))
+            self.assertEqual(got, stats, level)
+
+    def test_three_full_cycles_after(self):
+        b, ann, _ = self.setup(1)
+        self.cast(b, ann)
+        b.cycles += 3
+        self.assertEqual(ann.barrage_stats()[0], 2)
+        b.cycles += 1
+        self.assertEqual(ann.barrage_stats()[0], 1)
+
+    def test_bonus_action_costs_double_and_keeps_the_turn(self):
+        b, ann, ogre = self.setup(1)
+        b.take_turn(ann)
+        self.assertEqual(ann.mp, 1000 - 30)
+        self.assertTrue(ann.has_buff("Focus (Bow)"))
+        self.assertLess(ogre.hp, 10 ** 6)             # it still attacked
+        mp = ann.mp
+        b.take_turn(ann)
+        self.assertEqual(ann.mp, mp)                  # already up
+        self.assertEqual(ann.barrage.stacks, 5)       # 1, +2, and +2 on an Extra Attack
+
+    def test_normal_cast_only_if_it_pays_off(self):
+        b, ann, ogre = self.setup(1, mp=30, cap=8)    # no MP for 2x and a skill
+        self.assertIsNone(b.bonus_plan(ann))
+        self.assertIsNotNone(b.buff_plan(ann))        # a long fight
+        ogre.hp = 900
+        self.assertIsNone(b.buff_plan(ann))           # over too soon
+        b, ann, _ = self.setup(1, mp=30, cap=2)       # +1 Gain does nothing at Cap 2
+        self.assertIsNone(b.buff_plan(ann))
+
+    def test_who_and_when(self):
+        for strategy, uses in (("aggressive", True), ("focus", True), ("kiting", True),
+                               ("turtle", False), ("guardian", False), ("support", False)):
+            b, ann, _ = self.setup(1, strategy=strategy)
+            self.assertEqual(b.bonus_plan(ann) is not None, uses, strategy)
+        b, ann, _ = self.setup(1, hp=10)
+        self.assertIsNone(b.bonus_plan(ann))          # it can kill now
+
+    def test_aimed_shot_counts_it(self):
+        def percent(ann):
+            return [s for s in ann.usable_skills() if s.name == "Aimed Shot"][0].damage_percent
+        for level, more in ((10, 50), (20, 100)):
+            b, ann, _ = self.setup(level)
+            before = percent(ann)
+            self.cast(b, ann)
+            self.assertEqual(percent(ann) - before, more)
+        b, ann, _ = self.setup(9)
+        before = percent(ann)
+        self.cast(b, ann)
+        self.assertEqual(percent(ann), before)
+
+    def test_max_barrage_gain_still_limits(self):
+        b, ann, _ = self.setup(20)
+        real = ann.weapon.effects
+        ann.weapon.effects = lambda name: [1] if name == "max_barrage_gain" else real(name)
+        self.cast(b, ann)
+        self.assertEqual(ann.barrage_stats()[0], 1)
 
 
 if __name__ == "__main__":

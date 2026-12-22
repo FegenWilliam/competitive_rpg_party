@@ -89,7 +89,8 @@ class Skill(object):
                  landed_unarmored=False, landed_barrierless=False,
                  landed_disorient=False, true_conversion=False,
                  bow_break=0, bow_bleed=0, bow_defense_ignore=0, per_barrage_gain=0,
-                 after_shatter=0, burn_percent=0, magic_defense_ignore_percent=0):
+                 after_shatter=0, burn_percent=0, magic_defense_ignore_percent=0,
+                 bonus_action=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -189,6 +190,8 @@ class Skill(object):
         self.bleed_percent = bleed_percent
         # Bow skills (Aimed Shot): what they do depends on the bow - for_bow()
         # turns these into the P side (PATK bow), the M side or both.
+        # Bonus action (Focus): may be cast without using the turn, for 2x MP.
+        self.bonus_action = bonus_action
         self.bow_break = bow_break                    # Armor Break / Shatter after the hit
         self.bow_bleed = bow_bleed                    # Bleed / Burn %
         self.bow_defense_ignore = bow_defense_ignore  # % of PDEF / MDEF ignored
@@ -592,6 +595,21 @@ SKILLS = {
                    10: {"per_barrage_gain": 50},
                    15: {"bow_bleed": 20},
                    20: {"bow_defense_ignore": 20}}),
+    "Focus (Bow)": Skill(
+        "Focus (Bow)", WEAPON_ART, mp_cost=15, weapon_type="bow",
+        description="Gain +1 Barrage Gain for 3 Cycles. Can be a bonus action (doesn't "
+                    "use the turn) for 2x MP.",
+        level=3, buff_cycles=3, buff_stats={"barrage_gain": 1}, bonus_action=True,
+        # Skill Gains (2026-12-22): +2 MP per level; while active: +10 CRIT at
+        # 5, +25 CRIT DMG at 10, +2 Extra Attack at 15; at 20 +2 Barrage Gain
+        # and +20 CRIT instead.
+        per_level={"mp_cost": 2},
+        at_levels={5: {"buff_stats": {"barrage_gain": 1, "crit_rate": 10}},
+                   10: {"buff_stats": {"barrage_gain": 1, "crit_rate": 10, "crit_damage": 25}},
+                   15: {"buff_stats": {"barrage_gain": 1, "crit_rate": 10, "crit_damage": 25,
+                                       "extra_attack": 2}},
+                   20: {"buff_stats": {"barrage_gain": 2, "crit_rate": 20, "crit_damage": 25,
+                                       "extra_attack": 2}}}),
     "Spear Throw": Skill(
         "Spear Throw", WEAPON_ART, mp_cost=12, weapon_type="spear",
         description="Deal 160% PATK to a target with the same range as a bow.",

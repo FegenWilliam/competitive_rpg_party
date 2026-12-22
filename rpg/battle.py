@@ -17,9 +17,11 @@ Estimates used for decisions ignore crits and evasion; the real hits roll
 them. A summary (rpg/battle_summary.py) collects the highlights.
 """
 
+import copy
 from collections import deque
 
-from .attributes import EVASION_HARD_CAP, uses_extra_attack_meter, ExtraAttackMeter
+from .attributes import (EVASION_HARD_CAP, EXTRA_ATTACK_METER_SIZE, ExtraAttackMeter,
+                         uses_extra_attack_meter)
 from .battle_summary import BattleSummary
 from .battlefield import (COLUMNS, ENEMY_FACING, PARTY_FACING, ROWS, WEAPON_RANGE, attack_tiles,
                           weapon_attack_tiles)
@@ -467,6 +469,15 @@ class Unit(object):
             return []
         return [stats for stats, until in self.buffs.values() if battle.cycles <= until]
 
+    def barrage_stats(self):
+        """The character's (gain, cap, save) plus Barrage Gain buffs (Focus).
+        A "Max Barrage Gain" weapon still limits the total."""
+        gain, cap, save = self.character.barrage()
+        more = sum(stats.get("barrage_gain", 0) for stats in self.active_buffs())
+        if more:
+            gain = min([gain + more] + list(self.weapon.effects("max_barrage_gain")))
+        return gain, cap, save
+
     def has_buff(self, name):
         return (name in self.buffs and getattr(self, "battle", None) is not None
                 and self.battle.cycles <= self.buffs[name][1])
@@ -526,6 +537,12 @@ class Unit(object):
                 if self.character.irene_favour >= skill.favour_max:
                     skill = skill.for_free()
             if self.mp >= self.character.skill_mp_cost(skill):
+                if skill.per_barrage_gain:    # Aimed Shot: Barrage Gain buffs count too
+                    more = (max(1, self.barrage_stats()[0])
+                            - max(1, self.character.barrage()[0]))
+                    if more:
+                        skill = copy.copy(skill)
+                        skill.damage_percent += skill.per_barrage_gain * more
                 if skill.stance_max:          # Pierce the Heavens: by HPS, none = no use
                     if not self.hps:
                         continue
@@ -554,7 +571,8 @@ class Plan(object):
     """One possible action: what, from which tile, at whom."""
 
     def __init__(self, skill, tile, path, target=None, center=None, hits=(),
-                 heal_target=None, aggro_targets=()):
+                 heal_target=None, aggro_targets=(), bonus=False):
+        self.bonus = bonus            # a bonus action: 2x MP, doesn't use the turn
         self.aggro_targets = list(aggro_targets)   # Taunt / Provoking Cry
         self.skill = skill            # None = plain Basic Attack
         self.tile = tile
@@ -937,7 +955,7 @@ class Battle(object):
 
     def barrage_hits(self, unit, target):
         """Predicted stacks for a bow Basic Attack on target."""
-        gain, cap, save = unit.character.barrage()
+        gain, cap, save = unit.barrage_stats()
         b = unit.barrage
         if target.uid == b.last_target:
             return min(b.stacks + gain, cap)
@@ -1005,7 +1023,6 @@ class Battle(object):
     # --- Varusa's Divine Arts -------------------------------------------
     def combo_part(self, skill, percent, final=False):
         """One hit of a combo skill as its own skill copy."""
-        import copy
         part = copy.copy(skill)
         part.combo_hits = None
         part.damage_percent = percent
@@ -1022,7 +1039,6 @@ class Battle(object):
     def rolled_hits_estimate(self, unit, target, skill, crit_pct=None):
         """Every hit at the average roll, each later hit with the average
         Armor Break so far (one more when it lands before the hit)."""
-        import copy
         part = copy.copy(skill)
         part.hit_count = 0
         part.damage_percent = (skill.damage_min + skill.damage_max) // 2
@@ -1057,7 +1073,6 @@ class Battle(object):
     def rolled_hits(self, unit, target, skill, name):
         """Sword Combo: hit after hit on the target, each its own attack
         with its own roll; Armor Break on each that lands."""
-        import copy
         for _ in range(skill.hit_count):
             if not (target.alive and unit.alive):
                 break                         # the rest are lost
@@ -1738,11 +1753,16 @@ class Battle(object):
     def keep_barrage(self, unit, plans):
         """Aggressive and Focus with a bow: skills never add Barrage, so one
         delays the stacks. Drop a skill unless it kills or beats the Barrage
-        attack it delays: the last Basic Attack this target would take."""
+        attack it delays: the last Basic Attack this target would take, with
+        the Extra Attack Meter it would fill."""
         if (unit.character is None or unit.weapon_type != "bow"
                 or unit.strategy not in ("aggressive", "focus")):
             return plans
-        gain, cap, _ = unit.character.barrage()
+        gain, cap, _ = unit.barrage_stats()
+        # A Basic Attack also fills the Extra Attack Meter (a skill and an
+        # Extra Attack don't): part of another attack.
+        meter = 1.0 if unit.on_extra_attack else (
+            1 + max(0, unit.stats().get("extra_attack", 0)) / float(EXTRA_ATTACK_METER_SIZE))
         delayed = {}
 
         def worth(p):
@@ -1756,7 +1776,7 @@ class Battle(object):
                 while hp > hits * hit and hits < cap and gain > 0:
                     hp -= hits * hit
                     hits = min(hits + gain, cap)
-                delayed[target.uid] = hits * hit
+                delayed[target.uid] = hits * hit * meter
             return p.total_damage > delayed[target.uid]
         return [p for p in plans if worth(p)]
 
@@ -2234,9 +2254,10 @@ class Battle(object):
             return None
         return Plan(skill, unit.tile, [])
 
-    def buff_plan(self, unit):
-        """A buff skill (Quickening) that isn't up, if the MP left still pays
-        for a damage skill."""
+    def buff_plan(self, unit, bonus=False):
+        """A buff skill (Quickening, Focus) that isn't up, if the MP left still
+        pays for a damage skill. bonus: as a bonus action (2x MP). A turn is
+        only spent on Focus if 2x MP is too much and it pays off."""
         if unit.character is None:
             return None
         usable = unit.usable_skills()
@@ -2244,10 +2265,58 @@ class Battle(object):
                   if s.damage_type is not None and not s.divine]
         keep = max(min(others), self.stance_reserve(unit)[1]) if others else 0
         for s in usable:
-            if (s.buff_cycles and not unit.has_buff(s.name) and others
-                    and unit.mp >= unit.character.skill_mp_cost(s) + keep):
+            cost = unit.character.skill_mp_cost(s)
+            if not (s.buff_cycles and not unit.has_buff(s.name) and others):
+                continue
+            if bonus:
+                if s.bonus_action and unit.mp >= 2 * cost + keep:
+                    return Plan(s, unit.tile, [], bonus=True)
+            elif unit.mp >= cost + keep and not (s.bonus_action and (
+                    unit.mp >= 2 * cost + keep or not self.buff_pays_off(unit, s))):
                 return Plan(s, unit.tile, [])
         return None
+
+    def bonus_plan(self, unit):
+        """This turn's bonus action (Focus) for Aggressive, Focus and Kiting,
+        unless they can kill now - or None."""
+        if (unit.character is None or unit.strategy not in BUFFING
+                or unit.forced is not None or not self.opponents(unit)
+                or not any(s.bonus_action for s in unit.character.ready_skills())):
+            return None
+        cast = self.buff_plan(unit, bonus=True)
+        if cast is None or any(p.kills for p in self.plans(unit)):
+            return None
+        return cast
+
+    def buff_pays_off(self, unit, skill):
+        """Is a bow buff worth a whole turn? Only if its target (the one the
+        Barrage is on, else the highest-HP enemy) dies sooner with it, by
+        Basic Attacks on average."""
+        opponents = self.opponents(unit)
+        target = next((o for o in opponents if o.uid == unit.barrage.last_target), None) \
+            or max(opponents, key=lambda o: o.hp)
+        hit = max(1, self.hit_amount(unit, target, None))
+        stats = unit.stats()
+        plain, cap, save = unit.barrage_stats()
+
+        def turns(buffed):
+            hits, hp, spent = self.barrage_hits(unit, target), target.hp, 1 if buffed else 0
+            left = skill.buff_cycles if buffed else 0
+            while True:
+                more = skill.buff_stats if left > 0 else {}
+                rate = min(100, max(0, stats.get("crit_rate", 0) + more.get("crit_rate", 0)))
+                crit = max(0, stats.get("crit_damage", 0) + more.get("crit_damage", 0))
+                extra = stats.get("extra_attack", 0) + more.get("extra_attack", 0)
+                damage = (hits * hit * (1 + rate * crit / 10000.0)
+                          * (1 + extra / float(EXTRA_ATTACK_METER_SIZE)))
+                if damage >= hp or (left <= 0 and (hits >= cap or plain <= 0)):
+                    return spent + hp / damage
+                hp -= damage
+                spent += 1
+                left -= 1
+                hits = min(cap, hits + min([plain + more.get("barrage_gain", 0)]
+                                           + list(unit.weapon.effects("max_barrage_gain"))))
+        return turns(True) < turns(False)
 
     def stance_plan(self, unit):
         """Parry, if it can be used and no stance is up."""
@@ -2673,7 +2742,7 @@ class Battle(object):
         self.attack_serial += 1
         if skill is not None and not plan.is_basic:
             if unit.character is not None:
-                unit.mp -= unit.character.skill_mp_cost(skill)
+                unit.mp -= unit.character.skill_mp_cost(skill) * (2 if plan.bonus else 1)
                 unit.character.record_skill_use(skill.name)   # Skill Level uses
                 if skill.divine:
                     unit.character.divine_used[skill.name] = self.floor
@@ -2723,7 +2792,7 @@ class Battle(object):
         name = skill.name if skill is not None else "Basic Attack"
         if plan.is_basic:
             if skill is None and unit.character is not None and unit.weapon_type == "bow":
-                gain, cap, save = unit.character.barrage()
+                gain, cap, save = unit.barrage_stats()
                 hits = unit.barrage.attack(target.uid, gain, cap, save)
                 rapid = unit.character.perk_flag("rapid_fire")
                 from .classes import RAPID_FIRE_PERCENT
@@ -2794,14 +2863,13 @@ class Battle(object):
         elif skill.strikes and unit.character is not None:
             self.multi_strike(unit, [v for v, _ in plan.hits], skill, name)
             if skill.fills_meter_once and not extra_attack:
-                from .attributes import EXTRA_ATTACK_METER_SIZE
                 filled = unit.fill_meter(EXTRA_ATTACK_METER_SIZE)
                 for _ in range(filled):
                     self.relentless_stab(unit, target)
                 bonus += filled
         else:
             if unit.character is not None and unit.weapon_type == "bow":
-                gain, cap, save = unit.character.barrage()
+                gain, cap, save = unit.barrage_stats()
                 unit.barrage.skill(target.uid, save, cap=cap)
             landed = set()
             aoe = skill.area or skill.centered_area or skill.all_enemies
@@ -2975,6 +3043,9 @@ class Battle(object):
         actions = unit.stats().get("attacks_per_turn", 1)
         extra = 0                             # Extra Attacks earned this turn
         chained = 0                           # Extra Attacks in a row (cap)
+        cast = self.bonus_plan(unit)          # one bonus action, before the attack
+        if cast is not None:
+            self.execute(unit, cast)
         while actions + extra > 0 and self.winner() is None:
             is_extra = actions == 0
             if is_extra:
