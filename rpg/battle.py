@@ -99,11 +99,28 @@ def _on_board(tile):
     return 0 <= tile[0] < ROWS and 0 <= tile[1] < COLUMNS
 
 
+# {tile: the tiles beside it}: the board never changes, so made once.
+_BESIDE = dict(((r, c), tuple(t for t in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1))
+                              if _on_board(t)))
+               for r in range(ROWS) for c in range(COLUMNS))
+
+
 def _neighbours(tile):
-    r, c = tile
-    for t in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
-        if _on_board(t):
-            yield t
+    return _BESIDE[tile]
+
+
+def _steps_to(goals, blocked):
+    """{tile: steps to the nearest goal}, walking around `blocked`. One
+    search from the goals outwards instead of one per starting tile."""
+    steps = dict((g, 0) for g in goals if _on_board(g))
+    queue = deque(steps)
+    while queue:
+        tile = queue.popleft()
+        for nxt in _BESIDE[tile]:
+            if nxt not in steps and nxt not in blocked:
+                steps[nxt] = steps[tile] + 1
+                queue.append(nxt)
+    return steps
 
 
 def _bfs(start, blocked, limit=None):
@@ -638,6 +655,12 @@ class Battle(object):
     def opponents(self, unit):
         return self.side(ENEMY if unit.side == ALLY else ALLY)
 
+    def in_order(self, units):
+        """Each of `units` once, in battle order: a full tie then always
+        goes to the same one (the same seed gives the same battle)."""
+        wanted = set(u.uid for u in units)
+        return [u for u in self.units if u.uid in wanted]
+
     def friends(self, unit):
         return self.side(unit.side)
 
@@ -680,14 +703,12 @@ class Battle(object):
         return dict((t, _path(seen, t)) for t in seen
                     if t not in friends and t not in opponents)
 
-    def walk_distance(self, start, goals, mover_side):
-        """Steps from start to the nearest goal tile, for a unit of
-        mover_side (the other side's units block). None if impossible."""
-        blocked = set(u.tile for u in self.units
-                      if u.alive and u.side != mover_side and u.tile not in goals)
-        seen = _bfs(start, blocked)
-        dists = [seen[g][0] for g in goals if g in seen]
-        return min(dists) if dists else None
+    def walk_distances(self, goals, mover_side):
+        """{tile: steps to the nearest goal tile} for units of mover_side
+        (the other side's units block). A tile that can't get there is
+        missing."""
+        return _steps_to(goals, set(u.tile for u in self.units if u.alive
+                                    and u.side != mover_side and u.tile not in goals))
 
     def nearest_enemy_distance(self, unit, tile):
         opp = self.opponents(unit)
@@ -1689,6 +1710,10 @@ class Battle(object):
                   and (divine_only or not s.favour_max
                        or unit.character.irene_favour >= s.favour_max)]
         # (A Spear Dance waits for full Favour, except to save an ally.)
+        if divine_only:
+            basic, skills = False, [s for s in skills if s.divine]   # False: no Basic Attacks
+            if not skills:
+                return []
         plans = []
         home = unit.tile
         for tile, path in reach.items():
@@ -1781,8 +1806,12 @@ class Battle(object):
                       and any(self.hit_amount(o, ally, None) >= ally.hp for ally in low))
         if not threats:
             return None
-        killable = set(u.uid for p in self.plans(unit) for u, d in p.hits if d >= u.hp)
         saves = [p for p in self.plans(unit, divine_only=True)
+                 if any(u.uid in threats and d >= u.hp for u, d in p.hits)]
+        if not saves:
+            return None                       # before working out everything else
+        killable = set(u.uid for p in self.plans(unit) for u, d in p.hits if d >= u.hp)
+        saves = [p for p in saves
                  if any(u.uid in threats and u.uid not in killable and d >= u.hp
                         for u, d in p.hits)]
         if not saves:
@@ -1872,7 +1901,9 @@ class Battle(object):
                     self.aoe_targets = 1
         for t in targets:
             # Basic Attack (Bolt for a staff)
-            if basic is not None:
+            if basic is False:
+                hits = None
+            elif basic is not None:
                 hits = [(t, self.hit_amount(unit, t, basic))]
             else:
                 dmg = self.hit_amount(unit, t, None)
@@ -1883,7 +1914,8 @@ class Battle(object):
                 for v in victims:                 # each its own calculation
                     own = self.hit_amount(unit, v, None)
                     hits.append((v, own + self.focused_slash(unit, victims, own)))
-            plans.append(Plan(basic, tile, path, t, hits=hits))
+            if hits is not None:
+                plans.append(Plan(basic, tile, path, t, hits=hits))
             for s in skills:
                 if s.all_enemies or s.centered_area or s.ring or s.wave_from or s.attack_range:
                     continue
@@ -1960,9 +1992,10 @@ class Battle(object):
         """A move-only plan toward target (when it can't be reached)."""
         reach = self.reachable(unit)
         goals = set(_neighbours(target.tile)) | unit.range_tiles(target.tile)
+        steps = self.walk_distances(goals, unit.side)
         best = None
         for tile, path in reach.items():
-            d = self.walk_distance(tile, goals, unit.side)
+            d = steps.get(tile)
             if d is None:
                 d = abs(tile[0] - target.tile[0]) + abs(tile[1] - target.tile[1]) + 100
             key = (d, -tile[1], len(path))
@@ -2102,7 +2135,7 @@ class Battle(object):
         plans = [p for p in self.plans(unit) if allow is None or allow(p)]
         if not plans:
             return self.move_closer(unit, min(opponents, key=lambda o: (o.hp, -o.tile[1])))
-        target = min(set(p.target for p in plans), key=lambda o: (o.hp, -o.tile[1]))
+        target = min(self.in_order(p.target for p in plans), key=lambda o: (o.hp, -o.tile[1]))
         on_target = [p for p in plans if p.target is target]
         basics = [p for p in on_target if p.is_basic]
         far = lambda p: (self.nearest_enemy_distance(unit, p.tile), -p.moves, p.tile[1])
@@ -2223,7 +2256,7 @@ class Battle(object):
             return holy
         if unit.lock is None or not unit.lock.alive:
             plans = self.plans(unit)
-            pool = set(p.target for p in plans) or set(opponents)
+            pool = self.in_order(p.target for p in plans) or opponents
             unit.lock = max(pool, key=lambda o: (o.hp, o.tile[1]))
         plans = [p for p in self.plans(unit) if p.target is unit.lock
                  and not (p.skill is not None and p.skill.repeat_divisor
@@ -2258,9 +2291,9 @@ class Battle(object):
         best = None
         for tile, path in self.reachable(unit).items():
             saved, unit.tile = unit.tile, tile
-            dists = [self.walk_distance(o.tile, goals, o.side) for o in opponents]
+            steps = self.walk_distances(goals, opponents[0].side)
             unit.tile = saved
-            worst = min(d if d is not None else 999 for d in dists)
+            worst = min(steps.get(o.tile, 999) for o in opponents)
             closeness = abs(tile[0] - ward.tile[0]) + abs(tile[1] - ward.tile[1])
             key = (worst, -closeness, -len(path), tile[1])
             if best is None or key > best[0]:

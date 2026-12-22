@@ -161,5 +161,43 @@ class SkillListTest(unittest.TestCase):
         self.assertGreater(max(level for _, level, _ in kept), 2)    # it did level up
 
 
+class SameSeedSameBattleTest(unittest.TestCase):
+    def test_full_ties_go_by_battle_order(self):
+        for strategy in ("kiting", "focus"):
+            for _ in range(5):
+                c = Character("Ann", strategy=strategy)
+                c.equip(Weapon("Bow", "bow", attack=10))
+                b = Battle([(c, (4, 3), None, None)],
+                           [(Enemy(n, {"hp": 1000}), (r, 3)) for n, r in
+                            (("A", 2), ("B", 1), ("C", 0))], random.Random(1))
+                units = list(b.units[1:])
+                self.assertEqual(b.in_order(reversed(units)), units)
+                self.assertEqual(b.in_order([units[1], units[1]]), [units[1]])
+
+    def test_walk_distances_match_a_search_from_each_tile(self):
+        from rpg.battle import _bfs, _steps_to
+        rng = random.Random(4)
+        tiles = [(r, c) for r in range(5) for c in range(7)]
+        for _ in range(50):
+            picked = rng.sample(tiles, 14)
+            goals, blocked = set(picked[:4]), set(picked[4:])
+            steps = _steps_to(goals, blocked)
+            for start in set(tiles) - blocked:
+                seen = _bfs(start, blocked)
+                found = [seen[g][0] for g in goals if g in seen]
+                self.assertEqual(steps.get(start), min(found) if found else None)
+
+    def test_class_perks_follow_a_rank_up(self):
+        c = Character("Ann")
+        c.character_class = "Axe Adept"
+        c.equip(Weapon("Axe", "axe", attack=10))
+        c.open_sheet()
+        before = c.active_perks()
+        self.assertIs(c.active_perks(), before)       # kept for the run
+        c.class_ranks["Axe Adept"] = 4
+        c.rank_up()
+        self.assertGreater(len(c.active_perks()), len(before))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -74,6 +74,7 @@ class Character(object):
         self._leveled = {}             # and its skills at their Skill Levels,
         self._ready = None             # the ones it can use, their MP costs
         self._costs = {}
+        self._class = self._perks = None    # and its class with the perks that work
         self.divine_form_floor = None
         self.irene_favour = 0          # kept for the whole run (Spear Dance)
 
@@ -153,7 +154,11 @@ class Character(object):
         if self.character_class is None:
             return None
         from .classes import effective_class
-        return effective_class(self.character_class, self.class_ranks)
+        if self._sheets is None:
+            return effective_class(self.character_class, self.class_ranks)
+        if self._class is None:          # in a dungeon: once, on entering
+            self._class = effective_class(self.character_class, self.class_ranks)
+        return self._class
 
     def class_rank(self, name=None):
         name = name or self.character_class
@@ -168,6 +173,7 @@ class Character(object):
         if option not in options:
             raise ValueError("Not an option here: {}".format(option))
         self.class_choices[self.character_class] = option
+        self.close_sheet()
 
     def class_choice(self):
         return self.class_choices.get(self.character_class) if self.character_class else None
@@ -183,6 +189,7 @@ class Character(object):
         if rank >= MAX_RANK:
             raise ValueError("{} is already rank {}.".format(self.character_class, MAX_RANK))
         self.class_ranks[self.character_class] = rank + 1
+        self.close_sheet()
         return rank + 1
 
     def change_class(self, name):
@@ -196,6 +203,7 @@ class Character(object):
         if new.prerequisite and self.class_rank(new.prerequisite) < MAX_RANK:
             raise ValueError("{} needs {} at rank {}.".format(name, new.prerequisite, MAX_RANK))
         self.character_class = name
+        self.close_sheet()
 
     def cleave(self):
         """The sword's Cleave with class perks (0 without a sword)."""
@@ -246,7 +254,12 @@ class Character(object):
         c = self.class_info()
         if c is None:
             return []
-        return c.active_perks(self.class_rank(), self.weapon_type(), self.staff_element())
+        if self._sheets is None:
+            return c.active_perks(self.class_rank(), self.weapon_type(), self.staff_element())
+        if self._perks is None:
+            self._perks = c.active_perks(self.class_rank(), self.weapon_type(),
+                                         self.staff_element())
+        return self._perks
 
     def perk_flag(self, flag):
         return any(flag in p.flags for p in self.active_perks())
@@ -476,10 +489,12 @@ class Character(object):
     def open_sheet(self):
         """Dungeon enter: forget old stat sheets and keep new ones."""
         self._sheets, self._leveled, self._ready, self._costs = {}, {}, None, {}
+        self._class = self._perks = None
 
     def close_sheet(self):
         """Out of the dungeon: every stats() is worked out fresh."""
         self._sheets, self._leveled, self._ready, self._costs = None, {}, None, {}
+        self._class = self._perks = None
 
     def sheet(self, mark_stacks=0, extra_attributes=None, attack_weapon=EQUIPPED,
               extra_percent=None):

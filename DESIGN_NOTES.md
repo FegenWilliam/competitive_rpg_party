@@ -29,7 +29,10 @@ and on a Mastery level up** (`Character.mastery_level_up`, not called by
 anything yet); **Skill Levels are applied on dungeon enter and on a Skill Level
 up**. Only what changes in battle (MP, HPS, Favour, Holy Sword State, once per
 floor) is checked at each decision. (Code: `Character.ready_skills`.)
-**Status (2026-12-22):** 909 tests (with the old prototype's), all
+**Class perks:** worked out once on dungeon enter, like the stat sheet.
+**Same seed = same battle:** never pick from an unordered set; full ties go by
+battle order (`Battle.in_order`).
+**Status (2026-12-22):** 912 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
