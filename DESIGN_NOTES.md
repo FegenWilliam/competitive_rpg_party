@@ -16,7 +16,15 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-22):** 903 tests (with the old prototype's), all
+**Stat rechecks (designer, 2026-12-22):** a character's stat sheet (gear,
+attributes, class) is worked out **on dungeon enter** and never again in the
+run. A **buff or debuff that changes stats** redoes only the battle part on
+top of it. **Nothing else rechecks:** Stagger, Stun, Disoriented, Bleed and HP
+are tracked on their own. A feature that changes a build mid-run (e.g. Mastery
+EXP feeding a perk) must call `Character.open_sheet()`. (Code:
+`Character.sheet`, `Unit.stats`; `tests/test_rpg_stat_cache.py` compares every
+read with a fresh one.) A 100-floor run at ~4 Cycles a battle: ~87 s -> 23 s.
+**Status (2026-12-22):** 906 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are

@@ -223,6 +223,7 @@ class DungeonRun(object):
             c.divine_used = {}                # Divine skills: once per floor
             c.divine_form_floor = None
             c.irene_favour = 0                # Irene's Favour: lasts the run
+            c.open_sheet()                    # stats: worked out once, here
         self.dungeon = dungeon
         if formation is None:
             formation = dict((c.name, 1 + 2 * i) for i, c in enumerate(self.party))
@@ -374,4 +375,5 @@ class DungeonRun(object):
         self.finished = True
         for c in self.party:
             c.in_dungeon = False
+            c.close_sheet()
         return dict(self.levels)

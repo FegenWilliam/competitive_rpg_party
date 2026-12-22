@@ -150,11 +150,91 @@ WIND_ARROW_PERCENT = 25        # "for now" (2026-12-20)
 WATER_QUIVER_KNOCKBACK = 1
 EARTH_QUIVER_STAGGER = 2
 
+
+
+class StatDict(dict):
+    """A unit's stat_mods, attr_buffs or buffs: any change makes its battle
+    stats be worked out again."""
+
+    def __init__(self, unit, values=()):
+        dict.__init__(self, values)
+        self.unit = unit
+
+    def __setitem__(self, key, value):
+        if key not in self or self[key] != value:
+            dict.__setitem__(self, key, value)
+            self.unit.stats_changed()
+
+    def __delitem__(self, key):
+        dict.__delitem__(self, key)
+        self.unit.stats_changed()
+
+    def _no(self, *args, **kw):
+        raise TypeError("Change a unit's stat buffs one key at a time.")
+
+    pop = popitem = setdefault = _no
+
+    def update(self, *args, **kw):
+        for key, value in dict(*args, **kw).items():
+            self[key] = value
+
+    def clear(self):
+        dict.clear(self)
+        self.unit.stats_changed()
+
+
+def _stat_field(name, wrap=False):
+    """An attribute that feeds a unit's stats: setting it to something new
+    makes its battle stats be worked out again."""
+    slot = "_" + name
+
+    def get(self):
+        try:
+            return self.__dict__[slot]
+        except KeyError:
+            raise AttributeError(name)
+
+    def put(self, value):
+        if wrap:
+            value = StatDict(self, value)
+        elif slot in self.__dict__ and self.__dict__[slot] is value:
+            return
+        self.__dict__[slot] = value
+        self.stats_changed()
+    return property(get, put)
+
+
 class Unit(object):
-    """A character or an enemy on the battlefield."""
+    """A character or an enemy on the battlefield.
+
+    Stats are only worked out when something changes them (designer,
+    2026-12-22): the character's sheet (gear, attributes, class) is made
+    once, on dungeon enter; a buff or debuff redoes just the battle part on
+    top of it. Things that aren't stats (Stagger, Stun, Disoriented, Bleed)
+    never cause a recheck."""
+
+    stat_mods = _stat_field("stat_mods", wrap=True)
+    attr_buffs = _stat_field("attr_buffs", wrap=True)
+    buffs = _stat_field("buffs", wrap=True)
+    unarmored = _stat_field("unarmored")
+    slowed = _stat_field("slowed")
+    barrierless = _stat_field("barrierless")
+    earth_marked = _stat_field("earth_marked")
+    holy = _stat_field("holy")
+    holy_until = _stat_field("holy_until")
+    conduit_stacks = _stat_field("conduit_stacks")
+    battle = _stat_field("battle")
+
+    def stats_changed(self):
+        self.__dict__["_stats"] = {}
 
     def __init__(self, uid, side, tile, character=None, enemy=None, hp=None, mp=None):
+        self.stats_changed()
         self.uid = uid
+        if character is not None and not character.in_dungeon:
+            character.open_sheet()       # a battle outside a run
+        self.proper_position = (character.perk_total("proper_position")
+                                if character is not None else 0)
         self.side = side
         self.tile = tile
         self.character = character
@@ -257,15 +337,37 @@ class Unit(object):
 
     def stats(self, weapon=None):
         """Battle stats. weapon: attack with another weapon's ATK (a dagger's
-        Follow Up). Earth affinity's mark shows as damage_taken (%)."""
+        Follow Up). Earth affinity's mark shows as damage_taken (%).
+        Shared until something changes them: copy before changing."""
+        c = self.character
+        if c is None:
+            key = None
+        else:
+            mark = getattr(self, "mark", None)
+            key = (id(weapon) if weapon is not None and weapon is not self.weapon else None,
+                   mark.stacks if mark else 0, self.in_proper_position(),
+                   getattr(c, "bloodthirst_stacks", 0), c.divine_form_floor)
+        found = self._stats.get(key)
+        if found is None:
+            found = self._stats[key] = self.work_out_stats(weapon)
+        return found
+
+    def in_proper_position(self):
+        """Proper Position's % while no enemy is beside it, else 0."""
+        battle = getattr(self, "battle", None)
+        if not self.proper_position or battle is None or any(
+                is_beside(self.tile, o.tile) for o in battle.opponents(self)):
+            return 0
+        return self.proper_position
+
+    def work_out_stats(self, weapon=None):
         if self.character is not None:
             stacks = self.mark.stacks if getattr(self, "mark", None) else 0
             extra = {}
             battle = getattr(self, "battle", None)
-            if battle is not None:
-                pct = self.character.perk_total("proper_position")
-                if pct and not any(is_beside(self.tile, o.tile) for o in battle.opponents(self)):
-                    extra = {"physical_damage": pct, "magical_damage": pct}  # Proper Position
+            pct = self.in_proper_position()
+            if pct:
+                extra = {"physical_damage": pct, "magical_damage": pct}
             attrs = self.attr_buffs
             form = (battle is not None and self.character.divine_form_floor is not None
                     and self.character.divine_form_floor == battle.floor)
@@ -278,10 +380,10 @@ class Unit(object):
                 for a in ATTRIBUTES:
                     attrs[a] = attrs.get(a, 0) + hero
             if weapon is not None and weapon is not self.weapon:
-                stats = self.character.stats(stacks, attrs, attack_weapon=weapon,
-                                             extra_percent=extra)
+                stats = dict(self.character.sheet(stacks, attrs, attack_weapon=weapon,
+                                                  extra_percent=extra))
             else:
-                stats = self.character.stats(stacks, attrs, extra_percent=extra)
+                stats = dict(self.character.sheet(stacks, attrs, extra_percent=extra))
             if battle is not None and self.conduit_stacks:
                 stats["physical_damage"] = stats.get("physical_damage", 0) + sum(
                     patk for patk, last in self.conduit_stacks if last >= battle.cycles)
@@ -526,6 +628,22 @@ class Battle(object):
         self.boss_battle = any(getattr(e, "boss", False) for e, _ in enemies)
         self.vengeance_seen = set()
         self.presence_last = {}     # Lord's Presence: wearer uid -> last enemy stunned
+
+    # A new Cycle can end timed buffs, and Hero's Power is on everyone: both
+    # make every unit's battle stats be worked out again.
+    def _everyone(name):
+        slot = "_" + name
+
+        def put(self, value):
+            if self.__dict__.get(slot) != value:
+                self.__dict__[slot] = value
+                for u in self.units:
+                    u.stats_changed()
+        return property(lambda self: self.__dict__[slot], put)
+
+    cycles = _everyone("cycles")
+    hero_power = _everyone("hero_power")
+    del _everyone
 
     # --- queries --------------------------------------------------------
     def side(self, side):
@@ -2450,7 +2568,8 @@ class Battle(object):
             if cost <= 0:
                 continue
             u.mp -= cost
-            u.conduit_stacks.append((cost * n // 100, self.cycles + CONDUIT_CYCLES - 1))
+            u.conduit_stacks = u.conduit_stacks + [
+                (cost * n // 100, self.cycles + CONDUIT_CYCLES - 1)]
 
     def heros_power(self):
         """Cycle Start: Hero's Power (Fake) rolls +10-20 to all attributes for
@@ -2887,6 +3006,9 @@ class Battle(object):
             if quiet >= STALL_CYCLES:
                 self.stall_damage()
                 winner = self.winner()
+        for u in allies:
+            if not u.character.in_dungeon:
+                u.character.close_sheet()     # a battle outside a run
         return BattleResult(winner or "stalemate", self.cycles, self.summary,
                             dict((u.uid, (u.hp, u.mp)) for u in allies),
                             enemies_wiped=not self.side(ENEMY))

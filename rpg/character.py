@@ -70,6 +70,7 @@ class Character(object):
         # Divine skills: {skill name: floor it was used on} (once per floor);
         # Varusa's Divine Form: the floor it lasts. Reset when a run starts.
         self.divine_used = {}
+        self._sheets = None            # stat sheets kept for a run (open_sheet)
         self.divine_form_floor = None
         self.irene_favour = 0          # kept for the whole run (Spear Dance)
 
@@ -297,7 +298,7 @@ class Character(object):
                                                  self.weapon_type()) // 100
         # Gear: flat -MP Cost first, then -% MP Cost (the cost left rounds
         # up, so % can't take a skill to 0 - only flat can; hard cap 80%).
-        stats = self.stats()
+        stats = self.sheet()
         cost = max(0, cost - stats.get("mp_cost_reduction", 0))
         pct = stats.get("mp_cost_percent", 0)
         if pct > 0:
@@ -407,11 +408,43 @@ class Character(object):
         return skills
 
     # --- equipment ----------------------------------------------------
+    # --- stat sheet -------------------------------------------------------
+    # Gear, attributes and class can't change inside a dungeon, so their
+    # stats are worked out once when it's entered and then only read (the
+    # designer's rule, 2026-12-22). Buffs and debuffs go on top in
+    # battle.Unit.stats. Anything that changes a character's build during a
+    # run has to call open_sheet() again.
+    def open_sheet(self):
+        """Dungeon enter: forget old stat sheets and keep new ones."""
+        self._sheets = {}
+
+    def close_sheet(self):
+        """Out of the dungeon: every stats() is worked out fresh."""
+        self._sheets = None
+
+    def sheet(self, mark_stacks=0, extra_attributes=None, attack_weapon=EQUIPPED,
+              extra_percent=None):
+        """stats() from the kept sheets, worked out the first time. Shared:
+        copy it before changing it."""
+        if self._sheets is None:
+            return self.stats(mark_stacks, extra_attributes, attack_weapon, extra_percent)
+        key = (mark_stacks,
+               tuple(sorted(extra_attributes.items())) if extra_attributes else None,
+               id(attack_weapon),
+               tuple(sorted(extra_percent.items())) if extra_percent else None,
+               getattr(self, "bloodthirst_stacks", 0))
+        found = self._sheets.get(key)
+        if found is None:
+            found = self._sheets[key] = self.stats(mark_stacks, extra_attributes,
+                                                   attack_weapon, extra_percent)
+        return found
+
     def equip(self, item, slot=None):
         """Put item in a slot and return what was there (or None).
         Allowed even if requirements aren't met: that only blocks dungeon
         entry. slot is only needed to pick a ring slot (defaults to an
         empty one, else ring_1)."""
+        self.close_sheet()
         allowed = SLOTS_FOR_KIND[item.kind]
         if item.kind == "subweapon" and slot == "weapon":
             c = self.class_info()            # Thief: a dagger as the main weapon
@@ -460,6 +493,7 @@ class Character(object):
     def unequip(self, slot):
         old = self.equipment[slot]
         self.equipment[slot] = None
+        self.close_sheet()
         return old
 
     def unmet_requirements(self):
