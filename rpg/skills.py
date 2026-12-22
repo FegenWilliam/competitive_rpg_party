@@ -82,6 +82,7 @@ class Skill(object):
                  bleed_percent=0, buff_cycles=0, buff_stats=None,
                  extra_attack_hits=0, crit_per_extra_attack=0, dex_damage_percent=0,
                  bleeding_crit_damage=0, stance_max=0,
+                 dance=None, favour_min=0, favour_max=0, favour_rate=1, always_crit=False,
                  holy_cycles=0, holy_bonus_percent=0, holy_slowness=False,
                  holy_ignore_pdef=0, holy_cleave=0, holy_extra_attack=0,
                  holy_true_percent=0, requires_holy=False, landed_stun=0,
@@ -197,6 +198,15 @@ class Skill(object):
         # Pierce the Heavens: damage_percent is per Heaven-Pierce-Stance
         # (HPS) on the user, who holds up to stance_max. Using it takes all.
         self.stance_max = stance_max
+        # Irene's Divine Spear Dance: `dance` is a list of (hits, % PATK,
+        # % PDEF ignored, can't be evaded, True Damage). Needs favour_min of
+        # Irene's Favour, free at favour_max; a meter fill gives favour_rate.
+        # always_crit: every hit crits.
+        self.dance = dance
+        self.favour_min = favour_min
+        self.favour_max = favour_max
+        self.favour_rate = favour_rate
+        self.always_crit = always_crit
         # Quickening: a buff action (like Parry) - the user gets buff_stats
         # for buff_cycles full Cycles after this one. Recasting refreshes it
         # (no stacking); it ends with the battle. at_levels gives the whole
@@ -369,6 +379,27 @@ class Skill(object):
         mine.damage_percent = self.damage_percent * stacks
         return mine
 
+    def dance_parts(self):
+        """[(hits, one of them as its own skill copy)] of the dance."""
+        import copy
+        parts = []
+        for hits, percent, ignore, undodgeable, true in self.dance:
+            part = copy.copy(self)
+            part.dance = None
+            part.damage_percent = percent
+            part.defense_ignore_percent = ignore
+            part.undodgeable = undodgeable or self.undodgeable
+            part.true_conversion = true
+            parts.append((hits, part))
+        return parts
+
+    def for_free(self):
+        """The Spear Dance at full Favour: 0 MP (a copy)."""
+        import copy
+        mine = copy.copy(self)
+        mine.mp_cost = 0
+        return mine
+
     def chain_bonus(self, in_a_row):
         """+% damage scaling for this use, the in_a_row-th in a row."""
         return sum(pct for level, uses, pct in self.consecutive
@@ -471,6 +502,15 @@ DIVINE_CONE = tuple((ahead, side) for ahead in (1, 2, 3, 4)
 
 WEAPON_RANGE_BOW = (2, 2)   # battlefield.WEAPON_RANGE['bow'] (Spear Throw)
 
+def spear_dance(first=0, fourth=50, fifth=0):
+    """Irene's Divine Spear Dance's hits; the % PDEF ignored by hits 1-15,
+    16-20 and 21-25 grows with the Skill Level."""
+    return ((5, 120, first, False, False), (5, 180, first, False, False),
+            (5, 240, first, False, False), (5, 300, fourth, False, False),
+            (5, 300, fifth, True, False), (5, 350, 100, True, False),
+            (15, 200, 0, True, True))
+
+
 SKILLS = {
     "Heavy Strike": Skill(
         "Heavy Strike", WEAPON_ART, mp_cost=10, weapon_type="axe",
@@ -566,6 +606,23 @@ SKILLS = {
                    10: {"defense_ignore_percent": 50},
                    15: {"undodgeable": True},
                    20: {"defense_ignore_percent": 50}}),
+    "Irene's Divine Spear Dance": Skill(
+        "Irene's Divine Spear Dance", WEAPON_ART, mp_cost=70, weapon_type="spear",
+        description="Divine. 45 hits: 5 each of 120%, 180%, 240%, 300% (ignores 50% PDEF), "
+                    "300% (can't be evaded), 350% PATK (can't be evaded, ignores PDEF), then "
+                    "15 of 200% PATK as True Damage (can't be evaded). Needs 10 Irene's "
+                    "Favour, and costs 0 MP at 20.",
+        level=20, damage_type="physical", damage_percent=120, divine=True,
+        dance=spear_dance(), favour_min=10, favour_max=20,
+        # Skill Gains (2026-12-22): +10 MP per level (+70 from 19 to 20).
+        # Ignores 100% PDEF: hits 16-20 at 5, 21-25 at 10, 1-15 at 15.
+        # Favour x2 at 10, x3 at 20. At 20 nothing can be evaded, all crit.
+        per_level={"mp_cost": 10},
+        at_levels={5: {"dance": spear_dance(fourth=100)},
+                   10: {"dance": spear_dance(fourth=100, fifth=100), "favour_rate": 1},
+                   15: {"dance": spear_dance(100, 100, 100)},
+                   20: {"mp_cost": 60, "favour_rate": 1, "undodgeable": True,
+                        "always_crit": True}}),
     "Cross Swipe": Skill(
         "Cross Swipe", WEAPON_ART, mp_cost=35, weapon_type="spear", dual_wield=True,
         description="Dual Wield only. Deal 125%+125% of PATK as damage. Ignores "

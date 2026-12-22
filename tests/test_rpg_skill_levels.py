@@ -1758,3 +1758,116 @@ class PierceTheHeavensTest(unittest.TestCase):
     def uses(self, strategy, hps, **kw):
         b, ann, ogre = self.setup(1, hps, strategy, **kw)
         return getattr(b.decide(ann).skill, "name", None) == self.NAME
+
+
+class SpearDanceTest(unittest.TestCase):
+    NAME = "Irene's Divine Spear Dance"
+
+    def test_numbers(self):
+        s = get_skill(self.NAME)
+        lv = s.at_level
+        self.assertEqual((s.level, s.divine, s.favour_min, s.favour_max), (20, True, 10, 20))
+        self.assertEqual([lv(n).mp_cost for n in (1, 2, 19, 20)], [70, 80, 250, 320])
+        self.assertEqual([lv(n).favour_rate for n in (9, 10, 19, 20)], [1, 2, 2, 3])
+        self.assertEqual(sum(p[0] for p in s.dance), 45)
+        self.assertEqual(sum(p[0] * p[1] for p in s.dance), 10450)
+        ignore = lambda n: [p[2] for p in lv(n).dance[:6]]
+        self.assertEqual(ignore(1), [0, 0, 0, 50, 0, 100])
+        self.assertEqual(ignore(5), [0, 0, 0, 100, 0, 100])
+        self.assertEqual(ignore(10), [0, 0, 0, 100, 100, 100])
+        self.assertEqual(ignore(15), [100] * 6)
+        self.assertEqual([lv(n).always_crit for n in (19, 20)], [False, True])
+
+    def setup(self, level=1, favour=20, strategy="aggressive", hp=10 ** 6, pdef=0, mastery=20,
+              eva=0, roll=0.99, ally_hp=None, boss=False):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy=strategy,
+                      arts_levels={"spear": mastery})
+        c.equip(Weapon("Spear", "spear", attack=70))
+        if level > 1:
+            c.skill_uses[self.NAME] = get_skill(self.NAME).uses_needed(level)
+        c.irene_favour = favour
+        b = Battle([(c, (2, 3), None, None),
+                    (Character("Bob", strategy="turtle"), (4, 7), None, None)],
+                   [(Enemy("Ogre", {"hp": hp, "physical_defense": pdef, "evasion": eva},
+                           boss=boss), (1, 3))],
+                   type("D", (), {"random": lambda self: roll})())
+        ann, bob = [u for u in b.units if u.character is not None]
+        ann.mp = 10 ** 6
+        ann.buffs["Quickening (Spear)"] = ({}, 99)
+        bob.hp = ally_hp or bob.max_hp
+        return b, ann, [u for u in b.units if u.enemy is not None][0]
+
+    def use(self, b, ann, ogre):
+        from rpg.battle import Plan
+        skill = [s for s in ann.usable_skills() if s.name == self.NAME][0]
+        plan = Plan(skill, ann.tile, [], ogre, hits=[(ogre, b.dance_estimate(ann, ogre, skill))])
+        b.execute(ann, plan)
+        return plan
+
+    def test_favour_gates_and_pays(self):
+        b, ann, ogre = self.setup(favour=9)
+        names = lambda: [s.name for s in ann.usable_skills()]
+        self.assertNotIn(self.NAME, names())
+        ann.character.irene_favour, ann.mp = 10, 100
+        self.use(b, ann, ogre)
+        self.assertEqual((ann.mp, ann.character.irene_favour), (30, 0))
+        ann.character.irene_favour = 20
+        self.assertNotIn(self.NAME, names())                  # Divine: once per floor
+        b, ann, ogre = self.setup(favour=20)
+        ann.mp = 0
+        self.use(b, ann, ogre)
+        self.assertEqual((ann.mp, ann.character.irene_favour), (0, 0))
+
+    def test_favour_from_fills(self):
+        for level, gained in ((1, 2), (10, 4), (20, 6)):
+            b, ann, ogre = self.setup(level, 0)
+            ann.meter.fill, ann.hps = 0, 5                    # full HPS: Favour still grows
+            ann.fill_meter(20)
+            self.assertEqual((ann.character.irene_favour, ann.hps), (gained, 5))
+            ann.fill_meter(500)
+            self.assertEqual(ann.character.irene_favour, 20)
+        b, ann, ogre = self.setup(favour=0, mastery=19)       # not unlocked yet
+        ann.fill_meter(20)
+        self.assertEqual((ann.character.irene_favour, ann.hps), (0, 2))
+
+    def test_damage_by_part(self):
+        # 100 PATK, 50 PDEF.
+        for level, dealt in ((1, 10450 - 15 * 50 - 5 * 25 - 5 * 50),
+                             (5, 10450 - 15 * 50 - 5 * 50), (10, 10450 - 15 * 50),
+                             (15, 10450)):
+            b, ann, ogre = self.setup(level, pdef=50)
+            plan = self.use(b, ann, ogre)
+            self.assertEqual(ogre.max_hp - ogre.hp, dealt)
+            self.assertEqual(plan.total_damage, dealt)
+
+    def test_evasion_and_level_20(self):
+        b, ann, ogre = self.setup(1, eva=95, roll=0.5)
+        ann.stat_mods["crit_rate"] = -100
+        self.use(b, ann, ogre)                                # hits 1-20 evaded
+        self.assertEqual(ogre.max_hp - ogre.hp, 5 * 300 + 5 * 350 + 15 * 200)
+        b, ann, ogre = self.setup(20, eva=95, roll=0.5)
+        ann.stat_mods["crit_rate"] = -100
+        plan = self.use(b, ann, ogre)
+        self.assertEqual(ogre.max_hp - ogre.hp, plan.total_damage)
+        self.assertGreaterEqual(plan.total_damage, 10450)
+        self.assertEqual(ogre.movement.staggered, 45)
+
+    def uses(self, *args, **kw):
+        b, ann, ogre = self.setup(*args, **kw)
+        return getattr(getattr(b.decide(ann), "skill", None), "name", None) == self.NAME
+
+    def test_strategies(self):
+        for strategy in ("aggressive", "focus", "kiting", "support", "turtle"):
+            self.assertTrue(self.uses(1, 20, strategy), strategy)
+            self.assertFalse(self.uses(1, 19, strategy), strategy)
+            self.assertFalse(self.uses(1, 20, strategy, hp=3000), strategy)   # overkill
+        self.assertFalse(self.uses(1, 20, "guardian", boss=True))
+        self.assertTrue(self.uses(1, 20, "guardian", boss=True, ally_hp=1))
+        self.assertFalse(self.uses(1, 19, "guardian", boss=True, ally_hp=1))
+
+    def test_favour_lasts_the_run(self):
+        c = Character("Ann", arts_levels={"spear": 20})
+        c.irene_favour = 7
+        Battle([(c, (2, 3), None, None)], [(Enemy("Ogre", {"hp": 10}), (1, 3))], Dice())
+        self.assertEqual(c.irene_favour, 7)

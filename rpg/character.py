@@ -71,6 +71,7 @@ class Character(object):
         # Varusa's Divine Form: the floor it lasts. Reset when a run starts.
         self.divine_used = {}
         self.divine_form_floor = None
+        self.irene_favour = 0          # kept for the whole run (Spear Dance)
 
     def skill_level(self, name):
         from .skills import SKILLS

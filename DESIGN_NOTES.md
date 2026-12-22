@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-22):** 890 tests (with the old prototype's), all
+**Status (2026-12-22):** 897 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -65,7 +65,8 @@ wins (temporary).
 **Right now (2026-12-21): the skills chat.** Classes, enhancement, the 55
 mods and the base items are done. Weapon Arts lines so far: **axe and sword
 done** (Mastery 1-20), **spear in progress** (Puncture, Spear Throw,
-Quickening, Rapid Thrust, Pierce the Heavens); then
+Quickening, Rapid Thrust, Pierce the Heavens, Irene's Divine
+Spear Dance - **line complete**); then the skill-code review, then
 bow, staff elements, healing. The economy comes after skills.
 The designer makes the PR; don't open one yourself.
 **Playtest plan:** once every system is in, Claude runs a few full runs
@@ -1668,6 +1669,33 @@ specializes in:
   It first started at 1 HPS, but skills don't fill the meter, so the MP was
   gone before the 1st HPS: 0 casts in boss simulations (160 MP). From the
   start: 1 cast, and a 24-54% faster kill. (Code: `RESERVE_FROM_HPS`.)
+- **Irene's Divine Spear Dance** - Spear Weapon Art, **Mastery 20,
+  Divine, MP 70** (2026-12-22): **45 hits on one target** in spear range,
+  each its own attack (evasion, crit, on-hit); a dead target loses the
+  rest. % PATK: hits **1-5: 120, 6-10: 180, 11-15: 240, 16-20: 300**
+  (ignores 50% PDEF), **21-25: 300** (can't be evaded), **26-30: 350**
+  (can't be evaded, ignores 100% PDEF), **31-45: 200 as True Damage**
+  (can't be evaded; can crit). 10,450% in all.
+  **Irene's Favour:** gained on **every Extra Attack Meter fill** once this
+  skill is unlocked, at full HPS too. **Needs 10 to cast, capped at 20; at
+  20 the skill costs 0 MP.** Casting uses it all. **Never lost otherwise**
+  (only overflow past 20): it lasts the **whole run**, until a party wipe
+  or clearing floor 100.
+  **Skill Gains:** +10 MP per level, +70 from 19 to 20 (250 at 19, 320 at
+  20); no PATK per level. Ignores 100% PDEF: **hits 16-20 at level 5,
+  21-25 at 10, 1-15 at 15**. **Favour x2 at 10, x3 at 20**. **Level 20:
+  no hit can be evaded and all crit** (so Stagger 45 - intended).
+  (Code: `Skill(dance=, favour_min=, favour_max=, favour_rate=)`,
+  `Character.irene_favour`.)
+  **Strategies (confirmed):** **everyone uses it, only at 20 Favour**, never
+  when it's majorly overkill (over 3x the target's HP); in any room, not
+  just the boss room. Timing: Aggressive / Focus by damage as usual;
+  **Guardian to save an ally** at Low HP, from a boss or from an enemy that
+  could kill them in one hit. *Assumed:* Kiting and Support (after heals)
+  as soon as they can, on the highest-HP enemy; Turtle the same from its
+  own tile, after Aggro and Parry; a lone Guardian as soon as it can.
+  Consequence: strategies always cast it free, so its MP cost and the
+  10-Favour minimum never come up in play.
 - **Bleed is 20%** unless a skill says otherwise (designer, 2026-12-22).
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next

@@ -323,6 +323,11 @@ class Unit(object):
                 most = getattr(SKILLS.get(name), "stance_max", 0)
                 if most:
                     self.hps = min(most, self.hps + filled)
+                most = getattr(SKILLS.get(name), "favour_max", 0)
+                if most:                      # Irene's Favour, at full HPS too
+                    rate = self.character.leveled_skill(name).favour_rate
+                    self.character.irene_favour = min(
+                        most, self.character.irene_favour + filled * rate)
         return filled
 
     def total_attribute(self, attr):
@@ -404,6 +409,11 @@ class Unit(object):
             if (skill.divine and battle is not None
                     and self.character.divine_used.get(name) == battle.floor):
                 continue                  # Divine: once per floor
+            if skill.favour_max:              # Spear Dance: 10+ Favour, free at 20
+                if self.character.irene_favour < skill.favour_min:
+                    continue
+                if self.character.irene_favour >= skill.favour_max:
+                    skill = skill.for_free()
             if only and skill.category == SPELL and skill.element not in only:
                 continue                  # "Non-Fire spells are disabled"
             if skill.innate:
@@ -691,6 +701,8 @@ class Battle(object):
         """% CRIT of this hit: the stat, the skill's own bonus (Sunder), and
         Hidden Blade's +50% on an attack that triggers Backstab (a Basic
         Attack, or Assassinate)."""
+        if skill is not None and getattr(skill, "always_crit", False):
+            return 100
         rate = attacker.stats().get("crit_rate", 0) + (getattr(skill, "crit_rate_bonus", 0)
                                                        if skill else 0)
         backstab_attack = skill is None or bool(skill.backstab_percent)
@@ -723,6 +735,8 @@ class Battle(object):
         positive CRIT DMG (enemies never crit). Kills never count on it."""
         if unit.character is None or victim is None:
             return 1.0
+        if skill is not None and skill.always_crit:
+            return 1.0                        # its estimate has the crits already
         cd = self.crit_damage_on(unit, victim, skill, average=True)
         if cd <= 0:
             return 1.0
@@ -733,7 +747,10 @@ class Battle(object):
             rate = min(100, max(0, self.crit_rate(unit, victim, skill)))
             if rate <= 0:
                 return 1.0
-            if skill is not None and skill.strikes:
+            if skill is not None and skill.dance:
+                base = self.dance_estimate(unit, victim, skill)
+                crit = self.dance_estimate(unit, victim, skill, cd)
+            elif skill is not None and skill.strikes:
                 base = self.multi_strike_estimate(unit, victim, skill)
                 crit = sum(sum(self.strike_amount(unit, victim, skill, p, crit_pct=cd))
                            for p in skill.strikes)
@@ -876,6 +893,22 @@ class Battle(object):
             target.stat_mods["physical_defense"] = saved
         return total
 
+    def dance_estimate(self, unit, target, skill, crit_pct=None):
+        """All the Spear Dance's hits (the hits of a part are all alike)."""
+        if skill.always_crit:
+            crit_pct = self.crit_damage_on(unit, target, skill)
+        return sum(hits * self.hit_amount(unit, target, part, crit_pct=crit_pct)
+                   for hits, part in skill.dance_parts())
+
+    def spear_dance(self, unit, target, skill, name):
+        """Irene's Divine Spear Dance: 45 hits, each its own attack; a dead
+        target loses the rest."""
+        for hits, part in skill.dance_parts():
+            for _ in range(hits):
+                if not target.alive:
+                    return
+                self.one_hit(unit, target, part, skill, name)
+
     def rolled_hits(self, unit, target, skill, name):
         """Sword Combo: hit after hit on the target, each its own attack
         with its own roll; Armor Break on each that lands."""
@@ -893,7 +926,7 @@ class Battle(object):
         skill's per-hit Armor Break (hit_break_*) on landing - before or
         after the hit."""
         crit_pct = self.roll_crit(unit, target, part)
-        if self.evades(target):
+        if not part.undodgeable and self.evades(target):
             lost = evaded_damage(sum(self.hit_ticks(unit, target, part, crit_pct)))
             if lost:
                 self.damage(unit, target, lost, name)
@@ -1520,7 +1553,9 @@ class Battle(object):
             reach = dict((t, p) for t, p in reach.items() if t in tiles)
         opponents = self.opponents(unit)
         basic = unit.basic_skill()
-        skills = [s for s in unit.usable_skills() if s.damage_type is not None]
+        skills = [s for s in unit.usable_skills() if s.damage_type is not None
+                  and (not s.favour_max or unit.character.irene_favour >= s.favour_max)]
+        # (Every strategy waits for full Favour before a Spear Dance.)
         plans = []
         home = unit.tile
         for tile, path in reach.items():
@@ -1622,6 +1657,29 @@ class Battle(object):
             return None
         return min(saves, key=lambda p: (-p.kills, p.moves, -p.tile[1]))
 
+    def dance_plan(self, unit, tiles=None, targets=None):
+        """Spear Dance at full Favour for the strategies that don't rank by
+        damage: on the highest-HP enemy (of `targets`) it isn't majorly
+        overkill on, or None."""
+        if (unit.character is None
+                or not any(s.favour_max for s in unit.usable_skills())):
+            return None
+        plans = [p for p in self.plans(unit, tiles, divine_only=True) if p.skill.favour_max
+                 and p.total_damage <= DIVINE_OVERKILL * p.target.hp
+                 and (targets is None or p.target in targets)]
+        if not plans:
+            return None
+        return max(plans, key=lambda p: (p.target.hp, -p.moves, p.tile[1]))
+
+    def lethal_to_allies(self, unit):
+        """Enemies a Guardian saves allies from with a Spear Dance: a boss
+        while an ally is at Low HP, or any that kills one in one hit."""
+        low = [u for u in self.friends(unit) if u is not unit and u.alive
+               and is_low_hp(u.hp, u.max_hp)]
+        return [o for o in self.opponents(unit) if low
+                and ((o.enemy is not None and o.enemy.boss)
+                     or any(self.hit_amount(o, ally, None) >= ally.hp for ally in low))]
+
     def divine_ok(self, unit, plan):
         """May this strategy spend its once-per-floor Divine skill here?
         Aggressive and Focus: in the boss room; Aggressive also when the
@@ -1630,6 +1688,8 @@ class Battle(object):
         ultimates on floor 1). Every other strategy: never."""
         if unit.strategy not in ("aggressive", "focus"):
             return False
+        if plan.skill.favour_max:             # Spear Dance: any room, not overkill
+            return plan.total_damage <= DIVINE_OVERKILL * plan.target.hp
         hp = sum(u.hp for u, _ in plan.hits)
         if plan.total_damage > DIVINE_OVERKILL * hp:
             return False
@@ -1701,6 +1761,10 @@ class Battle(object):
                 if s.combo_hits:
                     plans.append(Plan(s, tile, path, t, hits=self.combo_estimate(
                         unit, tile, t, s, opponents)))
+                    continue
+                if s.dance:
+                    plans.append(Plan(s, tile, path, t,
+                                      hits=[(t, self.dance_estimate(unit, t, s))]))
                     continue
                 if s.hit_count:
                     plans.append(Plan(s, tile, path, t,
@@ -1899,6 +1963,9 @@ class Battle(object):
         return base.with_chain(need)
 
     def _kiting(self, unit, opponents, allow=None):
+        dance = self.dance_plan(unit)          # free, at full Favour
+        if dance is not None:
+            return dance
         plans = [p for p in self.plans(unit) if allow is None or allow(p)]
         if not plans:
             return self.move_closer(unit, min(opponents, key=lambda o: (o.hp, -o.tile[1])))
@@ -2004,6 +2071,9 @@ class Battle(object):
         stance = self.stance_plan(unit) or self.stealth_plan(unit)   # defensive skills
         if stance is not None:
             return stance
+        dance = self.dance_plan(unit, tiles={unit.tile})   # after Aggro and Parry
+        if dance is not None:
+            return dance
         plans = self.plans(unit, tiles={unit.tile})
         if not plans:
             return None
@@ -2046,7 +2116,10 @@ class Battle(object):
     def _guardian(self, unit, opponents):
         friends = [u for u in self.friends(unit) if u is not unit]
         if not friends:
-            return self._aggressive(unit, opponents)
+            return self.dance_plan(unit) or self._aggressive(unit, opponents)
+        dance = self.dance_plan(unit, targets=self.lethal_to_allies(unit))
+        if dance is not None:
+            return dance
         ward = min(friends, key=lambda u: (u.hp, -u.tile[1]))
         goals = set(_neighbours(ward.tile))
         best = None
@@ -2402,6 +2475,8 @@ class Battle(object):
                 unit.character.record_skill_use(skill.name)   # Skill Level uses
                 if skill.divine:
                     unit.character.divine_used[skill.name] = self.floor
+                if skill.favour_max:
+                    unit.character.irene_favour = 0
                 if skill.stance_max:
                     unit.hps = 0              # Pierce the Heavens uses every HPS
             # Consecutive uses (Spinning Strike): usable_skills already added
@@ -2504,6 +2579,8 @@ class Battle(object):
                 bonus += unit.fill_meter(unit.stats().get("extra_attack_extra_attack", 0))
         elif skill.combo_hits:
             self.divine_combo(unit, target, skill, name)
+        elif skill.dance:
+            self.spear_dance(unit, target, skill, name)
         elif skill.wave_from:
             self.slash_aura(unit, plan.center, skill, name)
         elif skill.repeat_divisor:

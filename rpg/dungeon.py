@@ -222,6 +222,7 @@ class DungeonRun(object):
             c.bloodthirst_stacks = 0          # Bloodthirst counts this run's kills
             c.divine_used = {}                # Divine skills: once per floor
             c.divine_form_floor = None
+            c.irene_favour = 0                # Irene's Favour: lasts the run
         self.dungeon = dungeon
         if formation is None:
             formation = dict((c.name, 1 + 2 * i) for i, c in enumerate(self.party))
