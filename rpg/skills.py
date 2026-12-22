@@ -970,14 +970,12 @@ ARTS_FOLLOW_WEAPON_DAMAGE = ("bow",)
 
 
 def skill_damage_type(skill, weapon=None):
-    """The damage type this skill deals with this weapon."""
+    """The damage type this skill deals with this weapon ("both": Sama's
+    Bow - a Bow Art deals a full physical and a full magical hit)."""
     if (skill.damage_type is not None and skill.category == WEAPON_ART
             and skill.weapon_type in ARTS_FOLLOW_WEAPON_DAMAGE
             and getattr(weapon, "acts_as", None) == skill.weapon_type):
-        dtype = getattr(weapon, "damage_type", None)
-        if dtype == "both":        # Sama's Bow: arts keep their own type for now
-            return skill.damage_type
-        return dtype or skill.damage_type
+        return getattr(weapon, "damage_type", None) or skill.damage_type
     return skill.damage_type
 
 
@@ -997,6 +995,16 @@ def skill_ticks(skill, attacker_stats, defender_stats, weapon=None,
     for extra in _innate_effects(skill, weapon, "innate_spell_damage"):
         multiplier = multiplier * extra // 100
     dtype = skill_damage_type(skill, weapon)
+    if dtype == "both":                       # Sama's Bow: PATK vs PDEF, then MATK vs MDEF
+        import copy
+        ticks = []
+        for kind in ("physical", "magical"):
+            as_bow = copy.copy(weapon)
+            as_bow._damage_type = kind
+            ticks += skill_ticks(skill, attacker_stats, defender_stats, as_bow, attack_bonus,
+                                 crit_damage_percent, percent, bonus_damage, skill_boost,
+                                 damage_boost)
+        return ticks
     if any(_innate_effects(skill, weapon, "innate_spell_ignores_defense")):
         defender_stats = dict(defender_stats)
         defender_stats[dtype + "_defense"] = 0

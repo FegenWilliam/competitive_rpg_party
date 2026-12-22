@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-22):** 902 tests (with the old prototype's), all
+**Status (2026-12-22):** 903 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -621,7 +621,11 @@ feeds Heavy Hitter.
       gives. Bows are tagged **P** (Wooden, Junassi, Disanium, Vantanium,
       Fortima Alloy Shooter), **M** (Silverbark, Black Hail, Bardainn's,
       Star Shooter) or **P/M** (Sama's Bow). (Code: `Weapon.attack_tag`.)
-      **OPEN (asked):** what Bow Attack is on Sama's Bow.
+      **On Sama's Bow, Bow Attack deals both** (confirmed): the full % as a
+      PATK hit vs PDEF and again as a MATK hit vs MDEF, like its Basic
+      Attacks (one evasion and crit roll).
+      *Proposed wording:* "DEF" in a bow skill = the defense that bow hits
+      (Armor Break on P, Shatter on M); "PDEF" = PDEF only.
     - armor: **PDEF, MDEF or both** (3 types; hybrid is weaker on each but
       has both - specialize or go hybrid; a hybrid can roll both % mods,
       but that's 2 mods to invest in).
@@ -3092,7 +3096,7 @@ specializes in:
       - Bows (2026-12-21; physical = PATK, magical = MATK; **"PATK/MATK"**
         (Sama's Bow) = deals both: its ATK goes to PATK and MATK, and every
         Basic Attack hit is 2 full ticks, physical vs PDEF then magical vs
-        MDEF; its Bow Arts keep their own type until Bow Arts are reworked):
+        MDEF; Bow Arts too, see "Bow Attack"):
         | Bow | ATK | Implicit | Requires | Lv |
         |---|---|---|---|---|
         | Wooden Bow | 10-15 PATK | +1-2% PATK | 40 DEX | 1 |

@@ -419,6 +419,19 @@ class BowAttackTagTest(unittest.TestCase):
             "Bardainn's Bow": "M", "Star Shooter": "M", "Sama's Bow": "P/M"})
 
 
+class SamasBowSkillTest(unittest.TestCase):
+    def test_bow_arts_deal_both(self):
+        from rpg.base_items import BASE_ITEMS
+        from rpg.skills import Skill, WEAPON_ART, skill_ticks
+        bow = [b for b in BASE_ITEMS if b.name == "Sama's Bow"][0].create(85, "normal")
+        art = Skill("Test Shot", WEAPON_ART, mp_cost=0, weapon_type="bow",
+                    description="", damage_type="physical", damage_percent=110)
+        me = {"physical_damage": 200, "magical_damage": 100}
+        foe = {"physical_defense": 20, "magical_defense": 30}
+        self.assertEqual(skill_ticks(art, me, foe, bow), [200, 80])      # 220 - 20, 110 - 30
+        self.assertEqual(bow.damage_type, "both")
+
+
 if __name__ == "__main__":
     unittest.main()
 
