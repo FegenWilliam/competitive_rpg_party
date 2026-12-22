@@ -33,7 +33,7 @@ floor) is checked at each decision. (Code: `Character.ready_skills`.)
 **Class perks and gear facts:** also worked out once: see "Locked on dungeon enter".
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-22):** 929 tests (with the old prototype's), all
+**Status (2026-12-22):** 935 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -260,7 +260,7 @@ can it change something in this table while in a dungeon?**
 |---|---|---|---|
 | Stat sheet (before buffs) | attributes, gear, class, rank | spending Attribute Points or swapping gear mid-run | `sheet` |
 | Cleave (gear + class) | sword, mods, amulet, Sword perks | a skill or trial that gives Cleave | `cleave` |
-| Barrage gain / cap / save | bow, quiver, mods, Bow perks | a skill that raises the Barrage cap (Focus's Gain is a buff on top: `Unit.barrage_stats`) | `barrage` |
+| Barrage gain / cap / save | bow, quiver, mods, Bow perks | a skill that raises the Barrage cap (Focus's Gain and Sharpshooter's Cap are buffs on top: `Unit.barrage_stats`) | `barrage` |
 | Gear effects (implicits) | every equipped item | an item broken, disabled or upgraded mid-run | `implicit_total` |
 | Focused Slash cap | Sword perks | a buff that raises it | `focused_slash_cap` |
 | Has the Backstab perk | class, rank | a skill that lends Backstab | `class_flag` |
@@ -1795,14 +1795,28 @@ specializes in:
   a bonus action. Its Gain counts for Aimed Shot's level 10; a "Max Barrage
   Gain" weapon still limits it. Not the Focus strategy: the skill is always
   written "Focus (Bow)". (Code: `Unit.barrage_stats`, `Battle.bonus_plan`,
-  `buff_pays_off`.)
+  `turns_to_kill`.)
   **Strategies (confirmed):** Aggressive, Focus, Kiting, when it isn't up: as
   a bonus action if the MP left pays for a damage skill, else as the turn's
   action only if the target dies sooner with it. Not when they can kill now
   (assumed, like Quickening). Turtle, Guardian, Support: never.
   *Watch:* Gain does nothing at Cap 2, so levels 1-4 give base bows nothing.
-- **Bonus action** (term, 2026-12-22): **doesn't use the turn.** Once per turn,
-  before the normal action; it counts right away. Only skills that say so.
+- **Sharpshooter** - Bow Weapon Art, **Mastery 5, MP 20** (2026-12-22): **+25
+  CRIT and +30 CRIT DMG for 3 Cycles** (timed like Focus (Bow)). **Can be a
+  bonus action for 2x MP.** **Skill Gains:** +2 MP per level; **+5 CRIT DMG at
+  5, 10, 15, 20** (50 at 20); while active: **level 5 +1 Barrage Cap; 10 +10%
+  PATK (P bow) / MATK (M) / both (P/M)**, added to the other % PATK / MATK;
+  **15 +2 Barrage Cap instead; 20 +10 CRIT** (35 in total). Level 20: 58 MP,
+  116 as a bonus action. When it ends, stacks above the normal Cap are lost.
+  (Code: buff stats `barrage_cap`, `bow_attack_percent`.)
+  **Strategies (assumed the same as Focus (Bow)):** Aggressive, Focus,
+  Kiting. With MP for only one of the two, the one that kills the target
+  sooner goes first (`Battle.turns_to_kill`).
+  *Watch:* at level 20 with lots of MP, both buffs together make a Cap 2 bow
+  about 3x as fast on a boss (222 MP for both as bonus actions).
+- **Bonus action** (term, 2026-12-22): **doesn't use the turn.** Before the
+  normal action; it counts right away. Only skills that say so. **Several
+  different ones can be used in the same turn** (designer), each for its MP.
   (Code: `Skill(bonus_action=)`, `Plan(bonus=)`.)
 - **Bow skills and Barrage, Aggressive / Focus (confirmed 2026-12-22):** they
   use a bow skill only if it **kills**, or **beats the Barrage attack it

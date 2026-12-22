@@ -387,6 +387,12 @@ class Unit(object):
             pct = self.in_proper_position()
             if pct:
                 extra = {"physical_damage": pct, "magical_damage": pct}
+            pct = sum(b.get("bow_attack_percent", 0) for b in self.active_buffs())
+            if pct:                           # Sharpshooter: the bow's own attack
+                tag = getattr(self.weapon, "attack_tag", None) or ""
+                for letter, stat in (("P", "physical_damage"), ("M", "magical_damage")):
+                    if letter in tag:
+                        extra[stat] = extra.get(stat, 0) + pct
             attrs = self.attr_buffs
             form = (battle is not None and self.character.divine_form_floor is not None
                     and self.character.divine_form_floor == battle.floor)
@@ -470,10 +476,12 @@ class Unit(object):
         return [stats for stats, until in self.buffs.values() if battle.cycles <= until]
 
     def barrage_stats(self):
-        """The character's (gain, cap, save) plus Barrage Gain buffs (Focus).
+        """The character's (gain, cap, save) plus Barrage Gain and Cap buffs.
         A "Max Barrage Gain" weapon still limits the total."""
         gain, cap, save = self.character.barrage()
-        more = sum(stats.get("barrage_gain", 0) for stats in self.active_buffs())
+        buffs = self.active_buffs()
+        cap += sum(stats.get("barrage_cap", 0) for stats in buffs)      # Sharpshooter
+        more = sum(stats.get("barrage_gain", 0) for stats in buffs)
         if more:
             gain = min([gain + more] + list(self.weapon.effects("max_barrage_gain")))
         return gain, cap, save
@@ -2264,20 +2272,22 @@ class Battle(object):
         others = [unit.character.skill_mp_cost(s) for s in usable
                   if s.damage_type is not None and not s.divine]
         keep = max(min(others), self.stance_reserve(unit)[1]) if others else 0
-        for s in usable:
+        buffs = [s for s in usable if s.buff_cycles and not unit.has_buff(s.name) and others]
+        if len(buffs) > 1 and all(s.bonus_action for s in buffs):   # the better one first
+            buffs.sort(key=lambda s: self.turns_to_kill(unit, s.buff_stats, s.buff_cycles + 1))
+        for s in buffs:
             cost = unit.character.skill_mp_cost(s)
-            if not (s.buff_cycles and not unit.has_buff(s.name) and others):
-                continue
             if bonus:
                 if s.bonus_action and unit.mp >= 2 * cost + keep:
                     return Plan(s, unit.tile, [], bonus=True)
             elif unit.mp >= cost + keep and not (s.bonus_action and (
-                    unit.mp >= 2 * cost + keep or not self.buff_pays_off(unit, s))):
+                    unit.mp >= 2 * cost + keep or 1 + self.turns_to_kill(unit, s.buff_stats, s.buff_cycles)
+                    >= self.turns_to_kill(unit))):
                 return Plan(s, unit.tile, [])
         return None
 
     def bonus_plan(self, unit):
-        """This turn's bonus action (Focus) for Aggressive, Focus and Kiting,
+        """The next bonus action (Focus, Sharpshooter) for Aggressive, Focus and Kiting,
         unless they can kill now - or None."""
         if (unit.character is None or unit.strategy not in BUFFING
                 or unit.forced is not None or not self.opponents(unit)
@@ -2288,35 +2298,34 @@ class Battle(object):
             return None
         return cast
 
-    def buff_pays_off(self, unit, skill):
-        """Is a bow buff worth a whole turn? Only if its target (the one the
-        Barrage is on, else the highest-HP enemy) dies sooner with it, by
-        Basic Attacks on average."""
+    def turns_to_kill(self, unit, buff=None, cycles=0):
+        """About how many turns a bow's Basic Attacks need to kill its target
+        (the one the Barrage is on, else the highest-HP enemy), on average,
+        with `buff` (a skill's buff_stats) on top for `cycles` turns."""
         opponents = self.opponents(unit)
         target = next((o for o in opponents if o.uid == unit.barrage.last_target), None) \
             or max(opponents, key=lambda o: o.hp)
         hit = max(1, self.hit_amount(unit, target, None))
         stats = unit.stats()
-        plain, cap, save = unit.barrage_stats()
-
-        def turns(buffed):
-            hits, hp, spent = self.barrage_hits(unit, target), target.hp, 1 if buffed else 0
-            left = skill.buff_cycles if buffed else 0
-            while True:
-                more = skill.buff_stats if left > 0 else {}
-                rate = min(100, max(0, stats.get("crit_rate", 0) + more.get("crit_rate", 0)))
-                crit = max(0, stats.get("crit_damage", 0) + more.get("crit_damage", 0))
-                extra = stats.get("extra_attack", 0) + more.get("extra_attack", 0)
-                damage = (hits * hit * (1 + rate * crit / 10000.0)
-                          * (1 + extra / float(EXTRA_ATTACK_METER_SIZE)))
-                if damage >= hp or (left <= 0 and (hits >= cap or plain <= 0)):
-                    return spent + hp / damage
-                hp -= damage
-                spent += 1
-                left -= 1
-                hits = min(cap, hits + min([plain + more.get("barrage_gain", 0)]
-                                           + list(unit.weapon.effects("max_barrage_gain"))))
-        return turns(True) < turns(False)
+        gain, cap, _ = unit.barrage_stats()
+        limits = list(unit.weapon.effects("max_barrage_gain"))
+        hits, hp, spent = self.barrage_hits(unit, target), target.hp, 0
+        while True:
+            more = buff if buff and spent < cycles else {}
+            now_cap = cap + more.get("barrage_cap", 0)
+            now_gain = min([gain + more.get("barrage_gain", 0)] + limits)
+            hits = min(hits, now_cap)
+            rate = min(100, max(0, stats.get("crit_rate", 0) + more.get("crit_rate", 0)))
+            crit = max(0, stats.get("crit_damage", 0) + more.get("crit_damage", 0))
+            extra = stats.get("extra_attack", 0) + more.get("extra_attack", 0)
+            damage = (hits * hit * (1 + rate * crit / 10000.0)
+                      * (1 + more.get("bow_attack_percent", 0) / 100.0)
+                      * (1 + extra / float(EXTRA_ATTACK_METER_SIZE)))
+            if damage >= hp or (not more and (hits >= cap or gain <= 0)):
+                return spent + hp / damage
+            hp -= damage
+            spent += 1
+            hits += now_gain
 
     def stance_plan(self, unit):
         """Parry, if it can be used and no stance is up."""
@@ -3043,9 +3052,10 @@ class Battle(object):
         actions = unit.stats().get("attacks_per_turn", 1)
         extra = 0                             # Extra Attacks earned this turn
         chained = 0                           # Extra Attacks in a row (cap)
-        cast = self.bonus_plan(unit)          # one bonus action, before the attack
-        if cast is not None:
+        cast = self.bonus_plan(unit)          # bonus actions, before the attack
+        while cast is not None:               # (each is a buff that isn't up yet)
             self.execute(unit, cast)
+            cast = self.bonus_plan(unit)
         while actions + extra > 0 and self.winner() is None:
             is_extra = actions == 0
             if is_extra:

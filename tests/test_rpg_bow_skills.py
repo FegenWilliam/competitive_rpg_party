@@ -189,5 +189,77 @@ class FocusTest(unittest.TestCase):
         self.assertEqual(ann.barrage_stats()[0], 1)
 
 
+class SharpshooterTest(unittest.TestCase):
+    def setup(self, level, mp=1000, cap=5, damage_type="physical", mastery=5, hp=10 ** 6,
+              strategy="aggressive"):
+        c = Character("Ann", attributes={"DEX": 50, "INT": 50}, strategy=strategy,
+                      arts_levels={"bow": mastery})
+        bow = Weapon("Bow", "bow", attack=100, damage_type=damage_type)
+        bow.barrage_cap = cap
+        c.equip(bow)
+        c.skill_uses["Sharpshooter"] = SKILLS["Sharpshooter"].uses_needed(level)
+        b = Battle([(c, (3, 3), None, None)], [(Enemy("Ogre", {"hp": hp}), (1, 3))],
+                   random.Random(1))
+        ann = b.units[0]
+        ann.mp = ann.max_mp = mp
+        return b, ann, b.units[1]
+
+    def cast(self, b, ann):
+        skill = [s for s in ann.usable_skills() if s.name == "Sharpshooter"][0]
+        b.execute(ann, Plan(skill, ann.tile, []))
+        return skill
+
+    def test_levels(self):
+        for level, mp, want in ((1, 20, (25, 30, 0)), (5, 28, (25, 35, 1)),
+                                (10, 38, (25, 40, 1)), (15, 48, (25, 45, 2)),
+                                (20, 58, (35, 50, 2))):
+            b, ann, _ = self.setup(level)
+            before, cap = dict(ann.stats()), ann.barrage_stats()[1]
+            self.assertEqual(self.cast(b, ann).mp_cost, mp)
+            now = ann.stats()
+            self.assertEqual((now["crit_rate"] - before.get("crit_rate", 0),
+                              now["crit_damage"] - before.get("crit_damage", 0),
+                              ann.barrage_stats()[1] - cap), want, level)
+
+    def test_attack_percent_follows_the_bow(self):
+        for kind, more in (("physical", (True, False)), ("magical", (False, True)),
+                           ("both", (True, True))):
+            b, ann, _ = self.setup(10, damage_type=kind)
+            before = dict(ann.stats())
+            self.cast(b, ann)
+            for stat, up in zip(("physical_damage", "magical_damage"), more):
+                want = before[stat] * 110 // 100 if up else before[stat]
+                self.assertAlmostEqual(ann.stats()[stat], want, delta=1)
+        b, ann, _ = self.setup(9)
+        before = ann.stats()["physical_damage"]
+        self.cast(b, ann)
+        self.assertEqual(ann.stats()["physical_damage"], before)
+
+    def test_extra_stacks_are_lost_when_it_ends(self):
+        b, ann, ogre = self.setup(15, cap=2)
+        self.cast(b, ann)
+        ann.barrage.last_target, ann.barrage.stacks = ogre.uid, 4
+        self.assertEqual(b.barrage_hits(ann, ogre), 4)
+        b.cycles += 4
+        self.assertEqual(b.barrage_hits(ann, ogre), 2)
+
+    def test_both_bonus_actions_in_one_turn(self):
+        b, ann, ogre = self.setup(1)
+        b.take_turn(ann)
+        self.assertTrue(ann.has_buff("Sharpshooter") and ann.has_buff("Focus (Bow)"))
+        self.assertEqual(ann.mp, 1000 - 40 - 30)
+        self.assertLess(ogre.hp, 10 ** 6)
+
+    def test_the_better_one_first(self):
+        b, ann, _ = self.setup(1, mp=60, cap=2)       # enough for one; Gain is useless here
+        self.assertEqual(b.bonus_plan(ann).skill.name, "Sharpshooter")
+
+    def test_strategies(self):
+        for strategy, uses in (("aggressive", True), ("focus", True), ("kiting", True),
+                               ("turtle", False), ("guardian", False), ("support", False)):
+            b, ann, _ = self.setup(1, strategy=strategy)
+            self.assertEqual(b.bonus_plan(ann) is not None, uses, strategy)
+
+
 if __name__ == "__main__":
     unittest.main()

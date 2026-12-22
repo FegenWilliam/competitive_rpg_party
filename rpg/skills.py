@@ -610,6 +610,23 @@ SKILLS = {
                                        "extra_attack": 2}},
                    20: {"buff_stats": {"barrage_gain": 2, "crit_rate": 20, "crit_damage": 25,
                                        "extra_attack": 2}}}),
+    "Sharpshooter": Skill(
+        "Sharpshooter", WEAPON_ART, mp_cost=20, weapon_type="bow",
+        description="Gain +25 CRIT and +30 CRIT DMG for 3 Cycles. Can be a bonus action "
+                    "(doesn't use the turn) for 2x MP.",
+        level=5, buff_cycles=3, buff_stats={"crit_rate": 25, "crit_damage": 30},
+        bonus_action=True,
+        # Skill Gains (2026-12-22): +2 MP per level; while active: +5 CRIT DMG
+        # every 5 levels; +1 Barrage Cap at 5 (+2 instead at 15); +10% PATK /
+        # MATK (the bow's) at 10; +10 CRIT at 20 (35).
+        per_level={"mp_cost": 2},
+        at_levels={5: {"buff_stats": {"crit_rate": 25, "crit_damage": 35, "barrage_cap": 1}},
+                   10: {"buff_stats": {"crit_rate": 25, "crit_damage": 40, "barrage_cap": 1,
+                                       "bow_attack_percent": 10}},
+                   15: {"buff_stats": {"crit_rate": 25, "crit_damage": 45, "barrage_cap": 2,
+                                       "bow_attack_percent": 10}},
+                   20: {"buff_stats": {"crit_rate": 35, "crit_damage": 50, "barrage_cap": 2,
+                                       "bow_attack_percent": 10}}}),
     "Spear Throw": Skill(
         "Spear Throw", WEAPON_ART, mp_cost=12, weapon_type="spear",
         description="Deal 160% PATK to a target with the same range as a bow.",
