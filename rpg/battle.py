@@ -1542,7 +1542,8 @@ class Battle(object):
     def counterattack(self, unit, attacker, percent):
         """Parry's counterattack: percent% of PATK (weapon ATK included) on
         the attacker, whatever its range. A Special Attack: it can crit and
-        be evaded, and doesn't fill the meter."""
+        be evaded, and doesn't add the Extra Attack stat to the meter (Parry
+        adds Skill Extra Attack: parry_extra_attack)."""
         if not unit.alive or not attacker.alive:
             return
         stats = unit.stats()
@@ -1551,6 +1552,13 @@ class Battle(object):
                            stat_percent=percent,
                            crit_damage_percent=stats.get("crit_damage", 0) if crit else None)
         self.strike(unit, attacker, None, "Parry", amount=amount, crit=crit)
+
+    def parry_extra_attack(self, unit):
+        """Parry's counterattack adds the Skill Extra Attack stat to the
+        meter (no other non-attack skill does). It's not its turn, so a full
+        meter pays out at its next gain, like a dagger's Follow Up."""
+        if unit.character is not None and uses_extra_attack_meter(unit.weapon_type):
+            unit.meter.fill += max(0, unit.stats().get("skill_extra_attack", 0))
 
     def focused_slash(self, unit, victims, amount):
         """Focused Slash: extra damage on every target hit (main and side)
@@ -2347,7 +2355,9 @@ class Battle(object):
         self.thorns(target, attacker, amount, skill)
         self.finisher(attacker, target)
         if parry and attacker is not None and target.character is not None:
-            self.counterattack(target, attacker, parry[1])
+            if target.alive and attacker.alive:
+                self.counterattack(target, attacker, parry[1])
+                self.parry_extra_attack(target)
         elif vengeance and source not in ("Parry", "Vengeance Parry"):
             self.vengeance_parry(target, attacker)
         if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):

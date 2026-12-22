@@ -1940,3 +1940,24 @@ class SkillReviewTest(unittest.TestCase):
             b.damage = damage
             b.execute(ann, plan)
             self.assertEqual(len(hits), 1, name)
+
+
+class ParryExtraAttackTest(unittest.TestCase):
+    def test_the_counterattack_adds_skill_extra_attack(self):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0})
+        c.equip(Weapon("Sword", "sword", attack=10))
+        b = Battle([(c, (2, 3), None, None)], [(Enemy("Ogre", {"hp": 10 ** 6}), (1, 3))], Dice())
+        ann, ogre = b.units
+        ann.meter.fill = 0
+        ann.stat_mods["skill_extra_attack"] = 4
+        b.strike(ogre, ann, None, "Basic Attack", dodgeable=False, amount=1)
+        self.assertEqual(ann.meter.fill, 0)                   # no stance: nothing
+        ann.parry = get_skill("Parry").parry
+        b.strike(ogre, ann, None, "Basic Attack", dodgeable=False, amount=1)
+        self.assertLess(ogre.hp, ogre.max_hp)
+        self.assertEqual(ann.meter.fill, 4)
+        ann.meter.fill = 8                                    # pays out at the next gain
+        ann.parry = get_skill("Parry").parry
+        b.strike(ogre, ann, None, "Basic Attack", dodgeable=False, amount=1)
+        self.assertEqual((ann.meter.fill, ann.fill_meter(0), ann.meter.fill), (12, 1, 2))

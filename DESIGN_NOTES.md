@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-22):** 900 tests (with the old prototype's), all
+**Status (2026-12-22):** 901 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1703,8 +1703,12 @@ specializes in:
   user who dies to its own attack (Thorns, Explosive Attacks) kept hitting -
   now the rest of the skill, the Final Hit and Follow Up are lost;
   (3) estimates left out Holy Sword's level 20 True Damage.
-  **OPEN (asked):** Skill Extra Attack counts attack skills only; Parry,
-  Taunt, heals and other buffs add nothing. "Every skill use" was the rule.
+- **Skill Extra Attack counts attack skills, and Parry on its
+  counterattack** (designer, 2026-12-22). Taunt, heals, Stealth and buffs
+  add nothing, nor does casting Parry. The counterattack isn't on the
+  user's turn, so if it fills the meter, the Extra Attack (and HPS /
+  Favour) comes at the meter's next gain, like Follow Up. *Assumed:*
+  Vengeance Parry (a gear effect, not a skill) adds nothing.
 - **Bleed is 20%** unless a skill says otherwise (designer, 2026-12-22).
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next
