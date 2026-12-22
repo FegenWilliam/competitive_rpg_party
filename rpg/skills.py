@@ -93,7 +93,7 @@ class Skill(object):
                  bonus_action=False, rain_per_stacks=0, rain_extra=0, skill_barrage=0,
                  min_barrage=0, requires_buff=None, blessing=None, blessing_attacks=0,
                  burn_rate=0, scorch=0, scorched_damage=0, ground_cycles=0,
-                 ground_extra=False):
+                 ground_extra=False, landed_stagger=0, bonus_percent=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -220,6 +220,10 @@ class Skill(object):
         # (Battle.ground_ticks); ground_extra: and 1 tile next to it.
         self.ground_cycles = ground_cycles
         self.ground_extra = ground_extra
+        # Meteor Strike (Fire): Stagger on every enemy hit; Bonus Damage of
+        # this % of the skill's attack stat (its own tick, no crit).
+        self.landed_stagger = landed_stagger
+        self.bonus_percent = bonus_percent
         self.skill_barrage = skill_barrage
         self.bow_break = bow_break                    # Armor Break / Shatter after the hit
         self.bow_bleed = bow_bleed                    # Bleed / Burn %
@@ -1060,6 +1064,18 @@ SKILLS = {
         per_level={"mp_cost": 3, "damage_percent": 5},
         at_levels={5: {"scorched_damage": 30}, 10: {"after_shatter": 20},
                    15: {"ground_extra": True}, 20: {"burn_rate": 50}}),
+    # Not the axe's Meteor Strike.
+    "Meteor Strike (Fire)": Skill(
+        "Meteor Strike (Fire)", SPELL, mp_cost=50, element="fire",
+        description="Deal 250% of MATK as damage to a 3x3 area in range.",
+        level=10, damage_type="magical", damage_percent=250,
+        centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)],
+        # Skill Gains (2026-12-22): +5 MP and +10% per level; 5: +50% against
+        # Scorched enemies; 10: Stagger 2 on hit; 15: 40% of its damage
+        # Burns; 20: 100% MATK more as Bonus Damage.
+        per_level={"mp_cost": 5, "damage_percent": 10},
+        at_levels={5: {"scorched_damage": 50}, 10: {"landed_stagger": 2},
+                   15: {"burn_rate": 40}, 20: {"bonus_percent": 100}}),
     # The staff basic attack, for every staff. Never has an element, even
     # from a fire staff. Staff range.
     "Bolt": Skill(

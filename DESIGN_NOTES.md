@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-22):** 979 tests (with the old prototype's), all
+**Status (2026-12-22):** 983 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1935,6 +1935,18 @@ specializes in:
   no recast on a tile burning 2+ more Cycles unless it kills. The 2nd tile:
   another enemy's, else the target's way out toward the party (a trap).
   Kiting, Support to kill; Turtle, Guardian never.
+- **Meteor Strike (Fire)** - Fire Spell, **Fire Mastery 10, MP 50**
+  (2026-12-22): "Deals 250% of MATK to a 3x3 area selected in range." Always
+  written with "(Fire)": the axe has its own Meteor Strike. The center can be
+  any tile in range, empty ones too; every enemy has its own evasion and CRIT.
+  **Skill Gains:** +5 MP and +10% MATK per level; **level 5: +50% against
+  Scorched enemies; 10: Stagger 2 on every enemy hit; 15: 40% of its damage
+  Burns; 20: 100% MATK more as Bonus Damage** (its own tick: MDEF again, no
+  CRIT, not raised by the +50%, but Scorch's +25% and Burn count it). Level
+  20: 440% + 100%, 145 MP. (Code: `Skill(landed_stagger=, bonus_percent=)`.)
+  **Strategies (assumed, like Arrow Rain and Slash Aura):** Aggressive by
+  total damage; Focus when it's the best on its target; Kiting, Support to
+  kill; Guardian from level 10 (Stagger); Turtle never.
 - **Aggressive and Focus count expected Burn as damage** (any fire attack, not
   as a kill; 2026-12-22). (Code: `Battle.burn_estimate`.)
 - **Scorch** (debuff, 2026-12-22) - **+25% damage taken from fire hits (anyone's)

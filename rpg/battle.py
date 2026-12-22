@@ -28,7 +28,8 @@ from .battlefield import (COLUMNS, ENEMY_FACING, PARTY_FACING, ROWS, WEAPON_RANG
 from .combat import (CRIT_STAGGER, Movement, evaded_damage, evades, first_side,
                      is_crit, knockback)
 from .constants import ATTRIBUTES
-from .damage import MIN_DAMAGE, defense_of, elven_bonus_damage, hit_ticks, true_damage
+from .damage import (MIN_DAMAGE, bonus_tick, defense_of, elven_bonus_damage, hit_ticks,
+                     total_attack, true_damage)
 from .elements import BURN_PERCENT, SCORCH_PERCENT, BurnTracker
 from .skills import (BASIC_ATTACK, SKILLS, SPELL, area_tiles, can_target, gear_skill_boost,
                      centered_area_tiles, get_skill, heal_amount, skill_ticks,
@@ -904,6 +905,10 @@ class Battle(object):
             ticks = skill_ticks(skill, stats, dstats, weapon, crit_damage_percent=crit_pct,
                                 percent=percent, bonus_damage=backstab,
                                 skill_boost=skill_boost, damage_boost=damage_boost)
+            if skill.bonus_percent and ticks[0] > 0:     # Meteor Strike (Fire), level 20
+                ticks.append(bonus_tick(total_attack(stats, skill.damage_type)
+                                        * skill.bonus_percent // 100, stats, dstats,
+                                        skill.damage_type, weapon, damage_boost))
         else:
             dtype = getattr(weapon, "damage_type", None) or "physical"
             kinds = ("physical", "magical") if dtype == "both" else (dtype,)
@@ -3364,6 +3369,8 @@ class Battle(object):
                     self.apply_break(victim, "physical_defense", skill.after_break, unit)
                 if skill.after_shatter and victim.uid in landed:   # Aimed Shot, M bow
                     self.apply_break(victim, "magical_defense", skill.after_shatter, unit)
+                if skill.landed_stagger and victim.uid in landed:
+                    victim.movement.stagger(skill.landed_stagger)
                 if skill.scorch and victim.uid in landed:    # the longer one stays
                     victim.scorched = max(victim.scorched, skill.scorch)
                 if victim.uid in landed:      # Holy Light Burst: everything it hit

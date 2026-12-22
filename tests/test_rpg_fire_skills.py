@@ -223,5 +223,63 @@ class BurningGroundTest(unittest.TestCase):
         self.assertFalse(ogre.alive)
 
 
+class FireMeteorTest(unittest.TestCase):
+    NAME = "Meteor Strike (Fire)"
+
+    def setup(self, level, foes=((1, 2), (1, 3), (2, 4), (0, 7)), strategy="aggressive",
+              mdef=10, hp=10 ** 6, friend=False):
+        c = Character("Mia", attributes={"INT": 50}, strategy=strategy,
+                      arts_levels={"fire magic": 10})
+        c.equip(Weapon("Staff", "staff", attack=100, element="fire"))
+        c.skill_uses[self.NAME] = SKILLS[self.NAME].uses_needed(level)
+        party = [(c, (4, 3), None, None)]
+        if friend:
+            party.append((Character("Bo"), (4, 5), None, None))
+        b = Battle(party, [(Enemy("Ogre", {"hp": hp, "magical_defense": mdef, "movement": 5}), t)
+                           for t in foes], random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.units[0].mp = b.units[0].max_mp = 2000
+        return b, b.units[0], b.units[len(party):]
+
+    def plan(self, b, m):
+        return max((p for p in b.plans(m, tiles={m.tile}) if p.skill is not None
+                    and p.skill.name == self.NAME), key=lambda p: len(p.hits))
+
+    def test_numbers_and_the_axe_one_is_another_skill(self):
+        for level, mp, pct in ((1, 50, 250), (20, 145, 440)):
+            skill = SKILLS[self.NAME].at_level(level)
+            self.assertEqual((skill.mp_cost, skill.damage_percent), (mp, pct))
+        self.assertEqual(SKILLS["Meteor Strike"].weapon_type, "axe")
+
+    def test_area_stagger_and_burn(self):
+        for level, stagger, burn in ((9, 0, 20), (10, 2, 20), (15, 2, 40)):
+            b, m, foes = self.setup(level)
+            b.execute(m, self.plan(b, m))
+            self.assertEqual([u.hp < 10 ** 6 for u in foes], [True, True, True, False])
+            for u in foes[:3]:
+                self.assertEqual(u.movement.staggered, stagger)
+                self.assertEqual(b.burn.start_turn(u.uid), (10 ** 6 - u.hp) * burn // 100)
+
+    def test_bonus_damage_is_its_own_tick(self):
+        b, m, foes = self.setup(20)
+        skill = [s for s in m.usable_skills() if s.name == self.NAME][0]
+        matk = m.stats()["magical_damage"]
+        self.assertEqual(b.hit_ticks(m, foes[0], skill), [matk * 440 // 100 - 10, matk - 10])
+        foes[0].scorched = 1                    # x1.5 is the skill's; Scorch is on both
+        main, bonus = b.hit_ticks(m, foes[0], skill)
+        self.assertEqual(bonus, matk * 125 // 100 - 10)
+        self.assertAlmostEqual(main, matk * 4.4 * 1.5 * 1.25 - 10, delta=3)
+
+    def test_who_uses_it(self):
+        for strategy, level, uses in (("aggressive", 1, True), ("focus", 1, True),
+                                      ("guardian", 9, False), ("guardian", 10, True),
+                                      ("turtle", 10, False)):
+            b, m, _ = self.setup(level, strategy=strategy, friend=True)
+            plan = b.decide(m)
+            self.assertEqual(plan.skill is not None and plan.skill.name == self.NAME, uses,
+                             (strategy, level))
+
+
 if __name__ == "__main__":
     unittest.main()

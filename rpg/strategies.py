@@ -146,7 +146,7 @@ def guardian_skill_priority(skill):
     else (then it attacks the lowest-HP enemy in range)."""
     if skill.stun:
         return 0
-    if skill.stagger:
+    if skill.stagger or skill.landed_stagger:
         return 1
     if skill.knockback:
         return 2
