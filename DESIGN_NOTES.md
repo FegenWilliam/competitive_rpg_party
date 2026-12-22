@@ -1897,6 +1897,9 @@ specializes in:
   skills don't). Divine skills keep their own rules. (Code:
   `Battle.keep_barrage`.) *Watch:* Aimed Shot is then rarely used with a high
   Barrage Cap, so it levels slowly; scaling with Cap would fix that.
+- **Staff skills unlock at Element Mastery 1, 5, 10, 15, 20** (designer,
+  2026-12-22): no Mastery 3 skill, so 5 per element, 1 less than the other
+  weapons. Order: fire first.
 - **Bleed is 20%** unless a skill says otherwise (designer, 2026-12-22).
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next
