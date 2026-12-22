@@ -39,10 +39,32 @@ class AimedShotTest(unittest.TestCase):
         skill = self.setup(20)[3]
         self.assertEqual((skill.mp_cost, skill.damage_percent), (33, 226))
 
-    def test_barrage_gain_from_level_10(self):
-        self.assertEqual(self.setup(9, gain=3)[3].damage_percent, 182)
-        self.assertEqual(self.setup(10, gain=1)[3].damage_percent, 186)
-        self.assertEqual(self.setup(10, gain=3)[3].damage_percent, 286)
+    def test_barrage_multiplies_it(self):
+        # x (1 + stacks / 4 x Save x Gain / 4)
+        for level, stacks, cap, save, gain, want in (
+                (1, 2, 2, 0, 1, 150), (1, 0, 2, 1, 1, 150), (1, 2, 2, 1, 1, 168),
+                (1, 8, 8, 2, 3, 600), (20, 8, 8, 2, 3, 904), (1, 8, 4, 2, 2, 300)):
+            b, ann, ogre, _ = self.setup(level, gain=gain)
+            ann.weapon.barrage_cap, ann.weapon.barrage_save = cap, save
+            ann.character.open_sheet()
+            ann.barrage.last_target, ann.barrage.stacks = ogre.uid, stacks
+            skill = [s for s in ann.usable_skills() if s.name == "Aimed Shot"][0]
+            self.assertEqual(skill.damage_percent, want, (level, stacks, cap, save, gain))
+
+    def test_level_10_disoriented_after_the_hit(self):
+        self.assertFalse(self.shoot(9)[2].disoriented)
+        self.assertTrue(self.shoot(10)[2].disoriented)
+
+    def test_guardian_from_level_10(self):
+        for level, uses in ((9, False), (10, True)):
+            c = Character("Gus", attributes={"DEX": 50}, strategy="guardian")
+            c.equip(Weapon("Bow", "bow", attack=100))
+            c.skill_uses["Aimed Shot"] = SKILLS["Aimed Shot"].uses_needed(level)
+            b = Battle([(c, (3, 3), None, None), (Character("Bo"), (4, 3), None, None)],
+                       [(Enemy("Ogre", {"hp": 10 ** 6}), (1, 3))], random.Random(1))
+            b.units[0].mp = 1000
+            plan = b.decide(b.units[0])
+            self.assertEqual(plan.skill is not None and plan.skill.name == "Aimed Shot", uses)
 
     def test_level_5_break_follows_the_bow(self):
         for kind, broken in (("physical", (30, 0)), ("magical", (0, 30)), ("both", (30, 30))):
@@ -171,15 +193,13 @@ class FocusTest(unittest.TestCase):
     def test_aimed_shot_counts_it(self):
         def percent(ann):
             return [s for s in ann.usable_skills() if s.name == "Aimed Shot"][0].damage_percent
-        for level, more in ((10, 50), (20, 100)):
-            b, ann, _ = self.setup(level)
-            before = percent(ann)
-            self.cast(b, ann)
-            self.assertEqual(percent(ann) - before, more)
-        b, ann, _ = self.setup(9)
-        before = percent(ann)
+        b, ann, ogre = self.setup(1)
+        ann.weapon.barrage_save = 1
+        ann.character.open_sheet()
+        ann.barrage.last_target, ann.barrage.stacks = ogre.uid, 8
+        self.assertEqual(percent(ann), 225)            # 150 x (1 + 2 x 1 x 1/4)
         self.cast(b, ann)
-        self.assertEqual(percent(ann), before)
+        self.assertEqual(percent(ann), 300)            # Gain 2
 
     def test_max_barrage_gain_still_limits(self):
         b, ann, _ = self.setup(20)
@@ -514,6 +534,22 @@ class DivineBarrageTest(unittest.TestCase):
             ann.barrage.last_target, ann.barrage.stacks = x.uid, 4
             b.take_turn(ann)
             self.assertFalse(ann.blessing(), more)
+
+    def test_aimed_shot_spam_keeps_the_last_basic_attack(self):
+        for strategy in ("aggressive", "focus"):
+            b, ann, (x,) = self.setup(20, strategy=strategy, hp=10 ** 9)
+            ann.character.skill_uses["Aimed Shot"] = SKILLS["Aimed Shot"].uses_needed(20)
+            ann.character.open_sheet()
+            ann.barrage.last_target, ann.barrage.stacks = x.uid, 2
+            self.bless(b, ann)
+            used = []
+            for _ in range(8):
+                plan = b.decide(ann)
+                used.append(plan.skill.name if plan.skill is not None else "Basic")
+                b.execute(ann, plan)
+                self.assertTrue(ann.blessing())
+            self.assertIn("Basic", used)                    # builds the stacks first
+            self.assertEqual(used[2:], ["Aimed Shot"] * 6)
 
     def test_two_turns_without_mp_for_the_bonus_action(self):
         b, ann, (x,) = self.setup(1, mp=100)         # 25 + 70, not 50 + 70

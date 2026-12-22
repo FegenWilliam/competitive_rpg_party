@@ -126,7 +126,7 @@ class Character(object):
         skill = get_skill(name).at_level(self.skill_level(name))
         weapon = self.equipment.get("weapon")
         if skill.weapon_type == "bow" and getattr(weapon, "acts_as", None) == "bow":
-            skill = skill.for_bow(weapon.attack_tag, self.barrage()[0])   # P or M
+            skill = skill.for_bow(weapon.attack_tag)   # P or M
         return skill
 
     def record_skill_use(self, name):

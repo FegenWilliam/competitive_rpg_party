@@ -33,7 +33,7 @@ floor) is checked at each decision. (Code: `Character.ready_skills`.)
 **Class perks and gear facts:** also worked out once: see "Locked on dungeon enter".
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-22):** 956 tests (with the old prototype's), all
+**Status (2026-12-22):** 959 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1770,29 +1770,35 @@ specializes in:
   user's turn, so if it fills the meter, the Extra Attack (and HPS /
   Favour) comes at the meter's next gain, like Follow Up. *Assumed:*
   Vengeance Parry (a gear effect, not a skill) adds nothing.
-- **TODO (NOW: the bow line is done, 2026-12-22): Aimed Shot gets a heavy rework** (designer,
-  2026-12-22). Don't balance around the version below; remind the designer
-  after the Mastery 20 bow skill.
-- **Aimed Shot** - Bow Weapon Art, **Mastery 1, MP 14** (2026-12-22): "Deal
-  150% Bow Attack to the target." **Skill Gains:** +1 MP and +4% Bow Attack
-  per level; **level 5: Armor Break 30 (P bow) / Shatter 30 (M bow)** after
-  the hit, until Cycle End; **level 10: +50% Bow Attack per Barrage Gain above
-  1** (the bow's Barrage Gain with gear and perks, not its stacks; replaced
-  the first idea, Disoriented); **level 15: Bleed (P) / Burn (M)** 20%;
-  **level 20: ignores 20% of DEF.** Level 20: 226%, 33 MP. The bow's type is
-  checked once, on dungeon enter. Sama's Bow does both sides, each from its
-  own half. A fire quiver Burns already: the M bow's Burn doesn't stack with
-  it; a P bow gets Burn and Bleed. (Code: `Skill.for_bow`,
-  `tests/test_rpg_bow_skills.py`.)
-  **Strategies (confirmed):** Aggressive, Focus, Kiting by damage; Support
-  only to finish an enemy. Guardian doesn't use it (no control effect left).
+- **Aimed Shot** - Bow Weapon Art, **Mastery 1, MP 14** (reworked 2026-12-22):
+  "Deal X Bow Attack to the target", **X = 150% x (1 + (Barrage stacks / 4) x
+  Barrage Save x (Barrage Gain / 4))**. (The 1 + was added because base bows
+  have 0 Save: it would deal 0%.) Stacks as they are when it's used, Save and
+  Gain with buffs. **Skill Gains:** +1 MP and +4% per level (on the 150%,
+  before the multiplier); **level 5: Armor Break 30 (P bow) / Shatter 30 (M)**
+  after the hit; **10: Disoriented** after the hit; **15: Bleed (P) / Burn
+  (M)** 20%; **20: ignores 20% of DEF.** Level 20: 226%, 33 MP. The bow's
+  type is checked once, on dungeon enter. Sama's Bow does both sides, each
+  from its own half. A fire quiver Burns already: the M bow's Burn doesn't
+  stack with it; a P bow gets Burn and Bleed. (Code: `Skill.for_bow`,
+  `Skill.with_barrage_power`, `tests/test_rpg_bow_skills.py`.)
+  **It uses none of Optika's Divine Barrage's 3 Basic Attacks: abusable on
+  purpose** (designer: it takes a lot of MP). Level 20 with every buff: Cap 2
+  about 22,600%, Cap 8 about 47,800% per shot.
+  **Strategies:** Aggressive, Focus when it beats the Barrage attack it
+  delays; in Divine Barrage they build stacks first, then only shoot, never
+  spending the last Basic Attack while shooting does more
+  (`Battle.blessed_shots`), and keep MP for 2 shots (`BLESSED_SHOTS`, DRAFT).
+  Kiting by its own skill rule; Support only to finish an enemy; Guardian
+  from level 10 (Disoriented, right after Stun, like Slash Aura); Turtle
+  never.
 - **Focus (Bow)** - Bow Weapon Art, **Mastery 3, MP 15** (2026-12-22): **+1
   Barrage Gain for 3 Cycles** (3 full Cycles after the one it's cast in;
   refreshes, no stacking, ends with the battle). **Can be a bonus action for
   2x MP.** **Skill Gains:** +2 MP per level; while active: **level 5 +10
   CRIT; 10 +25 CRIT DMG; 15 +2 Extra Attack; 20 +2 Barrage Gain in total and
   +20 CRIT instead** (CRIT DMG and Extra Attack stay). Level 20: 53 MP, 106 as
-  a bonus action. Its Gain counts for Aimed Shot's level 10; a "Max Barrage
+  a bonus action. Its Gain counts for Aimed Shot; a "Max Barrage
   Gain" weapon still limits it. Not the Focus strategy: the skill is always
   written "Focus (Bow)". (Code: `Unit.barrage_stats`, `Battle.bonus_plan`,
   `turns_to_kill`.)
@@ -1868,8 +1874,8 @@ specializes in:
   (`DIVINE_OVERKILL`). Turtle, Guardian, Support never. **Added after
   simulating:** they wait until the Barrage on the boss is full (else the 1st
   of the 3 is weak), skip it if the target dies in about 2 turns, and without
-  MP for everything use it only if it saves more turns per MP than the best
-  buff. If it's too strong: lower the level 20 bonus first.
+  MP for everything (or for an Aimed Shot after it) use it only if it saves
+  more turns per MP than the best buff. If it's too strong: lower the level 20 bonus first.
 - **Minimum Barrage** (term, 2026-12-22): stacks a bow user **always has at
   least**, even before its first action. +1 = 2 stacks on turn 1: the first
   Basic Attack on any target hits twice (assumed: 2, not 3) and Arrow Rain can

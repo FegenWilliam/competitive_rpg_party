@@ -567,12 +567,10 @@ class Unit(object):
                 if self.character.irene_favour >= skill.favour_max:
                     skill = skill.for_free()
             if self.mp >= self.character.skill_mp_cost(skill):
-                if skill.per_barrage_gain:    # Aimed Shot: Barrage Gain buffs count too
-                    more = (max(1, self.barrage_stats()[0])
-                            - max(1, self.character.barrage()[0]))
-                    if more:
-                        skill = copy.copy(skill)
-                        skill.damage_percent += skill.per_barrage_gain * more
+                if skill.barrage_power:       # Aimed Shot: stacks, Save and Gain
+                    gain, cap, save = self.barrage_stats()
+                    skill = skill.with_barrage_power(
+                        min(self.barrage.now(self.barrage_floor()), cap), save, gain)
                 if skill.rain_per_stacks:     # Arrow Rain: by Barrage stacks
                     skill = skill.with_rain(min(self.barrage.now(self.barrage_floor()),
                                                 self.barrage_stats()[1]))
@@ -599,6 +597,7 @@ GUARDIAN_HOLY_ENEMIES = 3      # and Slash Aura (with the state) catches this ma
 
 # Divine skills (Varusa's Divine Arts): when Aggressive / Focus spend them.
 DIVINE_MIN_TARGETS = 5   # Aggressive outside the boss room: the Final Hit catches 5+
+BLESSED_SHOTS = 2        # DRAFT: Aimed Shots to keep MP for after Optika's Divine Barrage
 DIVINE_OVERKILL = 3      # DRAFT: "way overkill" = damage over 3x the HP it hits
 
 
@@ -1851,6 +1850,10 @@ class Battle(object):
                 or unit.strategy not in ("aggressive", "focus")):
             return plans
         gain, cap, _ = unit.barrage_stats()
+        if unit.blessing():
+            shots = self.blessed_shots(unit, plans, gain, cap)
+            if shots is not None:
+                return shots
         # A Basic Attack also fills the Extra Attack Meter (a skill and an
         # Extra Attack don't): part of another attack.
         meter = 1.0 if unit.on_extra_attack else (
@@ -2413,6 +2416,32 @@ class Battle(object):
             return None
         return cast
 
+    def blessed_shots(self, unit, plans, gain, cap):
+        """Optika's Divine Barrage with Aimed Shot: the shot grows with the
+        stacks and uses none of the Basic Attacks. Build stacks while a
+        Basic Attack and then a shot beat 2 shots, then only shoot; never
+        spend the last Basic Attack while shooting does more. None: no
+        better than usual."""
+        aimed = [p for p in plans if p.skill is not None and p.skill.barrage_power]
+        if not aimed or any(p.kills for p in plans):
+            return None
+        shot = max(aimed, key=lambda p: (p.total_damage, -p.moves))
+        basics = [p for p in plans if p.is_basic and p.target is shot.target]
+        now = shot.total_damage
+        basic = max([p.total_damage for p in basics] or [0])
+        if now <= basic:
+            return None
+        stacks = min(unit.barrage.now(unit.barrage_floor()), cap)
+        if basics and unit.character.divine_barrage[1] > 1:
+            power = unit.character.leveled_skill(shot.skill.name)
+            _, _, save = unit.barrage_stats()
+            grown = (power.with_barrage_power(self.barrage_hits(unit, shot.target), save, gain)
+                     .damage_percent)
+            later = now * grown // max(1, shot.skill.damage_percent)
+            if (self.barrage_hits(unit, shot.target) > stacks and basic + later > 2 * now):
+                return basics
+        return [p for p in plans if not p.is_basic]
+
     def buffs_mp(self, unit):
         """MP to keep every bonus-action buff up for the rest of the fight."""
         c = unit.character
@@ -2464,6 +2493,11 @@ class Battle(object):
             unit.barrage.stacks, unit.barrage.last_target = start
             total = sum(min(hits + gain * i, cap) for i in range(skill.blessing_attacks)) \
                 * self.hit_amount(unit, target, None)
+            aimed = [s for s in c.ready_skills() if s.barrage_power]
+            shot = 0
+            if aimed and unit.strategy != "kiting":     # it's spammed at full stacks
+                power = aimed[0].with_barrage_power(cap, unit.barrage_stats()[2], gain)
+                shot = self.hit_amount(unit, target, power)
         finally:
             c.divine_barrage = before
         if total > DIVINE_OVERKILL * target.hp:
@@ -2475,6 +2509,11 @@ class Battle(object):
             if s.name == skill.requires_buff and not unit.has_buff(s.name))
         if not self.boss_battle or unit.mp - cost >= self.buffs_mp(unit):
             return True
+        if shot:                              # Aimed Shot after it: far more than any buff
+            needs = [s for s in c.ready_skills() if s.name == skill.requires_buff
+                     and not unit.has_buff(s.name)]
+            if unit.mp >= sum(c.skill_mp_cost(s) for s in [skill, aimed[0]] + needs):
+                return self.turns_to_kill(unit) > 3 + target.hp / float(shot)
         full = max(1, unit.barrage_stats()[1] * self.hit_amount(unit, target, None))
         saved = total / float(full) - skill.blessing_attacks - 1    # - the turn to cast it
         now = self.turns_to_kill(unit)
@@ -2493,6 +2532,13 @@ class Battle(object):
         gain, cap, _ = unit.barrage_stats()
         return target is not None and (gain <= 0 or self.barrage_hits(unit, target) >= cap)
 
+    def blessed_shots_mp(self, unit):
+        """MP for the Aimed Shots to follow Optika's Divine Barrage."""
+        if unit.strategy == "kiting":
+            return 0
+        return sum(BLESSED_SHOTS * unit.character.skill_mp_cost(s)
+                   for s in unit.character.ready_skills() if s.barrage_power)
+
     def blessing_reserve(self, unit):
         """MP Aggressive, Focus and Kiting keep for Optika's Divine Barrage
         and Arrow of Optika until it's used, if they can pay for both."""
@@ -2505,7 +2551,7 @@ class Battle(object):
             cost += unit.character.skill_mp_cost(state)
         if unit.mp < cost or (self.boss_battle and not self.blessing_time(unit, skill)):
             return 0
-        return cost
+        return min(unit.mp, cost + self.blessed_shots_mp(unit))
 
     def blessing_plan(self, unit, bonus=False):
         """Arrow of Optika (a bonus action if there's MP for it), then
@@ -2518,7 +2564,8 @@ class Battle(object):
         if unit.has_buff(state.name):
             cast, enough = (None if bonus else skill), unit.mp >= cost
         else:
-            cast, enough = state, unit.mp >= cost + (2 * more if bonus else more)
+            cast, enough = state, unit.mp >= cost + (
+                2 * more + self.blessed_shots_mp(unit) if bonus else more)
         if (cast is None or not enough
                 or not (cast is skill or self.blessing_ready(unit))
                 or not self.blessing_time(unit, skill)):
@@ -2648,8 +2695,8 @@ class Battle(object):
             if (p.skill.crit_stun and p.target is not None
                     and self.crit_rate(unit, p.target, p.skill) >= 100):
                 return 0
-            if p.skill.disorient:
-                return 0.5                    # Slash Aura from 10: right after Stun
+            if p.skill.disorient or p.skill.landed_disorient:
+                return 0.5                    # Slash Aura, Aimed Shot from 10: right after Stun
             return guardian_skill_priority(p.skill)
         cc = [p for p in plans if not p.is_basic and priority(p) < 4]
         if cc:

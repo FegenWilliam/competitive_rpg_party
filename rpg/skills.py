@@ -88,7 +88,7 @@ class Skill(object):
                  holy_true_percent=0, requires_holy=False, landed_stun=0,
                  landed_unarmored=False, landed_barrierless=False,
                  landed_disorient=False, true_conversion=False,
-                 bow_break=0, bow_bleed=0, bow_defense_ignore=0, per_barrage_gain=0,
+                 bow_break=0, bow_bleed=0, bow_defense_ignore=0, barrage_power=False,
                  after_shatter=0, burn_percent=0, magic_defense_ignore_percent=0,
                  bonus_action=False, rain_per_stacks=0, rain_extra=0, skill_barrage=0,
                  min_barrage=0, requires_buff=None, blessing=None, blessing_attacks=0):
@@ -212,7 +212,7 @@ class Skill(object):
         self.bow_break = bow_break                    # Armor Break / Shatter after the hit
         self.bow_bleed = bow_bleed                    # Bleed / Burn %
         self.bow_defense_ignore = bow_defense_ignore  # % of PDEF / MDEF ignored
-        self.per_barrage_gain = per_barrage_gain      # +% scaling per Barrage Gain above 1
+        self.barrage_power = barrage_power   # Aimed Shot: with_barrage_power()
         self.after_shatter = after_shatter            # Shatter after the hit
         self.burn_percent = burn_percent              # its magical damage Burns
         self.magic_defense_ignore_percent = magic_defense_ignore_percent
@@ -431,12 +431,11 @@ class Skill(object):
         mine.mp_cost = 0
         return mine
 
-    def for_bow(self, tag, barrage_gain):
+    def for_bow(self, tag):
         """A bow skill with this bow: tag "P", "M" or "P/M"
         (Weapon.attack_tag) picks Armor Break or Shatter, Bleed or Burn and
-        the defense it ignores; Barrage Gain above 1 adds scaling."""
-        if not (self.bow_break or self.bow_bleed or self.bow_defense_ignore
-                or self.per_barrage_gain):
+        the defense it ignores."""
+        if not (self.bow_break or self.bow_bleed or self.bow_defense_ignore):
             return self
         import copy
         mine = copy.copy(self)
@@ -448,7 +447,14 @@ class Skill(object):
             mine.after_shatter += self.bow_break
             mine.burn_percent += self.bow_bleed
             mine.magic_defense_ignore_percent += self.bow_defense_ignore
-        mine.damage_percent += self.per_barrage_gain * max(0, barrage_gain - 1)
+        return mine
+
+    def with_barrage_power(self, stacks, save, gain):
+        """Aimed Shot: scaling x (1 + (stacks / 4) x Save x (Gain / 4))."""
+        import copy
+        mine = copy.copy(self)
+        mine.damage_percent = (self.damage_percent
+                               * (16 + max(0, stacks) * max(0, save) * max(0, gain)) // 16)
         return mine
 
     def with_rain(self, stacks):
@@ -609,14 +615,16 @@ SKILLS = {
                    20: {"skill_extra_attack": 2}}),
     "Aimed Shot": Skill(
         "Aimed Shot", WEAPON_ART, mp_cost=14, weapon_type="bow",
-        description="Deal 150% Bow Attack to the target.",
+        description="Deal 150% Bow Attack to the target, multiplied by 1 + (Barrage stacks "
+                    "/ 4) x Barrage Save x (Barrage Gain / 4).",
         level=1, damage_type="physical", damage_percent=150,   # the bow's type
+        barrage_power=True,
         # Skill Gains (2026-12-22): +1 MP and +4% per level; 5: Armor Break
-        # 30 (P bow) / Shatter 30 (M); 10: +50% per Barrage Gain above 1;
+        # 30 (P bow) / Shatter 30 (M); 10: Disoriented, after the hit;
         # 15: Bleed / Burn; 20: ignores 20% of the DEF it hits.
         per_level={"mp_cost": 1, "damage_percent": 4},
         at_levels={5: {"bow_break": 30},
-                   10: {"per_barrage_gain": 50},
+                   10: {"landed_disorient": True},
                    15: {"bow_bleed": 20},
                    20: {"bow_defense_ignore": 20}}),
     "Focus (Bow)": Skill(
