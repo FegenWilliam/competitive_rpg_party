@@ -609,7 +609,7 @@ feeds Heavy Hitter.
     the new target then adds 1). Save 1 + cap 2 = always 2 once built.
     Higher caps need more save.
   - Only switching targets breaks it. A skill on the same target keeps
-    stacks but doesn't add (unless the skill says so).
+    stacks but never adds.
   - The Extra Attack Meter **multiplies**: double attack at 3 stacks = 6 hits.
 - **Staff - Innate Spell.** ~~Every staff has~~ **A staff may have**
   (2026-12-21: "not all staffs have an innate", to avoid making too many
@@ -1783,10 +1783,10 @@ specializes in:
   `tests/test_rpg_bow_skills.py`.)
   **Strategies (confirmed):** Aggressive, Focus, Kiting by damage; Support
   only to finish an enemy. Guardian doesn't use it (no control effect left).
-  **OPEN:** it keeps Barrage but doesn't add to it, so damage strategies spam
-  it and never stack Barrage: a boss takes longer to kill with it than with
-  Basic Attacks alone (cap 5: 16 Cycles instead of 7). Suggested: it adds
-  Barrage like a Basic Attack (8 Cycles).
+  **OPEN (strategies):** ranked one action at a time, damage strategies spam
+  it and never stack Barrage, so a boss takes longer to kill than with Basic
+  Attacks alone. Proposed: only use a bow skill when it beats the Barrage
+  attack it delays.
 - **Bleed is 20%** unless a skill says otherwise (designer, 2026-12-22).
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next
@@ -1945,8 +1945,11 @@ specializes in:
   isn't refilled**. 2 attacks = 2 choices. Not a turn. **Anything that ticks at turn start or has a
   per-turn limit is unchanged** (Follow Up once per turn, burn, marks):
   an extra attack is only another skill-or-attack chance.
-- **Barrage only applies to the bow's basic attack.** A skill on another
-  target still resets barrage; skills may *check* barrage stacks.
+- **Barrage only applies to the bow's basic attack** (reconfirmed 2026-12-22:
+  **no skill ever adds stacks**). Skills only use the Barrage **stats** (Gain,
+  Cap, Save) in their own effects, like other weapons' skills use Cleave or
+  Extra Attack. A skill on the same target keeps the stacks; on another
+  target it still resets them.
 - **Strategy decisions** (when each strategy uses which skill, where it
   moves) are a lot of automatic decision-making (`rpg/strategies.py`,
   `rpg/battle.py`). Support conserves MP for healing; Turtle and Guardian focus on
