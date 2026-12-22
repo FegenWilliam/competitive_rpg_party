@@ -220,7 +220,7 @@ class Skill(object):
         # (Battle.ground_ticks); ground_extra: and 1 tile next to it.
         self.ground_cycles = ground_cycles
         self.ground_extra = ground_extra
-        # Meteor Strike (Fire): Stagger on every enemy hit; Bonus Damage of
+        # Meteor: Stagger on every enemy hit; Bonus Damage of
         # this % of the skill's attack stat (its own tick, no crit).
         self.landed_stagger = landed_stagger
         self.bonus_percent = bonus_percent
@@ -1064,9 +1064,9 @@ SKILLS = {
         per_level={"mp_cost": 3, "damage_percent": 5},
         at_levels={5: {"scorched_damage": 30}, 10: {"after_shatter": 20},
                    15: {"ground_extra": True}, 20: {"burn_rate": 50}}),
-    # Not the axe's Meteor Strike.
-    "Meteor Strike (Fire)": Skill(
-        "Meteor Strike (Fire)", SPELL, mp_cost=50, element="fire",
+    # Not the axe's Meteor Strike (or its True Meteor).
+    "Meteor": Skill(
+        "Meteor", SPELL, mp_cost=50, element="fire",
         description="Deal 250% of MATK as damage to a 3x3 area in range.",
         level=10, damage_type="magical", damage_percent=250,
         centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)],

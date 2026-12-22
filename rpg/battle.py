@@ -905,7 +905,7 @@ class Battle(object):
             ticks = skill_ticks(skill, stats, dstats, weapon, crit_damage_percent=crit_pct,
                                 percent=percent, bonus_damage=backstab,
                                 skill_boost=skill_boost, damage_boost=damage_boost)
-            if skill.bonus_percent and ticks[0] > 0:     # Meteor Strike (Fire), level 20
+            if skill.bonus_percent and ticks[0] > 0:     # Meteor, level 20
                 ticks.append(bonus_tick(total_attack(stats, skill.damage_type)
                                         * skill.bonus_percent // 100, stats, dstats,
                                         skill.damage_type, weapon, damage_boost))

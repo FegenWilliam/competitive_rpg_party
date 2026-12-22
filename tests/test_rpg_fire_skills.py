@@ -224,7 +224,7 @@ class BurningGroundTest(unittest.TestCase):
 
 
 class FireMeteorTest(unittest.TestCase):
-    NAME = "Meteor Strike (Fire)"
+    NAME = "Meteor"
 
     def setup(self, level, foes=((1, 2), (1, 3), (2, 4), (0, 7)), strategy="aggressive",
               mdef=10, hp=10 ** 6, friend=False):

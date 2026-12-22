@@ -1935,9 +1935,9 @@ specializes in:
   no recast on a tile burning 2+ more Cycles unless it kills. The 2nd tile:
   another enemy's, else the target's way out toward the party (a trap).
   Kiting, Support to kill; Turtle, Guardian never.
-- **Meteor Strike (Fire)** - Fire Spell, **Fire Mastery 10, MP 50**
-  (2026-12-22): "Deals 250% of MATK to a 3x3 area selected in range." Always
-  written with "(Fire)": the axe has its own Meteor Strike. The center can be
+- **Meteor** - Fire Spell, **Fire Mastery 10, MP 50**
+  (2026-12-22): "Deals 250% of MATK to a 3x3 area selected in range." Not the axe's
+  Meteor Strike (or its True Meteor). The center can be
   any tile in range, empty ones too; every enemy has its own evasion and CRIT.
   **Skill Gains:** +5 MP and +10% MATK per level; **level 5: +50% against
   Scorched enemies; 10: Stagger 2 on every enemy hit; 15: 40% of its damage
