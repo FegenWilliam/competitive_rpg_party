@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-22):** 901 tests (with the old prototype's), all
+**Status (2026-12-22):** 902 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -616,6 +616,12 @@ feeds Heavy Hitter.
       **Bow Arts deal the equipped bow's damage type** (magical bow ->
       magical; `skills.skill_damage_type`). Physical-only and magical-only
       Bow Arts are planned; **unstated = both**. (No Bow Arts exist yet.)
+      **"Bow Attack"** (term, 2026-12-22) - how bow skills are written:
+      "Deal 110% Bow Attack" = 110% PATK or MATK, whichever the equipped bow
+      gives. Bows are tagged **P** (Wooden, Junassi, Disanium, Vantanium,
+      Fortima Alloy Shooter), **M** (Silverbark, Black Hail, Bardainn's,
+      Star Shooter) or **P/M** (Sama's Bow). (Code: `Weapon.attack_tag`.)
+      **OPEN (asked):** what Bow Attack is on Sama's Bow.
     - armor: **PDEF, MDEF or both** (3 types; hybrid is weaker on each but
       has both - specialize or go hybrid; a hybrid can roll both % mods,
       but that's 2 mods to invest in).

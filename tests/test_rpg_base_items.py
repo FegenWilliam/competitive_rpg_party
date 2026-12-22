@@ -408,6 +408,17 @@ class GlobalDefensePercentTest(unittest.TestCase):
         self.assertEqual(by["Thorny Vest"].level, 22)
 
 
+class BowAttackTagTest(unittest.TestCase):
+    def test_every_bow_is_tagged(self):
+        from rpg.base_items import BASE_ITEMS
+        tags = dict((base.name, base.create(base.level, "normal").attack_tag)
+                    for base in BASE_ITEMS if base.slot == "weapon:bow")
+        self.assertEqual(tags, {
+            "Wooden Bow": "P", "Junassi Bow": "P", "Disanium Bow": "P", "Vantanium Bow": "P",
+            "Fortima Alloy Shooter": "P", "Silverbark Bow": "M", "Black Hail Bow": "M",
+            "Bardainn's Bow": "M", "Star Shooter": "M", "Sama's Bow": "P/M"})
+
+
 if __name__ == "__main__":
     unittest.main()
 

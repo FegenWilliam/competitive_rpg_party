@@ -47,7 +47,7 @@ def _rolls(entry):
 
 # "Element: Random": the item rolls one of the 4 base elements when it's made.
 RANDOM_ELEMENT = "random"
-# "PATK/MATK" (Sama's Bow): the bow rolls physical or magical when it's made.
+# "PATK/MATK" (Sama's Bow): the bow deals both, its ATK goes to PATK and MATK.
 BOTH_DAMAGE_TYPES = "both"
 ALL_ELEMENTS = "all"           # Rainbow Staff: every element (skills.ALL_ELEMENTS)
 
