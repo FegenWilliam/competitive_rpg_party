@@ -1617,3 +1617,94 @@ class RapidThrustTest(unittest.TestCase):
         for strategy in ("guardian", "turtle", "support"):
             b, ann, ogre = self.setup(20, 20, strategy=strategy)
             self.assertNotEqual(getattr(b.decide(ann).skill, "name", None), self.NAME)
+
+
+class PierceTheHeavensTest(unittest.TestCase):
+    NAME = "Pierce the Heavens"
+
+    def test_numbers(self):
+        s = get_skill(self.NAME)
+        lv = s.at_level
+        self.assertEqual((s.mp_cost, s.level, s.damage_percent, s.stance_max), (45, 15, 1000, 5))
+        self.assertEqual((lv(20).mp_cost, lv(20).damage_percent), (102, 1570))
+        self.assertEqual([lv(n).bleed_percent for n in (4, 5)], [0, 20])
+        self.assertEqual([lv(n).defense_ignore_percent for n in (9, 10, 19, 20)],
+                         [0, 50, 50, 100])
+        self.assertEqual([lv(n).undodgeable for n in (14, 15)], [False, True])
+
+    def setup(self, level=1, hps=0, strategy="aggressive", hp=10 ** 7, pdef=0, mastery=15,
+              eva=0, roll=0.99):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy=strategy,
+                      arts_levels={"spear": mastery})
+        c.equip(Weapon("Spear", "spear", attack=70))
+        if level > 1:
+            c.skill_uses[self.NAME] = get_skill(self.NAME).uses_needed(level)
+        b = Battle([(c, (2, 3), None, None),
+                    (Character("Bob", strategy="turtle"), (4, 7), None, None)],
+                   [(Enemy("Ogre", {"hp": hp, "physical_defense": pdef, "evasion": eva}), (1, 3))],
+                   type("D", (), {"random": lambda self: roll})())
+        ann = [u for u in b.units if u.character is c][0]
+        ann.mp, ann.hps = 10 ** 6, hps
+        ann.buffs["Quickening (Spear)"] = ({}, 99)
+        return b, ann, [u for u in b.units if u.enemy is not None][0]
+
+    def use(self, b, ann, ogre):
+        from rpg.battle import Plan
+        skill = [s for s in ann.usable_skills() if s.name == self.NAME][0]
+        return b.execute(ann, Plan(skill, ann.tile, [], ogre, hits=[(ogre, 1)]))
+
+    def test_one_hit_for_every_stack_and_uses_them_all(self):
+        for hps in (1, 3, 5):
+            b, ann, ogre = self.setup(hps=hps, pdef=100)
+            self.use(b, ann, ogre)
+            self.assertEqual(ogre.max_hp - ogre.hp, 1000 * hps - 100)
+            self.assertEqual(ann.hps, 0)
+            self.assertNotIn(self.NAME, [s.name for s in ann.usable_skills()])
+
+    def test_stacks_come_from_meter_fills(self):
+        b, ann, ogre = self.setup()
+        ann.meter.fill = 0
+        self.assertEqual((ann.fill_meter(9), ann.hps), (0, 0))
+        self.assertEqual((ann.fill_meter(21), ann.hps), (3, 3))
+        ann.fill_meter(50)
+        self.assertEqual(ann.hps, 5)
+        b, ann, ogre = self.setup(mastery=14)                 # not unlocked yet
+        ann.fill_meter(30)
+        self.assertEqual(ann.hps, 0)
+
+    def test_basic_attack_fills_and_its_own_fill_is_kept(self):
+        b, ann, ogre = self.setup()
+        ann.stat_mods["extra_attack"] = 10 - ann.stats()["extra_attack"]
+        basic = [p for p in b.plans(ann) if p.is_basic][0]
+        self.assertEqual((b.execute(ann, basic), ann.hps), (1, 1))
+        ann.stat_mods["skill_extra_attack"] = 10
+        self.use(b, ann, ogre)
+        self.assertEqual(ann.hps, 1)                          # for the next action
+
+    def test_level_bonuses(self):
+        b, ann, ogre = self.setup(20, 1, pdef=500, eva=95, roll=0.5)
+        ann.stat_mods["crit_rate"] = -100
+        self.use(b, ann, ogre)                                # no evading, no PDEF
+        self.assertEqual(ogre.max_hp - ogre.hp, 1570)
+        self.assertEqual(ogre.bleed // 100, 314)
+        b, ann, ogre = self.setup(1, 5, eva=95, roll=0.5)     # evaded: still used up
+        self.use(b, ann, ogre)
+        self.assertEqual((ogre.hp, ann.hps), (ogre.max_hp, 0))
+
+    def test_strategies(self):
+        uses = lambda *a, **k: self.uses(*a, **k)
+        for strategy in ("aggressive", "focus"):
+            self.assertFalse(uses(strategy, 4))
+            self.assertTrue(uses(strategy, 5))
+            self.assertTrue(uses(strategy, 2, hp=2000))       # only this kills
+        for strategy in ("kiting", "support"):
+            self.assertFalse(uses(strategy, 5))
+            self.assertTrue(uses(strategy, 5, hp=2000))
+        for strategy in ("guardian", "turtle"):
+            self.assertFalse(uses(strategy, 5))
+            self.assertFalse(uses(strategy, 5, hp=2000))
+
+    def uses(self, strategy, hps, **kw):
+        b, ann, ogre = self.setup(1, hps, strategy, **kw)
+        return getattr(b.decide(ann).skill, "name", None) == self.NAME

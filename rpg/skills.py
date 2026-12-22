@@ -81,7 +81,7 @@ class Skill(object):
                  after_break=0, skill_extra_attack=0, attack_range=None, ranged=False,
                  bleed_percent=0, buff_cycles=0, buff_stats=None,
                  extra_attack_hits=0, crit_per_extra_attack=0, dex_damage_percent=0,
-                 bleeding_crit_damage=0,
+                 bleeding_crit_damage=0, stance_max=0,
                  holy_cycles=0, holy_bonus_percent=0, holy_slowness=False,
                  holy_ignore_pdef=0, holy_cleave=0, holy_extra_attack=0,
                  holy_true_percent=0, requires_holy=False, landed_stun=0,
@@ -194,6 +194,9 @@ class Skill(object):
         self.dex_damage_percent = dex_damage_percent
         self.bleeding_crit_damage = bleeding_crit_damage
         self.flat_damage = 0
+        # Pierce the Heavens: damage_percent is per Heaven-Pierce-Stance
+        # (HPS) on the user, who holds up to stance_max. Using it takes all.
+        self.stance_max = stance_max
         # Quickening: a buff action (like Parry) - the user gets buff_stats
         # for buff_cycles full Cycles after this one. Recasting refreshes it
         # (no stacking); it ends with the battle. at_levels gives the whole
@@ -356,6 +359,14 @@ class Skill(object):
         mine.hit_count = max(1, min(self.extra_attack_hits, extra_attack))
         mine.crit_rate_bonus = self.crit_rate_bonus + self.crit_per_extra_attack * extra_attack
         mine.flat_damage = max(0, dex) * self.dex_damage_percent // 100
+        return mine
+
+    def with_stance(self, stacks):
+        """Pierce the Heavens at this many HPS (a copy): one hit of
+        damage_percent for each."""
+        import copy
+        mine = copy.copy(self)
+        mine.damage_percent = self.damage_percent * stacks
         return mine
 
     def chain_bonus(self, in_a_row):
@@ -542,6 +553,19 @@ SKILLS = {
                    10: {"dex_damage_percent": 10},
                    15: {"crit_per_extra_attack": 5},
                    20: {"bleed_percent": 20, "bleeding_crit_damage": 50}}),
+    "Pierce the Heavens": Skill(
+        "Pierce the Heavens", WEAPON_ART, mp_cost=45, weapon_type="spear",
+        description="Deal 1000% PATK for every Heaven-Pierce-Stance on the user, using them "
+                    "all up. Gain 1 each time the Extra Attack Meter fills (at most 5).",
+        level=15, damage_type="physical", damage_percent=1000, stance_max=5,
+        # Skill Gains (2026-12-22): +3 MP and +30% PATK (per HPS) per level;
+        # Bleed at 5; ignores 50% PDEF at 10; can't be evaded at 15;
+        # ignores 100% PDEF instead at 20.
+        per_level={"mp_cost": 3, "damage_percent": 30},
+        at_levels={5: {"bleed_percent": 20},
+                   10: {"defense_ignore_percent": 50},
+                   15: {"undodgeable": True},
+                   20: {"defense_ignore_percent": 50}}),
     "Cross Swipe": Skill(
         "Cross Swipe", WEAPON_ART, mp_cost=35, weapon_type="spear", dual_wield=True,
         description="Dual Wield only. Deal 125%+125% of PATK as damage. Ignores "

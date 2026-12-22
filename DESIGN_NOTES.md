@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-22):** 880 tests (with the old prototype's), all
+**Status (2026-12-22):** 886 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -65,7 +65,7 @@ wins (temporary).
 **Right now (2026-12-21): the skills chat.** Classes, enhancement, the 55
 mods and the base items are done. Weapon Arts lines so far: **axe and sword
 done** (Mastery 1-20), **spear in progress** (Puncture, Spear Throw,
-Quickening, Rapid Thrust); then
+Quickening, Rapid Thrust, Pierce the Heavens); then
 bow, staff elements, healing. The economy comes after skills.
 The designer makes the PR; don't open one yourself.
 **Playtest plan:** once every system is in, Claude runs a few full runs
@@ -1642,6 +1642,25 @@ specializes in:
   **Strategies (confirmed):** the usual, all hits added up (Aggressive /
   Focus when it's the biggest; Kiting to kill or save movement; Support to
   kill; Guardian / Turtle never).
+- **Pierce the Heavens** - Spear Weapon Art, **Mastery 15, MP 45**
+  (2026-12-22): **1000% PATK per Heaven-Pierce-Stance (HPS)** on the user,
+  as **one hit** (one crit roll, PDEF once) on one target in spear range.
+  **Using it takes all the HPS** (evaded too); can't be used at 0. **HPS:
+  +1 every time the Extra Attack Meter fills**, whatever filled it, **max
+  5** (more are lost) - only while this skill is unlocked and a spear is
+  equipped. Kept until used or the battle ends; battles start at 0; not a
+  debuff or Purify matter. A fill from its own Skill Extra Attack counts
+  for the next use. **Skill Gains:** +3 MP and +30% PATK (per HPS) per
+  level; **level 5: Bleed** 20%; **level 10: ignores 50% PDEF**; **level
+  15: can't be evaded**; **level 20: ignores 100% PDEF** instead (not True
+  Damage: Block and Parry still work). Level 20 at 5 HPS: 7850% for 102 MP
+  - intended, as it's single target (Holy Light Burst hits everyone).
+  (Code: `Skill(stance_max=)`, `Unit.hps`, `Unit.fill_meter`.)
+  **Strategies (confirmed):** Aggressive / Focus save it for 5 HPS unless
+  it kills sooner; Kiting / Support only to kill; Guardian / Turtle never.
+  **OPEN (asked 2026-12-22):** in boss simulations Aggressive / Focus never
+  got to use it: they spend all their MP on other skills first, and skills
+  don't fill the meter. Proposed: keep enough MP for it.
 - **Bleed is 20%** unless a skill says otherwise (designer, 2026-12-22).
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next

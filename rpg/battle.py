@@ -190,6 +190,7 @@ class Unit(object):
         self.bleeder = None            # who last made it bleed
         self.holy = None               # Holy Sword State: the (leveled) skill
         self.holy_until = 0            # its last Cycle
+        self.hps = 0                   # Heaven-Pierce-Stance (Pierce the Heavens)
         self.buffs = {}                # Quickening...: skill name -> (stats, last Cycle)
         # Stun immunity: after a stunned turn, it can't be stunned again for
         # the next Cycle (no perma stuns). The first Cycle it can be again.
@@ -310,6 +311,18 @@ class Unit(object):
             stats["damage_taken"] = stats.get("damage_taken", 0) + self.earth_marked
         return stats
 
+    def fill_meter(self, points):
+        """Add to the Extra Attack Meter; returns how many times it filled.
+        Each fill is +1 Heaven-Pierce-Stance if Pierce the Heavens is
+        unlocked (and its spear equipped), up to its max."""
+        filled = self.meter.gain(points)
+        if filled and self.character is not None:
+            for name in self.character.skills():
+                most = getattr(SKILLS.get(name), "stance_max", 0)
+                if most:
+                    self.hps = min(most, self.hps + filled)
+        return filled
+
     def total_attribute(self, attr):
         """The character's total of an attribute right now: points, gear and
         battle bonuses (Hero's Power, Divine Form's STR)."""
@@ -396,6 +409,10 @@ class Unit(object):
             else:
                 ok = skill.can_use(self.weapon_type, self.mp + 10 ** 9, element)
             if ok and self.mp >= self.character.skill_mp_cost(skill):
+                if skill.stance_max:          # Pierce the Heavens: by HPS, none = no use
+                    if not self.hps:
+                        continue
+                    skill = skill.with_stance(self.hps)
                 if skill.extra_attack_hits:   # Rapid Thrust: hits by Extra Attack
                     skill = skill.for_user(self.stats().get("extra_attack", 0),
                                            self.total_attribute("DEX"))
@@ -1512,8 +1529,17 @@ class Battle(object):
                 unit.tile = home
         if divine_only:
             return [p for p in plans if p.skill is not None and p.skill.divine]
-        return [p for p in plans if p.skill is None or not p.skill.divine
-                or self.divine_ok(unit, p)]
+        return [p for p in plans if p.skill is None
+                or ((not p.skill.divine or self.divine_ok(unit, p))
+                    and (not p.skill.stance_max or self.stance_ok(unit, p)))]
+
+    def stance_ok(self, unit, plan):
+        """Pierce the Heavens: any strategy to kill; otherwise only
+        Aggressive and Focus (and a lone Guardian, who plays Aggressive),
+        saved until the HPS are full."""
+        if plan.kills:
+            return True
+        return unit.strategy not in ("kiting", "support") and unit.hps >= plan.skill.stance_max
 
     def save_plan(self, unit):
         """Every strategy but Turtle spends its Divine skill to save an ally:
@@ -2317,6 +2343,8 @@ class Battle(object):
                 unit.character.record_skill_use(skill.name)   # Skill Level uses
                 if skill.divine:
                     unit.character.divine_used[skill.name] = self.floor
+                if skill.stance_max:
+                    unit.hps = 0              # Pierce the Heavens uses every HPS
             # Consecutive uses (Spinning Strike): usable_skills already added
             # this use's bonus; count it.
             name, count = unit.skill_chain
@@ -2406,7 +2434,7 @@ class Battle(object):
             if (unit.character is not None and uses_extra_attack_meter(unit.weapon_type)
                     and not extra_attack):
                 if skill is None or skill.fills_extra_attack_meter:
-                    filled = unit.meter.gain(unit.stats().get("extra_attack", 0))
+                    filled = unit.fill_meter(unit.stats().get("extra_attack", 0))
                     for _ in range(filled):       # one stab per time it fills
                         self.relentless_stab(unit, target)
                     bonus += filled
@@ -2414,7 +2442,7 @@ class Battle(object):
                     and uses_extra_attack_meter(unit.weapon_type)):
                 # Extra Attack Extra Attack (spear mod): an Extra Attack adds
                 # this much to the meter (still 10 per Extra Attack).
-                bonus += unit.meter.gain(unit.stats().get("extra_attack_extra_attack", 0))
+                bonus += unit.fill_meter(unit.stats().get("extra_attack_extra_attack", 0))
         elif skill.combo_hits:
             self.divine_combo(unit, target, skill, name)
         elif skill.wave_from:
@@ -2429,7 +2457,7 @@ class Battle(object):
             self.multi_strike(unit, [v for v, _ in plan.hits], skill, name)
             if skill.fills_meter_once and not extra_attack:
                 from .attributes import EXTRA_ATTACK_METER_SIZE
-                filled = unit.meter.gain(EXTRA_ATTACK_METER_SIZE)
+                filled = unit.fill_meter(EXTRA_ATTACK_METER_SIZE)
                 for _ in range(filled):
                     self.relentless_stab(unit, target)
                 bonus += filled
@@ -2504,7 +2532,7 @@ class Battle(object):
             # Attack's skill too (the exception to "only Basic Attacks").
             points = unit.stats().get("skill_extra_attack", 0) + skill.skill_extra_attack
             if points > 0:
-                filled = unit.meter.gain(points)
+                filled = unit.fill_meter(points)
                 for _ in range(filled):
                     self.relentless_stab(unit, target)
                 bonus += filled
