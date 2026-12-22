@@ -13,6 +13,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 ## Handover: where we are (read this first in a new chat)
 
 **Starting a new chat:** read this whole file first, then run the tests.
+**Before building any new mechanic:** check the "Locked on dungeon enter" table.
 Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
@@ -29,10 +30,10 @@ and on a Mastery level up** (`Character.mastery_level_up`, not called by
 anything yet); **Skill Levels are applied on dungeon enter and on a Skill Level
 up**. Only what changes in battle (MP, HPS, Favour, Holy Sword State, once per
 floor) is checked at each decision. (Code: `Character.ready_skills`.)
-**Class perks:** worked out once on dungeon enter, like the stat sheet.
+**Class perks and gear facts:** also worked out once: see "Locked on dungeon enter".
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-22):** 912 tests (with the old prototype's), all
+**Status (2026-12-22):** 914 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -247,6 +248,38 @@ a few hundred times and assert the invariants.
   the token race), then JSON save/load for a whole game.
 
 ---
+
+## Locked on dungeon enter (CHECK THIS FOR EVERY NEW MECHANIC)
+
+Designer, 2026-12-22: these are worked out **once, on dungeon enter**, and only
+read after that, because nothing can change them during a run **today**. That
+could change. **Before building any new skill, perk, item, trial or event, ask:
+can it change something in this table while in a dungeon?**
+
+| Locked | Comes from | Would be broken by, for example | Code |
+|---|---|---|---|
+| Stat sheet (before buffs) | attributes, gear, class, rank | spending Attribute Points or swapping gear mid-run | `sheet` |
+| Cleave (gear + class) | sword, mods, amulet, Sword perks | a skill or trial that gives Cleave | `cleave` |
+| Barrage gain / cap / save | bow, quiver, mods, Bow perks | a skill that raises the Barrage cap | `barrage` |
+| Gear effects (implicits) | every equipped item | an item broken, disabled or upgraded mid-run | `implicit_total` |
+| Focused Slash cap | Sword perks | a buff that raises it | `focused_slash_cap` |
+| Has the Backstab perk | class, rank | a skill that lends Backstab | `class_flag` |
+| Class and active perks | class, rank, weapon, staff element | ranking up, or changing weapon or element mid-run | `class_info`, `active_perks` |
+| Usable skill list | Weapon Mastery, class, gear | anything that grants or blocks a skill | `ready_skills` |
+| Skill Levels | uses | nothing: a level up already refreshes that skill | `leveled_skill` |
+| Skill MP costs | skill, level, MP cost stats | a buff that lowers MP costs | `skill_mp_cost` |
+
+**If the answer is yes, pick one:**
+1. **A temporary buff or debuff** (a few Cycles): add it on top in battle and
+   leave the locked value alone. Holy Sword's +3 Cleave does this
+   (`Battle.unit_cleave`); stat buffs do it in `Unit.stats`.
+2. **A real change to the character** for the rest of the run: call
+   `Character.open_sheet()` right after it, which works everything out again.
+   A Mastery level up does this (`mastery_level_up`).
+
+Then update this table. A new locked value (`@dungeon_fact` in
+`rpg/character.py`) must be listed here, or a test fails
+(`tests/test_rpg_stat_cache.py`).
 
 ## Glossary (agreed terms - use these words)
 

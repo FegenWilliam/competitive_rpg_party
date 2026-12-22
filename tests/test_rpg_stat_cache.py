@@ -1,12 +1,13 @@
 """Stats are worked out on dungeon enter, then only redone when a buff or
 debuff changes them. These check they never go stale."""
 
+import os
 import random
 import unittest
 
 from rpg.battle import Battle, Unit
 from rpg.base_items import BASE_ITEMS
-from rpg.character import Character
+from rpg.character import DUNGEON_FACTS, Character
 from rpg.combat import Enemy
 from rpg.dungeon import Dungeon, DungeonRun
 from rpg.enemies import EnemyTemplate
@@ -70,8 +71,17 @@ class StatsNeverStaleTest(unittest.TestCase):
         boss = EnemyTemplate("Boss", "physical", attack=90, hp=9000, physical_defense=90,
                              boss=True)
         run = DungeonRun(party, Dungeon("Test", 1, [mob], boss=boss, floors=3), rng=rng)
+        facts = 0
         while not run.finished:
             run.fight_next()
+            for c in party:                           # gear facts: same as fresh?
+                kept, c._sheets = dict(c._facts), None
+                for (name, *args), value in kept.items():
+                    self.assertEqual(getattr(c, name)(*args), value, name)
+                    facts += 1
+                if not run.finished:
+                    c._sheets = {}
+        self.assertGreater(facts, 50)
         self.assertGreater(self.checked, 500)
         self.assertTrue(all(c._sheets is None for c in party))    # out: fresh again
 
@@ -197,6 +207,26 @@ class SameSeedSameBattleTest(unittest.TestCase):
         c.class_ranks["Axe Adept"] = 4
         c.rank_up()
         self.assertGreater(len(c.active_perks()), len(before))
+
+
+class LockedOnDungeonEnterTest(unittest.TestCase):
+    def test_every_kept_fact_is_in_the_design_notes(self):
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "DESIGN_NOTES.md")
+        with open(path, encoding="utf-8") as f:
+            section = f.read().split("## Locked on dungeon enter")[1].split("\n## ")[0]
+        for name in DUNGEON_FACTS:
+            self.assertIn("`{}`".format(name), section)
+
+    def test_open_sheet_reads_them_again(self):
+        c = Character("Ann")
+        c.equip(Weapon("Sword", "sword", attack=10))
+        c.open_sheet()
+        before = c.cleave()
+        c.equipment["weapon"].cleave += 3
+        self.assertEqual(c.cleave(), before)          # kept
+        c.open_sheet()                                # a mid-run change says so
+        self.assertEqual(c.cleave(), before + 3)
 
 
 if __name__ == "__main__":

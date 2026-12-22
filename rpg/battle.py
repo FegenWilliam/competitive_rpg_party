@@ -817,8 +817,7 @@ class Battle(object):
         the row right behind the target (the side its back faces), or in
         Stealth. Backstab itself only adds to Basic Attacks; Assassinate
         checks this too."""
-        c = attacker.character.class_info() if attacker.character is not None else None
-        if c is None or not c.has("backstab", attacker.character.class_rank()):
+        if attacker.character is None or not attacker.character.class_flag("backstab"):
             return False
         if attacker.stealth_turns > 0:
             return True

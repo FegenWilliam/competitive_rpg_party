@@ -1,5 +1,6 @@
 """A character: level, exp, attributes, ability points, equipment slots."""
 
+import functools
 from .attributes import (AXE_ATTACKS_PER_TURN_CAP, EVASION_HARD_CAP, EXTRA_ATTACK_METER_SIZE,
                          derive_stats, heavy_hitter_damage)
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
@@ -27,6 +28,28 @@ CONDUIT_DEFAULTS = {"normal": 0, "boss": 0, "exact": False}
 # Blood Sacrifice: +5% of the weapon's own PATK per 1% of max HP given up.
 BLOOD_SACRIFICE_ATK_PER_PERCENT = 5
 BLOOD_SACRIFICE_MAX = 99          # DRAFT: at least 1% of max HP stays
+
+DUNGEON_FACTS = []      # names of the methods below marked @dungeon_fact
+
+
+def dungeon_fact(method):
+    """A fact from gear or class that can't change inside a dungeon: worked
+    out once per run, then only read. DESIGN_NOTES.md ("Locked on dungeon
+    enter") lists them all: a new mechanic that changes gear, class or
+    attributes mid-run must call open_sheet()."""
+    name = method.__name__
+    DUNGEON_FACTS.append(name)
+
+    @functools.wraps(method)
+    def read(self, *args):
+        if self._sheets is None:
+            return method(self, *args)
+        key = (name,) + args
+        if key not in self._facts:
+            self._facts[key] = method(self, *args)
+        return self._facts[key]
+    return read
+
 
 class Character(object):
     def __init__(self, name, level=1, exp=0, attributes=None,
@@ -74,6 +97,7 @@ class Character(object):
         self._leveled = {}             # and its skills at their Skill Levels,
         self._ready = None             # the ones it can use, their MP costs
         self._costs = {}
+        self._facts = {}               # Cleave, Barrage, gear effects... (dungeon_fact)
         self._class = self._perks = None    # and its class with the perks that work
         self.divine_form_floor = None
         self.irene_favour = 0          # kept for the whole run (Spear Dance)
@@ -205,6 +229,7 @@ class Character(object):
         self.character_class = name
         self.close_sheet()
 
+    @dungeon_fact
     def cleave(self):
         """The sword's Cleave with class perks (0 without a sword)."""
         weapon = self.equipment.get("weapon")
@@ -219,6 +244,12 @@ class Character(object):
                      if item is not None and item is not weapon)
         return base + sum(weapon.effects("cleave_bonus")) + others       # Cleave mods
 
+    @dungeon_fact
+    def class_flag(self, flag):
+        """Does the class have this perk flag at its rank (any weapon)?"""
+        c = self.class_info()
+        return c is not None and c.has(flag, self.class_rank())
+
     def relentless(self):
         """Relentless Stabbing (% of PATK, times per turn), or None."""
         c = self.class_info()
@@ -226,6 +257,7 @@ class Character(object):
             return None
         return c.relentless(self.class_rank(), self.weapon_type())
 
+    @dungeon_fact
     def focused_slash_cap(self):
         c = self.class_info()
         if c is None or self.weapon_type() != "sword":
@@ -317,6 +349,7 @@ class Character(object):
         """% more loot from class perks (Lucky)."""
         return self.perk_total("loot_bonus")
 
+    @dungeon_fact
     def implicit_total(self, key):
         """An accessory implicit summed over this character's gear."""
         return sum(item.total_implicits().get(key, 0)
@@ -489,12 +522,12 @@ class Character(object):
     def open_sheet(self):
         """Dungeon enter: forget old stat sheets and keep new ones."""
         self._sheets, self._leveled, self._ready, self._costs = {}, {}, None, {}
-        self._class = self._perks = None
+        self._class, self._perks, self._facts = None, None, {}
 
     def close_sheet(self):
         """Out of the dungeon: every stats() is worked out fresh."""
         self._sheets, self._leveled, self._ready, self._costs = None, {}, None, {}
-        self._class = self._perks = None
+        self._class, self._perks, self._facts = None, None, {}
 
     def sheet(self, mark_stacks=0, extra_attributes=None, attack_weapon=EQUIPPED,
               extra_percent=None):
@@ -591,6 +624,7 @@ class Character(object):
                     problems[slot] = unmet
         return problems
 
+    @dungeon_fact
     def barrage(self):
         """(gain, cap, save) from the bow plus quiver bonuses, or None
         without a bow."""

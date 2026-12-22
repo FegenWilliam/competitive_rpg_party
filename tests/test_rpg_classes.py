@@ -388,10 +388,13 @@ class DualWieldSkillTest(unittest.TestCase):
         s = get_skill("Cross Slash")
         self.assertEqual(b.cross_extra_targets(u, main, s), [])        # Cleave 0-1: none
         d.equipment["weapon"].cleave = 2
+        d.open_sheet()
         self.assertEqual(len(b.cross_extra_targets(u, main, s)), 1)    # every 2 Cleave: 1
         d.equipment["weapon"].cleave = 4
+        d.open_sheet()
         self.assertEqual([x.tile[1] for x in b.cross_extra_targets(u, main, s)], [2, 4])
         d.equipment["weapon"].cleave = 8
+        d.open_sheet()
         self.assertEqual(len(b.cross_extra_targets(u, main, s)), 2)    # up to 2
 
     def test_cross_swipe_ignores_half_defense_and_fills_the_meter(self):
