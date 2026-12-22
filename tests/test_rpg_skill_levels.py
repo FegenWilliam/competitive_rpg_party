@@ -1124,9 +1124,11 @@ class HolySwordTest(unittest.TestCase):
         b.evades(ogre)
         self.assertTrue(ogre.slowed)
         b.acting = None
-        amount = b.hit_amount(ann, ogre, None)
+        amount = sum(b.hit_ticks(ann, ogre, None))
+        estimate = b.hit_amount(ann, ogre, None)              # counts the True Damage
         dealt = b.strike(ann, ogre, None, "Basic Attack", dodgeable=False)
         self.assertEqual(dealt, amount + ann.stats()["physical_damage"] * 5 // 100)
+        self.assertEqual(dealt, estimate)
 
     def test_aggressive_casts_it_first(self):
         b, ann, ogre, holy = self.setup(1)
@@ -1887,3 +1889,54 @@ class SpearDanceTest(unittest.TestCase):
         c.irene_favour = 7
         Battle([(c, (2, 3), None, None)], [(Enemy("Ogre", {"hp": 10}), (1, 3))], Dice())
         self.assertEqual(c.irene_favour, 7)
+
+
+class SkillReviewTest(unittest.TestCase):
+    """Bugs from the skill review (2026-12-22)."""
+
+    def setup(self, name, level=20, pdef=0, rng=None):
+        import random
+        s = get_skill(name)
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": 0, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, arts_levels={s.weapon_type: 20})
+        c.equip(Weapon("W", s.weapon_type, attack=70))
+        c.irene_favour = 20
+        c.skill_uses[name] = s.uses_needed(level)
+        b = Battle([(c, (2, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 8, "physical_defense": pdef}), (1, 3))],
+                   rng or random.Random(1))
+        ann, ogre = b.units
+        ann.mp, ann.hps, b.cycles = 10 ** 6, 5, 1
+        ann.stat_mods.update(extra_attack=10, crit_rate=50 - ann.stats()["crit_rate"],
+                             crit_damage=100 - ann.stats()["crit_damage"])
+        plan = [p for p in b.plans(ann, tiles={ann.tile}, divine_only=s.divine)
+                if p.skill is not None and p.skill.name == name][0]
+        return b, ann, ogre, plan
+
+    def test_crit_average_counts_the_armor_break_between_hits(self):
+        # Against high PDEF the 1st hit deals 1: its crit isn't the average's.
+        import random
+        for name in ("Rapid Thrust", "Sword Combo", "Cyclone"):
+            b, ann, ogre, plan = self.setup(name, pdef=90)
+            ranked, real = b.ranking_damage(ann, plan), 0
+            for seed in range(60):
+                b, ann, ogre, plan = self.setup(name, pdef=90, rng=random.Random(seed))
+                b.execute(ann, plan)
+                real += (ogre.max_hp - ogre.hp) / 60.0
+            self.assertLess(abs(ranked / real - 1), 0.15, name)
+
+    def test_a_dead_user_stops_attacking(self):
+        for name in ("Rapid Thrust", "Sword Combo", "Cyclone", "Irene's Divine Spear Dance",
+                     "Varusa's Divine Arts"):
+            b, ann, ogre, plan = self.setup(name)
+            hits, real = [], b.damage
+
+            def damage(attacker, target, *args, **kw):
+                result = real(attacker, target, *args, **kw)
+                if target is ogre:
+                    hits.append(1)
+                    ann.hp = 0                                # e.g. Thorns
+                return result
+            b.damage = damage
+            b.execute(ann, plan)
+            self.assertEqual(len(hits), 1, name)

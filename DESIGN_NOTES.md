@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-22):** 898 tests (with the old prototype's), all
+**Status (2026-12-22):** 900 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -66,8 +66,8 @@ wins (temporary).
 mods and the base items are done. Weapon Arts lines so far: **axe and sword
 done** (Mastery 1-20), **spear in progress** (Puncture, Spear Throw,
 Quickening, Rapid Thrust, Pierce the Heavens, Irene's Divine
-Spear Dance - **line complete**); then the skill-code review, then
-bow, staff elements, healing. The economy comes after skills.
+Spear Dance - **line complete**); skill-code review done
+(2026-12-22); then bow, staff elements, healing. The economy comes after skills.
 The designer makes the PR; don't open one yourself.
 **Playtest plan:** once every system is in, Claude runs a few full runs
 (simulated). Expect a big balance patch after it (mod numbers, % Damage
@@ -1697,6 +1697,14 @@ specializes in:
   **Early save (confirmed):** at **10-19 Favour** everyone but Turtle casts
   it for its MP when it kills an enemy that could kill a Low HP ally in one
   hit and nothing else would kill it (the Divine save rule).
+- **Skill review (2026-12-22)**, axe / sword / spear. Fixed: (1) crit
+  averages of Rapid Thrust, Sword Combo and Cyclone ignored the Armor Break
+  between hits, so they were ranked far too high against high PDEF; (2) a
+  user who dies to its own attack (Thorns, Explosive Attacks) kept hitting -
+  now the rest of the skill, the Final Hit and Follow Up are lost;
+  (3) estimates left out Holy Sword's level 20 True Damage.
+  **OPEN (asked):** Skill Extra Attack counts attack skills only; Parry,
+  Taunt, heals and other buffs add nothing. "Every skill use" was the rule.
 - **Bleed is 20%** unless a skill says otherwise (designer, 2026-12-22).
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next

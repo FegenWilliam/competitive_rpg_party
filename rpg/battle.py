@@ -598,9 +598,19 @@ class Battle(object):
         spends no MP (Conduit-Booster)."""
         self.estimating = True
         try:
-            return sum(self.hit_ticks(attacker, defender, skill, crit_pct, weapon, damage_boost))
+            return (sum(self.hit_ticks(attacker, defender, skill, crit_pct, weapon,
+                                       damage_boost)) + self.holy_true_damage(attacker))
         finally:
             self.estimating = False
+
+    def holy_true_damage(self, attacker):
+        """Holy Sword State at level 20: the X% PATK True Damage strike()
+        adds to every hit (0 if none)."""
+        holy = attacker.holy_state() if attacker is not None and attacker.character else None
+        if holy is None or not holy.holy_true_percent:
+            return 0
+        return true_damage(attacker.stats().get("physical_damage", 0)
+                           * holy.holy_true_percent // 100)
 
     def hit_ticks(self, attacker, defender, skill, crit_pct=None, weapon=None,
                   damage_boost=0):
@@ -750,10 +760,16 @@ class Battle(object):
             if skill is not None and skill.dance:
                 base = self.dance_estimate(unit, victim, skill)
                 crit = self.dance_estimate(unit, victim, skill, cd)
+            elif skill is not None and skill.hit_count:
+                base = self.rolled_hits_estimate(unit, victim, skill)
+                crit = self.rolled_hits_estimate(unit, victim, skill, cd)
+            elif skill is not None and skill.repeat_divisor:
+                base = self.cyclone_estimate(unit, victim, skill, 2)
+                crit = self.cyclone_estimate(unit, victim, skill, 2, cd)
             elif skill is not None and skill.strikes:
                 base = self.multi_strike_estimate(unit, victim, skill)
                 crit = sum(sum(self.strike_amount(unit, victim, skill, p, crit_pct=cd))
-                           for p in skill.strikes)
+                           + self.holy_true_damage(unit) for p in skill.strikes)
             else:
                 base = self.hit_amount(unit, victim, skill)
                 crit = self.hit_amount(unit, victim, skill, crit_pct=cd)
@@ -816,7 +832,8 @@ class Battle(object):
         """Spear Adept's Relentless Stabbing: the meter just filled, so
         follow up on the target first (a Special Attack, X% PATK with the
         weapon's ATK; it doesn't fill the meter)."""
-        if unit.character is None or target is None or not target.alive:
+        if (unit.character is None or not unit.alive
+                or target is None or not target.alive):
             return
         stab = unit.character.relentless()
         if stab is None:
@@ -874,7 +891,7 @@ class Battle(object):
     def roll_between(self, low, high):
         return low + min(high - low, int(self.rng.random() * (high - low + 1)))
 
-    def rolled_hits_estimate(self, unit, target, skill):
+    def rolled_hits_estimate(self, unit, target, skill, crit_pct=None):
         """Every hit at the average roll, each later hit with the average
         Armor Break so far (one more when it lands before the hit)."""
         import copy
@@ -888,7 +905,7 @@ class Battle(object):
             for i in range(skill.hit_count):
                 stacks = i + (1 if skill.hit_break_before else 0)
                 target.stat_mods["physical_defense"] = saved - avg_break * stacks
-                total += self.hit_amount(unit, target, part)
+                total += self.hit_amount(unit, target, part, crit_pct=crit_pct)
         finally:
             target.stat_mods["physical_defense"] = saved
         return total
@@ -905,7 +922,7 @@ class Battle(object):
         target loses the rest."""
         for hits, part in skill.dance_parts():
             for _ in range(hits):
-                if not target.alive:
+                if not (target.alive and unit.alive):
                     return
                 self.one_hit(unit, target, part, skill, name)
 
@@ -914,7 +931,7 @@ class Battle(object):
         with its own roll; Armor Break on each that lands."""
         import copy
         for _ in range(skill.hit_count):
-            if not target.alive:
+            if not (target.alive and unit.alive):
                 break                         # the rest are lost
             part = copy.copy(skill)
             part.hit_count = 0
@@ -1040,7 +1057,7 @@ class Battle(object):
     def cyclone_hits_each(self, skill, enemies):
         return 2 if skill.single_double and enemies == 1 else 1
 
-    def cyclone_estimate(self, unit, target, skill, enemies):
+    def cyclone_estimate(self, unit, target, skill, enemies, crit_pct=None):
         """Every hit on this target, each later one with the Armor Break
         so far."""
         hits = (1 + self.cyclone_repeats(unit, skill)) * self.cyclone_hits_each(skill, enemies)
@@ -1049,7 +1066,7 @@ class Battle(object):
         try:
             for i in range(hits):
                 target.stat_mods["physical_defense"] = saved - skill.hit_break_max * i
-                total += self.hit_amount(unit, target, skill)
+                total += self.hit_amount(unit, target, skill, crit_pct=crit_pct)
         finally:
             target.stat_mods["physical_defense"] = saved
         return total
@@ -1064,7 +1081,7 @@ class Battle(object):
             for _ in range(1 + self.cyclone_repeats(unit, skill)):
                 for v in victims:
                     for _ in range(each):
-                        if v.alive:
+                        if v.alive and unit.alive:
                             self.one_hit(unit, v, skill, skill, name)
         finally:
             self.aoe_targets = 1
@@ -1152,9 +1169,11 @@ class Battle(object):
         (after the hit) and Varusa's Divine Form."""
         aim = target.tile
         for percent in skill.combo_hits:
-            if not target.alive:
+            if not (target.alive and unit.alive):
                 break
             self.strike(unit, target, self.combo_part(skill, percent), name)
+        if not unit.alive:
+            return                            # died mid-combo: no Final Hit
         final = self.combo_part(skill, skill.final_percent, final=True)
         cone = self.combo_cone(skill, unit.tile, aim, self.opponents(unit))
         self.aoe_targets = len(cone)
@@ -1169,7 +1188,8 @@ class Battle(object):
             unit.character.divine_form_floor = self.floor
 
     def multi_strike_estimate(self, unit, target, skill):
-        return sum(sum(self.strike_amount(unit, target, skill, p)) for p in skill.strikes)
+        return sum(sum(self.strike_amount(unit, target, skill, p))
+                   + self.holy_true_damage(unit) for p in skill.strikes)
 
     def cross_extra_targets(self, unit, target, skill):
         """Cross Slash: an extra enemy for every 2 Cleave (up to 2), picked
@@ -1194,7 +1214,7 @@ class Battle(object):
         off = unit.subweapon if unit.character.dual_wielding() else None
         for i, percent in enumerate(skill.strikes):
             for victim in victims:
-                if not victim.alive:
+                if not (victim.alive and unit.alive):
                     continue
                 crit_pct = self.roll_crit(unit, victim, skill)
                 amount = self.strike_amount(unit, victim, skill, percent, crit_pct)
@@ -2300,11 +2320,9 @@ class Battle(object):
                 and self.is_backstab(attacker, target)):
             from .classes import DEEP_WOUNDS_PERCENT     # its own true damage tick
             ticks.append(true_damage(ticks[0] * DEEP_WOUNDS_PERCENT // 100))
-        holy = attacker.holy_state() if attacker is not None and attacker.character else None
-        if holy is not None and holy.holy_true_percent and not immune:
-            # Holy Sword (level 20): every hit, X% PATK as True Damage.
-            ticks.append(true_damage(attacker.stats().get("physical_damage", 0)
-                                     * holy.holy_true_percent // 100))
+        holy_true = self.holy_true_damage(attacker)
+        if holy_true and not immune:
+            ticks.append(holy_true)           # Holy Sword (level 20)
         amount = sum(ticks)
         quiver = self.quiver_element(attacker, skill, weapon)
         is_crit = crit_pct is not None or crit
@@ -2528,7 +2546,7 @@ class Battle(object):
                 rapid = unit.character.perk_flag("rapid_fire")
                 from .classes import RAPID_FIRE_PERCENT
                 for shot in range(hits):
-                    if not target.alive:
+                    if not (target.alive and unit.alive):
                         break                     # remaining hits are lost
                     if rapid and shot:            # Rapid Fire: 2nd +5%, 3rd +10%...
                         crit_pct = self.roll_crit(unit, target)
@@ -2674,6 +2692,8 @@ class Battle(object):
                 for _ in range(filled):
                     self.relentless_stab(unit, target)
                 bonus += filled
+        if not unit.alive:                    # died to its own attack (Thorns...)
+            return 0
         # Follow Up: any attack on an enemy right beside, once per turn.
         sub = unit.subweapon
         c = unit.character.class_info() if unit.character is not None else None
