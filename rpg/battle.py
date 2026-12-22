@@ -771,6 +771,10 @@ class Battle(object):
             if skill.defense_ignore_percent and not skill.strikes:
                 d = dstats.get("physical_defense", 0)       # after Armor Break
                 dstats = dict(dstats, physical_defense=d - d * skill.defense_ignore_percent // 100)
+            if skill.magic_defense_ignore_percent:
+                d = dstats.get("magical_defense", 0)        # Aimed Shot, M bow
+                dstats = dict(dstats, magical_defense=d - d
+                              * skill.magic_defense_ignore_percent // 100)
             holy = attacker.holy_state()
             if holy is not None and holy.holy_ignore_pdef and skill.category != BASIC_ATTACK:
                 d = dstats.get("physical_defense", 0)       # Holy Sword: skills ignore 50%
@@ -2514,8 +2518,15 @@ class Battle(object):
         if skill is not None and skill.fire_damage:
             element = "fire"                  # True Meteor
         if skill is not None and skill.bleed_percent and amount > 0:
-            target.bleed += amount * skill.bleed_percent   # Bleed: /100 at the tick
+            bled = amount
+            if skill.burn_percent:            # Sama's Bow: its physical hit only
+                bled = ticks[0]
+            target.bleed += bled * skill.bleed_percent   # Bleed: /100 at the tick
             target.bleeder = attacker.uid
+        if (skill is not None and skill.burn_percent and amount > 0
+                and element != "fire"):       # a fire quiver Burns already
+            self.burn.fire_hit(target.uid, amount - (ticks[0] if skill.bleed_percent else 0))
+            self.burner[target.uid] = attacker.uid
         if skill is not None and skill.black_flame_percent and amount > 0:
             # Black Flame: its own burn, not pooled; a stronger one replaces it.
             if amount > target.black_flame[0]:
@@ -2792,6 +2803,8 @@ class Battle(object):
                     self.stun(victim, skill.stun)
                 if skill.after_break and victim.uid in landed:   # Puncture
                     self.apply_break(victim, "physical_defense", skill.after_break, unit)
+                if skill.after_shatter and victim.uid in landed:   # Aimed Shot, M bow
+                    self.apply_break(victim, "magical_defense", skill.after_shatter, unit)
                 if victim.uid in landed:      # Holy Light Burst: everything it hit
                     if skill.landed_stun:
                         self.stun(victim, skill.landed_stun)

@@ -113,11 +113,19 @@ class Character(object):
         changing it."""
         from .skills import get_skill
         if self._sheets is None:
-            return get_skill(name).at_level(self.skill_level(name))
+            return self._apply_skill_level(name)
         found = self._leveled.get(name)
         if found is None:
-            found = self._leveled[name] = get_skill(name).at_level(self.skill_level(name))
+            found = self._leveled[name] = self._apply_skill_level(name)
         return found
+
+    def _apply_skill_level(self, name):
+        from .skills import get_skill
+        skill = get_skill(name).at_level(self.skill_level(name))
+        weapon = self.equipment.get("weapon")
+        if skill.weapon_type == "bow" and getattr(weapon, "acts_as", None) == "bow":
+            skill = skill.for_bow(weapon.attack_tag, self.barrage()[0])   # P or M
+        return skill
 
     def record_skill_use(self, name):
         self.skill_uses[name] = self.skill_uses.get(name, 0) + 1

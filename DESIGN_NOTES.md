@@ -33,7 +33,7 @@ floor) is checked at each decision. (Code: `Character.ready_skills`.)
 **Class perks and gear facts:** also worked out once: see "Locked on dungeon enter".
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-22):** 914 tests (with the old prototype's), all
+**Status (2026-12-22):** 921 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -266,6 +266,7 @@ can it change something in this table while in a dungeon?**
 | Has the Backstab perk | class, rank | a skill that lends Backstab | `class_flag` |
 | Class and active perks | class, rank, weapon, staff element | ranking up, or changing weapon or element mid-run | `class_info`, `active_perks` |
 | Usable skill list | Weapon Mastery, class, gear | anything that grants or blocks a skill | `ready_skills` |
+| Bow type (P / M / both) and Barrage Gain inside bow skills | the bow, Barrage gear | a skill that changes the bow's damage type or Barrage Gain mid-run | `leveled_skill` (`Skill.for_bow`) |
 | Skill Levels | uses | nothing: a level up already refreshes that skill | `leveled_skill` |
 | Skill MP costs | skill, level, MP cost stats | a buff that lowers MP costs | `skill_mp_cost` |
 
@@ -664,7 +665,7 @@ feeds Heavy Hitter.
       uses.**
       **Bow Arts deal the equipped bow's damage type** (magical bow ->
       magical; `skills.skill_damage_type`). Physical-only and magical-only
-      Bow Arts are planned; **unstated = both**. (No Bow Arts exist yet.)
+      Bow Arts are planned; **unstated = both**.
       **"Bow Attack"** (term, 2026-12-22) - how bow skills are written:
       "Deal 110% Bow Attack" = 110% PATK or MATK, whichever the equipped bow
       gives. Bows are tagged **P** (Wooden, Junassi, Disanium, Vantanium,
@@ -673,8 +674,9 @@ feeds Heavy Hitter.
       **On Sama's Bow, Bow Attack deals both** (confirmed): the full % as a
       PATK hit vs PDEF and again as a MATK hit vs MDEF, like its Basic
       Attacks (one evasion and crit roll).
-      *Proposed wording:* "DEF" in a bow skill = the defense that bow hits
-      (Armor Break on P, Shatter on M); "PDEF" = PDEF only.
+      **"DEF"** in a bow skill (confirmed with Aimed Shot) = the defense that
+      bow hits: Armor Break / PDEF on P, Shatter / MDEF on M, both on P/M;
+      "PDEF" = PDEF only. "Bleed/Burn" works the same way.
     - armor: **PDEF, MDEF or both** (3 types; hybrid is weaker on each but
       has both - specialize or go hybrid; a hybrid can roll both % mods,
       but that's 2 mods to invest in).
@@ -1768,6 +1770,23 @@ specializes in:
   user's turn, so if it fills the meter, the Extra Attack (and HPS /
   Favour) comes at the meter's next gain, like Follow Up. *Assumed:*
   Vengeance Parry (a gear effect, not a skill) adds nothing.
+- **Aimed Shot** - Bow Weapon Art, **Mastery 1, MP 14** (2026-12-22): "Deal
+  150% Bow Attack to the target." **Skill Gains:** +1 MP and +4% Bow Attack
+  per level; **level 5: Armor Break 30 (P bow) / Shatter 30 (M bow)** after
+  the hit, until Cycle End; **level 10: +50% Bow Attack per Barrage Gain above
+  1** (the bow's Barrage Gain with gear and perks, not its stacks; replaced
+  the first idea, Disoriented); **level 15: Bleed (P) / Burn (M)** 20%;
+  **level 20: ignores 20% of DEF.** Level 20: 226%, 33 MP. The bow's type is
+  checked once, on dungeon enter. Sama's Bow does both sides, each from its
+  own half. A fire quiver Burns already: the M bow's Burn doesn't stack with
+  it; a P bow gets Burn and Bleed. (Code: `Skill.for_bow`,
+  `tests/test_rpg_bow_skills.py`.)
+  **Strategies (confirmed):** Aggressive, Focus, Kiting by damage; Support
+  only to finish an enemy. Guardian doesn't use it (no control effect left).
+  **OPEN:** it keeps Barrage but doesn't add to it, so damage strategies spam
+  it and never stack Barrage: a boss takes longer to kill with it than with
+  Basic Attacks alone (cap 5: 16 Cycles instead of 7). Suggested: it adds
+  Barrage like a Basic Attack (8 Cycles).
 - **Bleed is 20%** unless a skill says otherwise (designer, 2026-12-22).
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next

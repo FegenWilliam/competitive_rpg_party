@@ -87,7 +87,9 @@ class Skill(object):
                  holy_ignore_pdef=0, holy_cleave=0, holy_extra_attack=0,
                  holy_true_percent=0, requires_holy=False, landed_stun=0,
                  landed_unarmored=False, landed_barrierless=False,
-                 landed_disorient=False, true_conversion=False):
+                 landed_disorient=False, true_conversion=False,
+                 bow_break=0, bow_bleed=0, bow_defense_ignore=0, per_barrage_gain=0,
+                 after_shatter=0, burn_percent=0, magic_defense_ignore_percent=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -185,6 +187,15 @@ class Skill(object):
         # Bleed: this % of the damage dealt pools on the target (like Burn,
         # its own pool); at its next Turn Start it takes it, PDEF reduces it.
         self.bleed_percent = bleed_percent
+        # Bow skills (Aimed Shot): what they do depends on the bow - for_bow()
+        # turns these into the P side (PATK bow), the M side or both.
+        self.bow_break = bow_break                    # Armor Break / Shatter after the hit
+        self.bow_bleed = bow_bleed                    # Bleed / Burn %
+        self.bow_defense_ignore = bow_defense_ignore  # % of PDEF / MDEF ignored
+        self.per_barrage_gain = per_barrage_gain      # +% scaling per Barrage Gain above 1
+        self.after_shatter = after_shatter            # Shatter after the hit
+        self.burn_percent = burn_percent              # its magical damage Burns
+        self.magic_defense_ignore_percent = magic_defense_ignore_percent
         # Rapid Thrust: one hit per Extra Attack the user has (at least 1, up
         # to extra_attack_hits); +crit_per_extra_attack% CRIT for each Extra
         # Attack (all of it, not capped); dex_damage_percent% of the user's
@@ -400,6 +411,26 @@ class Skill(object):
         mine.mp_cost = 0
         return mine
 
+    def for_bow(self, tag, barrage_gain):
+        """A bow skill with this bow: tag "P", "M" or "P/M"
+        (Weapon.attack_tag) picks Armor Break or Shatter, Bleed or Burn and
+        the defense it ignores; Barrage Gain above 1 adds scaling."""
+        if not (self.bow_break or self.bow_bleed or self.bow_defense_ignore
+                or self.per_barrage_gain):
+            return self
+        import copy
+        mine = copy.copy(self)
+        if "P" in tag:
+            mine.after_break += self.bow_break
+            mine.bleed_percent += self.bow_bleed
+            mine.defense_ignore_percent += self.bow_defense_ignore
+        if "M" in tag:
+            mine.after_shatter += self.bow_break
+            mine.burn_percent += self.bow_bleed
+            mine.magic_defense_ignore_percent += self.bow_defense_ignore
+        mine.damage_percent += self.per_barrage_gain * max(0, barrage_gain - 1)
+        return mine
+
     def chain_bonus(self, in_a_row):
         """+% damage scaling for this use, the in_a_row-th in a row."""
         return sum(pct for level, uses, pct in self.consecutive
@@ -549,6 +580,18 @@ SKILLS = {
                    10: {"armor_break": 20},
                    15: {"defense_ignore_percent": 10},
                    20: {"skill_extra_attack": 2}}),
+    "Aimed Shot": Skill(
+        "Aimed Shot", WEAPON_ART, mp_cost=14, weapon_type="bow",
+        description="Deal 150% Bow Attack to the target.",
+        level=1, damage_type="physical", damage_percent=150,   # the bow's type
+        # Skill Gains (2026-12-22): +1 MP and +4% per level; 5: Armor Break
+        # 30 (P bow) / Shatter 30 (M); 10: +50% per Barrage Gain above 1;
+        # 15: Bleed / Burn; 20: ignores 20% of the DEF it hits.
+        per_level={"mp_cost": 1, "damage_percent": 4},
+        at_levels={5: {"bow_break": 30},
+                   10: {"per_barrage_gain": 50},
+                   15: {"bow_bleed": 20},
+                   20: {"bow_defense_ignore": 20}}),
     "Spear Throw": Skill(
         "Spear Throw", WEAPON_ART, mp_cost=12, weapon_type="spear",
         description="Deal 160% PATK to a target with the same range as a bow.",
