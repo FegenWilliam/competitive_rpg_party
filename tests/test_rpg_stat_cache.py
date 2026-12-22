@@ -115,5 +115,51 @@ class RecheckTest(unittest.TestCase):
         self.assertEqual(self.read(), (0, 1))
 
 
+class SkillListTest(unittest.TestCase):
+    """The usable list: on dungeon enter and Mastery level up. Skill Levels:
+    on dungeon enter and Skill Level up."""
+
+    def setUp(self):
+        self.c = Character("Ann", arts_levels={"spear": 2})
+        self.c.equip(Weapon("Spear", "spear", attack=10))
+        self.need = SKILLS["Puncture"].uses_needed(2)
+        self.c.skill_uses["Puncture"] = self.need - 1
+        self.c.open_sheet()                           # dungeon enter
+
+    def names(self):
+        return [s.name for s in self.c.ready_skills()]
+
+    def test_kept_until_a_level_up(self):
+        first = self.c.ready_skills()
+        self.assertIs(self.c.ready_skills(), first)
+        self.assertEqual((first[0].skill_level, self.c.skill_mp_cost(first[0])), (1, 10))
+        self.c.record_skill_use("Puncture")           # Skill Level 2
+        now = self.c.ready_skills()[0]
+        self.assertEqual((now.skill_level, self.c.skill_mp_cost(now)), (2, 11))
+        kept = self.c.ready_skills()
+        self.c.record_skill_use("Puncture")           # a use without a level up
+        self.assertIs(self.c.ready_skills(), kept)
+
+    def test_mastery_level_up_unlocks(self):
+        self.assertEqual(self.names(), ["Puncture"])
+        self.c.mastery_level_up("spear")
+        self.assertEqual(self.names(), ["Puncture", "Spear Throw"])
+
+    def test_same_as_fresh_after_a_battle(self):
+        rng = random.Random(5)
+        for name in ("Puncture", "Spear Throw"):
+            self.c.skill_uses[name] = SKILLS[name].uses_needed(3) - 1
+        self.c.arts_levels["spear"], self.c.in_dungeon = 3, True
+        self.c.open_sheet()
+        b = Battle([(self.c, (2, 3), None, None)], [(Enemy("Ogre", {"hp": 3000}), (1, 3))], rng)
+        b.units[0].mp = 1000
+        b.run()
+        kept = [(s.name, s.skill_level, s.mp_cost) for s in self.c.ready_skills()]
+        self.c.close_sheet()
+        self.assertEqual(kept, [(s.name, s.skill_level, s.mp_cost)
+                                for s in self.c.ready_skills()])
+        self.assertGreater(max(level for _, level, _ in kept), 2)    # it did level up
+
+
 if __name__ == "__main__":
     unittest.main()

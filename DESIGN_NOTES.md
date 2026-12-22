@@ -23,8 +23,13 @@ top of it. **Nothing else rechecks:** Stagger, Stun, Disoriented, Bleed and HP
 are tracked on their own. A feature that changes a build mid-run (e.g. Mastery
 EXP feeding a perk) must call `Character.open_sheet()`. (Code:
 `Character.sheet`, `Unit.stats`; `tests/test_rpg_stat_cache.py` compares every
-read with a fresh one.) A 100-floor run at ~4 Cycles a battle: ~87 s -> 23 s.
-**Status (2026-12-22):** 906 tests (with the old prototype's), all
+read with a fresh one.)
+**Skill lists:** which skills a character has is worked out **on dungeon enter
+and on a Mastery level up** (`Character.mastery_level_up`, not called by
+anything yet); **Skill Levels are applied on dungeon enter and on a Skill Level
+up**. Only what changes in battle (MP, HPS, Favour, Holy Sword State, once per
+floor) is checked at each decision. (Code: `Character.ready_skills`.)
+**Status (2026-12-22):** 909 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are

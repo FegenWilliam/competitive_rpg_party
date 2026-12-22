@@ -421,15 +421,14 @@ class Unit(object):
         unlocked (and its spear equipped), up to its max."""
         filled = self.meter.gain(points)
         if filled and self.character is not None:
-            for name in self.character.skills():
-                most = getattr(SKILLS.get(name), "stance_max", 0)
+            for skill in self.character.ready_skills():
+                most = skill.stance_max
                 if most:
                     self.hps = min(most, self.hps + filled)
-                most = getattr(SKILLS.get(name), "favour_max", 0)
+                most = skill.favour_max
                 if most:                      # Irene's Favour, at full HPS too
-                    rate = self.character.leveled_skill(name).favour_rate
                     self.character.irene_favour = min(
-                        most, self.character.irene_favour + filled * rate)
+                        most, self.character.irene_favour + filled * skill.favour_rate)
         return filled
 
     def total_attribute(self, attr):
@@ -493,18 +492,11 @@ class Unit(object):
             if self.skill_turn and name in SKILLS:
                 return [SKILLS[name]]     # enemies have no MP
             return []
-        weapon = self.weapon
-        element = getattr(weapon, "element", None)
-        only = weapon.effects("only_element_spells") if weapon is not None else []
         skills = []
-        for name in self.character.skills():
-            if name not in SKILLS:
-                continue                  # not designed yet
-            skill = self.character.leveled_skill(name)   # at its Skill Level
+        for skill in self.character.ready_skills():
+            name = skill.name
             last, count = self.skill_chain                # as the next use in a row
             skill = skill.with_chain(count + 1 if last == name else 1)
-            if skill.category == BASIC_ATTACK:
-                continue
             if skill.requires_holy and self.holy_state() is None:
                 continue                  # only in Holy Sword State
             battle = getattr(self, "battle", None)
@@ -516,13 +508,7 @@ class Unit(object):
                     continue
                 if self.character.irene_favour >= skill.favour_max:
                     skill = skill.for_free()
-            if only and skill.category == SPELL and skill.element not in only:
-                continue                  # "Non-Fire spells are disabled"
-            if skill.innate:
-                ok = weapon is not None and weapon.innate_spell == name
-            else:
-                ok = skill.can_use(self.weapon_type, self.mp + 10 ** 9, element)
-            if ok and self.mp >= self.character.skill_mp_cost(skill):
+            if self.mp >= self.character.skill_mp_cost(skill):
                 if skill.stance_max:          # Pierce the Heavens: by HPS, none = no use
                     if not self.hps:
                         continue
@@ -1727,9 +1713,8 @@ class Battle(object):
         if (unit.character is None or unit.strategy not in ("aggressive", "focus")
                 or unit.hps < RESERVE_FROM_HPS):
             return None, 0
-        for name in unit.character.skills():
-            if getattr(SKILLS.get(name), "stance_max", 0):
-                skill = unit.character.leveled_skill(name)
+        for skill in unit.character.ready_skills():
+            if skill.stance_max:
                 cost = unit.character.skill_mp_cost(skill)
                 return (skill, cost) if unit.mp >= cost else (None, 0)
         return None, 0

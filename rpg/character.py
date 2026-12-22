@@ -71,6 +71,9 @@ class Character(object):
         # Varusa's Divine Form: the floor it lasts. Reset when a run starts.
         self.divine_used = {}
         self._sheets = None            # stat sheets kept for a run (open_sheet)
+        self._leveled = {}             # and its skills at their Skill Levels,
+        self._ready = None             # the ones it can use, their MP costs
+        self._costs = {}
         self.divine_form_floor = None
         self.irene_favour = 0          # kept for the whole run (Spear Dance)
 
@@ -80,13 +83,61 @@ class Character(object):
         return skill.level_for_uses(self.skill_uses.get(name, 0)) if skill else 1
 
     def leveled_skill(self, name):
-        """The skill at this character's Skill Level for it."""
+        """The skill at this character's Skill Level for it. In a dungeon
+        it's made once, and again when it levels up. Shared: copy it before
+        changing it."""
         from .skills import get_skill
-        return get_skill(name).at_level(self.skill_level(name))
+        if self._sheets is None:
+            return get_skill(name).at_level(self.skill_level(name))
+        found = self._leveled.get(name)
+        if found is None:
+            found = self._leveled[name] = get_skill(name).at_level(self.skill_level(name))
+        return found
 
     def record_skill_use(self, name):
         self.skill_uses[name] = self.skill_uses.get(name, 0) + 1
         self.seen_skills.add(name)
+        kept = self._leveled.get(name)
+        if kept is not None and kept.skill_level != self.skill_level(name):
+            del self._leveled[name]            # Skill Level up: apply it
+            self._ready = None
+
+    def mastery_level_up(self, arts_type):
+        """A Weapon / Element Mastery level: may unlock skills, so the kept
+        skill list and stats are worked out again (from the next battle on
+        for stats). When it happens isn't designed yet."""
+        self.arts_levels[arts_type] = self.arts_level(arts_type) + 1
+        if self._sheets is not None:
+            self.open_sheet()
+
+    def ready_skills(self):
+        """The skills this character's level, class, weapon and element
+        allow, at their Skill Levels - before MP, HPS, Favour and the like.
+        In a dungeon it's only worked out on entering, on a Mastery level up
+        and on a Skill Level up (designer, 2026-12-22)."""
+        if self._sheets is not None and self._ready is not None:
+            return self._ready
+        from .skills import BASIC_ATTACK, SPELL
+        weapon, weapon_type = self.equipment.get("weapon"), self.weapon_type()
+        element = getattr(weapon, "element", None)
+        only = weapon.effects("only_element_spells") if weapon is not None else []
+        ready = []
+        for name in self.skills():
+            if name not in SKILLS:
+                continue                      # not designed yet
+            skill = self.leveled_skill(name)
+            if skill.category == BASIC_ATTACK:
+                continue
+            if only and skill.category == SPELL and skill.element not in only:
+                continue                      # "Non-Fire spells are disabled"
+            if skill.innate:
+                ok = weapon is not None and weapon.innate_spell == name
+            else:
+                ok = skill.can_use(weapon_type, 10 ** 9, element)
+            if ok:
+                ready.append(skill)
+        self._ready = ready
+        return ready
 
     def skill_list(self):
         """Every skill on this character's list: the ones it has now plus
@@ -286,6 +337,14 @@ class Character(object):
     def skill_mp_cost(self, skill):
         """MP a skill costs this character: the weapon's rules (innate
         spells) and class perks (Parry Enthusiast)."""
+        if self._sheets is not None:
+            key = (skill.name, skill.mp_cost)
+            if key not in self._costs:
+                self._costs[key] = self._skill_mp_cost(skill)
+            return self._costs[key]
+        return self._skill_mp_cost(skill)
+
+    def _skill_mp_cost(self, skill):
         from .skills import skill_mp_cost
         from .skills import HEALING_MAGIC
         cost = skill_mp_cost(skill, self.equipment.get("weapon"))
@@ -416,11 +475,11 @@ class Character(object):
     # run has to call open_sheet() again.
     def open_sheet(self):
         """Dungeon enter: forget old stat sheets and keep new ones."""
-        self._sheets = {}
+        self._sheets, self._leveled, self._ready, self._costs = {}, {}, None, {}
 
     def close_sheet(self):
         """Out of the dungeon: every stats() is worked out fresh."""
-        self._sheets = None
+        self._sheets, self._leveled, self._ready, self._costs = None, {}, None, {}
 
     def sheet(self, mark_stacks=0, extra_attributes=None, attack_weapon=EQUIPPED,
               extra_percent=None):
