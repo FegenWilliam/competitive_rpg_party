@@ -100,6 +100,8 @@ class Character(object):
         self._facts = {}               # Cleave, Barrage, gear effects... (dungeon_fact)
         self._class = self._perks = None    # and its class with the perks that work
         self.divine_form_floor = None
+        # Optika's Divine Barrage: (skill, Basic Attacks left, floor) or None.
+        self.divine_barrage = None
         self.irene_favour = 0          # kept for the whole run (Spear Dance)
 
     def skill_level(self, name):

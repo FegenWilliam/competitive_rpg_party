@@ -222,6 +222,7 @@ class DungeonRun(object):
             c.bloodthirst_stacks = 0          # Bloodthirst counts this run's kills
             c.divine_used = {}                # Divine skills: once per floor
             c.divine_form_floor = None
+            c.divine_barrage = None
             c.irene_favour = 0                # Irene's Favour: lasts the run
             c.open_sheet()                    # stats: worked out once, here
         self.dungeon = dungeon

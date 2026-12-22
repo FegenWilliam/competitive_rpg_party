@@ -33,7 +33,7 @@ floor) is checked at each decision. (Code: `Character.ready_skills`.)
 **Class perks and gear facts:** also worked out once: see "Locked on dungeon enter".
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-22):** 947 tests (with the old prototype's), all
+**Status (2026-12-22):** 956 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -260,7 +260,7 @@ can it change something in this table while in a dungeon?**
 |---|---|---|---|
 | Stat sheet (before buffs) | attributes, gear, class, rank | spending Attribute Points or swapping gear mid-run | `sheet` |
 | Cleave (gear + class) | sword, mods, amulet, Sword perks | a skill or trial that gives Cleave | `cleave` |
-| Barrage gain / cap / save | bow, quiver, mods, Bow perks | a skill that raises the Barrage cap (bow buffs go on top: `Unit.barrage_stats`) | `barrage` |
+| Barrage gain / cap / save | bow, quiver, mods, Bow perks | a skill that raises the Barrage cap (bow buffs and Optika's Divine Barrage go on top: `Unit.barrage_stats`) | `barrage` |
 | Gear effects (implicits) | every equipped item | an item broken, disabled or upgraded mid-run | `implicit_total` |
 | Focused Slash cap | Sword perks | a buff that raises it | `focused_slash_cap` |
 | Has the Backstab perk | class, rank | a skill that lends Backstab | `class_flag` |
@@ -1770,7 +1770,7 @@ specializes in:
   user's turn, so if it fills the meter, the Extra Attack (and HPS /
   Favour) comes at the meter's next gain, like Follow Up. *Assumed:*
   Vengeance Parry (a gear effect, not a skill) adds nothing.
-- **TODO: Aimed Shot gets a heavy rework once the bow line is done** (designer,
+- **TODO (NOW: the bow line is done, 2026-12-22): Aimed Shot gets a heavy rework** (designer,
   2026-12-22). Don't balance around the version below; remind the designer
   after the Mastery 20 bow skill.
 - **Aimed Shot** - Bow Weapon Art, **Mastery 1, MP 14** (2026-12-22): "Deal
@@ -1846,6 +1846,30 @@ specializes in:
   **Strategies (assumed the same as Focus (Bow)):** Aggressive, Focus,
   Kiting; not on a lone enemy while it only gives Save (levels 1-4). With MP
   for only some of the buffs, the most turns saved per MP goes first.
+- **Optika's Divine Barrage** - Bow Weapon Art, **Mastery 20 - Divine, MP
+  70** (2026-12-22): needs **Arrow of Optika State** when cast (it can run out
+  after). **3x Barrage Cap, +5 Barrage Gain, +5 Barrage Save for the next 3
+  Basic Attacks**; what's left is lost at the end of the floor. (Designer cut
+  it down from "until the end of the floor": massively broken.) Uses the
+  turn, no bonus action. **3x is only the bow's own Cap (gear included)**;
+  Sharpshooter, Arrow of Optika and its own +5 are added after. "Max Barrage
+  Gain" still limits Gain. **Skill Gains:** +10 MP per level; **level 5:
+  attacks ignore 100% of DEF; 10: attacks can't be evaded, Gain and Save +6;
+  15: +5 Barrage Cap; 20: Gain and Save +7, and every Basic Attack hit deals
+  its damage again as Bonus Damage** (P/M by the bow; not skills). "Attacks" =
+  Basic, Extra Attacks and skills. Level 20: 260 MP.
+  **Assumed:** an Extra Attack is a Basic Attack, so it uses 1 of the 3;
+  skills use none, but get the Cap, DEF and evasion parts meanwhile.
+  (Code: `Skill(blessing=, blessing_attacks=)`, `Unit.blessing`,
+  `Character.divine_barrage`.)
+  **Strategies:** Aggressive, Focus, Kiting keep MP for it and Arrow of
+  Optika on the whole floor and use it in the boss room; elsewhere only when
+  an enemy could kill a Low HP ally in one hit. Never way overkill
+  (`DIVINE_OVERKILL`). Turtle, Guardian, Support never. **Added after
+  simulating:** they wait until the Barrage on the boss is full (else the 1st
+  of the 3 is weak), skip it if the target dies in about 2 turns, and without
+  MP for everything use it only if it saves more turns per MP than the best
+  buff. If it's too strong: lower the level 20 bonus first.
 - **Minimum Barrage** (term, 2026-12-22): stacks a bow user **always has at
   least**, even before its first action. +1 = 2 stacks on turn 1: the first
   Basic Attack on any target hits twice (assumed: 2, not 3) and Arrow Rain can

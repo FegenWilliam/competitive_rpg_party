@@ -486,12 +486,25 @@ class Unit(object):
         A "Max Barrage Gain" weapon still limits the total."""
         gain, cap, save = self.character.barrage()
         buffs = self.active_buffs()
+        blessing = self.blessing()            # Optika's Divine Barrage
+        if blessing:                          # triples only the bow's own Cap
+            cap *= blessing.get("cap_multiplier", 1)
+            buffs = list(buffs) + [blessing]
         cap += sum(stats.get("barrage_cap", 0) for stats in buffs)      # Sharpshooter
         save += sum(stats.get("barrage_save", 0) for stats in buffs)    # Arrow of Optika
         more = sum(stats.get("barrage_gain", 0) for stats in buffs)
         if more:
             gain = min([gain + more] + list(self.weapon.effects("max_barrage_gain")))
         return gain, cap, save
+
+    def blessing(self):
+        """Optika's Divine Barrage's effects while it has Basic Attacks left
+        on this floor, else {}."""
+        up = self.character.divine_barrage if self.character is not None else None
+        battle = getattr(self, "battle", None)
+        if up is None or battle is None or up[1] <= 0 or up[2] != battle.floor:
+            return {}
+        return up[0].blessing
 
     def has_buff(self, name):
         return (name in self.buffs and getattr(self, "battle", None) is not None
@@ -542,6 +555,8 @@ class Unit(object):
             skill = skill.with_chain(count + 1 if last == name else 1)
             if skill.requires_holy and self.holy_state() is None:
                 continue                  # only in Holy Sword State
+            if skill.requires_buff and not self.has_buff(skill.requires_buff):
+                continue                  # only in Arrow of Optika State
             battle = getattr(self, "battle", None)
             if (skill.divine and battle is not None
                     and self.character.divine_used.get(name) == battle.floor):
@@ -776,7 +791,7 @@ class Battle(object):
                            * holy.holy_true_percent // 100)
 
     def hit_ticks(self, attacker, defender, skill, crit_pct=None, weapon=None,
-                  damage_boost=0):
+                  damage_boost=0, echo=True):
         """The ticks of one hit after defense: [main, Bonus Damage...].
         skill None = plain Basic Attack; weapon overrides the weapon (the
         dagger's Follow Up)."""
@@ -797,6 +812,10 @@ class Battle(object):
             boost = self.conduit_booster(attacker, stats)
             if boost:                      # this hit only
                 stats = dict(stats, heavy_hitter_bonus=stats.get("heavy_hitter_bonus", 0) + boost)
+        blessing = attacker.blessing()
+        if blessing.get("ignore_def"):        # Optika's Divine Barrage, level 5
+            dstats = dict(dstats, physical_defense=min(0, dstats.get("physical_defense", 0)),
+                          magical_defense=min(0, dstats.get("magical_defense", 0)))
         # Backstab: Basic Attacks only (Assassinate checks it itself).
         backstab = self.backstab_bonus(attacker, defender, stats) if skill is None else 0
         if skill is not None and skill.true_conversion:
@@ -851,6 +870,8 @@ class Battle(object):
         holy = self.holy_bonus_tick(attacker, stats, dstats, weapon, damage_boost)
         if holy:
             ticks.append(holy)
+        if echo and skill is None and blessing.get("echo"):
+            ticks = ticks + ticks             # level 20: again as Bonus Damage
         return ticks
 
     # --- Backstab and Stealth ---------------------------------------------
@@ -1814,7 +1835,12 @@ class Battle(object):
                      for u, d in p.hits if d >= u.hp)
         plans = [p for p in plans if p.skill is None or not p.skill.stance_max
                  or self.stance_ok(unit, p, others)]
-        return self.keep_reserve(unit, self.keep_barrage(unit, plans))
+        plans = self.keep_reserve(unit, self.keep_barrage(unit, plans))
+        saving = self.blessing_reserve(unit)  # MP kept for Optika's Divine Barrage
+        if saving:
+            plans = [p for p in plans if p.is_basic or p.skill is None
+                     or unit.mp - unit.character.skill_mp_cost(p.skill) >= saving]
+        return plans
 
     def keep_barrage(self, unit, plans):
         """Aggressive and Focus with a bow: skills never add Barrage, so one
@@ -1836,11 +1862,7 @@ class Battle(object):
         c = unit.character
         buffs = 0
         if any(p.skill is not None and p.skill.rain_hits and len(p.hits) == 1 for p in plans):
-            known = [s for s in c.ready_skills() if s.bonus_action]
-            if known:
-                each = 1 + min(s.buff_cycles for s in known)     # turns a cast lasts
-                casts = max(1, -(-self.turns_to_kill(unit) // each))
-                buffs = casts * sum(2 * c.skill_mp_cost(s) for s in known)
+            buffs = self.buffs_mp(unit)
 
         def worth(p):
             if (p.is_basic or p.skill is None or p.kills or p.target is None
@@ -2179,7 +2201,8 @@ class Battle(object):
             if stealth is not None and not any(p.kills for p in self.plans(unit)):
                 return stealth
         if strategy in BUFFING:
-            buff = self.buff_plan(unit)           # Quickening, unless it can kill now
+            # Optika's Divine Barrage, Quickening...: unless it can kill now
+            buff = self.blessing_plan(unit) or self.buff_plan(unit)
             if buff is not None and not any(p.kills for p in self.plans(unit)):
                 return buff
         return getattr(self, "_" + strategy)(unit, opponents)
@@ -2355,7 +2378,8 @@ class Battle(object):
         usable = unit.usable_skills()
         others = [unit.character.skill_mp_cost(s) for s in usable
                   if s.damage_type is not None and not s.divine]
-        keep = max(min(others), self.stance_reserve(unit)[1]) if others else 0
+        keep = max(min(others), self.stance_reserve(unit)[1],
+                   self.blessing_reserve(unit)) if others else 0
         buffs = [s for s in usable if s.buff_cycles and not unit.has_buff(s.name) and others]
         if len(self.opponents(unit)) == 1:    # Barrage Save does nothing on a lone enemy
             buffs = [s for s in buffs if "barrage_save" not in s.buff_stats
@@ -2384,10 +2408,122 @@ class Battle(object):
                 or unit.forced is not None or not self.opponents(unit)
                 or not any(s.bonus_action for s in unit.character.ready_skills())):
             return None
-        cast = self.buff_plan(unit, bonus=True)
+        cast = self.blessing_plan(unit, bonus=True) or self.buff_plan(unit, bonus=True)
         if cast is None or any(p.kills for p in self.plans(unit)):
             return None
         return cast
+
+    def buffs_mp(self, unit):
+        """MP to keep every bonus-action buff up for the rest of the fight."""
+        c = unit.character
+        known = [s for s in c.ready_skills() if s.bonus_action]
+        if not known:
+            return 0
+        each = 1 + min(s.buff_cycles for s in known)     # turns a cast lasts
+        casts = max(1, -(-self.turns_to_kill(unit) // each))
+        return casts * sum(2 * c.skill_mp_cost(s) for s in known)
+
+    def blessing_skills(self, unit):
+        """(Optika's Divine Barrage, the skill it needs up) if this unit can
+        still use it on this floor, else None."""
+        c = unit.character
+        if c is None or unit.weapon_type != "bow" or unit.strategy not in BUFFING:
+            return None
+        ready = c.ready_skills()
+        for skill in ready:
+            if skill.blessing_attacks and c.divine_used.get(skill.name) != self.floor:
+                needs = [s for s in ready if s.name == skill.requires_buff]
+                return (skill, needs[0]) if needs else None
+        return None
+
+    def blessing_time(self, unit, skill):
+        """Is it worth its once-per-floor use now? In the boss room, or when an
+        enemy could kill an ally at Low HP with one hit. Never when it's way
+        overkill or the target is dead in about 2 turns anyway."""
+        opponents = self.opponents(unit)
+        if not opponents:
+            return False
+        if not self.boss_battle:
+            low = [u for u in self.friends(unit) if u.alive and is_low_hp(u.hp, u.max_hp)]
+            if not any(self.hit_amount(o, ally, None) >= ally.hp
+                       for ally in low for o in opponents):
+                return False
+        if self.turns_to_kill(unit) <= 2:
+            return False
+        target = next((o for o in opponents if o.uid == unit.barrage.last_target), None) \
+            or max(opponents, key=lambda o: o.hp)
+        c, before = unit.character, unit.character.divine_barrage
+        plain_cap = unit.barrage_stats()[1]
+        c.divine_barrage = (skill, skill.blessing_attacks, self.floor)
+        try:
+            gain, cap, _ = unit.barrage_stats()
+            start = unit.barrage.stacks, unit.barrage.last_target
+            if self.boss_battle:              # cast once the Barrage is full
+                unit.barrage.stacks, unit.barrage.last_target = plain_cap, target.uid
+            hits = self.barrage_hits(unit, target)
+            unit.barrage.stacks, unit.barrage.last_target = start
+            total = sum(min(hits + gain * i, cap) for i in range(skill.blessing_attacks)) \
+                * self.hit_amount(unit, target, None)
+        finally:
+            c.divine_barrage = before
+        if total > DIVINE_OVERKILL * target.hp:
+            return False
+        # In a boss fight without MP for everything: only if it saves more
+        # turns per MP than the best buff (Focus, Sharpshooter...).
+        cost = c.skill_mp_cost(skill) + 2 * sum(
+            c.skill_mp_cost(s) for s in c.ready_skills()
+            if s.name == skill.requires_buff and not unit.has_buff(s.name))
+        if not self.boss_battle or unit.mp - cost >= self.buffs_mp(unit):
+            return True
+        full = max(1, unit.barrage_stats()[1] * self.hit_amount(unit, target, None))
+        saved = total / float(full) - skill.blessing_attacks - 1    # - the turn to cast it
+        now = self.turns_to_kill(unit)
+        best = max([0] + [(now - self.turns_to_kill(unit, s.buff_stats, s.buff_cycles + 1))
+                          / float(2 * max(1, c.skill_mp_cost(s)))
+                          for s in c.ready_skills() if s.bonus_action])
+        return saved / float(max(1, cost)) > best
+
+    def blessing_ready(self, unit):
+        """Boss room: wait until the Barrage on the target is full, so none of
+        the 3 Basic Attacks is a weak one. Elsewhere (to save an ally): now."""
+        if not self.boss_battle:
+            return True
+        target = next((o for o in self.opponents(unit) if o.uid == unit.barrage.last_target),
+                      None)
+        gain, cap, _ = unit.barrage_stats()
+        return target is not None and (gain <= 0 or self.barrage_hits(unit, target) >= cap)
+
+    def blessing_reserve(self, unit):
+        """MP Aggressive, Focus and Kiting keep for Optika's Divine Barrage
+        and Arrow of Optika until it's used, if they can pay for both."""
+        found = self.blessing_skills(unit)
+        if found is None:
+            return 0
+        skill, state = found
+        cost = unit.character.skill_mp_cost(skill)
+        if not unit.has_buff(state.name):
+            cost += unit.character.skill_mp_cost(state)
+        if unit.mp < cost or (self.boss_battle and not self.blessing_time(unit, skill)):
+            return 0
+        return cost
+
+    def blessing_plan(self, unit, bonus=False):
+        """Arrow of Optika (a bonus action if there's MP for it), then
+        Optika's Divine Barrage, when it's time - or None."""
+        found = self.blessing_skills(unit)
+        if found is None:
+            return None
+        skill, state = found
+        cost, more = (unit.character.skill_mp_cost(s) for s in found)
+        if unit.has_buff(state.name):
+            cast, enough = (None if bonus else skill), unit.mp >= cost
+        else:
+            cast, enough = state, unit.mp >= cost + (2 * more if bonus else more)
+        if (cast is None or not enough
+                or not (cast is skill or self.blessing_ready(unit))
+                or not self.blessing_time(unit, skill)):
+            return None
+        return Plan(cast, unit.tile, [], bonus=bonus)
 
     def turns_to_kill(self, unit, buff=None, cycles=0):
         """About how many turns a bow's Basic Attacks need to kill its target
@@ -2606,6 +2742,8 @@ class Battle(object):
         crit_pct = None
         if skill is not None and skill.undodgeable:
             dodgeable = False                 # Meteor Strike
+        if attacker is not None and attacker.blessing().get("undodgeable"):
+            dodgeable = False                 # Optika's Divine Barrage, level 10
         if amount is None:
             crit_pct = self.roll_crit(attacker, target, skill)
             if skill is not None and skill.armor_break and attacker is not None:
@@ -2822,7 +2960,7 @@ class Battle(object):
             other = self.unit_at(tile)
             if other is not None and other.side == target.side and other is not target:
                 crit_pct = self.roll_crit(attacker, other)
-                ticks = self.hit_ticks(attacker, other, None, crit_pct)
+                ticks = self.hit_ticks(attacker, other, None, crit_pct, echo=False)
                 ticks = [t * WIND_ARROW_PERCENT // 100 for t in ticks]
                 self.strike(attacker, other, None, WIND_ARROW, dodgeable=False,
                             amount=ticks, crit=crit_pct is not None)
@@ -2875,6 +3013,9 @@ class Battle(object):
             unit.holy = skill                 # Holy Sword State: 3+ full Cycles after this
             unit.holy_until = self.cycles + skill.holy_cycles
             return 0
+        if skill is not None and skill.blessing_attacks:
+            unit.character.divine_barrage = (skill, skill.blessing_attacks, self.floor)
+            return 0
         if skill is not None and skill.buff_cycles:
             before = unit.stats().get("movement", 0)
             unit.buffs[skill.name] = (dict(skill.buff_stats), self.cycles + skill.buff_cycles)
@@ -2904,7 +3045,7 @@ class Battle(object):
                         crit_pct = self.roll_crit(unit, target)
                         amount = self.hit_ticks(unit, target, None, crit_pct,
                                                 damage_boost=RAPID_FIRE_PERCENT * shot)
-                        if self.evades(target):
+                        if not unit.blessing().get("undodgeable") and self.evades(target):
                             lost = evaded_damage(sum(amount))
                             if lost:
                                 self.damage(unit, target, lost, name)
@@ -2913,6 +3054,9 @@ class Battle(object):
                                     amount=amount, crit=crit_pct is not None)
                     else:
                         self.strike(unit, target, None, name)
+                if unit.blessing():               # one Basic Attack of it used
+                    blessed, left, floor = unit.character.divine_barrage
+                    unit.character.divine_barrage = (blessed, left - 1, floor)
             else:
                 crit_pct = self.roll_crit(unit, target, skill)
                 ticks = self.hit_ticks(unit, target, skill, crit_pct)

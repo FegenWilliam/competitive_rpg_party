@@ -409,5 +409,127 @@ class ArrowOfOptikaTest(unittest.TestCase):
             self.assertEqual(ann.has_buff("Arrow of Optika"), uses, (level, foes))
 
 
+class DivineBarrageTest(unittest.TestCase):
+    NAME = "Optika's Divine Barrage"
+
+    def setup(self, level, mp=5000, cap=2, hp=10 ** 6, boss=True, strategy="aggressive",
+              kind="physical", foes=1, char=None, floor=1):
+        c = char or Character("Ann", attributes={"DEX": 50}, strategy=strategy,
+                              arts_levels={"bow": 20})
+        if char is None:
+            bow = Weapon("Bow", "bow", attack=100, damage_type=kind)
+            bow.barrage_cap = cap
+            c.equip(bow)
+            c.skill_uses[self.NAME] = SKILLS[self.NAME].uses_needed(level)
+        b = Battle([(c, (3, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": hp, "physical_defense": 40, "magical_defense": 40},
+                           boss=boss), (1, 3 + i)) for i in range(foes)],
+                   random.Random(1), floor=floor)
+        b.roll_crit = lambda *a, **k: None
+        ann = b.units[0]
+        ann.mp = ann.max_mp = mp
+        return b, ann, b.units[1:]
+
+    def bless(self, b, ann):
+        b.execute(ann, Plan(SKILLS["Arrow of Optika"], ann.tile, []))
+        skill = [s for s in ann.usable_skills() if s.name == self.NAME][0]
+        b.execute(ann, Plan(skill, ann.tile, []))
+        ann.buffs.clear()                    # only the blessing left
+        return skill
+
+    def shoot(self, b, ann, target):
+        before = target.hp
+        b.execute(ann, Plan(None, ann.tile, [], target, hits=[(target, 0)]))
+        return before - target.hp
+
+    def test_levels(self):
+        for level, mp, want in ((1, 70, (6, 6, 5)), (10, 160, (7, 6, 6)),
+                                (15, 210, (7, 11, 6)), (20, 260, (8, 11, 7))):
+            b, ann, _ = self.setup(level)
+            self.assertEqual(self.bless(b, ann).mp_cost, mp)
+            self.assertEqual(ann.barrage_stats(), want, level)       # (gain, cap, save)
+
+    def test_only_the_bows_own_cap_is_tripled(self):
+        b, ann, _ = self.setup(20)
+        self.bless(b, ann)
+        for name in ("Arrow of Optika", "Sharpshooter"):
+            b.execute(ann, Plan(ann.character.leveled_skill(name), ann.tile, []))
+        self.assertEqual(ann.barrage_stats()[1], 2 * 3 + 5)          # level 1: no Cap
+
+    def test_needs_the_state_and_once_per_floor(self):
+        b, ann, _ = self.setup(1)
+        names = lambda: [s.name for s in ann.usable_skills()]
+        self.assertNotIn(self.NAME, names())
+        self.bless(b, ann)
+        b.execute(ann, Plan(SKILLS["Arrow of Optika"], ann.tile, []))
+        self.assertNotIn(self.NAME, names())
+
+    def test_three_basic_attacks(self):
+        b, ann, (x,) = self.setup(1)
+        self.bless(b, ann)
+        b.evades = lambda *a, **k: False
+        caps = []
+        for _ in range(4):
+            caps.append(ann.barrage_stats()[1])
+            self.shoot(b, ann, x)
+        self.assertEqual(caps, [6, 6, 6, 2])
+        self.assertEqual(ann.barrage.stacks, 2)
+
+    def test_skills_use_none_and_it_lasts_only_this_floor(self):
+        b, ann, (x,) = self.setup(5)
+        self.bless(b, ann)
+        aimed = [s for s in ann.usable_skills() if s.name == "Aimed Shot"][0]
+        b.execute(ann, Plan(aimed, ann.tile, [], x, hits=[(x, 0)]))
+        self.assertEqual(ann.character.divine_barrage[1], 3)
+        same = self.setup(5, char=ann.character)[1]
+        self.assertTrue(same.blessing())
+        self.assertFalse(self.setup(5, char=ann.character, floor=2)[1].blessing())
+
+    def test_ignore_def_evasion_and_double_damage(self):
+        for kind, per in (("physical", 1), ("magical", 1), ("both", 2)):
+            def hit(level):
+                b, ann, (x,) = self.setup(level, kind=kind)
+                self.bless(b, ann)
+                return b.hit_amount(ann, x, None), b, ann, x
+            low, plain, full = hit(1)[0], hit(5)[0], hit(20)[0]
+            self.assertEqual(plain - low, 40 * per)
+            self.assertEqual(full, 2 * plain)
+        for level, evaded in ((9, True), (10, False)):
+            _, b, ann, x = hit(level)
+            b.evades = lambda *a, **k: True
+            got = self.shoot(b, ann, x)
+            self.assertEqual(got < ann.barrage.stacks * b.hit_amount(ann, x, None), evaded)
+
+    def test_strategy(self):
+        for strategy in ("aggressive", "focus", "kiting"):
+            b, ann, (x,) = self.setup(1, strategy=strategy)
+            b.take_turn(ann)                     # waits for full stacks
+            self.assertFalse(ann.blessing(), strategy)
+            ann.barrage.last_target, ann.barrage.stacks = x.uid, 4
+            b.take_turn(ann)
+            self.assertTrue(ann.blessing(), strategy)
+        for more in (dict(strategy="guardian"), dict(strategy="turtle"),
+                     dict(strategy="support"), dict(boss=False), dict(hp=600)):
+            b, ann, (x,) = self.setup(1, **more)
+            ann.barrage.last_target, ann.barrage.stacks = x.uid, 4
+            b.take_turn(ann)
+            self.assertFalse(ann.blessing(), more)
+
+    def test_two_turns_without_mp_for_the_bonus_action(self):
+        b, ann, (x,) = self.setup(1, mp=100)         # 25 + 70, not 50 + 70
+        ann.barrage.last_target, ann.barrage.stacks = x.uid, 4
+        b.take_turn(ann)
+        self.assertTrue(ann.has_buff("Arrow of Optika"))
+        self.assertFalse(ann.blessing())
+        b.take_turn(ann)
+        self.assertTrue(ann.blessing())
+
+    def test_saves_mp_for_the_boss(self):
+        b, ann, _ = self.setup(1, mp=150, boss=False, foes=3)
+        for _ in range(4):
+            b.take_turn(ann)
+        self.assertGreaterEqual(ann.mp, 95)
+
+
 if __name__ == "__main__":
     unittest.main()

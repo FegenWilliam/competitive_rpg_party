@@ -91,7 +91,7 @@ class Skill(object):
                  bow_break=0, bow_bleed=0, bow_defense_ignore=0, per_barrage_gain=0,
                  after_shatter=0, burn_percent=0, magic_defense_ignore_percent=0,
                  bonus_action=False, rain_per_stacks=0, rain_extra=0, skill_barrage=0,
-                 min_barrage=0):
+                 min_barrage=0, requires_buff=None, blessing=None, blessing_attacks=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -202,6 +202,12 @@ class Skill(object):
         self.rain_hits = 0
         # Minimum Barrage: passive while the skill is owned at this level.
         self.min_barrage = min_barrage
+        # requires_buff: only while this buff skill is up. Optika's Divine
+        # Barrage: `blessing` lasts for the next blessing_attacks bow Basic
+        # Attacks on this floor (keys: Battle / Unit.blessing).
+        self.requires_buff = requires_buff
+        self.blessing = blessing
+        self.blessing_attacks = blessing_attacks
         self.skill_barrage = skill_barrage
         self.bow_break = bow_break                    # Armor Break / Shatter after the hit
         self.bow_bleed = bow_bleed                    # Bleed / Burn %
@@ -673,6 +679,27 @@ SKILLS = {
                    15: {"buff_stats": {"barrage_save": 1, "barrage_cap": 3, "barrage_gain": 1}},
                    20: {"buff_stats": {"barrage_save": 2, "barrage_cap": 3, "barrage_gain": 1},
                         "min_barrage": 1}}),
+    "Optika's Divine Barrage": Skill(
+        "Optika's Divine Barrage", WEAPON_ART, mp_cost=70, weapon_type="bow",
+        description="Divine. Needs Arrow of Optika. Unleashes the powers of Optika, the Bow "
+                    "Goddess: 3x Barrage Cap, +5 Barrage Gain and +5 Barrage Save for your "
+                    "next 3 Basic Attacks on this floor.",
+        level=20, divine=True, requires_buff="Arrow of Optika", blessing_attacks=3,
+        blessing={"cap_multiplier": 3, "barrage_gain": 5, "barrage_save": 5},
+        # Skill Gains (2026-12-22): +10 MP per level; Gain and Save +1 at 10
+        # and 20; 5: attacks ignore DEF; 10: can't be evaded; 15: +5 Cap;
+        # 20: Basic Attack hits deal their damage again as Bonus Damage.
+        per_level={"mp_cost": 10},
+        at_levels={5: {"blessing": {"cap_multiplier": 3, "barrage_gain": 5, "barrage_save": 5,
+                                    "ignore_def": True}},
+                   10: {"blessing": {"cap_multiplier": 3, "barrage_gain": 6, "barrage_save": 6,
+                                     "ignore_def": True, "undodgeable": True}},
+                   15: {"blessing": {"cap_multiplier": 3, "barrage_gain": 6, "barrage_save": 6,
+                                     "ignore_def": True, "undodgeable": True,
+                                     "barrage_cap": 5}},
+                   20: {"blessing": {"cap_multiplier": 3, "barrage_gain": 7, "barrage_save": 7,
+                                     "ignore_def": True, "undodgeable": True,
+                                     "barrage_cap": 5, "echo": True}}}),
     "Spear Throw": Skill(
         "Spear Throw", WEAPON_ART, mp_cost=12, weapon_type="spear",
         description="Deal 160% PATK to a target with the same range as a bow.",
