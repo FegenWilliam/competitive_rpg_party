@@ -102,6 +102,8 @@ class Character(object):
         self.divine_form_floor = None
         # Optika's Divine Barrage: (skill, Basic Attacks left, floor) or None.
         self.divine_barrage = None
+        # Husna's Primordial Flame, level 20: (skill, stats at the cast, floor).
+        self.primordial_fire = None
         self.irene_favour = 0          # kept for the whole run (Spear Dance)
 
     def skill_level(self, name):

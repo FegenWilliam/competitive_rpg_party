@@ -341,5 +341,145 @@ class VolcanoTest(unittest.TestCase):
         self.assertAlmostEqual(self.cast(b, m)[0] / float(first), 1.5 * 1.25, 1)
 
 
+class PrimordialFlameTest(unittest.TestCase):
+    NAME = "Husna's Primordial Flame"
+
+    def setup(self, level=1, foes=((2, 3),), hp=10 ** 7, mdef=0, boss=False,
+              strategy="aggressive", fires=(), character=None, movement=0):
+        c = character
+        if c is None:
+            c = Character("Mia", attributes={"INT": 50}, strategy=strategy,
+                          arts_levels={"fire magic": 20})
+            c.equip(Weapon("Staff", "staff", attack=100, element="fire"))
+            c.skill_uses[self.NAME] = SKILLS[self.NAME].uses_needed(level)
+        b = Battle([(c, (4, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": hp, "magical_defense": mdef, "movement": movement},
+                           boss=boss), t) for t in foes], random.Random(1), fires=fires)
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.units[0].mp = b.units[0].max_mp = 5000
+        return b, b.units[0], b.units[1:]
+
+    def cast(self, b, m, target):
+        skill = m.character.leveled_skill(self.NAME)
+        b.execute(m, Plan(skill, m.tile, [], target, hits=[(target, 1)]))
+
+    def test_numbers(self):
+        for level, mp, pct in ((1, 150, 500), (19, 420, 950), (20, 450, 1000)):
+            skill = SKILLS[self.NAME].at_level(level)
+            self.assertEqual((skill.mp_cost, skill.damage_percent), (mp, pct))
+            self.assertEqual(skill.flood_percent, 5000)
+
+    def test_spreads_ticks_and_floods_once(self):
+        b, m, (ogre, far) = self.setup(foes=((2, 3), (0, 7)))
+        matk = m.stats()["magical_damage"]
+        self.cast(b, m, ogre)
+        self.assertEqual(10 ** 7 - ogre.hp, matk * 5)
+        sizes = []
+        for _ in range(3):
+            b.spread_fire()
+            sizes.append(len(b.grounds))
+        self.assertEqual(sizes, [9, 25, 35])
+        self.assertEqual(far.hp, 10 ** 7)
+        before = ogre.hp
+        b.ground_ticks()
+        self.assertEqual(before - ogre.hp, matk * 250 // 100)
+        self.assertEqual(len(b.grounds), 35)                # never runs out
+        before = ogre.hp
+        b.spread_fire()                                     # the 4th covers it all
+        self.assertEqual((before - ogre.hp, 10 ** 7 - far.hp), (matk * 50, matk * 50))
+        self.assertEqual(b.grounds, {})
+        self.assertEqual(m.hp, m.max_hp)
+        b.spread_fire()
+        self.assertEqual(10 ** 7 - far.hp, matk * 50)
+
+    def test_normal_burning_ground_gives_way(self):
+        b, m, (ogre,) = self.setup()
+        b.set_ground(m, SKILLS["Burning Ground"], [(0, 0), (2, 3)])
+        self.cast(b, m, ogre)
+        self.assertTrue(b.grounds[(2, 3)].primordial)
+        b.set_ground(m, SKILLS["Burning Ground"], [(2, 3)])
+        self.assertTrue(b.grounds[(2, 3)].primordial)
+        for _ in range(4):
+            b.spread_fire()
+        self.assertEqual(b.grounds, {})
+
+    def test_level_effects_on_the_ground_too(self):
+        for level, scorch, barrierless in ((4, 0, False), (5, 1, False), (10, 1, True)):
+            b, m, (ogre,) = self.setup(level)
+            self.cast(b, m, ogre)
+            self.assertEqual((ogre.scorched, bool(ogre.barrierless)), (scorch, barrierless))
+            ogre.scorched, ogre.barrierless = 0, False
+            b.ground_ticks()
+            self.assertEqual((ogre.scorched, bool(ogre.barrierless)), (scorch, barrierless))
+        b, m, (ogre,) = self.setup(15, mdef=10 ** 5)
+        self.cast(b, m, ogre)
+        self.assertEqual(10 ** 7 - ogre.hp, m.stats()["magical_damage"] * 850 // 100)
+
+    def test_later_battles_from_20(self):
+        for level in (19, 20):
+            b, m, (ogre,) = self.setup(level)
+            self.cast(b, m, ogre)
+            self.assertEqual(m.character.primordial_fire is not None, level == 20)
+        mia = m.character
+        b, m, _ = self.setup(character=mia, fires=[mia])
+        self.assertEqual(len(b.grounds), 1)
+        self.assertNotIn(self.NAME, [s.name for s in m.usable_skills()])    # once per floor
+
+    def test_a_dead_casters_fire_still_burns(self):
+        b, m, (ogre,) = self.setup(20)
+        self.cast(b, m, ogre)
+        bo = Character("Bo", attributes={"STR": 1, "VIT": 10 ** 5}, strategy="turtle")
+        b = Battle([(bo, (4, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": 5000, "movement": 0}), (0, 7))],
+                   random.Random(1), fires=[m.character])
+        self.assertEqual(b.run().winner, "ally")
+        self.assertLessEqual(b.cycles, 10)
+
+    def test_who_uses_it(self):
+        for strategy, level, boss, hp, uses in (
+                ("aggressive", 1, True, 10 ** 6, True), ("focus", 1, True, 10 ** 6, True),
+                ("aggressive", 1, False, 10 ** 6, False), ("aggressive", 20, False, 10 ** 6, True),
+                ("focus", 20, False, 10 ** 6, True), ("aggressive", 20, False, 10, False),
+                ("aggressive", 1, True, 10, False), ("turtle", 20, True, 10 ** 6, False),
+                ("guardian", 20, True, 10 ** 6, False)):
+            b, m, _ = self.setup(level, hp=hp, boss=boss, strategy=strategy)
+            plan = b.decide(m)
+            self.assertEqual(plan is not None and plan.skill is not None
+                             and plan.skill.name == self.NAME, uses, (strategy, level, boss, hp))
+
+    def test_dungeon_floor(self):
+        import rpg.dungeon as dungeon
+        c = Character("Mia", attributes={"INT": 200, "VIT": 5000}, strategy="aggressive",
+                      arts_levels={"fire magic": 20})
+        c.equip(Weapon("Staff", "staff", attack=100, element="fire"))
+        c.skill_uses[self.NAME] = SKILLS[self.NAME].uses_needed(20)
+        seen, real = [], dungeon.Battle
+
+        def spy(*args, **kw):
+            seen.append((kw["floor"], len(kw["fires"])))
+            return real(*args, **kw)
+
+        dungeon.Battle = spy
+        try:
+            foe = Enemy("Ogre", {"hp": 1500, "physical_damage": 1, "movement": 4})
+            run = dungeon.DungeonRun([c], dungeon.Dungeon(
+                "Cave", 1, [foe], floors=2, lineup=lambda d, f, b, r: [foe]),
+                rng=random.Random(1))
+            run.mp["Mia"] = 450
+            run.run()
+        finally:
+            dungeon.Battle = real
+        self.assertEqual([n for f, n in seen if f == 1], [0, 1, 1, 1, 1])
+        self.assertEqual([n for f, n in seen if f == 2][0], 0)     # over with the floor
+
+    def test_full_battles(self):
+        for seed in range(5):
+            b, m, _ = self.setup(20, foes=((0, 2), (1, 5)), hp=60000, movement=4)
+            b.rng.seed(seed)
+            m.hp = m.max_hp = 10 ** 6
+            self.assertEqual(b.run().winner, "ally")
+
+
 if __name__ == "__main__":
     unittest.main()

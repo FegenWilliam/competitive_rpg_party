@@ -93,7 +93,8 @@ class Skill(object):
                  bonus_action=False, rain_per_stacks=0, rain_extra=0, skill_barrage=0,
                  min_barrage=0, requires_buff=None, blessing=None, blessing_attacks=0,
                  burn_rate=0, scorch=0, scorched_damage=0, ground_cycles=0,
-                 ground_extra=False, landed_stagger=0, bonus_percent=0):
+                 ground_extra=False, landed_stagger=0, bonus_percent=0,
+                 primordial=False, flood_percent=0, ground_returns=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -224,6 +225,13 @@ class Skill(object):
         # this % of the skill's attack stat (its own tick, no crit).
         self.landed_stagger = landed_stagger
         self.bonus_percent = bonus_percent
+        # Husna's Primordial Flame: its burning tile never runs out, deals
+        # half the skill's damage and spreads (Battle.spread_fire); the whole
+        # battlefield on fire: flood_percent once. ground_returns: later
+        # battles on the floor start with one.
+        self.primordial = primordial
+        self.flood_percent = flood_percent
+        self.ground_returns = ground_returns
         self.skill_barrage = skill_barrage
         self.bow_break = bow_break                    # Armor Break / Shatter after the hit
         self.bow_bleed = bow_bleed                    # Bleed / Burn %
@@ -463,6 +471,13 @@ class Skill(object):
             mine.after_shatter += self.bow_break
             mine.burn_percent += self.bow_bleed
             mine.magic_defense_ignore_percent += self.bow_defense_ignore
+        return mine
+
+    def at_percent(self, percent):
+        """The same skill dealing this % of the attack stat."""
+        import copy
+        mine = copy.copy(self)
+        mine.damage_percent = percent
         return mine
 
     def with_barrage_power(self, stacks, save, gain):
@@ -1084,6 +1099,21 @@ SKILLS = {
         per_level={"mp_cost": 5, "damage_percent": 10},
         at_levels={5: {"scorched_damage": 50}, 10: {"landed_stagger": 2},
                    15: {"burn_rate": 40}, 20: {"bonus_percent": 100}}),
+    "Husna's Primordial Flame": Skill(
+        "Husna's Primordial Flame", SPELL, mp_cost=150, element="fire",
+        description="Primordial. Deal 500% of MATK to a target in range and set its tile on "
+                    "primordial fire: half that damage at each Cycle Start, spreading to every "
+                    "tile around it at each Cycle End. Once the whole battlefield burns: 5000% "
+                    "of MATK to all enemies.",
+        level=20, damage_type="magical", damage_percent=500, divine=True,
+        primordial=True, flood_percent=5000,
+        # Skill Gains (2026-12-22): +15 MP and +25% per level (+30 and +50%
+        # from 19 to 20); 5: Scorch; 10: Barrierless; 15: ignores 100% of
+        # MDEF; 20: later battles on the floor start with 1 burning tile.
+        per_level={"mp_cost": 15, "damage_percent": 25},
+        at_levels={5: {"scorch": 1}, 10: {"landed_barrierless": True},
+                   15: {"magic_defense_ignore_percent": 100},
+                   20: {"mp_cost": 15, "damage_percent": 25, "ground_returns": True}}),
     # The staff basic attack, for every staff. Never has an element, even
     # from a fire staff. Staff range.
     "Bolt": Skill(

@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-22):** 988 tests (with the old prototype's), all
+**Status (2026-12-22):** 997 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1947,6 +1947,31 @@ specializes in:
   **Strategies (assumed, like Arrow Rain and Slash Aura):** Aggressive by
   total damage; Focus when it's the best on its target; Kiting, Support to
   kill; Guardian from level 10 (Stagger); Turtle never.
+- **Husna's Primordial Flame** - Fire Spell, **Fire Mastery 20 - Primordial,
+  MP 150** (2026-12-22). **Primordial = Divine** (once per floor), only the
+  name differs. "Deals 500% of MATK to a target in range, then drops a burning
+  ground on its tile" that **spreads at each Cycle End to the 8 tiles around
+  each burning tile** (4-7 Cycle Ends for the whole field) and hits for **half
+  of the skill's damage at each Cycle Start**. It never runs out: it ends with
+  the battle or at full coverage. **The whole battlefield on fire: 5000% of
+  MATK to all enemies, once, and the fire goes out** for that battle. The
+  5000% doesn't grow with Skill Level; it's fire damage, can CRIT, can't be
+  evaded. Otherwise Burning Ground's rules (enemies only, no evasion, stats as
+  at the cast, burns on if the caster dies, 50% notice chance). It replaces
+  normal Burning Ground; a normal one can't replace it.
+  **Skill Gains:** +15 MP and +25% MATK per level (+30 and +50% from 19 to
+  20); **level 5: Scorch; 10: Barrierless (after the hit); 15: ignores 100% of
+  MDEF; 20: after the cast, every later battle on that floor starts with 1
+  random tile on this fire** (caster dead or alive; it can reach the 5000%
+  again). 5, 10 and 15 count for the ground hits and the 5000% too. Level 20:
+  1000%, 450 MP. (Code: `Battle.spread_fire`, `primordial_plan`,
+  `Character.primordial_fire`, `Skill(primordial=, flood_percent=,
+  ground_returns=)`.)
+  **Strategies (confirmed):** Aggressive, Focus in the boss room; from level 20
+  in the floor's first battle, so the later ones get the fire; never way
+  overkill (`DIVINE_OVERKILL`). Everyone but Turtle to save an ally.
+  Assumed: the target nearest the middle columns first (Focus: its own
+  target), and below level 20 not when one action can end the battle.
 - **Aggressive and Focus count expected Burn as damage** (any fire attack, not
   as a kill; 2026-12-22). (Code: `Battle.burn_estimate`.)
 - **Scorch** (debuff, 2026-12-22) - **+25% damage taken from fire hits (anyone's)

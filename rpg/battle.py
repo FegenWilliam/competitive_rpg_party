@@ -611,11 +611,18 @@ class Ground(object):
     """A burning tile. The caster's stats and the skill are as they were at
     the cast, and it goes on if the caster dies."""
 
-    def __init__(self, caster, skill, left):
+    def __init__(self, caster, skill, left, stats=None):
         self.caster = caster
-        self.skill = skill
+        self.primordial = skill.primordial      # spreads, never runs out
+        self.cast = skill
+        self.skill = (skill.at_percent(skill.damage_percent // 2) if skill.primordial
+                      else skill)
         self.left = left              # Cycles
-        self.stats = dict(caster.stats())
+        self.stats = dict(caster.stats()) if stats is None else stats
+
+    def lasts(self):
+        """Not worth a new Burning Ground on its tile yet."""
+        return self.primordial or self.left >= 2
 
 
 class Plan(object):
@@ -672,7 +679,7 @@ class BattleResult(object):
 
 
 class Battle(object):
-    def __init__(self, allies, enemies, rng, floor=1, difficulty=1):
+    def __init__(self, allies, enemies, rng, floor=1, difficulty=1, fires=()):
         """allies: [(Character, tile, hp, mp)] in turn order (hp/mp None =
         full). enemies: [(Enemy, tile)]. rng: random.Random. floor and
         difficulty scale the stall damage."""
@@ -694,6 +701,14 @@ class Battle(object):
         self.aoe_targets = 1          # targets of the AOE spell being worked out
         self.burn = BurnTracker()
         self.grounds = {}             # Burning Ground: tile -> Ground
+        for c in fires:               # Husna's Primordial Flame, level 20
+            skill, stats, _ = c.primordial_fire
+            caster = next((u for u in self.units if u.character is c), None)
+            if caster is None:        # it died: the fire is still its own
+                caster = Unit(c.name, ALLY, (-9, -9), character=c, hp=0, mp=0)
+                caster.battle = self
+            tile = (int(rng.random() * ROWS), int(rng.random() * COLUMNS))
+            self.grounds[tile] = Ground(caster, skill, 0, stats)
         self.burner = {}              # unit uid -> who last dealt fire to it
         self.summary = BattleSummary()
         self.cycles = 0
@@ -1036,7 +1051,31 @@ class Battle(object):
     def set_ground(self, unit, skill, tiles):
         """Set tiles on fire; a new fire replaces the old one on its tile."""
         for tile in tiles:
-            self.grounds[tile] = Ground(unit, skill, skill.ground_cycles)
+            old = self.grounds.get(tile)
+            if old is None or skill.primordial or not old.primordial:
+                self.grounds[tile] = Ground(unit, skill, skill.ground_cycles)
+
+    def spread_fire(self):
+        """Cycle End: primordial fire spreads to the 8 tiles around each of
+        its tiles. Once it's everywhere it hits every enemy
+        (flood_percent) once and goes out."""
+        old = [(t, g) for t, g in sorted(self.grounds.items()) if g.primordial]
+        if not old:
+            return
+        for (r, c), ground in old:
+            for tile in [(r + i, c + j) for i in (-1, 0, 1) for j in (-1, 0, 1)]:
+                if (0 <= tile[0] < ROWS and 0 <= tile[1] < COLUMNS
+                        and not (tile in self.grounds and self.grounds[tile].primordial)):
+                    self.grounds[tile] = ground
+        if len(self.grounds) < ROWS * COLUMNS or not all(
+                g.primordial for g in self.grounds.values()):
+            return
+        ground = old[0][1]
+        self.grounds = {}
+        flood = Ground(ground.caster, ground.cast, 0, ground.stats)
+        flood.skill = ground.cast.at_percent(ground.cast.flood_percent)
+        for victim in [u for u in self.units if u.alive and u.side != ground.caster.side]:
+            self.ground_hit(flood, victim)
 
     def ground_ticks(self):
         """Cycle Start: every burning tile hits the opponent standing on it
@@ -1047,6 +1086,8 @@ class Battle(object):
             victim = self.unit_at(tile)
             if victim is not None and victim.side != ground.caster.side:
                 self.ground_hit(ground, victim)
+            if ground.primordial:
+                continue
             ground.left -= 1
             if ground.left <= 0:
                 del self.grounds[tile]
@@ -1070,6 +1111,10 @@ class Battle(object):
             victim.movement.stagger(CRIT_STAGGER)
         if skill.after_shatter:
             self.apply_break(victim, "magical_defense", skill.after_shatter, caster)
+        if skill.scorch:
+            victim.scorched = max(victim.scorched, skill.scorch)
+        if skill.landed_barrierless:
+            victim.barrierless = True
         self.burn.fire_hit(victim.uid, sum(ticks), self.burn_percent(caster, skill))
         self.burner[victim.uid] = caster.uid
 
@@ -2000,7 +2045,7 @@ class Battle(object):
             plans = [p for p in safe or plans
                      if p.skill is None or not p.skill.ground_cycles or p.kills
                      or p.target.tile not in self.grounds
-                     or self.grounds[p.target.tile].left < 2]
+                     or not self.grounds[p.target.tile].lasts()]
         saving = self.blessing_reserve(unit)  # MP kept for Optika's Divine Barrage
         if saving:
             plans = [p for p in plans if p.is_basic or p.skill is None
@@ -2179,7 +2224,7 @@ class Battle(object):
         hp = sum(u.hp for u, _ in plan.hits)
         if plan.total_damage > DIVINE_OVERKILL * hp:
             return False
-        if self.boss_battle:
+        if self.boss_battle or plan.skill.ground_returns:   # (then: the floor's first battle)
             return True
         return unit.strategy == "aggressive" and len(plan.hits) >= DIVINE_MIN_TARGETS
 
@@ -2389,6 +2434,9 @@ class Battle(object):
         holy = self.holy_plan(unit)            # Holy Sword State first
         if holy is not None:
             return holy
+        fire = self.primordial_plan(unit)      # Husna's Primordial Flame
+        if fire is not None:
+            return fire
         plans = self.plans(unit)
         if not plans:
             return self.move_closer(unit, min(opponents, key=lambda o: (o.hp, -o.tile[1])))
@@ -2747,6 +2795,22 @@ class Battle(object):
             return None
         return Plan(cast, unit.tile, [], bonus=bonus)
 
+    def primordial_plan(self, unit):
+        """Husna's Primordial Flame where divine_ok allows it, unless one
+        action can end the battle: from the tile that covers the battlefield
+        soonest, then on the highest-HP enemy. Focus: on its target."""
+        if unit.character is None or not any(s.primordial for s in unit.usable_skills()):
+            return None
+        plans = self.plans(unit)
+        casts = [p for p in plans if p.skill is not None and p.skill.primordial]
+        if unit.strategy == "focus" and unit.lock is not None and unit.lock.alive:
+            casts = [p for p in casts if p.target is unit.lock]
+        if not casts or (not casts[0].skill.ground_returns      # (that one: for later battles)
+                         and any(p.kills >= len(self.opponents(unit)) for p in plans)):
+            return None
+        return min(casts, key=lambda p: (max(p.target.tile[1], COLUMNS - 1 - p.target.tile[1]),
+                                         -p.target.hp, p.moves, p.tile))
+
     def turns_to_kill(self, unit, buff=None, cycles=0):
         """About how many turns a bow's Basic Attacks need to kill its target
         (the one the Barrage is on, else the highest-HP enemy), on average,
@@ -2809,6 +2873,9 @@ class Battle(object):
         holy = self.holy_plan(unit)            # Holy Sword State first
         if holy is not None:
             return holy
+        fire = self.primordial_plan(unit)      # Husna's Primordial Flame
+        if fire is not None:
+            return fire
         if unit.lock is None or not unit.lock.alive:
             plans = self.plans(unit)
             pool = self.in_order(p.target for p in plans) or opponents
@@ -3338,7 +3405,7 @@ class Battle(object):
             if unit.character is not None and unit.weapon_type == "bow":
                 gain, cap, save = unit.barrage_stats()
                 unit.barrage.skill(target.uid, save, cap=cap, floor=unit.barrage_floor())
-            if skill.ground_cycles:           # its tiles, wherever the target ends up
+            if skill.ground_cycles or skill.primordial:    # its tiles, wherever the target ends up
                 burning = [t for t in (target.tile, plan.extra_tile) if t is not None]
             landed = set()
             aoe = skill.area or skill.centered_area or skill.all_enemies
@@ -3349,8 +3416,11 @@ class Battle(object):
                         landed.add(victim.uid)
             finally:
                 self.aoe_targets = 1
-            if skill.ground_cycles:
+            if skill.ground_cycles or skill.primordial:
                 self.set_ground(unit, skill, burning)
+            if skill.ground_returns:          # the floor's next battles start with it
+                unit.character.primordial_fire = (skill, self.grounds[burning[0]].stats,
+                                                  self.floor)
             for victim, _ in plan.hits:
                 if not victim.alive:
                     continue
@@ -3615,6 +3685,11 @@ class Battle(object):
                     break
             if winner:
                 break
+            if self.grounds:
+                self.spread_fire()                # Husna's Primordial Flame
+                winner = self.winner()
+                if winner:
+                    break
             # Cycle End: every Armor Break / Shatter stack comes off (so they
             # help whoever attacks after them in the same Cycle).
             self.expire_breaks(lambda e: True)

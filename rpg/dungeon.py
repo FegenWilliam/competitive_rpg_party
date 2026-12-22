@@ -223,6 +223,7 @@ class DungeonRun(object):
             c.divine_used = {}                # Divine skills: once per floor
             c.divine_form_floor = None
             c.divine_barrage = None
+            c.primordial_fire = None
             c.irene_favour = 0                # Irene's Favour: lasts the run
             c.open_sheet()                    # stats: worked out once, here
         self.dungeon = dungeon
@@ -278,8 +279,10 @@ class DungeonRun(object):
         allies = [(c, self.tiles[c.name], self.hp.get(c.name), self.mp.get(c.name))
                   for c in self.alive()]
         placed = list(zip(enemies, place_enemies(enemies, self.rng)))
+        fires = [c for c in self.party if c.primordial_fire is not None
+                 and c.primordial_fire[2] == floor]      # dead casters' too
         result = Battle(allies, placed, self.rng, floor=floor,
-                        difficulty=self.dungeon.difficulty).run()
+                        difficulty=self.dungeon.difficulty, fires=fires).run()
         for name, (hp, mp) in result.allies.items():
             self.hp[name], self.mp[name] = hp, mp
         record = BattleRecord(number, floor, boss_room, result)
