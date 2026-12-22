@@ -5,7 +5,7 @@ from .attributes import (AXE_ATTACKS_PER_TURN_CAP, EVASION_HARD_CAP, EXTRA_ATTAC
                          derive_stats, heavy_hitter_damage)
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
-from .skills import (HEALING_MAGIC, SPELL_WEAPONS, healing_spells, magic_type, spells,
+from .skills import (HEALING_MAGIC, SPELL_WEAPONS, healing_spells, is_innate, magic_type, spells,
                      weapon_arts, SKILLS)
 from .equipment import mark_stack_bonus, BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SLOTS_FOR_KIND, item_from_dict
 
@@ -165,8 +165,8 @@ class Character(object):
                 continue
             if only and skill.category == SPELL and skill.element not in only:
                 continue                      # "Non-Fire spells are disabled"
-            if skill.innate:
-                ok = weapon is not None and weapon.innate_spell == name
+            if skill.innate or is_innate(skill, weapon):
+                ok = is_innate(skill, weapon)
             else:
                 ok = skill.can_use(weapon_type, 10 ** 9, element)
             if ok:
@@ -519,7 +519,7 @@ class Character(object):
         for slot in ("weapon", "subweapon"):
             item = self.equipment.get(slot)
             if item is not None:
-                skills.extend(item.granted_skills())
+                skills.extend(s for s in item.granted_skills() if s not in skills)
         return skills
 
     # --- equipment ----------------------------------------------------

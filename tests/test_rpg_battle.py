@@ -293,7 +293,7 @@ class SkillTest(unittest.TestCase):
         m.mp = 1000
         volcano = [p for p in b.plans(m, tiles={m.tile}) if p.skill and p.skill.name == "Volcano"][0]
         b.execute(m, volcano)
-        self.assertEqual(m.mp, 750)                    # half MP from the tome
+        self.assertEqual(m.mp, 950)                    # half MP from the tome
         self.assertEqual(m.attr_buffs, {"INT": 100})
         b.execute(m, volcano)
         self.assertEqual(m.attr_buffs, {"INT": 100})   # one stack max

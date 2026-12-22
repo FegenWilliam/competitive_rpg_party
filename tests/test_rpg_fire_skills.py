@@ -281,5 +281,65 @@ class FireMeteorTest(unittest.TestCase):
                              (strategy, level))
 
 
+class VolcanoTest(unittest.TestCase):
+    def setup(self, level=1, mastery=15, innate=None, mdef=0, element="fire"):
+        c = Character("Mia", attributes={"INT": 50}, strategy="aggressive",
+                      arts_levels={"fire magic": mastery})
+        c.equip(Weapon("Staff", "staff", attack=100, element=element, innate_spell=innate))
+        c.skill_uses["Volcano"] = SKILLS["Volcano"].uses_needed(level)
+        b = Battle([(c, (4, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "magical_defense": mdef, "movement": 0}), t)
+                    for t in ((0, 0), (1, 3), (0, 7))], random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.units[0].mp = b.units[0].max_mp = 5000
+        return b, b.units[0], b.units[1:]
+
+    def cast(self, b, m):
+        plan = [p for p in b.plans(m, tiles={m.tile}) if p.skill is not None
+                and p.skill.name == "Volcano"][0]
+        before = [u.hp for u in b.opponents(m)]
+        b.execute(m, plan)
+        return [x - u.hp for x, u in zip(before, b.opponents(m))]
+
+    def test_numbers(self):
+        for level, mp, pct in ((1, 100, 350), (20, 290, 635)):
+            skill = SKILLS["Volcano"].at_level(level)
+            self.assertEqual((skill.mp_cost, skill.damage_percent), (mp, pct))
+
+    def test_learned_at_15_or_from_the_weapon(self):
+        for mastery, innate, count in ((14, None, 0), (15, None, 1), (1, "Volcano", 1),
+                                       (15, "Volcano", 1)):
+            b, m, _ = self.setup(mastery=mastery, innate=innate)
+            self.assertEqual(m.character.skills().count("Volcano"), count)
+            self.assertEqual([s.name for s in m.usable_skills()].count("Volcano"), count)
+
+    def test_innate_bonus_only_as_the_weapons_innate(self):
+        for innate, factor in ((None, 1.0), ("Volcano", 1.3)):
+            b, m, foes = self.setup(innate=innate)
+            plain = b.hit_amount(m, foes[0], SKILLS["Volcano"])
+            m.character.perk_total = lambda name: 30 if name == "innate_damage_percent" else 0
+            self.assertAlmostEqual(b.hit_amount(m, foes[0], SKILLS["Volcano"]) / float(plain),
+                                   factor, 1)
+
+    def test_gains(self):
+        for level, scorch, burn in ((4, 0, 20), (5, 1, 20), (10, 1, 60), (20, 3, 60)):
+            b, m, foes = self.setup(level)
+            dealt = self.cast(b, m)
+            for u, d in zip(foes, dealt):
+                self.assertEqual(u.scorched, scorch)
+                self.assertEqual(b.burn.start_turn(u.uid), d * burn // 100)
+        high = self.setup(15, mdef=100)            # ignores 25
+        matk = high[1].stats()["magical_damage"]
+        self.assertEqual(self.cast(*high[:2])[0], matk * 560 // 100 - 75)
+
+    def test_a_lone_mage_keeps_scorch_at_20(self):
+        b, m, foes = self.setup(20)
+        first = self.cast(b, m)[0]
+        b.take_turn(foes[0])
+        self.assertEqual(foes[0].scorched, 2)
+        self.assertAlmostEqual(self.cast(b, m)[0] / float(first), 1.5 * 1.25, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

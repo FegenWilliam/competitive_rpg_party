@@ -1025,12 +1025,20 @@ SKILLS = {
         "Boulder Crush", SPELL, mp_cost=60, element="earth", innate=True,
         description="Deal 300% of MATK to a single target and Stagger 3.",
         damage_type="magical", damage_percent=300, stagger=3),
-    # Tome of Volcano's innate spell.
+    # The Fire Mastery 15 spell, and the Tome of Volcano's innate spell (the
+    # same skill: the tome gives it without the Mastery).
     "Volcano": Skill(
-        "Volcano", SPELL, mp_cost=500, element="fire", innate=True,
-        description="Deal 300% of MATK to every enemy on the battlefield; "
+        "Volcano", SPELL, mp_cost=100, element="fire",
+        description="Deal 350% of MATK to every enemy on the battlefield; "
                     "never allies.",
-        damage_type="magical", damage_percent=300, all_enemies=True),
+        level=15, damage_type="magical", damage_percent=350, all_enemies=True,
+        # Skill Gains (2026-12-22): +10 MP and +15% per level; 5: Scorch; 10:
+        # 60% of its damage Burns; 15: ignores 25% of MDEF; 20: +50% against
+        # Scorched enemies and its Scorch lasts 3 Cycles.
+        per_level={"mp_cost": 10, "damage_percent": 15},
+        at_levels={5: {"scorch": 1}, 10: {"burn_rate": 60},
+                   15: {"magic_defense_ignore_percent": 25},
+                   20: {"scorched_damage": 50, "scorch": 2}}),
     "Purify": Skill(
         "Purify", SPELL, mp_cost=50, class_skill=True, cleanse=True,
         description="Removes all debuffs from the target."),
@@ -1139,10 +1147,15 @@ def centered_area_tiles(skill, center):
     return [t for t in tiles if 0 <= t[0] < ROWS and 0 <= t[1] < COLUMNS]
 
 
+def is_innate(skill, weapon):
+    """Is it this weapon's innate spell? (Volcano can also be learned.)"""
+    return weapon is not None and getattr(weapon, "innate_spell", None) == skill.name
+
+
 def _innate_effects(skill, weapon, name):
     """Values of an innate-skill effect mod on the weapon that grants this
     skill (e.g. Tome of Volcano's mods on Volcano)."""
-    if weapon is None or not skill.innate or getattr(weapon, "innate_spell", None) != skill.name:
+    if not is_innate(skill, weapon):
         return []
     return weapon.effects(name)
 

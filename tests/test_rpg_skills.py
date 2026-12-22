@@ -314,8 +314,9 @@ class GaleTest(unittest.TestCase):
 class VolcanoTest(unittest.TestCase):
     def test_definition(self):
         volcano = get_skill("Volcano")
-        self.assertEqual((volcano.element, volcano.mp_cost), ("fire", 500))
-        self.assertTrue(volcano.all_enemies and volcano.innate)
+        self.assertEqual((volcano.element, volcano.mp_cost, volcano.level),
+                         ("fire", 100, 15))
+        self.assertTrue(volcano.all_enemies and not volcano.innate)   # learned too
 
     def test_from_the_tome(self):
         from tests.example_items import create_item
@@ -331,21 +332,21 @@ class TomeOfVolcanoTest(unittest.TestCase):
         self.tome = create_item("Tome of Volcano")
         self.volcano = get_skill("Volcano")
 
-    def test_300_percent(self):
+    def test_350_percent(self):
         plain = Weapon("Fire Staff", "staff", attack=60, innate_spell="Volcano", element="fire")
-        # 300% of (60 + 40) - 50 MDEF
+        # 350% of (60 + 40) - 50 MDEF
         self.assertEqual(skill_damage(self.volcano, {"magical_damage": 40 + 60},
-                                      {"magical_defense": 50}, plain), 250)
+                                      {"magical_defense": 50}, plain), 300)
 
     def test_half_mp(self):
         from rpg.skills import skill_mp_cost
-        self.assertEqual(skill_mp_cost(self.volcano), 500)
-        self.assertEqual(skill_mp_cost(self.volcano, self.tome), 250)
+        self.assertEqual(skill_mp_cost(self.volcano), 100)
+        self.assertEqual(skill_mp_cost(self.volcano, self.tome), 50)
 
     def test_double_damage_ignoring_defense(self):
-        # 300% of (60 tome ATK + 40), x2 (Deals Double Damage), defense ignored
+        # 350% of (60 tome ATK + 40), x2 (Deals Double Damage), defense ignored
         self.assertEqual(skill_damage(self.volcano, {"magical_damage": 40 + 60},
-                                      {"magical_defense": 500}, self.tome), 600)
+                                      {"magical_defense": 500}, self.tome), 700)
 
     def test_mods_only_for_its_innate_spell(self):
         from rpg.skills import skill_mp_cost

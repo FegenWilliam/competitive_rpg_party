@@ -32,7 +32,7 @@ from .damage import (MIN_DAMAGE, bonus_tick, defense_of, elven_bonus_damage, hit
                      total_attack, true_damage)
 from .elements import BURN_PERCENT, SCORCH_PERCENT, BurnTracker
 from .skills import (BASIC_ATTACK, SKILLS, SPELL, area_tiles, can_target, gear_skill_boost,
-                     centered_area_tiles, get_skill, heal_amount, skill_ticks,
+                     centered_area_tiles, get_skill, heal_amount, is_innate, skill_ticks,
                      skill_mp_cost)
 from .strategies import (ENEMY_SKILL_EVERY, EnemySkillTimer, Option, aggressive_choice,
                          aggressive_moves_after, guardian_skill_priority, is_low_hp,
@@ -894,7 +894,7 @@ class Battle(object):
                 # to the user) takes more.
                 percent = (percent or skill.damage_percent) + skill.front_bonus_percent
             skill_boost = attacker.character.perk_total("innate_damage_percent") \
-                if skill.innate else 0               # Magic User: innate spells +30%
+                if is_innate(skill, attacker.weapon) else 0      # Magic User: innate spells +30%
             if defender.scorched:
                 skill_boost += skill.scorched_damage     # Fireball
             skill_boost += gear_skill_boost(skill, stats)    # +% Arts / Spell damage mods
@@ -3383,7 +3383,7 @@ class Battle(object):
                     if skill.landed_disorient:
                         victim.disoriented = True
                 for mod in (unit.weapon.skill_mods("innate_spell")
-                            if unit.weapon is not None and skill.innate else []):
+                            if is_innate(skill, unit.weapon) else []):
                     if mod.stat:
                         victim.stat_mods[mod.stat] = victim.stat_mods.get(mod.stat, 0) + mod.value
                 if skill.knockback and not self.has_gear_effect(victim, "unmovable"):
@@ -3400,7 +3400,7 @@ class Battle(object):
                             and unit.character is not None
                             and unit.character.perk_flag("water_affinity")):
                         victim.movement.stagger(1)    # Water affinity
-            if skill.innate and unit.weapon is not None:
+            if is_innate(skill, unit.weapon):
                 for gain in unit.weapon.effects("after_innate_spell_gain"):
                     key = repr(sorted(gain.items()))
                     if key in unit.used_gains:

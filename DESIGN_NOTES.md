@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-22):** 983 tests (with the old prototype's), all
+**Status (2026-12-22):** 988 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2023,10 +2023,16 @@ specializes in:
   staff's range** - not tied to the caster. **90% of MATK.** Swirling
   Staff's MDEF -10 mod hits **every enemy** in the area and **stacks with
   each cast**.
-- **Volcano** - Tome of Volcano's innate spell, Fire, **MP 500**: hits
-  **every enemy** on the field, **never allies**. **300% of MATK.** With
-  the Tome of Volcano: costs half (250 MP), double damage (600%), ignores
-  defense - its mods now work (`skills.skill_mp_cost`, `skill_damage`).
+- **Volcano** - Fire Spell, **Fire Mastery 15, MP 100** (rebalanced
+  2026-12-22 for the new system; was 500 MP, 300%, only from the tome):
+  "Deals **350% of MATK to all enemies in the battle**", never allies; each its
+  own evasion and CRIT. **Skill Gains:** +10 MP and +15% MATK per level;
+  **level 5: Scorch; 10: 60% of its damage Burns; 15: ignores 25% of MDEF;
+  20: +50% against Scorched enemies, and its Scorch lasts 3 Cycles.** Level
+  20: 635%, 290 MP. **The same skill as the Tome of Volcano's innate spell:**
+  the tome gives it without the Mastery, and its mods work on the new numbers
+  (half MP, double damage, ignores defense). Innate bonuses (Magic User +30%)
+  only when it comes from the weapon. (Code: `skills.is_innate`.)
   Its "gain after using" buff (+100 INT, +250 MDEF) is **one stack
   max and lasts the whole battle.**
 - **Healing spells:** **no element**, need **a staff** (any element), and
