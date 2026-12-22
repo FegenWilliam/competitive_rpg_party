@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-22):** 969 tests (with the old prototype's), all
+**Status (2026-12-22):** 979 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1904,14 +1904,37 @@ specializes in:
   130% of MATK to a target in range." **Skill Gains:** +2 MP and +4% MATK per
   level; **level 5: 25% of its damage Burns instead of 20%; 10: Scorch (1
   turn); 15: +20% damage against Scorched enemies; 20: its Scorch lasts 1 more
-  Cycle.** Level 20: 206%, 53 MP. With the Mage Adept's Fire affinity (25%)
-  the level 5 bonus adds: **30%**. The +20% is only Fireball's own and
+  Cycle.** Level 20: 206%, 53 MP. **Burn %: the highest wins, always** (skill or
+  Mage Adept's Fire affinity; never added). The +20% is only Fireball's own and
   multiplies with Scorch (1.5x). **Intended:** a lone mage's Scorch ends
   before its next cast, so level 15 is for a 2nd fire mage or Extra Attacks
-  until level 20. (Code: `Skill(burn_extra=, scorch=, scorched_damage=)`,
+  until level 20. (Code: `Skill(burn_rate=, scorch=, scorched_damage=)`,
   `tests/test_rpg_fire_skills.py`.)
   **Strategies (confirmed):** Aggressive, Focus when it beats Bolt; Kiting by
   its own skill rule; Support only to finish an enemy; Turtle, Guardian never.
+- **Burning Ground** - Fire Spell, **Fire Mastery 5, MP 25** (2026-12-22):
+  "Deal 120% of MATK to a target in range, then leave a burning ground on its
+  tile" for **5 Cycles** (gone at battle end). **At each Cycle Start** after
+  the cast it hits the enemy standing on it for the same damage, then ticks
+  down: 6 hits at most. Nothing for walking over it; no friendly fire.
+  **Ground hits can't be evaded** (the cast can). They have their own CRIT,
+  Burn, Shatter and Scorch bonus, cost no MP, aren't a skill use or an attack
+  (no Parry, no Thorns). Caster stats and Skill Level are as at the cast, and
+  it goes on if the caster dies. One fire per tile: a new one replaces it; no
+  limit on tiles. **Skill Gains:** +3 MP and +5% MATK per level; **level 5:
+  +30% against Scorched enemies; 10: Shatter 20 after each hit; 15: 1 tile
+  more, next to the target (no diagonal; can be empty), hit and set on fire
+  too; 20: 50% of its damage Burns.** Level 20: 215%, 82 MP. (Code:
+  `Battle.ground_ticks`, `Ground`, `Plan.extra_tile`.)
+  **Enemies try to get off burning tiles** (attack from another tile, or step
+  off after): each notices it with a **50% chance per turn** (DRAFT,
+  `GROUND_AVOID_CHANCE`; every enemy has 3+ Movement, so at 100% the ground
+  almost never hits).
+  **Strategies (confirmed):** Aggressive, Focus count the cast plus the ground
+  hits they expect (trapped enemies, or ones already in reach of someone);
+  no recast on a tile burning 2+ more Cycles unless it kills. The 2nd tile:
+  another enemy's, else the target's way out toward the party (a trap).
+  Kiting, Support to kill; Turtle, Guardian never.
 - **Aggressive and Focus count expected Burn as damage** (any fire attack, not
   as a kill; 2026-12-22). (Code: `Battle.burn_estimate`.)
 - **Scorch** (debuff, 2026-12-22) - **+25% damage taken from fire hits (anyone's)

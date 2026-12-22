@@ -33,6 +33,7 @@ class FireballTest(unittest.TestCase):
 
     def test_numbers_and_unlock(self):
         self.assertEqual(spells("fire"), ["Fireball"])
+        self.assertEqual(spells("fire", 5), ["Burning Ground", "Fireball"])
         for level, mp, pct in ((1, 15, 130), (20, 53, 206)):
             skill = SKILLS["Fireball"].at_level(level)
             self.assertEqual((skill.mp_cost, skill.damage_percent), (mp, pct))
@@ -43,11 +44,12 @@ class FireballTest(unittest.TestCase):
             dealt = self.cast(b, m, ogre)
             self.assertEqual(b.burn.start_turn(ogre.uid), dealt * pct // 100)
 
-    def test_fire_affinity_adds(self):
-        b, m, ogre = self.setup(5)
-        m.character.perk_flag = lambda name: name == "fire_affinity"
-        dealt = self.cast(b, m, ogre)
-        self.assertEqual(b.burn.start_turn(ogre.uid), dealt * 30 // 100)
+    def test_highest_burn_wins(self):
+        for level in (1, 5):
+            b, m, ogre = self.setup(level)
+            m.character.perk_flag = lambda name: name == "fire_affinity"
+            dealt = self.cast(b, m, ogre)
+            self.assertEqual(b.burn.start_turn(ogre.uid), dealt * 25 // 100)
 
     def test_scorch_boosts_the_burn_then_ends(self):
         b, m, ogre = self.setup(10)
@@ -107,6 +109,118 @@ class FireballTest(unittest.TestCase):
             plan = b.decide(m)
             self.assertEqual(plan.skill is not None and plan.skill.name == "Fireball",
                              uses, strategy)
+
+
+class BurningGroundTest(unittest.TestCase):
+    NAME = "Burning Ground"
+
+    def setup(self, level=1, foes=((2, 3),), movement=0, hp=10 ** 6, strategy="aggressive"):
+        c = Character("Mia", attributes={"INT": 50}, strategy=strategy,
+                      arts_levels={"fire magic": 5})
+        c.equip(Weapon("Staff", "staff", attack=100, element="fire"))
+        c.skill_uses[self.NAME] = SKILLS[self.NAME].uses_needed(level)
+        b = Battle([(c, (4, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": hp, "movement": movement}), t) for t in foes],
+                   random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.units[0].mp = b.units[0].max_mp = 2000
+        return b, b.units[0], b.units[1:]
+
+    def cast(self, b, unit, target, extra=None):
+        skill = [s for s in unit.usable_skills() if s.name == self.NAME][0]
+        hits = [(o, 0) for o in b.opponents(unit) if o is target or o.tile == extra]
+        before = target.hp
+        b.execute(unit, Plan(skill, unit.tile, [], target, hits=hits, extra_tile=extra))
+        return before - target.hp
+
+    def test_numbers(self):
+        for level, mp, pct in ((1, 25, 120), (20, 82, 215)):
+            skill = SKILLS[self.NAME].at_level(level)
+            self.assertEqual((skill.mp_cost, skill.damage_percent), (mp, pct))
+
+    def test_five_more_hits_and_never_evaded(self):
+        b, m, (ogre,) = self.setup()
+        first = self.cast(b, m, ogre)
+        b.evades = lambda *a, **k: True
+        for left in (4, 3, 2, 1, 0, 0):
+            b.ground_ticks()
+            self.assertEqual(b.grounds[(2, 3)].left if b.grounds else 0, left)
+        self.assertEqual(10 ** 6 - ogre.hp, 6 * first)
+
+    def test_only_enemies_standing_on_it(self):
+        b, m, (ogre,) = self.setup()
+        self.cast(b, m, ogre)
+        before, mine = ogre.hp, m.hp
+        ogre.tile, m.tile = (1, 3), (2, 3)
+        b.ground_ticks()
+        self.assertEqual((ogre.hp, m.hp), (before, mine))
+
+    def test_damage_locked_at_the_cast_even_if_the_caster_dies(self):
+        b, m, (ogre,) = self.setup()
+        first = self.cast(b, m, ogre)
+        m.stat_mods["magical_damage"] = -50
+        m.hp = 0
+        before = ogre.hp
+        b.ground_ticks()
+        self.assertEqual(before - ogre.hp, first)
+        self.assertNotIn("stats", m.__dict__)
+
+    def test_shatter_scorch_and_burn_on_a_ground_hit(self):
+        b, m, (ogre,) = self.setup(20)
+        first = self.cast(b, m, ogre)
+        self.assertEqual(ogre.shattered, 20)
+        b.burn.start_turn(ogre.uid)
+        ogre.scorched = 1
+        before = ogre.hp
+        b.ground_ticks()
+        dealt = before - ogre.hp
+        self.assertGreater(dealt, first * 1.6)              # x1.3 x1.25, Shatter 20
+        self.assertEqual(ogre.shattered, 40)
+        self.assertEqual(b.burn.start_turn(ogre.uid), dealt * 50 // 100)
+
+    def test_second_tile_from_15(self):
+        b, m, (x, y) = self.setup(15, foes=((2, 3), (2, 4)))
+        plan = [p for p in b.plans(m) if p.skill and p.skill.name == self.NAME
+                and p.target is x][0]
+        self.assertEqual(plan.extra_tile, (2, 4))
+        b.execute(m, plan)
+        self.assertLess(y.hp, 10 ** 6)
+        self.assertEqual(sorted(b.grounds), [(2, 3), (2, 4)])
+        b, m, (x,) = self.setup(15)                         # nobody there: a way out
+        plan = [p for p in b.plans(m) if p.skill and p.skill.name == self.NAME][0]
+        self.assertEqual(plan.extra_tile, (3, 3))
+
+    def test_recast_replaces(self):
+        b, m, (ogre,) = self.setup()
+        self.cast(b, m, ogre)
+        b.ground_ticks()
+        self.cast(b, m, ogre)
+        self.assertEqual([g.left for g in b.grounds.values()], [5])
+
+    def test_enemies_step_off(self):
+        for roll, off in ((0.0, True), (0.99, False)):      # notices it or not
+            b, m, (ogre,) = self.setup(movement=2, foes=((3, 3),))
+            self.cast(b, m, ogre)
+            b.rng.random = lambda: roll
+            b.take_turn(ogre)
+            self.assertEqual(ogre.tile not in b.grounds, off)
+            self.assertLess(m.hp, m.max_hp)                 # and still attacks
+
+    def test_used_on_a_target_that_cannot_leave(self):
+        for movement, uses in ((0, True), (3, False)):
+            b, m, _ = self.setup(movement=movement)
+            self.assertEqual(b.decide(m).skill.name == self.NAME, uses)
+        b, m, (ogre,) = self.setup()
+        b.execute(m, b.decide(m))
+        self.assertNotEqual(b.decide(m).skill.name, self.NAME)   # still burning
+
+    def test_a_ground_kill_ends_the_battle(self):
+        b, m, (ogre,) = self.setup()
+        self.cast(b, m, ogre)
+        ogre.hp = 1
+        self.assertEqual(b.run().cycles, 1)
+        self.assertFalse(ogre.alive)
 
 
 if __name__ == "__main__":

@@ -306,6 +306,7 @@ class Unit(object):
         self.stealth_cast = False   # cast this turn (that turn doesn't count)
         self.soaring = False        # Soar this turn: movement passes over enemies
         self.on_extra_attack = False
+        self.wary = True            # notices burning ground this turn
         self.scorched = 0           # Scorch: of its own turns left (fire damage +25%)
         self.earth_marked = 0       # Earth affinity: +% damage taken while Staggered
         self.armor_broken = 0       # PDEF lost to Armor Break (a debuff)
@@ -602,11 +603,26 @@ BLESSED_SHOTS = 2        # DRAFT: Aimed Shots to keep MP for after Optika's Divi
 DIVINE_OVERKILL = 3      # DRAFT: "way overkill" = damage over 3x the HP it hits
 
 
+GROUND_AVOID_CHANCE = 50   # DRAFT: % per turn that an enemy tries to get off burning tiles
+
+
+class Ground(object):
+    """A burning tile. The caster's stats and the skill are as they were at
+    the cast, and it goes on if the caster dies."""
+
+    def __init__(self, caster, skill, left):
+        self.caster = caster
+        self.skill = skill
+        self.left = left              # Cycles
+        self.stats = dict(caster.stats())
+
+
 class Plan(object):
     """One possible action: what, from which tile, at whom."""
 
     def __init__(self, skill, tile, path, target=None, center=None, hits=(),
-                 heal_target=None, aggro_targets=(), bonus=False):
+                 heal_target=None, aggro_targets=(), bonus=False, extra_tile=None):
+        self.extra_tile = extra_tile  # Burning Ground from level 15: the 2nd tile
         self.bonus = bonus            # a bonus action: 2x MP, doesn't use the turn
         self.aggro_targets = list(aggro_targets)   # Taunt / Provoking Cry
         self.skill = skill            # None = plain Basic Attack
@@ -676,6 +692,7 @@ class Battle(object):
             u.battle = self
         self.aoe_targets = 1          # targets of the AOE spell being worked out
         self.burn = BurnTracker()
+        self.grounds = {}             # Burning Ground: tile -> Ground
         self.burner = {}              # unit uid -> who last dealt fire to it
         self.summary = BattleSummary()
         self.cycles = 0
@@ -799,12 +816,12 @@ class Battle(object):
         return attacker.character.attack_element(skill) == "fire"
 
     def burn_percent(self, attacker, skill):
-        """% of this fire damage that Burns: 20, or 25 with Fire affinity,
-        plus what the skill adds (Fireball from level 5: +5)."""
+        """% of this fire damage that Burns: the highest of the usual 20, 25
+        with Fire affinity, and the skill's own (Fireball from level 5: 25)."""
         from .classes import BURN_AFFINITY_PERCENT
         pct = (BURN_AFFINITY_PERCENT if attacker.character is not None
                and attacker.character.perk_flag("fire_affinity") else BURN_PERCENT)
-        return pct + (skill.burn_extra if skill is not None else 0)
+        return max(pct, skill.burn_rate if skill is not None else 0)
 
     def burn_estimate(self, unit, victim, skill, dealt):
         """Burn this hit would add to the victim's next tick, for ranking
@@ -1008,7 +1025,101 @@ class Battle(object):
         for v, d in plan.hits:
             average = d * self.crit_ratio(unit, v, plan.skill, plan.tile)
             total += average + self.burn_estimate(unit, v, plan.skill, int(average))
-        return total
+        return total + self.ground_estimate(unit, plan)
+
+    # --- Burning Ground ---------------------------------------------------
+    def set_ground(self, unit, skill, tiles):
+        """Set tiles on fire; a new fire replaces the old one on its tile."""
+        for tile in tiles:
+            self.grounds[tile] = Ground(unit, skill, skill.ground_cycles)
+
+    def ground_ticks(self):
+        """Cycle Start: every burning tile hits the opponent standing on it
+        (own crit; can't be evaded, not an attack), then its time ticks
+        down."""
+        for tile in sorted(self.grounds):
+            ground = self.grounds[tile]
+            victim = self.unit_at(tile)
+            if victim is not None and victim.side != ground.caster.side:
+                self.ground_hit(ground, victim)
+            ground.left -= 1
+            if ground.left <= 0:
+                del self.grounds[tile]
+
+    def ground_hit(self, ground, victim):
+        caster, skill = ground.caster, ground.skill
+        caster.stats = lambda weapon=None: ground.stats      # as at the cast
+        self.estimating = True                # spends no MP (Conduit-Booster)
+        try:
+            crit_pct = self.roll_crit(caster, victim, skill)
+            ticks = self.hit_ticks(caster, victim, skill, crit_pct)
+        finally:
+            self.estimating = False
+            del caster.stats
+        for tick in ticks:
+            if tick > 0:
+                self.damage(caster, victim, tick, skill.name)
+        if not victim.alive or sum(ticks) <= 0:
+            return
+        if crit_pct is not None:
+            victim.movement.stagger(CRIT_STAGGER)
+        if skill.after_shatter:
+            self.apply_break(victim, "magical_defense", skill.after_shatter, caster)
+        self.burn.fire_hit(victim.uid, sum(ticks), self.burn_percent(caster, skill))
+        self.burner[victim.uid] = caster.uid
+
+    def burning_for(self, unit):
+        """The tiles that burn this unit - none if it doesn't notice them this
+        turn (GROUND_AVOID_CHANCE)."""
+        if not unit.wary:
+            return set()
+        return set(t for t, g in self.grounds.items() if g.caster.side != unit.side)
+
+    def exits(self, unit, victim, more=()):
+        """The free tiles next to victim that don't burn (or will: `more`)."""
+        burning = [t for t, g in self.grounds.items() if g.caster.side == unit.side]
+        return [t for t in _neighbours(victim.tile)
+                if t not in more and t not in burning and self.unit_at(t) is None]
+
+    def ground_hits_expected(self, unit, victim, more=()):
+        """How many times burning ground would hit it: only if it can't walk
+        off (no movement, Staggered or Stunned next turn, or boxed in)."""
+        movement = victim.stats().get("movement", 0)
+        if movement <= 0:
+            return 5
+        if victim.stunned or movement <= victim.movement.staggered:
+            return 1
+        if not self.exits(unit, victim, more):
+            return 2
+        stays = (100 - GROUND_AVOID_CHANCE) / 100.0
+        reach = victim.range_tiles(victim.tile)
+        if stays <= 0 or not any(u.tile in reach for u in self.friends(unit)):
+            return 0                          # it walks off, or on to someone
+        return sum(stays ** i for i in range(1, 6))
+
+    def ground_estimate(self, unit, plan):
+        """Damage the ground is expected to do later, for ranking (never for
+        kills)."""
+        if plan.skill is None or not plan.skill.ground_cycles:
+            return 0
+        tiles = [plan.extra_tile, plan.target.tile]
+        return sum(min(d * min(self.ground_hits_expected(unit, v, tiles),
+                               plan.skill.ground_cycles), v.hp - d)
+                   for v, d in plan.hits if 0 < d < v.hp)
+
+    def ground_extra_tile(self, unit, target, opponents):
+        """The 2nd tile, next to the target: the highest-HP enemy's, else a
+        way out for the target - the one nearest to an ally of the caster,
+        where it wants to go."""
+        beside = _neighbours(target.tile)
+        others = [o for o in opponents if o is not target and o.tile in beside]
+        if others:
+            return max(others, key=lambda o: o.hp).tile
+        free = self.exits(unit, target)
+        if not free:
+            return None
+        return min(free, key=lambda t: (min(abs(t[0] - u.tile[0]) + abs(t[1] - u.tile[1])
+                                            for u in self.friends(unit)), t))
 
     def start_stealth(self, unit, skill):
         turns, eva = skill.stealth
@@ -1876,6 +1987,15 @@ class Battle(object):
         plans = [p for p in plans if p.skill is None or not p.skill.stance_max
                  or self.stance_ok(unit, p, others)]
         plans = self.keep_reserve(unit, self.keep_barrage(unit, plans))
+        if self.grounds:
+            # Off burning tiles if it can attack from another; no recast on a
+            # tile that still burns for 2+ Cycles, unless it kills.
+            burning = self.burning_for(unit)
+            safe = [p for p in plans if p.tile not in burning] if burning else plans
+            plans = [p for p in safe or plans
+                     if p.skill is None or not p.skill.ground_cycles or p.kills
+                     or p.target.tile not in self.grounds
+                     or self.grounds[p.target.tile].left < 2]
         saving = self.blessing_reserve(unit)  # MP kept for Optika's Divine Barrage
         if saving:
             plans = [p for p in plans if p.is_basic or p.skill is None
@@ -2145,6 +2265,12 @@ class Battle(object):
                                       hits=[(o, self.multi_strike_estimate(unit, o, s))
                                             for o in hit]))
                     continue
+                elif s.ground_extra:          # Burning Ground: 1 tile more
+                    extra = self.ground_extra_tile(unit, t, opponents)
+                    plans.append(Plan(s, tile, path, t, extra_tile=extra,
+                                      hits=[(o, self.hit_amount(unit, o, s))
+                                            for o in opponents if o is t or o.tile == extra]))
+                    continue
                 else:
                     hit = [t]
                 self.aoe_targets = len(hit) if s.area else 1
@@ -2196,6 +2322,9 @@ class Battle(object):
         reach = self.reachable(unit)
         goals = set(_neighbours(target.tile)) | unit.range_tiles(target.tile)
         steps = self.walk_distances(goals, unit.side)
+        burning = self.burning_for(unit) if self.grounds else ()
+        if burning and any(t not in burning for t in reach):
+            reach = dict((t, p) for t, p in reach.items() if t not in burning)
         best = None
         for tile, path in reach.items():
             d = steps.get(tile)
@@ -2688,7 +2817,8 @@ class Battle(object):
         def on_lock(p):                       # average with crits
             d = dict((u.uid, d) for u, d in p.hits).get(unit.lock.uid, 0)
             d *= self.crit_ratio(unit, unit.lock, p.skill, p.tile)
-            return d + self.burn_estimate(unit, unit.lock, p.skill, int(d))
+            return (d + self.burn_estimate(unit, unit.lock, p.skill, int(d))
+                    + self.ground_estimate(unit, p))
         return max(plans, key=lambda p: (on_lock(p), -p.moves, p.tile[1]))
 
     def _heat_seeking(self, unit, opponents):
@@ -3203,6 +3333,8 @@ class Battle(object):
             if unit.character is not None and unit.weapon_type == "bow":
                 gain, cap, save = unit.barrage_stats()
                 unit.barrage.skill(target.uid, save, cap=cap, floor=unit.barrage_floor())
+            if skill.ground_cycles:           # its tiles, wherever the target ends up
+                burning = [t for t in (target.tile, plan.extra_tile) if t is not None]
             landed = set()
             aoe = skill.area or skill.centered_area or skill.all_enemies
             self.aoe_targets = len(plan.hits) if aoe else 1
@@ -3212,6 +3344,8 @@ class Battle(object):
                         landed.add(victim.uid)
             finally:
                 self.aoe_targets = 1
+            if skill.ground_cycles:
+                self.set_ground(unit, skill, burning)
             for victim, _ in plan.hits:
                 if not victim.alive:
                     continue
@@ -3308,6 +3442,15 @@ class Battle(object):
             return
         strategy = unit.strategy
         reach = self.reachable(unit)
+        if self.grounds:                      # step off a burning tile
+            burning = self.burning_for(unit)
+            safe = dict((t, p) for t, p in reach.items() if t not in burning)
+            if unit.tile in burning and safe:
+                tile = min(safe, key=lambda t: (len(safe[t]),
+                                                self.nearest_enemy_distance(unit, t), t))
+                self.move(unit, safe[tile])
+                return
+            reach = safe or reach
         if strategy == "aggressive":
             mark = getattr(unit.subweapon, "mark_type", None)
             near = [t for t in reach if any(is_beside(t, o.tile) for o in self.opponents(unit))]
@@ -3357,6 +3500,8 @@ class Battle(object):
         if stats.get("mp_regen", 0) > 0:
             unit.mp = min(unit.max_mp, unit.mp + stats["mp_regen"])
         unit.movement.start_turn(unit.stats().get("movement", 0))
+        unit.wary = (not self.grounds or GROUND_AVOID_CHANCE >= 100
+                     or self.rng.random() * 100 < GROUND_AVOID_CHANCE)
         unit.forced = None
         if unit.aggro_turns > 0:              # Aggro: this turn is forced
             unit.aggro_turns -= 1             # (a stunned turn uses it up too)
@@ -3443,6 +3588,11 @@ class Battle(object):
             self.conduit()
             self.heros_power()
             hits_before = self.real_hits
+            if self.grounds:
+                self.ground_ticks()               # Burning Ground
+                winner = self.winner()
+                if winner:
+                    break
             for side in order:
                 if side == ALLY:
                     queue = [u for u in allies if u.alive]

@@ -92,7 +92,8 @@ class Skill(object):
                  after_shatter=0, burn_percent=0, magic_defense_ignore_percent=0,
                  bonus_action=False, rain_per_stacks=0, rain_extra=0, skill_barrage=0,
                  min_barrage=0, requires_buff=None, blessing=None, blessing_attacks=0,
-                 burn_extra=0, scorch=0, scorched_damage=0):
+                 burn_rate=0, scorch=0, scorched_damage=0, ground_cycles=0,
+                 ground_extra=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -209,12 +210,16 @@ class Skill(object):
         self.requires_buff = requires_buff
         self.blessing = blessing
         self.blessing_attacks = blessing_attacks
-        # Fire: +points to the Burn % of its damage (20 -> 25); Scorch for
-        # this many of the target's turns, after the hit; +% damage against
+        # Fire: this % of its damage Burns (the highest of this, the 20% and
+        # Fire affinity's 25% counts); Scorch for this many of the target's turns, after the hit; +% damage against
         # a Scorched target.
-        self.burn_extra = burn_extra
+        self.burn_rate = burn_rate
         self.scorch = scorch
         self.scorched_damage = scorched_damage
+        # Burning Ground: the target's tile burns for this many Cycles
+        # (Battle.ground_ticks); ground_extra: and 1 tile next to it.
+        self.ground_cycles = ground_cycles
+        self.ground_extra = ground_extra
         self.skill_barrage = skill_barrage
         self.bow_break = bow_break                    # Armor Break / Shatter after the hit
         self.bow_bleed = bow_bleed                    # Bleed / Burn %
@@ -1041,8 +1046,20 @@ SKILLS = {
         # damage Burns instead of 20%; 10: Scorch; 15: +20% damage against
         # Scorched enemies; 20: its Scorch lasts 1 more Cycle.
         per_level={"mp_cost": 2, "damage_percent": 4},
-        at_levels={5: {"burn_extra": 5}, 10: {"scorch": 1},
+        at_levels={5: {"burn_rate": 25}, 10: {"scorch": 1},
                    15: {"scorched_damage": 20}, 20: {"scorch": 1}}),
+    "Burning Ground": Skill(
+        "Burning Ground", SPELL, mp_cost=25, element="fire",
+        description="Deal 120% of MATK as damage to a target in range and set its tile on "
+                    "fire for 5 Cycles: at each Cycle Start it deals the same damage to an "
+                    "enemy standing on it.",
+        level=5, damage_type="magical", damage_percent=120, ground_cycles=5,
+        # Skill Gains (2026-12-22): +3 MP and +5% per level; 5: +30% against
+        # Scorched enemies; 10: Shatter 20 after each hit; 15: also 1 tile
+        # next to the target (no diagonal); 20: 50% of its damage Burns.
+        per_level={"mp_cost": 3, "damage_percent": 5},
+        at_levels={5: {"scorched_damage": 30}, 10: {"after_shatter": 20},
+                   15: {"ground_extra": True}, 20: {"burn_rate": 50}}),
     # The staff basic attack, for every staff. Never has an element, even
     # from a fire staff. Staff range.
     "Bolt": Skill(
