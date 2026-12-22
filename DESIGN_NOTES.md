@@ -1927,8 +1927,8 @@ specializes in:
   too; 20: 50% of its damage Burns.** Level 20: 215%, 82 MP. (Code:
   `Battle.ground_ticks`, `Ground`, `Plan.extra_tile`.)
   **Enemies try to get off burning tiles** (attack from another tile, or step
-  off after): each notices it with a **50% chance per turn** (DRAFT,
-  `GROUND_AVOID_CHANCE`; every enemy has 3+ Movement, so at 100% the ground
+  off after): each notices it with a **50% chance per turn** (confirmed
+  2026-12-22, `GROUND_AVOID_CHANCE`; every enemy has 3+ Movement, so at 100% the ground
   almost never hits).
   **Strategies (confirmed):** Aggressive, Focus count the cast plus the ground
   hits they expect (trapped enemies, or ones already in reach of someone);

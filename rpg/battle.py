@@ -603,7 +603,7 @@ BLESSED_SHOTS = 2        # DRAFT: Aimed Shots to keep MP for after Optika's Divi
 DIVINE_OVERKILL = 3      # DRAFT: "way overkill" = damage over 3x the HP it hits
 
 
-GROUND_AVOID_CHANCE = 50   # DRAFT: % per turn that an enemy tries to get off burning tiles
+GROUND_AVOID_CHANCE = 50    # % per turn that an enemy tries to get off burning tiles
 
 
 class Ground(object):
