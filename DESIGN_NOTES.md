@@ -1770,6 +1770,9 @@ specializes in:
   user's turn, so if it fills the meter, the Extra Attack (and HPS /
   Favour) comes at the meter's next gain, like Follow Up. *Assumed:*
   Vengeance Parry (a gear effect, not a skill) adds nothing.
+- **TODO: Aimed Shot gets a heavy rework once the bow line is done** (designer,
+  2026-12-22). Don't balance around the version below; remind the designer
+  after the Mastery 20 bow skill.
 - **Aimed Shot** - Bow Weapon Art, **Mastery 1, MP 14** (2026-12-22): "Deal
   150% Bow Attack to the target." **Skill Gains:** +1 MP and +4% Bow Attack
   per level; **level 5: Armor Break 30 (P bow) / Shatter 30 (M bow)** after
