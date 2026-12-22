@@ -310,6 +310,18 @@ class Unit(object):
             stats["damage_taken"] = stats.get("damage_taken", 0) + self.earth_marked
         return stats
 
+    def total_attribute(self, attr):
+        """The character's total of an attribute right now: points, gear and
+        battle bonuses (Hero's Power, Divine Form's STR)."""
+        battle = getattr(self, "battle", None)
+        base = self.character.total_attributes().get(attr, 0)
+        total = base + self.attr_buffs.get(attr, 0)
+        if battle is not None:
+            total += battle.hero_power if self.side == ALLY else 0
+            if attr == "STR" and self.character.divine_form_floor == battle.floor:
+                total += base
+        return total
+
     def active_buffs(self):
         """The stats of every buff skill that's up (Quickening)."""
         battle = getattr(self, "battle", None)
@@ -384,6 +396,9 @@ class Unit(object):
             else:
                 ok = skill.can_use(self.weapon_type, self.mp + 10 ** 9, element)
             if ok and self.mp >= self.character.skill_mp_cost(skill):
+                if skill.extra_attack_hits:   # Rapid Thrust: hits by Extra Attack
+                    skill = skill.for_user(self.stats().get("extra_attack", 0),
+                                           self.total_attribute("DEX"))
                 skills.append(skill)
         return skills
 
@@ -669,7 +684,19 @@ class Battle(object):
     def roll_crit(self, attacker, target, skill=None):
         """CRIT DMG if the hit crits, else None."""
         rate = self.crit_rate(attacker, target, skill)
-        return attacker.stats().get("crit_damage", 0) if is_crit(rate, self.rng) else None
+        return self.crit_damage_on(attacker, target, skill) if is_crit(rate, self.rng) else None
+
+    def crit_damage_on(self, attacker, target, skill=None, average=False):
+        """CRIT DMG of this hit: the stat, + Rapid Thrust's on a Bleeding
+        target. average (estimates): a target that isn't Bleeding yet starts
+        to after the skill's 1st hit, so the later hits count."""
+        damage = attacker.stats().get("crit_damage", 0)
+        more = skill.bleeding_crit_damage if skill is not None else 0
+        if more and target.bleed:
+            damage += more
+        elif more and average and skill.bleed_percent and skill.hit_count > 1:
+            damage += more * (skill.hit_count - 1) // skill.hit_count
+        return damage
 
     def crit_ratio(self, unit, victim, skill, tile=None):
         """Average damage / no-crit damage of this hit, for ranking plans:
@@ -677,7 +704,7 @@ class Battle(object):
         positive CRIT DMG (enemies never crit). Kills never count on it."""
         if unit.character is None or victim is None:
             return 1.0
-        cd = unit.stats().get("crit_damage", 0)
+        cd = self.crit_damage_on(unit, victim, skill, average=True)
         if cd <= 0:
             return 1.0
         home = unit.tile

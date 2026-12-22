@@ -16,7 +16,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-22):** 872 tests (with the old prototype's), all
+**Status (2026-12-22):** 880 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -65,7 +65,7 @@ wins (temporary).
 **Right now (2026-12-21): the skills chat.** Classes, enhancement, the 55
 mods and the base items are done. Weapon Arts lines so far: **axe and sword
 done** (Mastery 1-20), **spear in progress** (Puncture, Spear Throw,
-Quickening); then
+Quickening, Rapid Thrust); then
 bow, staff elements, healing. The economy comes after skills.
 The designer makes the PR; don't open one yourself.
 **Playtest plan:** once every system is in, Claude runs a few full runs
@@ -1621,6 +1621,28 @@ specializes in:
   **Strategies (confirmed):** Aggressive, Focus and Kiting cast it when it
   isn't up and the MP left pays for a damage skill, **unless they can kill
   now** (assumed, like Stealth). Turtle, Guardian, Support: never.
+- **Rapid Thrust** - Spear Weapon Art, **Mastery 10, MP 30**
+  (2026-12-22): **70% PATK X times** on one target in range; **X = the
+  user's Extra Attack** (the full stat, Quickening included; at least 1),
+  **capped at 10**. Each hit is its own attack (evasion, crit, on-hit); a
+  dead target loses the rest. Uses none of the meter and doesn't fill it;
+  Skill Extra Attack adds once per use. **Skill Gains:** +2 MP per level;
+  **cap +1 at 4, 8, 12, 16, 20** (15 at 20); **level 5: Armor Break 5 per
+  hit** (after it - the next hits benefit); **level 10: +10% of the user's
+  DEX on every hit** - part of the hit, before boosts, crit and defense
+  (not a Bonus Damage tick: PDEF would eat it); **level 15: +5% CRIT per
+  Extra Attack** - **all of it, not the capped X**; **level 20: Bleed 20%
+  on every hit, and +50% CRIT DMG on a Bleeding target** (any Bleed counts,
+  but only this skill benefits; a fresh target Bleeds after the 1st hit).
+  Level 20: 70% x 15, 68 MP. **Crit Staggers add up per hit: the lockdown
+  is intended.** (Code: `Skill(extra_attack_hits=, crit_per_extra_attack=,
+  dex_damage_percent=, bleeding_crit_damage=)`, `Skill.for_user`.)
+  **Balance watch:** if it's too broken, the level 15 CRIT counts **the
+  capped X** instead of all the Extra Attack.
+  **Strategies (confirmed):** the usual, all hits added up (Aggressive /
+  Focus when it's the biggest; Kiting to kill or save movement; Support to
+  kill; Guardian / Turtle never).
+- **Bleed is 20%** unless a skill says otherwise (designer, 2026-12-22).
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next
   Turn Start** it takes the pool as one tick, then it empties. **Physical:

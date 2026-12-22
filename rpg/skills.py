@@ -80,6 +80,8 @@ class Skill(object):
                  wave_from=0, disorient=False, slow=False, hit_shatter=0,
                  after_break=0, skill_extra_attack=0, attack_range=None, ranged=False,
                  bleed_percent=0, buff_cycles=0, buff_stats=None,
+                 extra_attack_hits=0, crit_per_extra_attack=0, dex_damage_percent=0,
+                 bleeding_crit_damage=0,
                  holy_cycles=0, holy_bonus_percent=0, holy_slowness=False,
                  holy_ignore_pdef=0, holy_cleave=0, holy_extra_attack=0,
                  holy_true_percent=0, requires_holy=False, landed_stun=0,
@@ -182,6 +184,16 @@ class Skill(object):
         # Bleed: this % of the damage dealt pools on the target (like Burn,
         # its own pool); at its next Turn Start it takes it, PDEF reduces it.
         self.bleed_percent = bleed_percent
+        # Rapid Thrust: one hit per Extra Attack the user has (at least 1, up
+        # to extra_attack_hits); +crit_per_extra_attack% CRIT for each Extra
+        # Attack (all of it, not capped); dex_damage_percent% of the user's
+        # DEX added to every hit; bleeding_crit_damage more CRIT DMG on a
+        # Bleeding target. for_user() fills in the user's numbers.
+        self.extra_attack_hits = extra_attack_hits
+        self.crit_per_extra_attack = crit_per_extra_attack
+        self.dex_damage_percent = dex_damage_percent
+        self.bleeding_crit_damage = bleeding_crit_damage
+        self.flat_damage = 0
         # Quickening: a buff action (like Parry) - the user gets buff_stats
         # for buff_cycles full Cycles after this one. Recasting refreshes it
         # (no stacking); it ends with the battle. at_levels gives the whole
@@ -334,6 +346,17 @@ class Skill(object):
         if leveled.hit_count:
             leveled.damage_percent = (leveled.damage_min + leveled.damage_max) // 2
         return leveled
+
+    def for_user(self, extra_attack, dex):
+        """Rapid Thrust with this user's hits, CRIT and DEX damage worked
+        out (a copy)."""
+        import copy
+        extra_attack = max(0, int(extra_attack))
+        mine = copy.copy(self)
+        mine.hit_count = max(1, min(self.extra_attack_hits, extra_attack))
+        mine.crit_rate_bonus = self.crit_rate_bonus + self.crit_per_extra_attack * extra_attack
+        mine.flat_damage = max(0, dex) * self.dex_damage_percent // 100
+        return mine
 
     def chain_bonus(self, in_a_row):
         """+% damage scaling for this use, the in_a_row-th in a row."""
@@ -504,6 +527,21 @@ SKILLS = {
                    20: {"buff_stats": {"extra_attack": 6, "movement": 1, "evasion": 15,
                                        "skill_extra_attack": 1,
                                        "extra_attack_extra_attack": 1}}}),
+    "Rapid Thrust": Skill(
+        "Rapid Thrust", WEAPON_ART, mp_cost=30, weapon_type="spear",
+        description="Deal 70% PATK X times. X is the user's Extra Attack (at most 10).",
+        level=10, damage_type="physical", hit_count=1, damage_min=70, damage_max=70,
+        extra_attack_hits=10,
+        # Skill Gains (2026-12-22): +2 MP per level; +1 cap every 4 levels;
+        # Armor Break 5 per hit at 5; +10% of the user's DEX on every hit at
+        # 10; +5% CRIT per Extra Attack at 15; Bleed on every hit, and +50%
+        # CRIT DMG on a Bleeding target at 20.
+        per_level={"mp_cost": 2},
+        every_levels={4: {"extra_attack_hits": 1}},
+        at_levels={5: {"hit_break_min": 5, "hit_break_max": 5},
+                   10: {"dex_damage_percent": 10},
+                   15: {"crit_per_extra_attack": 5},
+                   20: {"bleed_percent": 20, "bleeding_crit_damage": 50}}),
     "Cross Swipe": Skill(
         "Cross Swipe", WEAPON_ART, mp_cost=35, weapon_type="spear", dual_wield=True,
         description="Dual Wield only. Deal 125%+125% of PATK as damage. Ignores "
@@ -886,7 +924,7 @@ def skill_ticks(skill, attacker_stats, defender_stats, weapon=None,
                      stat_percent=percent, crit_damage_percent=crit_damage_percent,
                      bonus_damage=bonus_damage if dtype == "physical" else 0,
                      skill_boost=skill_boost, damage_boost=damage_boost,
-                     damage_multiplier=multiplier)
+                     damage_multiplier=multiplier, flat_damage=skill.flat_damage)
 
 
 def skill_damage(*args, **kwargs):

@@ -1520,3 +1520,100 @@ class QuickeningTest(unittest.TestCase):
         self.assertNotEqual(getattr(b.decide(ann).skill, "name", None), self.NAME)
         b, ann, ogre, skill = self.setup(1, hp=1)     # a kill comes first
         self.assertEqual(b.decide(ann).kills, 1)
+
+
+class RapidThrustTest(unittest.TestCase):
+    NAME = "Rapid Thrust"
+
+    def test_numbers(self):
+        s = get_skill(self.NAME)
+        lv = s.at_level
+        self.assertEqual((s.mp_cost, s.level, s.damage_percent), (30, 10, 70))
+        self.assertEqual((lv(20).mp_cost, lv(20).damage_percent), (68, 70))
+        self.assertEqual([lv(n).extra_attack_hits for n in (1, 3, 4, 8, 12, 16, 19, 20)],
+                         [10, 10, 11, 12, 13, 14, 14, 15])
+        self.assertEqual([lv(n).hit_break_max for n in (4, 5, 20)], [0, 5, 5])
+        self.assertEqual([lv(n).dex_damage_percent for n in (9, 10)], [0, 10])
+        self.assertEqual([lv(n).crit_per_extra_attack for n in (14, 15)], [0, 5])
+        self.assertEqual([(lv(n).bleed_percent, lv(n).bleeding_crit_damage) for n in (19, 20)],
+                         [(0, 0), (20, 50)])
+
+    def setup(self, level=1, extra_attack=0, pdef=0, hp=10 ** 6, dex=0, roll=0.99,
+              strategy="aggressive"):
+        c = Character("Ann", attributes={"STR": 30, "INT": 0, "DEX": dex, "VIT": 0,
+                                         "AGI": 0, "LUK": 0}, strategy=strategy,
+                      arts_levels={"spear": 10})
+        c.equip(Weapon("Spear", "spear", attack=70))
+        if level > 1:
+            c.skill_uses[self.NAME] = get_skill(self.NAME).uses_needed(level)
+        b = Battle([(c, (2, 3), None, None),
+                    (Character("Bob", strategy="turtle"), (4, 7), None, None)],
+                   [(Enemy("Ogre", {"hp": hp, "physical_defense": pdef}), (1, 3))],
+                   type("D", (), {"random": lambda self: roll})())
+        ann = [u for u in b.units if u.character is c][0]
+        ann.mp = 10 ** 6
+        ann.stat_mods["extra_attack"] = extra_attack - ann.stats()["extra_attack"]
+        return b, ann, [u for u in b.units if u.enemy is not None][0]
+
+    def plan(self, b, ann):
+        return [p for p in b.plans(ann) if p.skill is not None and p.skill.name == self.NAME][0]
+
+    def test_hits_follow_extra_attack_up_to_the_cap(self):
+        for level, ea, hits in ((1, 0, 1), (1, 4, 4), (1, 30, 10), (20, 30, 15)):
+            b, ann, ogre = self.setup(level, ea)
+            self.assertEqual(self.plan(b, ann).skill.hit_count, hits)
+        b, ann, ogre = self.setup(1, 4)
+        fill = ann.meter.fill
+        plan = self.plan(b, ann)
+        b.execute(ann, plan)
+        self.assertEqual(ogre.max_hp - ogre.hp, 4 * 70)            # 4 x 70% of 100
+        self.assertEqual(plan.hits[0][1], 4 * 70)
+        self.assertEqual(ann.meter.fill, fill)
+
+    def test_quickening_adds_hits(self):
+        b, ann, ogre = self.setup(1, 4)
+        ann.buffs["Quickening (Spear)"] = ({"extra_attack": 2}, 99)
+        self.assertEqual(self.plan(b, ann).skill.hit_count, 6)
+
+    def test_armor_break_helps_the_next_hits(self):
+        b, ann, ogre = self.setup(5, 4, pdef=20)
+        plan = self.plan(b, ann)
+        b.execute(ann, plan)
+        self.assertEqual(ogre.max_hp - ogre.hp, 50 + 55 + 60 + 65)
+        self.assertEqual(plan.hits[0][1], 50 + 55 + 60 + 65)
+        self.assertEqual(ogre.armor_broken, 20)
+
+    def test_dex_is_part_of_the_hit(self):
+        b, ann, ogre = self.setup(10, 1, pdef=30, dex=100)
+        patk = ann.stats()["physical_damage"]
+        b.execute(ann, self.plan(b, ann))
+        self.assertEqual(ogre.max_hp - ogre.hp, patk * 70 // 100 + 10 - 30)
+
+    def test_crit_uses_all_extra_attack_and_staggers_add_up(self):
+        b, ann, ogre = self.setup(15, 20, roll=0.5)
+        skill = self.plan(b, ann).skill
+        self.assertEqual(skill.crit_rate_bonus, 100)                # 20, not the cap of 13
+        b.execute(ann, self.plan(b, ann))
+        self.assertEqual(ogre.movement.staggered, 13)
+
+    def test_bleeding_targets_take_more_crit_damage(self):
+        b, ann, ogre = self.setup(20, 20, roll=0.5)
+        plan = self.plan(b, ann)
+        average = b.ranking_damage(ann, plan)
+        b.execute(ann, plan)
+        first, later = 70, 105                                      # it bleeds after the 1st
+        self.assertEqual(ogre.max_hp - ogre.hp, first + 14 * later)
+        self.assertEqual(ogre.bleed // 100, (first + 14 * later) * 20 // 100)
+        self.assertAlmostEqual(average, first + 14 * later, delta=30)
+        b, ann, ogre = self.setup(20, 20, roll=0.5)
+        ogre.bleed = 100                                            # any Bleed counts
+        self.assertEqual(b.crit_damage_on(ann, ogre, self.plan(b, ann).skill), 50)
+        self.assertEqual(b.crit_damage_on(ann, ogre), 0)            # only for this skill
+
+    def test_strategies(self):
+        b, ann, ogre = self.setup(1, 10, strategy="focus")
+        ann.buffs["Quickening (Spear)"] = ({}, 99)                  # cast first otherwise
+        self.assertEqual(b.decide(ann).skill.name, self.NAME)
+        for strategy in ("guardian", "turtle", "support"):
+            b, ann, ogre = self.setup(20, 20, strategy=strategy)
+            self.assertNotEqual(getattr(b.decide(ann).skill, "name", None), self.NAME)
