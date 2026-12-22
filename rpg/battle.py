@@ -551,6 +551,10 @@ class Unit(object):
                     if more:
                         skill = copy.copy(skill)
                         skill.damage_percent += skill.per_barrage_gain * more
+                if skill.rain_per_stacks:     # Arrow Rain: by Barrage stacks
+                    skill = skill.with_rain(min(self.barrage.stacks, self.barrage_stats()[1]))
+                    if skill.rain_hits < 1:
+                        continue
                 if skill.stance_max:          # Pierce the Heavens: by HPS, none = no use
                     if not self.hps:
                         continue
@@ -914,6 +918,9 @@ class Battle(object):
             if skill is not None and skill.dance:
                 base = self.dance_estimate(unit, victim, skill)
                 crit = self.dance_estimate(unit, victim, skill, cd)
+            elif skill is not None and skill.rain_hits:
+                base = self.rain_estimate(unit, victim, skill)
+                crit = self.rain_estimate(unit, victim, skill, cd)
             elif skill is not None and skill.hit_count:
                 base = self.rolled_hits_estimate(unit, victim, skill)
                 crit = self.rolled_hits_estimate(unit, victim, skill, cd)
@@ -1061,6 +1068,51 @@ class Battle(object):
         finally:
             target.stat_mods["physical_defense"] = saved
         return total
+
+    def rain_estimate(self, unit, target, skill, crit_pct=None):
+        """Every hit of Arrow Rain on one enemy, each later one with the
+        Armor Break / Shatter so far."""
+        breaks = [(stat, value, target.stat_mods.get(stat, 0)) for stat, value in (
+            ("physical_defense", skill.after_break), ("magical_defense", skill.after_shatter))
+            if value]
+        if not breaks:
+            return skill.rain_hits * self.hit_amount(unit, target, skill, crit_pct=crit_pct)
+        total = 0
+        try:
+            for i in range(skill.rain_hits):
+                for stat, value, saved in breaks:
+                    target.stat_mods[stat] = saved - value * i
+                total += self.hit_amount(unit, target, skill, crit_pct=crit_pct)
+        finally:
+            for stat, _, saved in breaks:
+                target.stat_mods[stat] = saved
+        return total
+
+    def arrow_rain(self, unit, plan, skill, name):
+        """Volley after volley on the area's enemies, each hit its own
+        evasion and crit, then its Armor Break / Shatter. Keeps the Barrage
+        only if its target was in the area (else it goes to the middle
+        tile's enemy, as after any skill on another target), then adds the
+        Skill Barrage."""
+        victims = [v for v, _ in plan.hits if v.alive]
+        self.aoe_targets = len(victims)
+        try:
+            for _ in range(skill.rain_hits):
+                for v in victims:
+                    if not (v.alive and unit.alive):
+                        continue
+                    if self.strike(unit, v, skill, name) > 0 and v.alive:
+                        if skill.after_break:
+                            self.apply_break(v, "physical_defense", skill.after_break, unit)
+                        if skill.after_shatter:
+                            self.apply_break(v, "magical_defense", skill.after_shatter, unit)
+        finally:
+            self.aoe_targets = 1
+        _, cap, save = unit.barrage_stats()
+        kept = unit.barrage.last_target
+        if kept not in [v.uid for v in victims]:
+            kept = plan.target.uid
+        unit.barrage.skill(kept, save, adds=skill.skill_barrage, cap=cap)
 
     def dance_estimate(self, unit, target, skill, crit_pct=None):
         """All the Spear Dance's hits (the hits of a part are all alike)."""
@@ -1773,11 +1825,30 @@ class Battle(object):
             1 + max(0, unit.stats().get("extra_attack", 0)) / float(EXTRA_ATTACK_METER_SIZE))
         delayed = {}
 
+        # Arrow Rain on one enemy: only with the MP left for the buffs (Focus,
+        # Sharpshooter) for the rest of the fight, which do more there.
+        c = unit.character
+        buffs = 0
+        if any(p.skill is not None and p.skill.rain_hits and len(p.hits) == 1 for p in plans):
+            known = [s for s in c.ready_skills() if s.bonus_action]
+            if known:
+                each = 1 + min(s.buff_cycles for s in known)     # turns a cast lasts
+                casts = max(1, -(-self.turns_to_kill(unit) // each))
+                buffs = casts * sum(2 * c.skill_mp_cost(s) for s in known)
+
         def worth(p):
             if (p.is_basic or p.skill is None or p.kills or p.target is None
                     or p.skill.divine or p.skill.damage_type is None):
                 return True
             target = p.target
+            if (p.skill.rain_hits and len(p.hits) == 1
+                    and unit.mp - c.skill_mp_cost(p.skill) < buffs):
+                return False
+            if (p.skill.skill_barrage >= gain
+                    and unit.barrage.last_target in [u.uid for u, _ in p.hits]):
+                # Skill Barrage builds the stacks as fast: nothing is delayed.
+                return p.total_damage > (self.barrage_hits(unit, target) * meter
+                                         * self.hit_amount(unit, target, None))
             if target.uid not in delayed:
                 hit = max(1, self.hit_amount(unit, target, None))
                 hits, hp = self.barrage_hits(unit, target), target.hp
@@ -2012,6 +2083,9 @@ class Battle(object):
                     self.aoe_targets = 1
         for s in skills:
             if s.centered_area:
+                rain = {}                     # Arrow Rain: the same from any center
+                if s.rain_hits:
+                    rain = dict((o.uid, self.rain_estimate(unit, o, s)) for o in opponents)
                 for center in in_range:
                     area = set(centered_area_tiles(s, center))
                     hit = [o for o in opponents if o.tile in area]
@@ -2021,7 +2095,8 @@ class Battle(object):
                         self.aoe_targets = len(hit)
                         try:
                             plans.append(Plan(s, tile, path, main, center=center,
-                                              hits=[(o, self.hit_amount(unit, o, s))
+                                              hits=[(o, rain[o.uid] if rain else
+                                                     self.hit_amount(unit, o, s))
                                                     for o in hit]))
                         finally:
                             self.aoe_targets = 1
@@ -2197,8 +2272,11 @@ class Battle(object):
         far = lambda p: (self.nearest_enemy_distance(unit, p.tile), -p.moves, p.tile[1])
         best_basic = max(basics, key=far) if basics else None
         min_basic_moves = min(p.moves for p in basics) if basics else None
-        for p in sorted([p for p in on_target if not p.is_basic], key=lambda p: p.moves):
+        for p in sorted([p for p in on_target if not p.is_basic],
+                        key=lambda p: (p.moves, -p.kills)):
             kills = any(u is target and d >= u.hp for u, d in p.hits)
+            if p.skill.rain_hits and basics and p.kills <= max(b.kills for b in basics):
+                continue                      # Arrow Rain: not for a kill a Basic Attack gets
             saves = min_basic_moves is not None and p.moves < min_basic_moves
             if kiting_uses_skill(kills, saves) or best_basic is None:
                 return p
@@ -2867,6 +2945,8 @@ class Battle(object):
             self.cyclone(unit, skill, name)
         elif skill.ring:
             self.spin_slash(unit, skill, name)
+        elif skill.rain_hits:
+            self.arrow_rain(unit, plan, skill, name)
         elif skill.hit_count:
             self.rolled_hits(unit, target, skill, name)
         elif skill.strikes and unit.character is not None:

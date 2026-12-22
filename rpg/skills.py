@@ -90,7 +90,7 @@ class Skill(object):
                  landed_disorient=False, true_conversion=False,
                  bow_break=0, bow_bleed=0, bow_defense_ignore=0, per_barrage_gain=0,
                  after_shatter=0, burn_percent=0, magic_defense_ignore_percent=0,
-                 bonus_action=False):
+                 bonus_action=False, rain_per_stacks=0, rain_extra=0, skill_barrage=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -192,6 +192,14 @@ class Skill(object):
         # turns these into the P side (PATK bow), the M side or both.
         # Bonus action (Focus): may be cast without using the turn, for 2x MP.
         self.bonus_action = bonus_action
+        # Arrow Rain: the whole area is hit X times, X = current Barrage
+        # stacks // rain_per_stacks + rain_extra (0 = can't be used);
+        # with_rain() sets rain_hits. skill_barrage (Skill Barrage): stacks
+        # this skill adds after it's used - the only skills that add any.
+        self.rain_per_stacks = rain_per_stacks
+        self.rain_extra = rain_extra
+        self.rain_hits = 0
+        self.skill_barrage = skill_barrage
         self.bow_break = bow_break                    # Armor Break / Shatter after the hit
         self.bow_bleed = bow_bleed                    # Bleed / Burn %
         self.bow_defense_ignore = bow_defense_ignore  # % of PDEF / MDEF ignored
@@ -434,6 +442,13 @@ class Skill(object):
         mine.damage_percent += self.per_barrage_gain * max(0, barrage_gain - 1)
         return mine
 
+    def with_rain(self, stacks):
+        """Arrow Rain with this many Barrage stacks."""
+        import copy
+        mine = copy.copy(self)
+        mine.rain_hits = stacks // self.rain_per_stacks + self.rain_extra
+        return mine
+
     def chain_bonus(self, in_a_row):
         """+% damage scaling for this use, the in_a_row-th in a row."""
         return sum(pct for level, uses, pct in self.consecutive
@@ -627,6 +642,20 @@ SKILLS = {
                                        "bow_attack_percent": 10}},
                    20: {"buff_stats": {"crit_rate": 35, "crit_damage": 50, "barrage_cap": 2,
                                        "bow_attack_percent": 10}}}),
+    "Arrow Rain": Skill(
+        "Arrow Rain", WEAPON_ART, mp_cost=40, weapon_type="bow",
+        description="Deal 200% Bow Attack to a 3x3 area in range X times. X is half of "
+                    "your current Barrage stacks.",
+        level=10, damage_type="physical", damage_percent=200,   # the bow's type
+        centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)], rain_per_stacks=2,
+        # Skill Gains (2026-12-22): +3 MP per level; 5: Armor Break / Shatter
+        # 40 per hit; 10: X +1 and +1 Skill Barrage; 15: Bleed / Burn per
+        # hit; 20: X +1 more and +50%.
+        per_level={"mp_cost": 3},
+        at_levels={5: {"bow_break": 40},
+                   10: {"rain_extra": 1, "skill_barrage": 1},
+                   15: {"bow_bleed": 20},
+                   20: {"rain_extra": 1, "damage_percent": 50}}),
     "Spear Throw": Skill(
         "Spear Throw", WEAPON_ART, mp_cost=12, weapon_type="spear",
         description="Deal 160% PATK to a target with the same range as a bow.",

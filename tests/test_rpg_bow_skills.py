@@ -261,5 +261,95 @@ class SharpshooterTest(unittest.TestCase):
             self.assertEqual(b.bonus_plan(ann) is not None, uses, strategy)
 
 
+class ArrowRainTest(unittest.TestCase):
+    def setup(self, level, stacks=4, cap=8, damage_type="physical", foes=((1, 3), (1, 4), (1, 7)),
+              strategy="aggressive", hp=10 ** 6):
+        c = Character("Ann", attributes={"DEX": 50, "INT": 50}, strategy=strategy,
+                      arts_levels={"bow": 10})
+        bow = Weapon("Bow", "bow", attack=100, damage_type=damage_type)
+        bow.barrage_cap = cap
+        c.equip(bow)
+        c.skill_uses["Arrow Rain"] = SKILLS["Arrow Rain"].uses_needed(level)
+        b = Battle([(c, (3, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": hp, "physical_defense": 100, "magical_defense": 100}),
+                     t) for t in foes], random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        ann = b.units[0]
+        ann.mp = 1000
+        ann.barrage.last_target, ann.barrage.stacks = b.units[1].uid, stacks
+        return b, ann, b.units[1:]
+
+    def rain(self, ann):
+        found = [s for s in ann.usable_skills() if s.name == "Arrow Rain"]
+        return found[0] if found else None
+
+    def plan(self, b, ann, center):
+        return [p for p in b.plans(ann, tiles={ann.tile}) if p.skill is not None
+                and p.skill.name == "Arrow Rain" and p.center == center][0]
+
+    def test_x(self):
+        for level, stacks, hits in ((1, 2, 1), (1, 5, 2), (9, 8, 4), (10, 1, 1), (10, 8, 5),
+                                    (20, 0, 2), (20, 8, 6)):
+            self.assertEqual(self.rain(self.setup(level, stacks)[1]).rain_hits, hits)
+        self.assertIsNone(self.rain(self.setup(1, 1)[1]))        # X = 0
+        skill = self.rain(self.setup(20)[1])
+        self.assertEqual((skill.mp_cost, skill.damage_percent), (97, 250))
+
+    def test_hits_the_area_and_estimates_match(self):
+        for kind in ("physical", "magical", "both"):
+            for level in (1, 5, 20):
+                b, ann, (x, y, far) = self.setup(level, damage_type=kind, strategy="kiting")
+                p = self.plan(b, ann, (1, 3))
+                guess = dict((u.uid, d) for u, d in p.hits)
+                self.assertEqual(set(guess), {x.uid, y.uid})
+                b.execute(ann, p)
+                self.assertEqual((10 ** 6 - x.hp, 10 ** 6 - y.hp, far.hp),
+                                 (guess[x.uid], guess[y.uid], 10 ** 6))
+
+    def test_break_and_bleed_per_hit(self):
+        b, ann, (x, _, _) = self.setup(5, strategy="kiting")     # X = 2
+        b.execute(ann, self.plan(b, ann, (1, 3)))
+        self.assertEqual((x.armor_broken, x.shattered, x.bleed), (80, 0, 0))
+        b, ann, (x, _, _) = self.setup(15, damage_type="magical", strategy="kiting")   # X = 3
+        b.execute(ann, self.plan(b, ann, (1, 3)))
+        self.assertEqual((x.armor_broken, x.shattered, x.bleed), (0, 120, 0))
+        self.assertEqual(b.burn.pooled[x.uid], 10 ** 6 - x.hp)
+
+    def test_barrage_after(self):
+        def after(level, center):
+            b, ann, foes = self.setup(level, strategy="kiting",
+                                      foes=((1, 2), (1, 3), (1, 4), (1, 5)))
+            b.execute(ann, self.plan(b, ann, center))
+            return [u.uid for u in foes].index(ann.barrage.last_target), ann.barrage.stacks
+        self.assertEqual(after(1, (1, 2)), (0, 4))       # kept, nothing added
+        self.assertEqual(after(10, (1, 3)), (0, 5))      # its target is in the area: +1
+        self.assertEqual(after(1, (1, 4)), (2, 0))       # not in it: the middle one, reset
+        self.assertEqual(after(10, (1, 4)), (2, 1))
+
+    def test_no_stack_over_the_cap(self):
+        b, ann, _ = self.setup(10, stacks=8, strategy="kiting")
+        b.execute(ann, self.plan(b, ann, (1, 3)))
+        self.assertEqual(ann.barrage.stacks, 8)
+
+    def names(self, b, unit):
+        return set(p.skill.name for p in b.plans(unit) if p.skill is not None)
+
+    def test_one_enemy_only_with_mp_for_the_buffs(self):
+        b, ann, _ = self.setup(20, foes=((1, 3),), hp=20000)
+        ann.mp = 150
+        self.assertNotIn("Arrow Rain", self.names(b, ann))       # the buffs come first
+        ann.mp = 10 ** 6
+        self.assertIn("Arrow Rain", self.names(b, ann))
+        b, ann, _ = self.setup(20, foes=((1, 3), (1, 4), (1, 5)), hp=20000)
+        self.assertIn("Arrow Rain", self.names(b, ann))          # a group: worth it
+
+    def test_kiting_not_for_a_kill_a_basic_attack_gets(self):
+        for foes, rain in ((((1, 3),), False), (((1, 3), (1, 4)), True)):
+            b, ann, _ = self.setup(20, foes=foes, strategy="kiting", hp=150)
+            plan = b.decide(ann)
+            self.assertEqual(plan.skill is not None and plan.skill.name == "Arrow Rain", rain)
+
+
 if __name__ == "__main__":
     unittest.main()

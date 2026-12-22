@@ -33,7 +33,7 @@ floor) is checked at each decision. (Code: `Character.ready_skills`.)
 **Class perks and gear facts:** also worked out once: see "Locked on dungeon enter".
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-22):** 935 tests (with the old prototype's), all
+**Status (2026-12-22):** 942 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -609,7 +609,7 @@ feeds Heavy Hitter.
     the new target then adds 1). Save 1 + cap 2 = always 2 once built.
     Higher caps need more save.
   - Only switching targets breaks it. A skill on the same target keeps
-    stacks but never adds.
+    stacks but never adds (except Skill Barrage).
   - The Extra Attack Meter **multiplies**: double attack at 3 stacks = 6 hits.
 - **Staff - Innate Spell.** ~~Every staff has~~ **A staff may have**
   (2026-12-21: "not all staffs have an innate", to avoid making too many
@@ -1814,6 +1814,28 @@ specializes in:
   sooner goes first (`Battle.turns_to_kill`).
   *Watch:* at level 20 with lots of MP, both buffs together make a Cap 2 bow
   about 3x as fast on a boss (222 MP for both as bonus actions).
+- **Arrow Rain** - Bow Weapon Art, **Mastery 10, MP 40** (2026-12-22): "Deal
+  200% Bow Attack to a 3x3 area in range **X times**; X = **current Barrage
+  stacks / 2**" (rounded down; whoever the stacks are on; X = 0 can't be
+  used). The center is any tile in range, empty ones too. Every hit rolls its
+  own evasion and CRIT on every enemy; a dead enemy loses the rest.
+  **Skill Gains:** +3 MP per level; **level 5: Armor Break 40 (P) / Shatter
+  40 (M)** after each hit, stacking; **10: X +1, and +1 Skill Barrage; 15:
+  Bleed (P) / Burn (M)** per hit; **20: X +1 more, +50% Bow Attack.** Level
+  20: 250%, 97 MP. **Barrage:** kept only if the Barrage target was in the
+  area; else reset to Save, now on the middle tile's enemy (no one there: the
+  lowest-HP enemy hit, assumed).
+  (Code: `Skill(rain_per_stacks=, rain_extra=)`, `Battle.arrow_rain`.)
+  **Strategies (confirmed):** Aggressive by total damage; Focus when it's the
+  best on its target; Kiting, Support only to kill; Turtle, Guardian never.
+  **Added after simulating:** Aggressive / Focus use it on a single enemy
+  only with enough MP left for Focus (Bow) and Sharpshooter for the rest of
+  the fight; Kiting / Support not for a kill a Basic Attack gets too.
+- **Kiting and Support** prefer the skill with more kills at equal movement
+  (2026-12-22, every weapon).
+- **Skill Barrage** (stat exception, 2026-12-22, like Skill Extra Attack):
+  Barrage stacks a skill adds **after** it's used, up to the Cap. Only skills
+  that say so (Arrow Rain), and only by using that skill.
 - **Bonus action** (term, 2026-12-22): **doesn't use the turn.** Before the
   normal action; it counts right away. Only skills that say so. **Several
   different ones can be used in the same turn** (designer), each for its MP.
@@ -1984,7 +2006,7 @@ specializes in:
   per-turn limit is unchanged** (Follow Up once per turn, burn, marks):
   an extra attack is only another skill-or-attack chance.
 - **Barrage only applies to the bow's basic attack** (reconfirmed 2026-12-22:
-  **no skill ever adds stacks**). Skills only use the Barrage **stats** (Gain,
+  **no skill adds stacks**, except through **Skill Barrage**). Skills only use the Barrage **stats** (Gain,
   Cap, Save) in their own effects, like other weapons' skills use Cleave or
   Extra Attack. A skill on the same target keeps the stacks; on another
   target it still resets them.
