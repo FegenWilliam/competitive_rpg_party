@@ -138,7 +138,7 @@ class ElementSpellsTest(unittest.TestCase):
 
     def test_by_staff_element(self):
         self.assertEqual(spells("wind"), ["Breeze", "Gust"])
-        self.assertEqual(spells("fire"), [])
+        self.assertEqual(spells("fire"), ["Fireball"])
         self.assertNotIn("Bolt", spells(None))
 
     def test_staff_gives_its_element_spells(self):

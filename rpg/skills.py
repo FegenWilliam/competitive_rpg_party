@@ -91,7 +91,8 @@ class Skill(object):
                  bow_break=0, bow_bleed=0, bow_defense_ignore=0, barrage_power=False,
                  after_shatter=0, burn_percent=0, magic_defense_ignore_percent=0,
                  bonus_action=False, rain_per_stacks=0, rain_extra=0, skill_barrage=0,
-                 min_barrage=0, requires_buff=None, blessing=None, blessing_attacks=0):
+                 min_barrage=0, requires_buff=None, blessing=None, blessing_attacks=0,
+                 burn_extra=0, scorch=0, scorched_damage=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -208,6 +209,12 @@ class Skill(object):
         self.requires_buff = requires_buff
         self.blessing = blessing
         self.blessing_attacks = blessing_attacks
+        # Fire: +points to the Burn % of its damage (20 -> 25); Scorch for
+        # this many of the target's turns, after the hit; +% damage against
+        # a Scorched target.
+        self.burn_extra = burn_extra
+        self.scorch = scorch
+        self.scorched_damage = scorched_damage
         self.skill_barrage = skill_barrage
         self.bow_break = bow_break                    # Armor Break / Shatter after the hit
         self.bow_bleed = bow_bleed                    # Bleed / Burn %
@@ -1026,6 +1033,16 @@ SKILLS = {
         description="Deal 80% of MATK as damage and push the enemy 1 tile "
                     "backwards.",
         damage_type="magical", damage_percent=80, knockback=1),
+    "Fireball": Skill(
+        "Fireball", SPELL, mp_cost=15, element="fire",
+        description="Deal 130% of MATK as damage to a target in range.",
+        level=1, damage_type="magical", damage_percent=130,
+        # Skill Gains (2026-12-22): +2 MP and +4% per level; 5: 25% of its
+        # damage Burns instead of 20%; 10: Scorch; 15: +20% damage against
+        # Scorched enemies; 20: its Scorch lasts 1 more Cycle.
+        per_level={"mp_cost": 2, "damage_percent": 4},
+        at_levels={5: {"burn_extra": 5}, 10: {"scorch": 1},
+                   15: {"scorched_damage": 20}, 20: {"scorch": 1}}),
     # The staff basic attack, for every staff. Never has an element, even
     # from a fire staff. Staff range.
     "Bolt": Skill(

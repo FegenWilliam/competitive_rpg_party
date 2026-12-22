@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-22):** 959 tests (with the old prototype's), all
+**Status (2026-12-22):** 969 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1900,6 +1900,26 @@ specializes in:
 - **Staff skills unlock at Element Mastery 1, 5, 10, 15, 20** (designer,
   2026-12-22): no Mastery 3 skill, so 5 per element, 1 less than the other
   weapons. Order: fire first.
+- **Fireball** - Fire Spell, **Fire Mastery 1, MP 15** (2026-12-22): "Deal
+  130% of MATK to a target in range." **Skill Gains:** +2 MP and +4% MATK per
+  level; **level 5: 25% of its damage Burns instead of 20%; 10: Scorch (1
+  turn); 15: +20% damage against Scorched enemies; 20: its Scorch lasts 1 more
+  Cycle.** Level 20: 206%, 53 MP. With the Mage Adept's Fire affinity (25%)
+  the level 5 bonus adds: **30%**. The +20% is only Fireball's own and
+  multiplies with Scorch (1.5x). **Intended:** a lone mage's Scorch ends
+  before its next cast, so level 15 is for a 2nd fire mage or Extra Attacks
+  until level 20. (Code: `Skill(burn_extra=, scorch=, scorched_damage=)`,
+  `tests/test_rpg_fire_skills.py`.)
+  **Strategies (confirmed):** Aggressive, Focus when it beats Bolt; Kiting by
+  its own skill rule; Support only to finish an enemy; Turtle, Guardian never.
+- **Aggressive and Focus count expected Burn as damage** (any fire attack, not
+  as a kill; 2026-12-22). (Code: `Battle.burn_estimate`.)
+- **Scorch** (debuff, 2026-12-22) - **+25% damage taken from fire hits (anyone's)
+  and from Burn / Black Flame ticks**, before MDEF. Applied after the hit.
+  Doesn't stack. Unlike other debuffs it ends at **the end of the target's own
+  turn** (not Cycle End), so its next Burn tick is boosted. A stunned turn
+  counts; the one that lasts longer stays; Purify removes it. Adds to Earth's
+  mark: +10% and +25% = +35% (assumed). (Code: `Unit.scorched`.)
 - **Bleed is 20%** unless a skill says otherwise (designer, 2026-12-22).
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next

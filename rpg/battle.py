@@ -29,7 +29,7 @@ from .combat import (CRIT_STAGGER, Movement, evaded_damage, evades, first_side,
                      is_crit, knockback)
 from .constants import ATTRIBUTES
 from .damage import MIN_DAMAGE, defense_of, elven_bonus_damage, hit_ticks, true_damage
-from .elements import BurnTracker
+from .elements import BURN_PERCENT, SCORCH_PERCENT, BurnTracker
 from .skills import (BASIC_ATTACK, SKILLS, SPELL, area_tiles, can_target, gear_skill_boost,
                      centered_area_tiles, get_skill, heal_amount, skill_ticks,
                      skill_mp_cost)
@@ -306,6 +306,7 @@ class Unit(object):
         self.stealth_cast = False   # cast this turn (that turn doesn't count)
         self.soaring = False        # Soar this turn: movement passes over enemies
         self.on_extra_attack = False
+        self.scorched = 0           # Scorch: of its own turns left (fire damage +25%)
         self.earth_marked = 0       # Earth affinity: +% damage taken while Staggered
         self.armor_broken = 0       # PDEF lost to Armor Break (a debuff)
         self.shattered = 0          # MDEF lost to Shatter (a debuff)
@@ -789,12 +790,43 @@ class Battle(object):
         return true_damage(attacker.stats().get("physical_damage", 0)
                            * holy.holy_true_percent // 100)
 
+    def is_fire(self, attacker, skill):
+        """Is this attack fire damage?"""
+        if skill is not None and skill.fire_damage:
+            return True                       # True Meteor
+        if attacker.enemy is not None:
+            return (getattr(skill, "element", None) or attacker.enemy.element) == "fire"
+        return attacker.character.attack_element(skill) == "fire"
+
+    def burn_percent(self, attacker, skill):
+        """% of this fire damage that Burns: 20, or 25 with Fire affinity,
+        plus what the skill adds (Fireball from level 5: +5)."""
+        from .classes import BURN_AFFINITY_PERCENT
+        pct = (BURN_AFFINITY_PERCENT if attacker.character is not None
+               and attacker.character.perk_flag("fire_affinity") else BURN_PERCENT)
+        return pct + (skill.burn_extra if skill is not None else 0)
+
+    def burn_estimate(self, unit, victim, skill, dealt):
+        """Burn this hit would add to the victim's next tick, for ranking
+        plans (never for kills). 0 if the hit kills or isn't fire."""
+        if (unit.character is None or dealt <= 0 or dealt >= victim.hp
+                or (skill is not None and skill.black_flame_percent)
+                or not self.is_fire(unit, skill)):
+            return 0
+        mdef = victim.stats().get("magical_defense", 0)
+        now = SCORCH_PERCENT if victim.scorched else 0
+        then = SCORCH_PERCENT if now or (skill is not None and skill.scorch) else 0
+        return (self.burn.tick(victim.uid, mdef, then, dealt, self.burn_percent(unit, skill))
+                - self.burn.tick(victim.uid, mdef, now))
+
     def hit_ticks(self, attacker, defender, skill, crit_pct=None, weapon=None,
                   damage_boost=0, echo=True):
         """The ticks of one hit after defense: [main, Bonus Damage...].
         skill None = plain Basic Attack; weapon overrides the weapon (the
         dagger's Follow Up)."""
         dstats = defender.stats()
+        if defender.scorched and self.is_fire(attacker, skill):
+            dstats = dict(dstats, damage_taken=dstats.get("damage_taken", 0) + SCORCH_PERCENT)
         if attacker.enemy is not None:
             enemy = attacker.enemy
             stats = attacker.stats()
@@ -845,6 +877,8 @@ class Battle(object):
                 percent = (percent or skill.damage_percent) + skill.front_bonus_percent
             skill_boost = attacker.character.perk_total("innate_damage_percent") \
                 if skill.innate else 0               # Magic User: innate spells +30%
+            if defender.scorched:
+                skill_boost += skill.scorched_damage     # Fireball
             skill_boost += gear_skill_boost(skill, stats)    # +% Arts / Spell damage mods
             if (skill.category == SPELL and skill.element == "wind" and self.aoe_targets > 1
                     and attacker.character.perk_flag("wind_affinity")):
@@ -970,7 +1004,11 @@ class Battle(object):
 
     def ranking_damage(self, unit, plan):
         """A plan's damage for ranking: every hit at its average with crits."""
-        return sum(d * self.crit_ratio(unit, v, plan.skill, plan.tile) for v, d in plan.hits)
+        total = 0
+        for v, d in plan.hits:
+            average = d * self.crit_ratio(unit, v, plan.skill, plan.tile)
+            total += average + self.burn_estimate(unit, v, plan.skill, int(average))
+        return total
 
     def start_stealth(self, unit, skill):
         turns, eva = skill.stealth
@@ -1526,6 +1564,8 @@ class Battle(object):
             found.append("shatter")
         if unit.earth_marked:
             found.append("earth mark")
+        if unit.scorched:
+            found.append("scorch")
         return found
 
     def purify(self, unit):
@@ -1550,6 +1590,7 @@ class Battle(object):
             unit.shattered = 0
         unit.breaks = []
         unit.earth_marked = 0
+        unit.scorched = 0
 
     def purify_plans(self, unit):
         """Purify on the ally who needs it most: stunned first, then
@@ -2646,7 +2687,8 @@ class Battle(object):
             return self.move_closer(unit, unit.lock)
         def on_lock(p):                       # average with crits
             d = dict((u.uid, d) for u, d in p.hits).get(unit.lock.uid, 0)
-            return d * self.crit_ratio(unit, unit.lock, p.skill, p.tile)
+            d *= self.crit_ratio(unit, unit.lock, p.skill, p.tile)
+            return d + self.burn_estimate(unit, unit.lock, p.skill, int(d))
         return max(plans, key=lambda p: (on_lock(p), -p.moves, p.tile[1]))
 
     def _heat_seeking(self, unit, opponents):
@@ -2911,11 +2953,7 @@ class Battle(object):
             if amount > target.black_flame[0]:
                 target.black_flame = (amount, skill.black_flame_percent, attacker.uid)
         elif element == "fire" and amount > 0:
-            from .classes import BURN_AFFINITY_PERCENT
-            from .elements import BURN_PERCENT
-            pct = (BURN_AFFINITY_PERCENT if attacker.character is not None
-                   and attacker.character.perk_flag("fire_affinity") else BURN_PERCENT)
-            self.burn.fire_hit(target.uid, amount, pct)
+            self.burn.fire_hit(target.uid, amount, self.burn_percent(attacker, skill))
             self.burner[target.uid] = attacker.uid
         return amount
 
@@ -3192,6 +3230,8 @@ class Battle(object):
                     self.apply_break(victim, "physical_defense", skill.after_break, unit)
                 if skill.after_shatter and victim.uid in landed:   # Aimed Shot, M bow
                     self.apply_break(victim, "magical_defense", skill.after_shatter, unit)
+                if skill.scorch and victim.uid in landed:    # the longer one stays
+                    victim.scorched = max(victim.scorched, skill.scorch)
                 if victim.uid in landed:      # Holy Light Burst: everything it hit
                     if skill.landed_stun:
                         self.stun(victim, skill.landed_stun)
@@ -3296,7 +3336,8 @@ class Battle(object):
             for amount, source in ticks:
                 attacker = self._unit(source)
                 self.damage(attacker, unit, true_damage(amount), "Poison")
-        burned = self.burn.start_turn(unit.uid, unit.stats().get("magical_defense", 0))
+        scorch = SCORCH_PERCENT if unit.scorched else 0
+        burned = self.burn.start_turn(unit.uid, unit.stats().get("magical_defense", 0), scorch)
         if burned:
             self.damage(self._unit(self.burner.get(unit.uid)), unit, burned, "Burn")
         if unit.bleed and unit.alive:         # Bleed: like Burn, PDEF reduces it
@@ -3305,7 +3346,7 @@ class Battle(object):
             self.damage(self._unit(unit.bleeder), unit, tick, "Bleed")
         flame, pct, source = unit.black_flame
         if flame and unit.alive:              # Black Flame: every turn, never goes out
-            tick = max(MIN_DAMAGE, flame * pct // 100
+            tick = max(MIN_DAMAGE, flame * pct // 100 * (100 + scorch) // 100
                        - max(0, unit.stats().get("magical_defense", 0)))
             self.damage(self._unit(source), unit, tick, "Black Flame")
         if not unit.alive:
@@ -3325,6 +3366,7 @@ class Battle(object):
             if not unit.stunned:              # the Stun is over: 1 Cycle immune
                 unit.stun_free_from = self.cycles + 2
             unit.earth_marked = 0             # its Staggered turn is over
+            unit.scorched = max(0, unit.scorched - 1)
             self.worlds_time(unit)            # Turn End check
             return
         unit.follow_up.new_turn()
@@ -3368,6 +3410,7 @@ class Battle(object):
         # Turn End
         self.worlds_time(unit)
         unit.earth_marked = 0                 # the Staggered turn is over
+        unit.scorched = max(0, unit.scorched - 1)
         if unit.stealth_turns > 0:
             if unit.stealth_cast:
                 unit.stealth_cast = False     # the turn it was cast doesn't count
