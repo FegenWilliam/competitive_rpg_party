@@ -1733,7 +1733,32 @@ class Battle(object):
                      for u, d in p.hits if d >= u.hp)
         plans = [p for p in plans if p.skill is None or not p.skill.stance_max
                  or self.stance_ok(unit, p, others)]
-        return self.keep_reserve(unit, plans)
+        return self.keep_reserve(unit, self.keep_barrage(unit, plans))
+
+    def keep_barrage(self, unit, plans):
+        """Aggressive and Focus with a bow: skills never add Barrage, so one
+        delays the stacks. Drop a skill unless it kills or beats the Barrage
+        attack it delays: the last Basic Attack this target would take."""
+        if (unit.character is None or unit.weapon_type != "bow"
+                or unit.strategy not in ("aggressive", "focus")):
+            return plans
+        gain, cap, _ = unit.character.barrage()
+        delayed = {}
+
+        def worth(p):
+            if (p.is_basic or p.skill is None or p.kills or p.target is None
+                    or p.skill.divine or p.skill.damage_type is None):
+                return True
+            target = p.target
+            if target.uid not in delayed:
+                hit = max(1, self.hit_amount(unit, target, None))
+                hits, hp = self.barrage_hits(unit, target), target.hp
+                while hp > hits * hit and hits < cap and gain > 0:
+                    hp -= hits * hit
+                    hits = min(hits + gain, cap)
+                delayed[target.uid] = hits * hit
+            return p.total_damage > delayed[target.uid]
+        return [p for p in plans if worth(p)]
 
     def stance_reserve(self, unit):
         """(Pierce the Heavens, its MP cost) while Aggressive or Focus is

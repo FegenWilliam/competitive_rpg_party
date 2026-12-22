@@ -33,7 +33,7 @@ floor) is checked at each decision. (Code: `Character.ready_skills`.)
 **Class perks and gear facts:** also worked out once: see "Locked on dungeon enter".
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-22):** 921 tests (with the old prototype's), all
+**Status (2026-12-22):** 922 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1783,10 +1783,12 @@ specializes in:
   `tests/test_rpg_bow_skills.py`.)
   **Strategies (confirmed):** Aggressive, Focus, Kiting by damage; Support
   only to finish an enemy. Guardian doesn't use it (no control effect left).
-  **OPEN (strategies):** ranked one action at a time, damage strategies spam
-  it and never stack Barrage, so a boss takes longer to kill than with Basic
-  Attacks alone. Proposed: only use a bow skill when it beats the Barrage
-  attack it delays.
+- **Bow skills and Barrage, Aggressive / Focus (confirmed 2026-12-22):** they
+  use a bow skill only if it **kills**, or **beats the Barrage attack it
+  delays** (the last Basic Attack that target would take: full stacks on a
+  boss, fewer on a weak enemy). Divine skills keep their own rules. (Code:
+  `Battle.keep_barrage`.) *Watch:* Aimed Shot is then rarely used with a high
+  Barrage Cap, so it levels slowly; scaling with Cap would fix that.
 - **Bleed is 20%** unless a skill says otherwise (designer, 2026-12-22).
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next

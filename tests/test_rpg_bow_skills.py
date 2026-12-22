@@ -80,6 +80,22 @@ class AimedShotTest(unittest.TestCase):
         b.execute(ann, Plan(skill, ann.tile, [], ogre, hits=[(ogre, 0)]))
         self.assertEqual(ann.barrage.stacks, 2)
 
+    def picks(self, strategy, level, cap, hp):
+        b, ann, ogre, _ = self.setup(level, foe={"hp": hp})
+        ann.character.strategy = strategy
+        ann.weapon.barrage_cap = cap
+        ann.character.open_sheet()
+        ogre.hp = hp
+        return sorted(set(p.skill.name for p in b.plans(ann) if p.skill is not None))
+
+    def test_only_when_it_beats_the_barrage_it_delays(self):
+        for strategy in ("aggressive", "focus"):
+            self.assertEqual(self.picks(strategy, 1, 5, 10 ** 6), [])       # 150% < 500%
+            self.assertEqual(self.picks(strategy, 20, 2, 10 ** 6), ["Aimed Shot"])  # > 200%
+            self.assertEqual(self.picks(strategy, 20, 5, 10 ** 6), [])
+            self.assertEqual(self.picks(strategy, 1, 5, 10), ["Aimed Shot"])        # kills
+        self.assertEqual(self.picks("kiting", 1, 5, 10 ** 6), ["Aimed Shot"])
+
 
 if __name__ == "__main__":
     unittest.main()
