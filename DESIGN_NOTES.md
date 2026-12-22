@@ -31,6 +31,11 @@ anything yet); **Skill Levels are applied on dungeon enter and on a Skill Level
 up**. Only what changes in battle (MP, HPS, Favour, Holy Sword State, once per
 floor) is checked at each decision. (Code: `Character.ready_skills`.)
 **Class perks and gear facts:** also worked out once: see "Locked on dungeon enter".
+**Balance is judged as a race (designer, 2026-12-22):** the game is competitive,
+so time spent grinding one build (every skill leveled, perfect gear, lots of
+MP) is time lost to the other players. A maxed-out combo being huge is **not**
+a balance problem by itself. Don't warn about it or test only maxed builds:
+compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
 **Status (2026-12-22):** 959 tests (with the old prototype's), all
