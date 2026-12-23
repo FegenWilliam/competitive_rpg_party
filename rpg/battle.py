@@ -34,7 +34,7 @@ from .elements import BURN_PERCENT, SCORCH_PERCENT, BurnTracker
 from .skills import (BASIC_ATTACK, SKILLS, SPELL, area_tiles, can_target, gear_skill_boost,
                      centered_area_tiles, get_skill, heal_amount, is_innate, skill_ticks,
                      skill_mp_cost)
-from .strategies import (ENEMY_SKILL_EVERY, EnemySkillTimer, Option, aggressive_choice,
+from .strategies import (ENEMY_SKILL_EVERY, SUPPORT_MP_FLOOR_PERCENT, EnemySkillTimer, Option, aggressive_choice,
                          aggressive_moves_after, guardian_skill_priority, is_low_hp,
                          kiting_uses_skill, low_hp_target, support_may_spend_mp,
                          turtle_skill_priority)
@@ -240,6 +240,7 @@ class Unit(object):
     slowed = _stat_field("slowed")
     barrierless = _stat_field("barrierless")
     earth_marked = _stat_field("earth_marked")
+    wind_barrier = _stat_field("wind_barrier")
     holy = _stat_field("holy")
     holy_until = _stat_field("holy_until")
     conduit_stacks = _stat_field("conduit_stacks")
@@ -308,6 +309,7 @@ class Unit(object):
         self.soaring = False        # Soar this turn: movement passes over enemies
         self.on_extra_attack = False
         self.wary = True            # notices burning ground this turn
+        self.wind_barrier = None    # Barrier: Wind Barrier around this unit
         self.windswept = 0          # Windswept: Cycle Ends left (wind damage: skill +1 turn)
         self.scorched = 0           # Scorch: of its own turns left (fire damage +25%)
         self.earth_marked = 0       # Earth affinity: +% damage taken while Staggered
@@ -423,6 +425,9 @@ class Unit(object):
         for buff in self.active_buffs():
             for stat, value in buff.items():
                 stats[stat] = stats.get(stat, 0) + value
+        barrier = self.barrier()
+        if barrier is not None and barrier.skill.barrier_movement:
+            stats["movement"] = stats.get("movement", 0) + barrier.skill.barrier_movement
         if self.character is not None:        # battle EVA (Stealth, Quickening) is capped too
             stats["evasion"] = min(stats.get("evasion", 0), stats["evasion_cap"],
                                    EVASION_HARD_CAP)
@@ -471,6 +476,13 @@ class Unit(object):
             if attr == "STR" and self.character.divine_form_floor == battle.floor:
                 total += base
         return total
+
+    def barrier(self):
+        """The Wind Barrier around it, or None."""
+        battle = getattr(self, "battle", None)
+        mine = getattr(self, "wind_barrier", None)
+        return mine if mine is not None and battle is not None and battle.cycles <= mine.until \
+            else None
 
     def active_buffs(self):
         """The stats of every buff skill that's up (Quickening)."""
@@ -624,6 +636,19 @@ class Ground(object):
     def lasts(self):
         """Not worth a new Burning Ground on its tile yet."""
         return self.primordial or self.left >= 2
+
+
+class Barrier(object):
+    """Wind Barrier: the caster's stats and Skill Level are as at the cast."""
+
+    def __init__(self, caster, skill, until):
+        self.caster = caster
+        self.skill = skill
+        self.until = until            # last Cycle
+        self.stats = dict(caster.stats())
+        self.hit = copy.copy(skill)   # what it deals back
+        self.hit.damage_type = "magical"
+        self.hit.damage_percent = skill.barrier_percent
 
 
 class Plan(object):
@@ -2001,6 +2026,71 @@ class Battle(object):
         if back:
             self.damage(unit, attacker, back, "Thorns")
 
+    def set_off_windswept(self, unit):
+        """Any wind damage on a Windswept enemy: its skill comes later."""
+        unit.windswept = 0
+        if unit.enemy is not None:
+            unit.skill_timer.delay()
+
+    def barrier_hit(self, barrier, attacker):
+        """Wind Barrier's damage back: wind MATK damage from its caster; no
+        CRIT; evadable below level 20. Not an attack (no meter, no on-hit
+        effects)."""
+        caster, skill = barrier.caster, barrier.hit
+        caster.stats = lambda weapon=None: barrier.stats     # as at the cast
+        self.estimating = True                # spends no MP (Conduit-Booster)
+        try:
+            ticks = self.hit_ticks(caster, attacker, skill, None)
+        finally:
+            self.estimating = False
+            del caster.stats
+        if not skill.undodgeable and self.evades(attacker):
+            lost = evaded_damage(sum(ticks))
+            if lost:
+                self.damage(caster, attacker, lost, skill.name)
+            return
+        for tick in ticks:
+            if tick > 0:
+                self.damage(caster, attacker, tick, skill.name)
+        if not attacker.alive:
+            return
+        if attacker.windswept and sum(ticks) > 0:
+            self.set_off_windswept(attacker)
+        for stat, amount in zip(("physical_defense", "magical_defense"), skill.barrier_breaks):
+            if amount:
+                self.apply_break(attacker, stat, amount, caster)
+
+    def barrier_plan(self, unit, ally, tiles=None):
+        """Wind Barrier on `ally` (from `tiles`), or None: it's up past this
+        Cycle, or nothing about it would help against these enemies."""
+        if unit.character is None or unit.on_extra_attack:
+            return None
+        skill = next((s for s in unit.usable_skills() if s.barrier_cycles), None)
+        if skill is None or (ally.barrier() is not None and ally.wind_barrier.until > self.cycles):
+            return None
+        if not skill.barrier_reduction and not any(is_melee(o) for o in self.opponents(unit)):
+            return None
+        spots = [(len(path), -tile[1], tile, path) for tile, path in self.reachable(unit).items()
+                 if (tiles is None or tile in tiles)
+                 and (ally is unit or ally.tile in unit.heal_tiles(tile))]
+        if not spots:
+            return None
+        _, _, tile, path = min(spots, key=lambda s: s[:3])
+        return Plan(skill, tile, path, heal_target=ally)
+
+    def likely_target(self, unit):
+        """The ally (itself too) most likely to be attacked: the one holding
+        Aggro, else the one most enemies are after - melee ones first. An
+        enemy keeps its target until it dies, then takes the lowest HP."""
+        friends = [u for u in self.friends(unit) if u.alive]
+        weakest = min(friends, key=lambda u: (u.hp, -u.tile[1]))
+        after = dict((u.uid, [0, 0]) for u in friends)
+        for o in self.opponents(unit):
+            prey = o.lock if o.lock is not None and o.lock.uid in after else weakest
+            after[prey.uid][0 if is_melee(o) else 1] += 1
+        return min(friends, key=lambda u: (not self.holds_aggro(u), -after[u.uid][0],
+                                           -after[u.uid][1], u.hp))
+
     def counterattack(self, unit, attacker, percent):
         """Parry's counterattack: percent% of PATK (weapon ATK included) on
         the attacker, whatever its range. A Special Attack: it can crit and
@@ -2574,6 +2664,10 @@ class Battle(object):
                 return True
             return support_may_spend_mp(p.skill, unit.mp, unit.max_mp,
                                         would_kill=p.kills > 0)
+        if unit.mp > unit.max_mp * SUPPORT_MP_FLOOR_PERCENT // 100:
+            barrier = self.barrier_plan(unit, self.likely_target(unit))
+            if barrier is not None:
+                return barrier
         return self._kiting(unit, opponents, allow)
 
     def holy_plan(self, unit, guardian=False):
@@ -2884,7 +2978,8 @@ class Battle(object):
         aggro = self.pick_aggro(unit, self.aggro_plans(unit, unit.tile))
         if aggro is not None:                # Aggro first, then Parry Stance
             return aggro
-        stance = self.stance_plan(unit) or self.stealth_plan(unit)   # defensive skills
+        stance = (self.stance_plan(unit) or self.stealth_plan(unit)      # defensive skills
+                  or self.barrier_plan(unit, unit, {unit.tile}))
         if stance is not None:
             return stance
         dance = self.dance_plan(unit, tiles={unit.tile})   # after Aggro and Parry
@@ -2981,6 +3076,9 @@ class Battle(object):
         cc = [p for p in plans if not p.is_basic and priority(p) < 4]
         if cc:
             return min(cc, key=lambda p: (priority(p), p.target is not threat, p.target.hp))
+        barrier = self.barrier_plan(unit, unit if self.holds_aggro(unit) else ward, {block})
+        if barrier is not None:
+            return barrier
         path = self.reachable(unit).get(block, [])
         aggro = self.pick_aggro(unit, self.aggro_plans(unit, block, path), prefer=threat)
         if aggro is not None:                # Aggro skills after CC
@@ -3056,6 +3154,9 @@ class Battle(object):
                 self.bloodthirst(attacker)        # Thorns kills don't count
             if attacker is not None and is_near(attacker.tile, target.tile):
                 attacker.killed_next_to = True
+            for u in self.units:              # its Wind Barriers go with it
+                if u.wind_barrier is not None and u.wind_barrier.caster is target:
+                    u.wind_barrier = None
 
     def strike(self, attacker, target, skill, source, weapon=None, dodgeable=True,
                amount=None, crit=False):
@@ -3108,6 +3209,9 @@ class Battle(object):
             from .skills import SKILLS as _SKILLS
             reductions.append(_SKILLS["Parry"].parry[0] if melee
                               else PARRY_RANGED_REDUCTION)
+        barrier = target.barrier() if attacker is not None else None
+        if barrier is not None and barrier.skill.barrier_reduction:
+            reductions.append(barrier.skill.barrier_reduction)
         if attacker is not None and getattr(attacker, "disoriented", False):
             reductions.append(DISORIENTED_REDUCTION)    # deals 50% damage
         blocked = self.block(target)
@@ -3158,6 +3262,8 @@ class Battle(object):
                 self.parry_extra_attack(target)
         elif vengeance and source not in ("Parry", "Vengeance Parry"):
             self.vengeance_parry(target, attacker)
+        if melee and target.alive and attacker.alive and target.barrier() is not None:
+            self.barrier_hit(target.barrier(), attacker)
         if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):
             # Trial: Armor Breaker - the same Armor Break as gear (1 Cycle).
             self.apply_break(target, "physical_defense", attacker.enemy.armor_break, attacker)
@@ -3177,9 +3283,7 @@ class Battle(object):
         if skill is not None and skill.fire_damage:
             element = "fire"                  # True Meteor
         if element == "wind" and amount > 0 and target.windswept:
-            target.windswept = 0              # any wind damage sets it off
-            if target.enemy is not None:
-                target.skill_timer.delay()
+            self.set_off_windswept(target)
         if skill is not None and skill.bleed_percent and amount > 0:
             bled = amount
             if skill.burn_percent:            # Sama's Bow: its physical hit only
@@ -3351,6 +3455,9 @@ class Battle(object):
             return 0
         if plan.heal_target is not None and skill.cleanse:
             self.purify(plan.heal_target)
+            return 0
+        if plan.heal_target is not None and skill.barrier_cycles:
+            plan.heal_target.wind_barrier = Barrier(unit, skill, self.cycles + skill.barrier_cycles)
             return 0
         if plan.heal_target is not None:
             patient = plan.heal_target

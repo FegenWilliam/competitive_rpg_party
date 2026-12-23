@@ -2,7 +2,7 @@
 import random
 import unittest
 
-from rpg.battle import Battle, Plan
+from rpg.battle import Battle, Plan, is_melee
 from rpg.character import Character
 from rpg.combat import Enemy
 from rpg.equipment import Subweapon, Weapon
@@ -220,6 +220,142 @@ class WindBladesTest(unittest.TestCase):
         b.execute(m, self.plan(b, m))
         self.assertFalse(ogre.alive)
         self.assertEqual(b.run().winner, "ally")
+
+
+class WindBarrierTest(unittest.TestCase):
+    NAME = "Wind Barrier"
+
+    def setup(self, level=1, strategy="support", reach=None, foes=((1, 3),), mdef=10,
+              bo_tile=(2, 3), hp=10 ** 6):
+        c = Character("Mia", attributes={"INT": 50}, strategy=strategy,
+                      arts_levels={"wind magic": 10})
+        c.equip(Weapon("Staff", "staff", attack=100, element="wind"))
+        c.skill_uses[self.NAME] = SKILLS[self.NAME].uses_needed(level)
+        b = Battle([(c, (4, 3), None, None), (Character("Bo", attributes={"VIT": 5000}),
+                                              bo_tile, None, None)],
+                   [(Enemy("Ogre", {"hp": hp, "magical_defense": mdef, "movement": 0,
+                                    "physical_damage": 10 ** 5}, skill="Hard Stab",
+                           **({"attack_range": reach} if reach else {})), t) for t in foes],
+                   random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.cycles = 1
+        b.units[0].mp = b.units[0].max_mp = 1000
+        b.units[1].hp = b.units[1].max_hp = 10 ** 8 - 1
+        b.units[0].hp = b.units[0].max_hp = 10 ** 8
+        return b, b.units[0], b.units[1], b.units[2]
+
+    def cast(self, b, mia, ally):
+        skill = mia.character.leveled_skill(self.NAME)
+        b.execute(mia, Plan(skill, mia.tile, [], heal_target=ally))
+
+    def test_numbers(self):
+        for level, mp, pct in ((1, 35, 110), (20, 92, 186)):
+            skill = SKILLS[self.NAME].at_level(level)
+            self.assertEqual((skill.mp_cost, skill.barrier_percent), (mp, pct))
+
+    def test_every_melee_hit_is_answered(self):
+        b, mia, bo, ogre = self.setup()
+        matk = mia.stats()["magical_damage"]
+        self.cast(b, mia, bo)
+        self.assertEqual(mia.mp, 965)
+        back = matk * 110 // 100 - 10
+        for n, skill in ((1, None), (2, None), (3, SKILLS["Hard Stab"])):
+            b.strike(ogre, bo, skill, "hit")
+            self.assertEqual(10 ** 6 - ogre.hp, n * back)
+        b.strike(ogre, mia, None, "hit")                    # nobody else is covered
+        b.evades = lambda *a, **k: True
+        b.strike(ogre, bo, None, "hit")                     # an evaded attack does nothing
+        self.assertEqual(10 ** 6 - ogre.hp, 3 * back)
+
+    def test_ranged_attacks_are_not_answered(self):
+        for level, taken in ((1, 100), (5, 80)):
+            b, mia, bo, ogre = self.setup(level, reach=(3, 4))
+            self.assertFalse(is_melee(ogre))
+            before = bo.hp
+            b.strike(ogre, bo, None, "hit")
+            plain = before - bo.hp
+            self.cast(b, mia, bo)
+            before = bo.hp
+            b.strike(ogre, bo, None, "hit")
+            self.assertGreater(plain, 100)
+            self.assertEqual(before - bo.hp, plain * taken // 100)
+            self.assertEqual(ogre.hp, 10 ** 6)
+
+    def test_three_full_cycles_and_refresh(self):
+        b, mia, bo, _ = self.setup(15)
+        moves = bo.stats()["movement"]
+        self.cast(b, mia, bo)
+        up = []
+        for b.cycles in range(1, 7):
+            up.append(bo.barrier() is not None)
+            self.assertEqual(bo.stats()["movement"], moves + (1 if up[-1] else 0))
+        self.assertEqual(up, [True] * 4 + [False] * 2)
+        b.cycles = 3
+        self.cast(b, mia, bo)
+        self.assertEqual(bo.wind_barrier.until, 6)
+
+    def test_gone_with_its_caster_and_stats_as_cast(self):
+        b, mia, bo, ogre = self.setup()
+        self.cast(b, mia, bo)
+        b.strike(ogre, bo, None, "hit")
+        first = 10 ** 6 - ogre.hp
+        mia.stat_mods["magical_damage"] = 10 ** 5
+        b.strike(ogre, bo, None, "hit")
+        self.assertEqual(10 ** 6 - ogre.hp, 2 * first)
+        b.damage(ogre, mia, 10 ** 9, "hit")
+        self.assertFalse(mia.alive)
+        self.assertIsNone(bo.barrier())
+        b.strike(ogre, bo, None, "hit")
+        self.assertEqual(10 ** 6 - ogre.hp, 2 * first)
+
+    def test_breaks_windswept_and_evasion(self):
+        for level, breaks in ((9, (0, 0)), (10, (10, 15))):
+            b, mia, bo, ogre = self.setup(level)
+            self.cast(b, mia, bo)
+            ogre.windswept = 1
+            b.strike(ogre, bo, None, "hit")
+            self.assertEqual((ogre.armor_broken, ogre.shattered), breaks)
+            self.assertEqual((ogre.windswept, ogre.skill_timer.left), (0, 4))
+        for level, lands in ((19, False), (20, True)):
+            b, mia, bo, ogre = self.setup(level)
+            self.cast(b, mia, bo)
+            b.evades = lambda unit, *a, **k: unit is ogre
+            b.strike(ogre, bo, None, "hit")
+            self.assertEqual(ogre.hp < 10 ** 6, lands)
+
+    def test_who_casts_it_on_whom(self):
+        for strategy, on in (("support", "Bo"), ("guardian", "Bo"), ("turtle", "Mia"),
+                             ("aggressive", None), ("focus", None), ("kiting", None)):
+            b, mia, bo, ogre = self.setup(strategy=strategy)
+            ogre.skill_timer.delay()                        # no Windswept worth putting on
+            plan = b.decide(mia)
+            cast = plan is not None and plan.skill is not None and plan.skill.name == self.NAME
+            self.assertEqual(plan.heal_target.uid if cast else None, on, strategy)
+            if cast:
+                b.execute(mia, plan)
+                again = b.decide(mia)                       # it's up: something else
+                self.assertFalse(again is not None and again.skill is not None
+                                 and again.skill.name == self.NAME, strategy)
+        b, mia, bo, ogre = self.setup()
+        mia.mp = 250                                        # Support at 25% MP
+        plan = b.decide(mia)
+        self.assertIsNone(plan.heal_target if plan is not None else None)
+
+    def test_likely_target_is_who_the_enemies_are_after(self):
+        b, mia, bo, first = self.setup(foes=((1, 3), (1, 4)))
+        second = b.units[3]
+        bo.hp, mia.hp = 500, 400
+        self.assertIs(b.likely_target(mia), mia)            # no target yet: the lowest HP
+        first.lock = second.lock = bo
+        self.assertIs(b.likely_target(mia), bo)             # they stay on theirs
+        first.aggro_on, first.aggro_turns = mia.uid, 1
+        self.assertIs(b.likely_target(mia), mia)            # Aggro first
+
+    def test_full_battle(self):
+        for strategy in ("support", "guardian", "turtle"):
+            b, mia, bo, ogre = self.setup(20, strategy=strategy, hp=3000)
+            self.assertIn(b.run().winner, ("ally", "enemy"))
 
 
 if __name__ == "__main__":

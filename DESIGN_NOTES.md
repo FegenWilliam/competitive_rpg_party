@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1011 tests (with the old prototype's), all
+**Status (2026-12-23):** 1020 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2055,6 +2055,29 @@ specializes in:
   **Strategies (assumed, like Gust):** Aggressive by total damage; Focus when
   it's the best on its target; Kiting, Support to kill; Guardian from level 5
   (Windswept); Turtle never.
+- **Wind Barrier** - Wind Spell, **Wind Mastery 10, MP 35** (2026-12-23): a
+  barrier of wind around **the caster or an ally in the staff's range** for
+  **3 full Cycles after this one** (ends at Cycle End, or with the battle).
+  "Like a Parry that lasts 3 Cycles": **every melee enemy attack that lands on
+  them (Basic Attack or skill) deals 110% of the caster's MATK back; ranged
+  ones don't trigger it**, nor evaded ones or damage over time. It's wind
+  damage: MDEF reduces it, it sets off Windswept, **can't CRIT**, and can be
+  evaded below level 20. Not an attack (no meter, no on-hit effects); the
+  caster gets the credit. MATK and Skill Level are as at the cast; **it's gone
+  if the caster dies**. One per person, a recast refreshes it; several allies
+  can have one. It uses the turn. **Skill Gains:** +3 MP and +4% MATK per
+  level; **level 5: the ally takes 20% less damage** (multiplies with Block and
+  Parry; assumed: every attack, ranged too)**; 10: Shatter 15 and Armor Break
+  10 on the attacker, after the damage; 15: +1 Movement; 20: its damage can't
+  be evaded.** Level 20: 186%, 92 MP. (Code: `Barrier`, `Battle.barrier_hit`,
+  `barrier_plan`, `likely_target`.)
+  **Strategies (confirmed):** Support after healing, never at 25% MP or less,
+  on the ally most likely to be attacked: the one holding Aggro, else the one
+  most enemies are after (they keep a target until it dies, then take the
+  lowest HP; "the closest to the enemies" was tried first and missed).
+  Guardian after CC: itself while holding Aggro, else the ally it protects.
+  Turtle on itself. Aggressive, Focus, Kiting never. Not cast (assumed) while
+  one is up, or below level 5 when no enemy is melee.
 - **Windswept** (debuff, 2026-12-23) - does nothing by itself. **The next wind
   damage that hits the enemy removes it and makes its enemy skill come 1 turn
   later.** **No permanent lock (confirmed):** a delayed skill can't be delayed

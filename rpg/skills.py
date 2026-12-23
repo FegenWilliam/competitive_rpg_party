@@ -95,7 +95,9 @@ class Skill(object):
                  burn_rate=0, scorch=0, scorched_damage=0, ground_cycles=0,
                  ground_extra=False, landed_stagger=0, bonus_percent=0,
                  primordial=False, flood_percent=0, ground_returns=False,
-                 windswept=0, mp_cost_flat=0, windswept_damage=0):
+                 windswept=0, mp_cost_flat=0, windswept_damage=0,
+                 barrier_cycles=0, barrier_percent=0, barrier_reduction=0,
+                 barrier_breaks=(0, 0), barrier_movement=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -241,6 +243,15 @@ class Skill(object):
         # when the skill started (on_windswept, set for that cast: its first
         # hit already takes the Windswept off).
         self.windswept_damage = windswept_damage
+        # Wind Barrier, on an ally: every melee attack that lands on them
+        # deals barrier_percent of the caster's MATK back; barrier_reduction:
+        # % less damage from attacks; barrier_breaks: (Armor Break, Shatter)
+        # on the attacker; barrier_movement: + Movement.
+        self.barrier_cycles = barrier_cycles
+        self.barrier_percent = barrier_percent
+        self.barrier_reduction = barrier_reduction
+        self.barrier_breaks = barrier_breaks
+        self.barrier_movement = barrier_movement
         self.on_windswept = False
         self.skill_barrage = skill_barrage
         self.bow_break = bow_break                    # Armor Break / Shatter after the hit
@@ -1032,6 +1043,17 @@ SKILLS = {
         at_levels={5: {"windswept": 1}, 10: {"windswept_damage": 30},
                    15: {"hit_shatter": 25, "hit_break_before": True},
                    20: {"hit_count": 2}}),
+    "Wind Barrier": Skill(
+        "Wind Barrier", SPELL, mp_cost=35, element="wind",
+        description="Put a barrier of wind around an ally for 3 Cycles: every melee "
+                    "enemy that attacks them takes 110% of MATK.",
+        level=10, barrier_cycles=3, barrier_percent=110,
+        # Skill Gains (2026-12-23): +3 MP and +4% per level; 5: the ally takes
+        # 20% less damage; 10: Shatter 15 and Armor Break 10 on the attacker;
+        # 15: +1 Movement; 20: its damage can't be evaded.
+        per_level={"mp_cost": 3, "barrier_percent": 4},
+        at_levels={5: {"barrier_reduction": 20}, 10: {"barrier_breaks": (10, 15)},
+                   15: {"barrier_movement": 1}, 20: {"undodgeable": True}}),
     # Swirling Staff's innate spell.
     "Gale": Skill(
         "Gale", SPELL, mp_cost=35, element="wind", innate=True,
