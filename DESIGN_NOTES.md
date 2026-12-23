@@ -2169,8 +2169,8 @@ specializes in:
   pushes deal 120% of MATK per tile through Waterlogged instead of 80%.** Level
   20: 352% x 3, 102 MP. (Code: `Skill(later_undodgeable=,
   waterlogged_percent=)`, `Battle.rolled_hits`, `count_jet_walls`.)
-  **Assumed:** Mage Adept's water perk Staggers 1 per push, so 3 at level 15
-  (ask). Strategies assumed like Push: Aggressive and Focus count the wall
+  **Mage Adept's water perk Staggers 1 per push** (confirmed), so 3 from level
+  15. Strategies assumed like Push: Aggressive and Focus count the wall
   damage, Kiting and Support to kill, Guardian as knockback CC, Turtle never.
 - **Waterlogged** (debuff, 2026-12-23) - **when a push can't move the target
   the full distance, it takes 80% of the pusher's MATK per missing tile** (a
