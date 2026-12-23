@@ -475,5 +475,144 @@ class TyphoonTest(unittest.TestCase):
         self.assertEqual(b.run().winner, "ally")
 
 
+class StormwindsTest(unittest.TestCase):
+    NAME = "Acva's Primordial Stormwinds"
+
+    def setup(self, level=1, strategy="aggressive", mdef=0, foes=((0, 1), (0, 6)), hp=(10 ** 6, 10 ** 5),
+              storms=(), mia=None, **enemy):
+        c = mia
+        if c is None:
+            c = Character("Mia", attributes={"INT": 50}, strategy=strategy,
+                          arts_levels={"wind magic": 20})
+            c.equip(Weapon("Staff", "staff", attack=100, element="wind"))
+            c.skill_uses[self.NAME] = SKILLS[self.NAME].uses_needed(level)
+        b = Battle([(c, (4, 3), None, None), (Character("Bo"), (4, 5), None, None)],
+                   [(Enemy("Ogre", {"hp": h, "magical_defense": mdef, "movement": 4},
+                           skill="Hard Stab", **enemy), t) for t, h in zip(foes, hp)],
+                   random.Random(1), storms=storms)
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.cycles = 1
+        b.units[0].mp = b.units[0].max_mp = 5000
+        return b, b.units[0], b.units[1], b.units[2:]
+
+    def cast(self, b, m):
+        b.execute(m, Plan(m.character.leveled_skill(self.NAME), m.tile, []))
+
+    def test_numbers(self):
+        for level, mp, ignore in ((1, 100, 50), (2, 110, 52.5), (19, 280, 95), (20, 300, 100)):
+            skill = SKILLS[self.NAME].at_level(level)
+            self.assertEqual((skill.mp_cost, skill.magic_defense_ignore_percent, skill.storm_percent),
+                             (mp, ignore, 300))
+
+    def test_strikes_the_highest_hp_now_and_every_cycle_start(self):
+        for level, mdef in ((1, 50), (2, 48), (20, 0)):       # of 100 MDEF, what's left
+            b, m, _, (big, small) = self.setup(level, mdef=100)
+            each = m.stats()["magical_damage"] * 3 - mdef
+            self.cast(b, m)
+            self.assertEqual((10 ** 6 - big.hp, 10 ** 5 - small.hp), (each, 0))
+            big.hp = 10
+            b.storm_ticks()
+            self.assertEqual((big.hp, 10 ** 5 - small.hp), (10, each))
+            self.assertIsInstance(small.hp, int)
+
+    def test_debuffs_stay(self):
+        b, m, _, foes = self.setup()
+        self.cast(b, m)
+        for _ in range(3):
+            for u in foes:
+                self.assertEqual((u.windswept, u.disoriented, u.slowed, u.sluggish),
+                                 (1, True, True, True))
+            b.cycle_end_debuffs()
+        self.assertFalse(m.disoriented)
+
+    def test_skills_can_be_locked(self):
+        b, m, _, (big, small) = self.setup()
+        self.cast(b, m)
+        self.assertEqual((big.skill_timer.left, small.skill_timer.left), (4, 3))
+        b.execute(m, Plan(SKILLS["Wind Blades"].at_level(20), m.tile, [], small,
+                          hits=[(small, 1)]))
+        self.assertEqual(small.skill_timer.left, 8)
+        for _ in range(9):                                   # a boss alone never gets there
+            b.storm_ticks()
+            self.assertFalse(big.skill_timer.next_turn_uses_skill())
+
+    def test_sluggish_stagger_and_stun(self):
+        for level, left in ((4, 2), (5, 1)):
+            b, m, _, (big, small) = self.setup(level)
+            self.cast(b, m)
+            b.storm_ticks()
+            seen = []
+            b.decide = lambda unit: seen.append(unit.movement.left)
+            b.leftover = lambda unit: None
+            b.take_turn(small)
+            self.assertEqual(seen, [left])
+        for level, stunned in ((9, 0), (10, 1)):
+            b, m, _, (big, small) = self.setup(level)
+            self.cast(b, m)
+            self.assertEqual((big.stunned, small.stunned), (stunned, 0))
+        b, m, _, (big, _) = self.setup(10, stun_immune=True)
+        self.cast(b, m)
+        self.assertEqual(big.stunned, 0)
+
+    def test_ally_buffs(self):
+        for level, move, eva in ((14, 0, None), (15, 3, None), (20, 3, 95)):
+            b, m, bo, _ = self.setup(level)
+            before = bo.stats()
+            now = (before["movement"], before["evasion"])
+            self.cast(b, m)
+            self.assertEqual(bo.stats()["movement"], now[0] + move)
+            self.assertEqual(bo.stats()["evasion"], now[1] if eva is None else eva)
+
+    def test_rest_of_the_floor_even_if_the_caster_died(self):
+        b, m, _, _ = self.setup()
+        self.cast(b, m)
+        mia = m.character
+        b, m, _, (big, _) = self.setup(mia=mia, storms=[mia])
+        self.assertTrue(big.disoriented and big.sluggish)
+        self.assertNotIn(self.NAME, [s.name for s in m.usable_skills()])    # once per floor
+        b = Battle([(Character("Bo"), (4, 5), None, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "movement": 0}), (0, 0))],
+                   random.Random(1), storms=[mia])
+        b.cycles = 1
+        b.evades = lambda *a, **k: False
+        b.storm_ticks()
+        self.assertLess(b.units[1].hp, 10 ** 6)
+
+    def test_who_casts_it(self):
+        for strategy, hp, uses in (("aggressive", 10 ** 6, True), ("focus", 10 ** 6, True),
+                                   ("guardian", 10 ** 6, True), ("support", 10 ** 6, True),
+                                   ("kiting", 10 ** 6, True), ("turtle", 10 ** 6, False),
+                                   ("aggressive", 10, False)):
+            b, m, _, _ = self.setup(strategy=strategy, hp=(hp, hp))
+            plan = b.decide(m)
+            self.assertEqual(plan is not None and plan.skill is not None
+                             and plan.skill.name == self.NAME, uses, (strategy, hp))
+
+    def test_dungeon_floor(self):
+        import rpg.dungeon as dungeon
+        c = Character("Mia", attributes={"INT": 200, "VIT": 5000}, strategy="aggressive",
+                      arts_levels={"wind magic": 20})
+        c.equip(Weapon("Staff", "staff", attack=100, element="wind"))
+        seen, real = [], dungeon.Battle
+
+        def spy(*args, **kw):
+            seen.append((kw["floor"], len(kw["storms"])))
+            return real(*args, **kw)
+
+        dungeon.Battle = spy
+        try:
+            foe = Enemy("Ogre", {"hp": 5000, "physical_damage": 1, "movement": 4})
+            run = dungeon.DungeonRun([c], dungeon.Dungeon(
+                "Cave", 1, [foe], floors=2, lineup=lambda d, f, b, r: [foe]),
+                rng=random.Random(1))
+            run.mp["Mia"] = 100
+            run.run()
+        finally:
+            dungeon.Battle = real
+        self.assertEqual([n for f, n in seen if f == 1], [0, 1, 1, 1, 1])
+        self.assertEqual([n for f, n in seen if f == 2][0], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

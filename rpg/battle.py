@@ -310,6 +310,7 @@ class Unit(object):
         self.on_extra_attack = False
         self.wary = True            # notices burning ground this turn
         self.wind_barrier = None    # Barrier: Wind Barrier around this unit
+        self.sluggish = False       # Sluggish: half Movement (only from a stormcloud)
         self.windswept = 0          # Windswept: Cycle Ends left (wind damage: skill +1 turn)
         self.scorched = 0           # Scorch: of its own turns left (fire damage +25%)
         self.earth_marked = 0       # Earth affinity: +% damage taken while Staggered
@@ -428,6 +429,10 @@ class Unit(object):
         barrier = self.barrier()
         if barrier is not None and barrier.skill.barrier_movement:
             stats["movement"] = stats.get("movement", 0) + barrier.skill.barrier_movement
+        field = getattr(self, "battle", None)
+        if field is not None and field.storms:
+            for stat, value in field.storm_buff(self.side).items():
+                stats[stat] = stats.get(stat, 0) + value
         if self.character is not None:        # battle EVA (Stealth, Quickening) is capped too
             stats["evasion"] = min(stats.get("evasion", 0), stats["evasion_cap"],
                                    EVASION_HARD_CAP)
@@ -638,6 +643,17 @@ class Ground(object):
         return self.primordial or self.left >= 2
 
 
+class Storm(object):
+    """Acva's Primordial Stormwinds: stats and Skill Level as at the cast."""
+
+    def __init__(self, caster, skill, stats):
+        self.caster = caster
+        self.cast = skill
+        self.stats = stats
+        self.skill = skill.at_percent(skill.storm_percent)    # its strike
+        self.skill.damage_type = "magical"
+
+
 class Typhoon(object):
     """A wind mage's Typhoon after the cast: hits at Cycle Start, stats and
     Skill Level as at the cast. Up until the end of its last Cycle."""
@@ -717,7 +733,7 @@ class BattleResult(object):
 
 
 class Battle(object):
-    def __init__(self, allies, enemies, rng, floor=1, difficulty=1, fires=()):
+    def __init__(self, allies, enemies, rng, floor=1, difficulty=1, fires=(), storms=()):
         """allies: [(Character, tile, hp, mp)] in turn order (hp/mp None =
         full). enemies: [(Enemy, tile)]. rng: random.Random. floor and
         difficulty scale the stall damage."""
@@ -726,6 +742,7 @@ class Battle(object):
         self.floor = floor
         self.difficulty = difficulty
         self.real_hits = 0            # damage events, stall damage excluded
+        self.storms = []              # Acva's Primordial Stormwinds
         self.units = []
         for character, tile, hp, mp in allies:
             self.units.append(Unit(character.name, ALLY, tile, character=character, hp=hp, mp=mp))
@@ -742,10 +759,7 @@ class Battle(object):
         self.grounds = {}             # Burning Ground: tile -> Ground
         for c in fires:               # Husna's Primordial Flame, level 20
             skill, stats, _ = c.primordial_fire
-            caster = next((u for u in self.units if u.character is c), None)
-            if caster is None:        # it died: the fire is still its own
-                caster = Unit(c.name, ALLY, (-9, -9), character=c, hp=0, mp=0)
-                caster.battle = self
+            caster = self.floor_caster(c)
             tile = (int(rng.random() * ROWS), int(rng.random() * COLUMNS))
             self.grounds[tile] = Ground(caster, skill, 0, stats)
         self.burner = {}              # unit uid -> who last dealt fire to it
@@ -756,6 +770,16 @@ class Battle(object):
         self.boss_battle = any(getattr(e, "boss", False) for e, _ in enemies)
         self.vengeance_seen = set()
         self.presence_last = {}     # Lord's Presence: wearer uid -> last enemy stunned
+        for c in storms:              # still up from an earlier battle of the floor
+            self.start_storm(Storm(self.floor_caster(c), *c.primordial_storm[:2]))
+
+    def floor_caster(self, character):
+        """The caster of something that lasts the floor, dead or alive."""
+        caster = next((u for u in self.units if u.character is character), None)
+        if caster is None:            # it died: the skill is still its own
+            caster = Unit(character.name, ALLY, (-9, -9), character=character, hp=0, mp=0)
+            caster.battle = self
+        return caster
 
     # A new Cycle can end timed buffs, and Hero's Power is on everyone: both
     # make every unit's battle stats be worked out again.
@@ -934,7 +958,7 @@ class Battle(object):
             if skill.magic_defense_ignore_percent:
                 d = dstats.get("magical_defense", 0)        # Aimed Shot, M bow
                 dstats = dict(dstats, magical_defense=d - d
-                              * skill.magic_defense_ignore_percent // 100)
+                              * int(skill.magic_defense_ignore_percent * 10) // 1000)
             holy = attacker.holy_state()
             if holy is not None and holy.holy_ignore_pdef and skill.category != BASIC_ATTACK:
                 d = dstats.get("physical_defense", 0)       # Holy Sword: skills ignore 50%
@@ -1108,6 +1132,7 @@ class Battle(object):
             if not any(s.cast.windswept and s.caster.side != u.side and self.cycles < s.until
                        for s in self.typhoons.values()):
                 u.windswept = max(0, u.windswept - 1)    # a Typhoon keeps it on
+        self.storm_debuffs()
 
     def spread_fire(self):
         """Cycle End: primordial fire spreads to the 8 tiles around each of
@@ -1145,6 +1170,62 @@ class Battle(object):
             ground.left -= 1
             if ground.left <= 0:
                 del self.grounds[tile]
+
+    def start_storm(self, storm):
+        self.storms.append(storm)
+        for u in self.units:
+            u.stats_changed()
+        self.storm_debuffs()
+
+    def in_storm(self, unit):
+        """Is an opponent's stormcloud over it?"""
+        return any(s.caster.side != unit.side for s in self.storms)
+
+    def storm_buff(self, side):
+        """The stats this side gets from its storms (two don't add up)."""
+        best = {}
+        for storm in self.storms:
+            if storm.caster.side == side:
+                for stat, value in storm.cast.storm_buff.items():
+                    best[stat] = max(best.get(stat, 0), value)
+        return best
+
+    def storm_debuffs(self):
+        """Under a stormcloud these are always on."""
+        for u in self.units:
+            if self.in_storm(u):
+                u.windswept = max(1, u.windswept)
+                u.disoriented = u.slowed = u.sluggish = True
+
+    def storm_ticks(self):
+        """Cycle Start: Stagger on every enemy (level 5), then the strike."""
+        for storm in self.storms:
+            for u in self.units:
+                if u.alive and u.side != storm.caster.side and storm.cast.storm_stagger:
+                    u.movement.stagger(storm.cast.storm_stagger)
+            self.storm_strike(storm)
+
+    def storm_strike(self, storm):
+        victims = [u for u in self.units if u.alive and u.side != storm.caster.side]
+        if victims:
+            self.ground_hit(storm, max(victims, key=lambda u: (u.hp, u.tile[1])), dodgeable=True)
+
+    def storm_plan(self, unit):
+        """Acva's Primordial Stormwinds as early on the floor as it can,
+        unless one action can end this battle or its strike alone is way
+        overkill (DIVINE_OVERKILL). Turtle never."""
+        if unit.character is None or unit.on_extra_attack or unit.strategy == "turtle":
+            return None
+        skill = next((s for s in unit.usable_skills() if s.storm_percent), None)
+        if skill is None:
+            return None
+        opponents = self.opponents(unit)
+        strike = unit.stats()["magical_damage"] * skill.storm_percent // 100
+        if strike > DIVINE_OVERKILL * max(o.hp for o in opponents):
+            return None
+        if any(p.kills >= len(opponents) for p in self.plans(unit)):
+            return None
+        return Plan(skill, unit.tile, [])
 
     def typhoon_ticks(self):
         """Cycle Start: every typhoon hits every enemy (own evasion and crit),
@@ -1201,6 +1282,8 @@ class Battle(object):
             if was:
                 self.set_off_windswept(victim)
             self.typhoon_debuffs(victim, skill, was)
+        if skill.landed_stun:
+            self.stun(victim, skill.landed_stun)
 
     def typhoon_debuffs(self, victim, skill, was_windswept):
         """What each Typhoon hit that lands puts on."""
@@ -1232,7 +1315,8 @@ class Battle(object):
         movement = victim.stats().get("movement", 0)
         if movement <= 0:
             return 5
-        if victim.stunned or movement <= victim.movement.staggered:
+        if (victim.stunned or movement - victim.movement.staggered
+                < (2 if victim.sluggish else 1)):
             return 1
         if not self.exits(unit, victim, more):
             return 2
@@ -1847,6 +1931,8 @@ class Battle(object):
             found.append("scorch")
         if unit.windswept:
             found.append("windswept")
+        if unit.sluggish:
+            found.append("sluggish")
         return found
 
     def purify(self, unit):
@@ -1873,6 +1959,7 @@ class Battle(object):
         unit.earth_marked = 0
         unit.scorched = 0
         unit.windswept = 0
+        unit.sluggish = False
 
     def purify_plans(self, unit):
         """Purify on the ally who needs it most: stunned first, then
@@ -2093,9 +2180,10 @@ class Battle(object):
 
     def set_off_windswept(self, unit):
         """Any wind damage on a Windswept enemy: its skill comes later."""
-        unit.windswept = 0
+        storm = self.in_storm(unit)           # always on, and no limit on delays
+        unit.windswept = 1 if storm else 0
         if unit.enemy is not None:
-            unit.skill_timer.delay()
+            unit.skill_timer.delay(again=storm)
 
     def barrier_hit(self, barrier, attacker):
         """Wind Barrier's damage back: wind MATK damage from its caster; no
@@ -2608,6 +2696,9 @@ class Battle(object):
             return soar
         if strategy in RETREATING and is_low_hp(unit.hp, unit.max_hp):
             return self.retreat(unit)
+        storm = self.storm_plan(unit)       # Acva's Primordial Stormwinds
+        if storm is not None:
+            return storm
         if strategy not in HEALERS and strategy != "turtle":
             stealth = self.stealth_plan(unit)     # Stealth first, unless it can kill now
             if stealth is not None and not any(p.kills for p in self.plans(unit)):
@@ -3139,7 +3230,8 @@ class Battle(object):
                 return 0.5                    # Slash Aura, Aimed Shot from 10: right after Stun
             rank = guardian_skill_priority(p.skill)
             if rank > 2.5 and p.skill.windswept and any(
-                    v.enemy is not None and v.enemy.skill and not v.skill_timer.delayed
+                    v.enemy is not None and v.enemy.skill
+                    and (not v.skill_timer.delayed or self.in_storm(v))
                     for v, _ in p.hits):
                 return 2.5                    # Gust from 10: delays a skill, after Knockback
             return rank
@@ -3510,6 +3602,12 @@ class Battle(object):
         if skill is not None and skill.parry:
             unit.parry = skill.parry          # Parry Stance until its next Turn Start
             return 0
+        if skill is not None and skill.storm_percent:
+            storm = Storm(unit, skill, dict(unit.stats()))
+            unit.character.primordial_storm = (skill, storm.stats, self.floor)
+            self.start_storm(storm)
+            self.storm_strike(storm)
+            return 0
         if skill is not None and skill.holy_cycles:
             unit.holy = skill                 # Holy Sword State: 3+ full Cycles after this
             unit.holy_until = self.cycles + skill.holy_cycles
@@ -3801,6 +3899,8 @@ class Battle(object):
         if stats.get("mp_regen", 0) > 0:
             unit.mp = min(unit.max_mp, unit.mp + stats["mp_regen"])
         unit.movement.start_turn(unit.stats().get("movement", 0))
+        if unit.sluggish:                     # after Stagger, rounded down
+            unit.movement.left //= 2
         unit.wary = (not self.grounds or GROUND_AVOID_CHANCE >= 100
                      or self.rng.random() * 100 < GROUND_AVOID_CHANCE)
         unit.forced = None
@@ -3891,6 +3991,11 @@ class Battle(object):
             hits_before = self.real_hits
             if self.grounds:
                 self.ground_ticks()               # Burning Ground
+                winner = self.winner()
+                if winner:
+                    break
+            if self.storms:
+                self.storm_ticks()
                 winner = self.winner()
                 if winner:
                     break

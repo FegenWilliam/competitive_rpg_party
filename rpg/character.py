@@ -104,6 +104,8 @@ class Character(object):
         self.divine_barrage = None
         # Husna's Primordial Flame, level 20: (skill, stats at the cast, floor).
         self.primordial_fire = None
+        # Acva's Primordial Stormwinds: (skill, stats at the cast, floor).
+        self.primordial_storm = None
         self.irene_favour = 0          # kept for the whole run (Spear Dance)
 
     def skill_level(self, name):

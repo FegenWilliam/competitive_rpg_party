@@ -98,7 +98,8 @@ class Skill(object):
                  windswept=0, mp_cost_flat=0, windswept_damage=0,
                  barrier_cycles=0, barrier_percent=0, barrier_reduction=0,
                  barrier_breaks=(0, 0), barrier_movement=0,
-                 typhoon_hits=0, windswept_stagger=0, landed_slow=False):
+                 typhoon_hits=0, windswept_stagger=0, landed_slow=False,
+                 storm_percent=0, storm_stagger=0, storm_buff=None):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -253,6 +254,13 @@ class Skill(object):
         # its %; windswept_stagger: Stagger if the enemy was Windswept before
         # the hit; landed_slow: Slowness on every enemy hit.
         self.typhoon_hits = typhoon_hits
+        # Acva's Primordial Stormwinds: a storm for the rest of the floor.
+        # storm_percent of MATK on the highest-HP enemy at the cast and at
+        # every Cycle Start; storm_stagger on every enemy at Cycle Start;
+        # storm_buff: stats every ally gets while it's up.
+        self.storm_percent = storm_percent
+        self.storm_stagger = storm_stagger
+        self.storm_buff = storm_buff or {}
         self.windswept_stagger = windswept_stagger
         self.landed_slow = landed_slow
         self.barrier_percent = barrier_percent
@@ -1072,6 +1080,22 @@ SKILLS = {
         per_level={"mp_cost": 5, "damage_percent": 5},
         at_levels={5: {"windswept": 1}, 10: {"windswept_stagger": 1},
                    15: {"landed_disorient": True}, 20: {"landed_slow": True}}),
+    "Acva's Primordial Stormwinds": Skill(
+        "Acva's Primordial Stormwinds", SPELL, mp_cost=100, element="wind",
+        description="Primordial. A stormcloud over the battlefield for the rest of the floor: "
+                    "every enemy is always Windswept, Disoriented, Sluggish and Slowed, and "
+                    "Windswept can delay a skill again and again. The highest-HP enemy takes "
+                    "300% of MATK, ignoring 50% of MDEF, now and at every Cycle Start.",
+        level=20, divine=True, storm_percent=300, magic_defense_ignore_percent=50,
+        # Skill Gains (2026-12-23): +10 MP and +2.5% MDEF ignored per level
+        # (+20 and +5% from 19 to 20); 5: Stagger 2 on every enemy at Cycle
+        # Start; 10: the strike Stuns; 15: allies +3 Movement; 20: allies +45
+        # MAX EVA and +95 EVA.
+        per_level={"mp_cost": 10, "magic_defense_ignore_percent": 2.5},
+        at_levels={5: {"storm_stagger": 2}, 10: {"landed_stun": 1},
+                   15: {"storm_buff": {"movement": 3}},
+                   20: {"mp_cost": 10, "magic_defense_ignore_percent": 2.5,
+                        "storm_buff": {"movement": 3, "evasion_cap": 45, "evasion": 95}}}),
     # Swirling Staff's innate spell.
     "Gale": Skill(
         "Gale", SPELL, mp_cost=35, element="wind", innate=True,

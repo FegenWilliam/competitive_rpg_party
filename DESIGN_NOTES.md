@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1028 tests (with the old prototype's), all
+**Status (2026-12-23):** 1037 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -263,7 +263,7 @@ can it change something in this table while in a dungeon?**
 
 | Locked | Comes from | Would be broken by, for example | Code |
 |---|---|---|---|
-| Stat sheet (before buffs) | attributes, gear, class, rank | spending Attribute Points or swapping gear mid-run | `sheet` |
+| Stat sheet (before buffs) | attributes, gear, class, rank | spending Attribute Points or swapping gear mid-run (Stormwinds' Movement, EVA and MAX EVA go on top: `Unit.stats`) | `sheet` |
 | Cleave (gear + class) | sword, mods, amulet, Sword perks | a skill or trial that gives Cleave | `cleave` |
 | Barrage gain / cap / save | bow, quiver, mods, Bow perks | a skill that raises the Barrage cap (bow buffs and Optika's Divine Barrage go on top: `Unit.barrage_stats`) | `barrage` |
 | Gear effects (implicits) | every equipped item | an item broken, disabled or upgraded mid-run | `implicit_total` |
@@ -2099,10 +2099,36 @@ specializes in:
   (never kills); no recast while it's up (**assumed: once its 3rd hit is done,
   a recast is fine**); Kiting, Support to kill; Guardian from level 5; Turtle
   never.
+- **Acva's Primordial Stormwinds** - Wind Spell, **Wind Mastery 20 -
+  Primordial, MP 100** (2026-12-23). Once per floor (Primordial = Divine). A
+  stormcloud over the battlefield **for the rest of the floor**, later battles
+  too, **even if the caster dies**; MATK and Skill Level are as at the cast. It
+  can be up together with a Typhoon. **While it's up, every enemy is always
+  Windswept, Disoriented, Sluggish and Slowed** (new enemies from the start of
+  the battle), and **Windswept's once-until-used limit is gone: every wind hit
+  delays the enemy's skill by 1 more turn**, so enough wind locks it for good
+  (intended). **The strike: the highest-HP enemy takes 300% of MATK, ignoring
+  50% of MDEF, at the cast and at every Cycle Start.** It can CRIT and be
+  evaded, stays 300% at every level, and is a wind hit too: a lone boss never
+  gets to use its skill (confirmed).
+  **Skill Gains:** +10 MP and +2.5% MDEF ignored per level (+20 and +5% from 19
+  to 20); **level 5: Stagger 2 on every enemy at every Cycle Start; 10: the
+  strike Stuns** (normal rules: not in the Cycle right after one, immune
+  bosses never)**; 15: allies +3 Movement; 20: allies +45 MAX EVA and +95 EVA**
+  (95%, the hard cap). Level 20: 100% of MDEF ignored, 300 MP. (Code: `Storm`,
+  `Battle.storm_ticks`, `storm_plan`, `Character.primordial_storm`.)
+  **Strategies (confirmed):** everyone but Turtle casts it as early on the
+  floor as possible (Support heals first), not when one action can end that
+  battle. Assumed: nor when its strike alone is way overkill
+  (`DIVINE_OVERKILL`).
+- **Sluggish** (debuff, 2026-12-23) - **halves Movement**, after Stagger,
+  rounded down (rounding assumed: 4 with Stagger 2 -> 1). Only from
+  Stormwinds so far. (`Unit.sluggish`)
 - **Windswept** (debuff, 2026-12-23) - does nothing by itself. **The next wind
   damage that hits the enemy removes it and makes its enemy skill come 1 turn
   later.** **No permanent lock (confirmed):** a delayed skill can't be delayed
-  again until the enemy uses it (every 3rd turn becomes every 4th at most).
+  again until the enemy uses it (every 3rd turn becomes every 4th at most) -
+  **except under Acva's Primordial Stormwinds**.
   **Any wind damage counts** (confirmed): wind spells (another Gust, Gale) and
   a bow with a wind quiver, its extra arrow too, physical bows as well
   ("as long as it is of wind element, it triggers"). An evaded hit does nothing. Gust on a Windswept enemy sets it off,

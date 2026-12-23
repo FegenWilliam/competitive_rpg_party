@@ -193,8 +193,9 @@ class EnemySkillTimer(object):
         self.delayed = False
         return True
 
-    def delay(self):
-        """The skill comes 1 turn later, unless it was already delayed."""
-        if not self.delayed:
+    def delay(self, again=False):
+        """The skill comes 1 turn later, unless it was already delayed
+        (again: even then - Acva's Primordial Stormwinds)."""
+        if again or not self.delayed:
             self.left += 1
             self.delayed = True
