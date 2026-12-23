@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1091 tests (with the old prototype's), all
+**Status (2026-12-23):** 1092 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2277,9 +2277,12 @@ specializes in:
   one before** (0/20/40/60/80)**; 20: +30% damage.** Level 20 with X = 5: 1020%,
   68 MP. (Code: `Battle.with_hits`, `Skill(movement_hits=, hit_step=,
   stagger_every_hits=, damage_boost=)`.) **Assumed:** Stagger and Concussion need
-  at least one shot to land; strategies like Shake. **OPEN (ask):** "current
-  Movement" counts the Stagger waiting for its next turn (and Sluggish). An
-  enemy's turn uses that up, so a lone mage always finds X = 1.
+  at least one shot to land; strategies like Shake. **"Current Movement" also
+  counts its last turn** (confirmed): X uses what it's missing for its next turn
+  (Stagger, Sluggish) or what it was missing on its last one, whichever is more
+  (assumed: they don't add up), so a lone mage can do Shake, then Rock Barrage.
+  Only this skill looks back, not Shake's "0 Movement" or Concussion.
+  (`Movement.last_lost`)
 - **Bolt** - **the staff's Basic Attack, not a Spell** (changed
   2026-12-16), though it works like one. **No MP cost, magical damage:
   110% MATK** (MATK before the staff + the staff's ATK), **exactly the

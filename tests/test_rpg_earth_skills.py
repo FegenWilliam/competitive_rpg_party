@@ -204,6 +204,21 @@ class RockBarrageTest(unittest.TestCase):
             self.assertEqual(self.cast(b, m, ogre), sum(
                 self.matk * (base + more * i) // 100 * boost // 100 for i in range(5)))
 
+    def test_counts_its_last_turn_too(self):
+        # (lost last turn, waiting for the next): the bigger one, not both
+        for last, waiting, hits in ((2, 0, 3), (2, 1, 3), (1, 3, 4), (0, 0, 1)):
+            b, m, ogre = self.setup(1, lost=last)
+            b.decide = b.leftover = lambda unit: None        # it stays where it is
+            b.take_turn(ogre)
+            ogre.movement.staggered = waiting
+            self.assertEqual(self.cast(b, m, ogre), self.matk * 60 // 100 * hits)
+        b.take_turn(ogre)
+        b.take_turn(ogre)                                    # a full turn: forgotten
+        self.assertEqual(ogre.movement.last_lost, 0)
+        b, m, ogre = self.setup(1, sluggish=True)
+        b.take_turn(ogre)
+        self.assertEqual(ogre.movement.last_lost, 2)
+
     def test_all_evaded_does_nothing(self):
         b, m, ogre = self.setup(10, lost=4)
         b.evades = lambda *a, **k: True

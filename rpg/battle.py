@@ -1733,13 +1733,15 @@ class Battle(object):
 
     def with_hits(self, skill, target):
         """Rock Barrage with its number of hits on this target: 1 + the
-        Movement it has lost. Concussion only from 2 hits. Others: as is."""
+        Movement it has lost: for its next turn or on its last one, whichever
+        is more. Concussion only from 2 hits. Others: as is."""
         if not skill.movement_hits:
             return skill
         skill = copy.copy(skill)
         skill.movement_hits = False
         base = max(0, target.stats().get("movement", 0))
-        skill.hit_count = 1 + base - self.movement_left(target)
+        skill.hit_count = 1 + max(base - self.movement_left(target),
+                                  min(base, target.movement.last_lost))
         skill.concussion = skill.concussion and skill.hit_count >= 2
         return skill
 
@@ -4359,6 +4361,7 @@ class Battle(object):
         unit.movement.start_turn(unit.stats().get("movement", 0))
         if unit.sluggish:                     # after Stagger, rounded down
             unit.movement.left //= 2
+        unit.movement.last_lost = max(0, unit.stats().get("movement", 0)) - unit.movement.left
         unit.wary = (not self.grounds or GROUND_AVOID_CHANCE >= 100
                      or self.rng.random() * 100 < GROUND_AVOID_CHANCE)
         unit.forced = None

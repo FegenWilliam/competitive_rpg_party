@@ -210,6 +210,7 @@ class Movement(object):
     def __init__(self):
         self.left = 0
         self.staggered = 0      # movement lost next turn (crits, earth)
+        self.last_lost = 0      # Movement missing on its last turn (Rock Barrage)
         self.on_stagger = None  # called after a Stagger (Concussion)
 
     def stagger(self, amount=CRIT_STAGGER):
