@@ -177,7 +177,7 @@ class WindBladesTest(unittest.TestCase):
                 and p.skill.name == self.NAME][0]
 
     def test_numbers(self):
-        for level, mp, pct, hits in ((1, 20, 100, 3), (19, 56, 172, 3), (20, 58, 176, 5)):
+        for level, mp, pct, hits in ((1, 30, 100, 3), (19, 66, 172, 3), (20, 68, 176, 5)):
             skill = SKILLS[self.NAME].at_level(level)
             self.assertEqual((skill.mp_cost, skill.damage_percent, skill.hit_count),
                              (mp, pct, hits))

@@ -1022,7 +1022,7 @@ SKILLS = {
         description="Deal 120% of MATK as damage to the target and Stagger 1.",
         damage_type="magical", damage_percent=120, stagger=1),
     "Wind Blades": Skill(
-        "Wind Blades", SPELL, mp_cost=20, element="wind",
+        "Wind Blades", SPELL, mp_cost=30, element="wind",
         description="Deal 100% of MATK to a target in range 3 times.",
         level=5, damage_type="magical", hit_count=3, damage_min=100, damage_max=100,
         # Skill Gains (2026-12-23): +2 MP and +4% per level; 5: Windswept at
