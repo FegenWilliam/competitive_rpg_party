@@ -177,7 +177,7 @@ class WindBladesTest(unittest.TestCase):
                 and p.skill.name == self.NAME][0]
 
     def test_numbers(self):
-        for level, mp, pct, hits in ((1, 20, 140, 3), (19, 56, 212, 3), (20, 58, 216, 5)):
+        for level, mp, pct, hits in ((1, 20, 100, 3), (19, 56, 172, 3), (20, 58, 176, 5)):
             skill = SKILLS[self.NAME].at_level(level)
             self.assertEqual((skill.mp_cost, skill.damage_percent, skill.hit_count),
                              (mp, pct, hits))
@@ -188,7 +188,7 @@ class WindBladesTest(unittest.TestCase):
             b, m, ogre = self.setup(level)
             ogre.windswept = wind
             matk = m.stats()["magical_damage"]
-            pct = 136 + 4 * level
+            pct = 96 + 4 * level
             boost = 130 if wind and level >= 10 else 100
             hits, shatter = (5 if level == 20 else 3), (25 if level >= 15 else 0)
             want = sum(matk * pct * boost // 10000 - max(0, 100 - shatter * i)

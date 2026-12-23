@@ -2041,11 +2041,13 @@ specializes in:
   enemies that have a skill (and, assumed, not when it's already delayed; after
   Stun, Stagger and Knockback); Turtle never.
 - **Wind Blades** - Wind Spell, **Wind Mastery 5, MP 20** (2026-12-23):
-  "Deals 140% of MATK as damage to a target 3 times." Each hit is its own
+  "Deals 100% of MATK as damage to a target 3 times" (was 140%, lowered the same
+  day: too strong for its MP; still strong, as **the only planned single target
+  wind skill**). Each hit is its own
   attack (evasion, CRIT, MDEF); a dead target loses the rest. **Skill Gains:**
   +2 MP and +4% MATK (every hit) per level; **level 5: Windswept at the skill's
   end; 10: +30% against Windswept enemies; 15: Shatter 25 before every hit
-  that lands; 20: 5 hits.** Level 20: 5 x 216%, 58 MP. The first hit sets off
+  that lands; 20: 5 hits.** Level 20: 5 x 176%, 58 MP. The first hit sets off
   an old Windswept; its own new one goes on after the last hit (if any
   landed). **Assumed:** the +30% is checked when the skill starts and counts
   for every hit. (Code: `Skill(windswept_damage=, hit_shatter=)`,
