@@ -1564,16 +1564,25 @@ class Battle(object):
     def rolled_hits(self, unit, target, skill, name):
         """Sword Combo: hit after hit on the target, each its own attack
         with its own roll; Armor Break on each that lands. Wind Blades:
-        Windswept once at the end."""
-        on_windswept, landed = target.windswept > 0, False
-        for _ in range(skill.hit_count):
+        Windswept once at the end. Water Jet: every hit that lands pushes."""
+        on_windswept, landed, sure = target.windswept > 0, False, False
+        for i in range(skill.hit_count):
             if not (target.alive and unit.alive):
                 break                         # the rest are lost
             part = copy.copy(skill)
             part.hit_count = 0
             part.on_windswept = on_windswept
+            part.undodgeable = skill.undodgeable or sure
             part.damage_percent = self.roll_between(skill.damage_min, skill.damage_max)
-            landed = self.one_hit(unit, target, part, skill, name) or landed
+            hit = self.one_hit(unit, target, part, skill, name)
+            landed = hit or landed
+            if i == 0 and hit and skill.later_undodgeable:
+                sure = True
+            if hit and skill.knockback and target.alive and unit.alive:
+                self.push(unit, target, unit.tile, skill.knockback, percent=skill.waterlogged_percent)
+                self.water_affinity(unit, target, skill)
+                if skill.waterlogged:         # from the next hit on
+                    target.waterlogged = True
         if skill.windswept and landed and target.alive:
             target.windswept = max(target.windswept, skill.windswept)
 
@@ -2195,13 +2204,21 @@ class Battle(object):
         if back:
             self.damage(unit, attacker, back, "Thorns")
 
-    def push(self, attacker, victim, origin, distance, step=None):
+    def water_affinity(self, unit, victim, skill):
+        """Elemental Affinity (Water): each push of a water spell Staggers 1."""
+        if (skill.category == SPELL and skill.element == "water"
+                and not self.has_gear_effect(victim, "unmovable")
+                and unit.character is not None
+                and unit.character.perk_flag("water_affinity")):
+            victim.movement.stagger(1)
+
+    def push(self, attacker, victim, origin, distance, step=None, percent=0):
         """Knockback away from `origin`. On a Waterlogged victim every tile it
         couldn't move (a unit, the edge, or it's Unmovable) hurts."""
         end, short = self.push_result(victim, origin, distance, step)
         victim.tile = end
         if victim.waterlogged and short:
-            for tick in self.waterlogged_ticks(attacker, victim, short):
+            for tick in self.waterlogged_ticks(attacker, victim, short, percent):
                 if tick > 0:
                     self.damage(attacker, victim, tick, "Waterlogged")
 
@@ -2270,15 +2287,35 @@ class Battle(object):
                     return True
         return False
 
-    def waterlogged_ticks(self, attacker, victim, short):
-        """WATERLOGGED_PERCENT of the pusher's MATK per tile, no limit: water
+    def waterlogged_ticks(self, attacker, victim, short, percent=0):
+        """WATERLOGGED_PERCENT (or the skill's own) of the pusher's MATK per tile, no limit: water
         damage, one hit; no CRIT, can't be evaded."""
         estimating, self.estimating = getattr(self, "estimating", False), True
         try:                                  # spends no MP (Conduit-Booster)
             return self.hit_ticks(attacker, victim,
-                                  WATERLOGGED_HIT.at_percent(WATERLOGGED_PERCENT * short), None)
+                                  WATERLOGGED_HIT.at_percent(
+                                      (percent or WATERLOGGED_PERCENT) * short), None)
         finally:
             self.estimating = estimating
+
+    def count_jet_walls(self, unit, plan):
+        """count_walls for Water Jet: push after push, every hit landing."""
+        skill, (victim, damage) = plan.skill, plan.hits[0]
+        if damage >= victim.hp or not (victim.waterlogged or skill.waterlogged):
+            return
+        home, here, wall = unit.tile, victim.tile, 0
+        unit.tile = plan.tile
+        try:
+            for i in range(skill.hit_count):
+                victim.tile, short = self.push_result(victim, plan.tile, skill.knockback)
+                if short and (victim.waterlogged or i):
+                    wall += sum(self.waterlogged_ticks(unit, victim, short,
+                                                       skill.waterlogged_percent))
+        finally:
+            unit.tile, victim.tile = home, here
+        if wall:
+            plan.walls[victim.uid] = wall
+            plan.hits = [(victim, damage + wall)]
 
     def count_walls(self, unit, plan):
         """Add what Waterlogged would deal to a push plan's hits (sure if the
@@ -2286,6 +2323,9 @@ class Battle(object):
         skill, home = plan.skill, unit.tile
         if skill.scatter:
             self.count_scatter_walls(unit, plan)
+            return
+        if skill.hit_count:
+            self.count_jet_walls(unit, plan)
             return
         hits = []
         unit.tile = plan.tile
@@ -3940,11 +3980,7 @@ class Battle(object):
                         self.push(unit, victim, origin, skill.knockback)
                     if skill.waterlogged:     # after its own push
                         victim.waterlogged = True
-                    if (skill.category == SPELL and skill.element == "water"
-                            and not self.has_gear_effect(victim, "unmovable")
-                            and unit.character is not None
-                            and unit.character.perk_flag("water_affinity")):
-                        victim.movement.stagger(1)    # Water affinity
+                    self.water_affinity(unit, victim, skill)
             if is_innate(skill, unit.weapon):
                 for gain in unit.weapon.effects("after_innate_spell_gain"):
                     key = repr(sorted(gain.items()))

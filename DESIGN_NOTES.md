@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1055 tests (with the old prototype's), all
+**Status (2026-12-23):** 1060 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2158,6 +2158,20 @@ specializes in:
   first at 20), Turtle never. The center's wall damage counts as the average of
   the 8 directions, never as a sure kill. Guardian never picks a center that
   pushes an enemy closer to the party, Kiting and Support avoid it.
+- **Water Jet** - Water Spell, **Water Mastery 10, MP 45** (2026-12-23):
+  "Deals 200% of MATK as damage 2 times. Each hit will knockback the target
+  once." One target in range; every hit has its own evasion, CRIT and MDEF, and
+  pushes 1 tile away from the caster if it lands (direction like Push).
+  **Skill Gains:** +3 MP and +8% MATK per level; **level 5: Waterlogged on
+  every hit, after its push**, so the second hit's push counts it; **10: if the
+  FIRST hit lands, the others can't be evaded** (if the first is evaded, the
+  rest roll as normal, even once a later one lands)**; 15: 3 hits; 20: its own
+  pushes deal 120% of MATK per tile through Waterlogged instead of 80%.** Level
+  20: 352% x 3, 102 MP. (Code: `Skill(later_undodgeable=,
+  waterlogged_percent=)`, `Battle.rolled_hits`, `count_jet_walls`.)
+  **Assumed:** Mage Adept's water perk Staggers 1 per push, so 3 at level 15
+  (ask). Strategies assumed like Push: Aggressive and Focus count the wall
+  damage, Kiting and Support to kill, Guardian as knockback CC, Turtle never.
 - **Waterlogged** (debuff, 2026-12-23) - **when a push can't move the target
   the full distance, it takes 80% of the pusher's MATK per missing tile** (a
   unit or the edge in the way). **No limit** ("that's the fantasy"): Tidal

@@ -246,5 +246,79 @@ class WaterBallTest(unittest.TestCase):
                                                 hits=[(f, 1) for f in foes])))
 
 
+class WaterJetTest(unittest.TestCase):
+    def setup(self, level=1, foe=(1, 3), strategy="aggressive", hp=10 ** 6, friend=None, mdef=0):
+        c = Character("Mia", attributes={"INT": 50}, strategy=strategy,
+                      arts_levels={"water magic": 10})
+        c.equip(Weapon("Staff", "staff", attack=100, element="water"))
+        c.skill_uses["Water Jet"] = SKILLS["Water Jet"].uses_needed(level)
+        party = [(c, (2, 3), None, None)]
+        if friend:
+            party.append((Character("Bo"), friend, None, None))
+        b = Battle(party, [(Enemy("Ogre", {"hp": hp, "magical_defense": mdef, "movement": 0}), foe)],
+                   random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.units[0].mp = b.units[0].max_mp = 5000
+        self.matk = b.units[0].stats()["magical_damage"]
+        return b, b.units[0], b.units[-1]
+
+    def cast(self, b, m, ogre):
+        plan = [p for p in b.plans(m, tiles={m.tile}) if p.skill is not None
+                and p.skill.name == "Water Jet"][0]
+        before = ogre.hp
+        b.execute(m, plan)
+        return before - ogre.hp, plan.hits[0][1]
+
+    def test_numbers(self):
+        for level, mp, pct, hits in ((1, 45, 200, 2), (15, 87, 312, 3), (20, 102, 352, 3)):
+            skill = SKILLS["Water Jet"].at_level(level)
+            self.assertEqual((skill.mp_cost, skill.damage_min, skill.damage_max, skill.hit_count),
+                             (mp, pct, pct, hits))
+
+    def test_hits_pushes_and_walls(self):
+        # (level, from, already Waterlogged): % of MATK, where it ends up
+        for level, foe, wet, pct, end in (
+                (1, (1, 3), False, 400, (0, 3)), (1, (0, 3), True, 400 + 160, (0, 3)),
+                (5, (2, 4), False, 464, (2, 6)), (5, (1, 3), False, 464 + 80, (0, 3)),
+                (5, (0, 3), False, 464 + 80, (0, 3)), (15, (0, 3), False, 936 + 160, (0, 3)),
+                (20, (0, 3), False, 1056 + 240, (0, 3)), (20, (0, 3), True, 1056 + 360, (0, 3))):
+            b, m, ogre = self.setup(level, foe)
+            ogre.waterlogged = wet
+            dealt, expected = self.cast(b, m, ogre)
+            self.assertEqual((dealt, expected), (self.matk * pct // 100,) * 2, (level, foe, wet))
+            self.assertEqual((ogre.tile, ogre.waterlogged), (end, wet or level >= 5))
+        b, m, ogre = self.setup(20, (0, 3), mdef=10)         # 3 hits and 2 pushes
+        dealt, expected = self.cast(b, m, ogre)
+        self.assertEqual((dealt, expected), (self.matk * 1296 // 100 - 50,) * 2)
+
+    def test_evasion(self):
+        # the evasion rolls it makes: does each hit land?
+        for level, rolls, hits in ((9, [False, True], 1), (10, [False, True], 2),
+                                   (15, [False, True, True], 3), (15, [True, False, True], 1),
+                                   (15, [True, True, False], 1)):
+            b, m, ogre = self.setup(level, (0, 3))
+            left, pushes = list(rolls), []
+            b.evades = lambda *a, **k: left.pop(0)
+            real = b.push
+            b.push = lambda *a, **k: pushes.append(1) or real(*a, **k)
+            self.cast(b, m, ogre)
+            self.assertEqual(len(pushes), hits, (level, rolls))
+
+    def test_water_affinity_each_push(self):
+        b, m, ogre = self.setup(15)
+        m.character.perk_flag = lambda name: name == "water_affinity"
+        self.cast(b, m, ogre)
+        self.assertEqual(ogre.movement.staggered, 3)
+
+    def test_strategies(self):
+        for strategy, uses in (("aggressive", True), ("focus", True), ("guardian", True),
+                               ("turtle", False), ("support", False)):
+            b, m, _ = self.setup(strategy=strategy, friend=(4, 5))
+            plan = b.decide(m)
+            self.assertEqual(plan is not None and plan.skill is not None
+                             and plan.skill.knockback > 0, uses, strategy)
+
+
 if __name__ == "__main__":
     unittest.main()

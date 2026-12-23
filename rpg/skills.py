@@ -101,7 +101,8 @@ class Skill(object):
                  typhoon_hits=0, windswept_stagger=0, landed_slow=False,
                  storm_percent=0, storm_stagger=0, storm_buff=None,
                  waterlogged=False, waterlogged_before=False, waterlogged_damage=0,
-                 scatter=False, center_percent=0, center_stun=0):
+                 scatter=False, center_percent=0, center_stun=0,
+                 later_undodgeable=False, waterlogged_percent=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -271,6 +272,11 @@ class Skill(object):
         self.scatter = scatter
         self.center_percent = center_percent
         self.center_stun = center_stun
+        # Water Jet: if the first hit lands, the others can't be evaded;
+        # waterlogged_percent: what Waterlogged deals per tile when this
+        # skill pushes (0 = WATERLOGGED_PERCENT).
+        self.later_undodgeable = later_undodgeable
+        self.waterlogged_percent = waterlogged_percent
         self.storm_stagger = storm_stagger
         self.storm_buff = storm_buff or {}
         self.windswept_stagger = windswept_stagger
@@ -1192,6 +1198,18 @@ SKILLS = {
         per_level={"mp_cost": 3, "damage_percent": 4},
         at_levels={5: {"landed_stagger": 1}, 10: {"waterlogged": True},
                    15: {"center_percent": 100}, 20: {"center_stun": 1}}),
+    "Water Jet": Skill(
+        "Water Jet", SPELL, mp_cost=45, element="water",
+        description="Deal 200% of MATK to a target in range 2 times. Every hit pushes it 1 tile "
+                    "away.",
+        level=10, damage_type="magical", hit_count=2, damage_min=200, damage_max=200,
+        knockback=1,
+        # Skill Gains (2026-12-23): +3 MP and +8% per level; 5: Waterlogged on
+        # every hit; 10: if the first hit lands, the others can't be evaded;
+        # 15: 3 hits; 20: its Waterlogged damage is 120% of MATK.
+        per_level={"mp_cost": 3, "damage_min": 8, "damage_max": 8},
+        at_levels={5: {"waterlogged": True}, 10: {"later_undodgeable": True},
+                   15: {"hit_count": 1}, 20: {"waterlogged_percent": 120}}),
     "Fireball": Skill(
         "Fireball", SPELL, mp_cost=15, element="fire",
         description="Deal 130% of MATK as damage to a target in range.",
