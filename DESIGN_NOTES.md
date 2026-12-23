@@ -2215,7 +2215,7 @@ specializes in:
   it fires; Aggressive, Focus, Kiting at once if they likely survive the charge
   (not at Low HP before level 15); Guardian and Support from level 15 with
   nobody at Low HP; Turtle never ("could use it too, but probably not"). The
-  party protects the caster: a Guardian guards them first. **Assumed (ask):**
+  party protects the caster: a Guardian guards them first. **Confirmed:**
   Aggressive, Focus and Kiting keep the MP for one cast until the boss room
   (`launch_reserve`), unless the last boss would have died before it fired.
 - **Drowning** (debuff, 2026-12-23) - **1% of the target's max HP as magical
