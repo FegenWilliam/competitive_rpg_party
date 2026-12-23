@@ -2100,7 +2100,8 @@ specializes in:
   a recast is fine**); Kiting, Support to kill; Guardian from level 5; Turtle
   never.
 - **Acva's Primordial Stormwinds** - Wind Spell, **Wind Mastery 20 -
-  Primordial, MP 100** (2026-12-23). Once per floor (Primordial = Divine). A
+  Primordial, MP 200** (2026-12-23; was 100, raised "for now" the same day: by
+  far the strongest defensive skill). Once per floor (Primordial = Divine). A
   stormcloud over the battlefield **for the rest of the floor**, later battles
   too, **even if the caster dies**; MATK and Skill Level are as at the cast. It
   can be up together with a Typhoon. **While it's up, every enemy is always
@@ -2115,7 +2116,7 @@ specializes in:
   to 20); **level 5: Stagger 2 on every enemy at every Cycle Start; 10: the
   strike Stuns** (normal rules: not in the Cycle right after one, immune
   bosses never)**; 15: allies +3 Movement; 20: allies +45 MAX EVA and +95 EVA**
-  (95%, the hard cap). Level 20: 100% of MDEF ignored, 300 MP. (Code: `Storm`,
+  (95%, the hard cap). Level 20: 100% of MDEF ignored, 400 MP. (Code: `Storm`,
   `Battle.storm_ticks`, `storm_plan`, `Character.primordial_storm`.)
   **Strategies (confirmed):** everyone but Turtle casts it as early on the
   floor as possible (Support heals first), not when one action can end that

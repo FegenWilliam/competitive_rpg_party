@@ -1081,7 +1081,7 @@ SKILLS = {
         at_levels={5: {"windswept": 1}, 10: {"windswept_stagger": 1},
                    15: {"landed_disorient": True}, 20: {"landed_slow": True}}),
     "Acva's Primordial Stormwinds": Skill(
-        "Acva's Primordial Stormwinds", SPELL, mp_cost=100, element="wind",
+        "Acva's Primordial Stormwinds", SPELL, mp_cost=200, element="wind",
         description="Primordial. A stormcloud over the battlefield for the rest of the floor: "
                     "every enemy is always Windswept, Disoriented, Sluggish and Slowed, and "
                     "Windswept can delay a skill again and again. The highest-HP enemy takes "

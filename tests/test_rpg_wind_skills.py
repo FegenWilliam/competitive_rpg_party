@@ -500,7 +500,7 @@ class StormwindsTest(unittest.TestCase):
         b.execute(m, Plan(m.character.leveled_skill(self.NAME), m.tile, []))
 
     def test_numbers(self):
-        for level, mp, ignore in ((1, 100, 50), (2, 110, 52.5), (19, 280, 95), (20, 300, 100)):
+        for level, mp, ignore in ((1, 200, 50), (2, 210, 52.5), (19, 380, 95), (20, 400, 100)):
             skill = SKILLS[self.NAME].at_level(level)
             self.assertEqual((skill.mp_cost, skill.magic_defense_ignore_percent, skill.storm_percent),
                              (mp, ignore, 300))
@@ -606,7 +606,7 @@ class StormwindsTest(unittest.TestCase):
             run = dungeon.DungeonRun([c], dungeon.Dungeon(
                 "Cave", 1, [foe], floors=2, lineup=lambda d, f, b, r: [foe]),
                 rng=random.Random(1))
-            run.mp["Mia"] = 100
+            run.mp["Mia"] = 200
             run.run()
         finally:
             dungeon.Battle = real
