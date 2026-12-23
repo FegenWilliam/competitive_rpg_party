@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1007 tests (with the old prototype's), all
+**Status (2026-12-23):** 1011 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2040,6 +2040,19 @@ specializes in:
   best on its target; Kiting, Support to kill; Guardian from level 10, only on
   enemies that have a skill (and, assumed, not when it's already delayed; after
   Stun, Stagger and Knockback); Turtle never.
+- **Wind Blades** - Wind Spell, **Wind Mastery 5, MP 20** (2026-12-23):
+  "Deals 140% of MATK as damage to a target 3 times." Each hit is its own
+  attack (evasion, CRIT, MDEF); a dead target loses the rest. **Skill Gains:**
+  +2 MP and +4% MATK (every hit) per level; **level 5: Windswept at the skill's
+  end; 10: +30% against Windswept enemies; 15: Shatter 25 before every hit
+  that lands; 20: 5 hits.** Level 20: 5 x 216%, 58 MP. The first hit sets off
+  an old Windswept; its own new one goes on after the last hit (if any
+  landed). **Assumed:** the +30% is checked when the skill starts and counts
+  for every hit. (Code: `Skill(windswept_damage=, hit_shatter=)`,
+  `Battle.rolled_hits`.)
+  **Strategies (assumed, like Gust):** Aggressive by total damage; Focus when
+  it's the best on its target; Kiting, Support to kill; Guardian from level 5
+  (Windswept); Turtle never.
 - **Windswept** (debuff, 2026-12-23) - does nothing by itself. **The next wind
   damage that hits the enemy removes it and makes its enemy skill come 1 turn
   later.** **No permanent lock (confirmed):** a delayed skill can't be delayed

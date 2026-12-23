@@ -95,7 +95,7 @@ class Skill(object):
                  burn_rate=0, scorch=0, scorched_damage=0, ground_cycles=0,
                  ground_extra=False, landed_stagger=0, bonus_percent=0,
                  primordial=False, flood_percent=0, ground_returns=False,
-                 windswept=0, mp_cost_flat=0):
+                 windswept=0, mp_cost_flat=0, windswept_damage=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -237,6 +237,11 @@ class Skill(object):
         # MP off this skill's cost (with the gear's flat reduction).
         self.windswept = windswept
         self.mp_cost_flat = mp_cost_flat
+        # Wind Blades: +% damage on every hit if the target was Windswept
+        # when the skill started (on_windswept, set for that cast: its first
+        # hit already takes the Windswept off).
+        self.windswept_damage = windswept_damage
+        self.on_windswept = False
         self.skill_barrage = skill_barrage
         self.bow_break = bow_break                    # Armor Break / Shatter after the hit
         self.bow_bleed = bow_bleed                    # Bleed / Burn %
@@ -1016,6 +1021,17 @@ SKILLS = {
         "Shake", SPELL, mp_cost=20, element="earth",
         description="Deal 120% of MATK as damage to the target and Stagger 1.",
         damage_type="magical", damage_percent=120, stagger=1),
+    "Wind Blades": Skill(
+        "Wind Blades", SPELL, mp_cost=20, element="wind",
+        description="Deal 140% of MATK to a target in range 3 times.",
+        level=5, damage_type="magical", hit_count=3, damage_min=140, damage_max=140,
+        # Skill Gains (2026-12-23): +2 MP and +4% per level; 5: Windswept at
+        # the end; 10: +30% against Windswept enemies; 15: Shatter 25 before
+        # every hit; 20: 5 hits.
+        per_level={"mp_cost": 2, "damage_min": 4, "damage_max": 4},
+        at_levels={5: {"windswept": 1}, 10: {"windswept_damage": 30},
+                   15: {"hit_shatter": 25, "hit_break_before": True},
+                   20: {"hit_count": 2}}),
     # Swirling Staff's innate spell.
     "Gale": Skill(
         "Gale", SPELL, mp_cost=35, element="wind", innate=True,

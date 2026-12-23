@@ -913,6 +913,8 @@ class Battle(object):
                 if is_innate(skill, attacker.weapon) else 0      # Magic User: innate spells +30%
             if defender.scorched:
                 skill_boost += skill.scorched_damage     # Fireball
+            if defender.windswept or skill.on_windswept:
+                skill_boost += skill.windswept_damage    # Wind Blades
             skill_boost += gear_skill_boost(skill, stats)    # +% Arts / Spell damage mods
             if (skill.category == SPELL and skill.element == "wind" and self.aoe_targets > 1
                     and attacker.character.perk_flag("wind_affinity")):
@@ -1294,14 +1296,19 @@ class Battle(object):
         part.damage_percent = (skill.damage_min + skill.damage_max) // 2
         avg_break = (skill.hit_break_min + skill.hit_break_max) // 2
         saved = target.stat_mods.get("physical_defense", 0)
+        saved_mdef = target.stat_mods.get("magical_defense", 0)
         total = 0
         try:
             for i in range(skill.hit_count):
                 stacks = i + (1 if skill.hit_break_before else 0)
                 target.stat_mods["physical_defense"] = saved - avg_break * stacks
+                if skill.hit_shatter:
+                    target.stat_mods["magical_defense"] = saved_mdef - skill.hit_shatter * stacks
                 total += self.hit_amount(unit, target, part, crit_pct=crit_pct)
         finally:
             target.stat_mods["physical_defense"] = saved
+            if skill.hit_shatter:
+                target.stat_mods["magical_defense"] = saved_mdef
         return total
 
     def rain_estimate(self, unit, target, skill, crit_pct=None):
@@ -1368,34 +1375,44 @@ class Battle(object):
 
     def rolled_hits(self, unit, target, skill, name):
         """Sword Combo: hit after hit on the target, each its own attack
-        with its own roll; Armor Break on each that lands."""
+        with its own roll; Armor Break on each that lands. Wind Blades:
+        Windswept once at the end."""
+        on_windswept, landed = target.windswept > 0, False
         for _ in range(skill.hit_count):
             if not (target.alive and unit.alive):
                 break                         # the rest are lost
             part = copy.copy(skill)
             part.hit_count = 0
+            part.on_windswept = on_windswept
             part.damage_percent = self.roll_between(skill.damage_min, skill.damage_max)
-            self.one_hit(unit, target, part, skill, name)
+            landed = self.one_hit(unit, target, part, skill, name) or landed
+        if skill.windswept and landed and target.alive:
+            target.windswept = max(target.windswept, skill.windswept)
 
     def one_hit(self, unit, target, part, skill, name):
         """One hit of a multi-hit skill: its own evasion and crit; the
-        skill's per-hit Armor Break (hit_break_*) on landing - before or
-        after the hit."""
+        skill's per-hit Armor Break (hit_break_*) and Shatter (hit_shatter)
+        on landing - before or after the hit. True if it landed."""
         crit_pct = self.roll_crit(unit, target, part)
         if not part.undodgeable and self.evades(target):
             lost = evaded_damage(sum(self.hit_ticks(unit, target, part, crit_pct)))
             if lost:
                 self.damage(unit, target, lost, name)
-            return
+            return False
         armor_break = (self.roll_between(skill.hit_break_min, skill.hit_break_max)
                        if skill.hit_break_max else 0)
         if armor_break and skill.hit_break_before:
             self.apply_break(target, "physical_defense", armor_break, unit)
+        if skill.hit_shatter and skill.hit_break_before:
+            self.apply_break(target, "magical_defense", skill.hit_shatter, unit)
         ticks = self.hit_ticks(unit, target, part, crit_pct)
         self.strike(unit, target, part, name, dodgeable=False, amount=ticks,
                     crit=crit_pct is not None)
         if armor_break and not skill.hit_break_before and target.alive:
             self.apply_break(target, "physical_defense", armor_break, unit)
+        if skill.hit_shatter and not skill.hit_break_before and target.alive:
+            self.apply_break(target, "magical_defense", skill.hit_shatter, unit)
+        return True
 
     def unit_cleave(self, unit):
         """The character's Cleave, + the Holy Sword State's."""

@@ -156,5 +156,71 @@ class GustTest(unittest.TestCase):
             self.assertEqual(used, [3, 6] if level == 9 else [4, 8])
 
 
+class WindBladesTest(unittest.TestCase):
+    NAME = "Wind Blades"
+
+    def setup(self, level=1, mdef=100, hp=10 ** 6, mastery=5):
+        c = Character("Mia", attributes={"INT": 50}, strategy="aggressive",
+                      arts_levels={"wind magic": mastery})
+        c.equip(Weapon("Staff", "staff", attack=100, element="wind"))
+        c.skill_uses[self.NAME] = SKILLS[self.NAME].uses_needed(level)
+        b = Battle([(c, (4, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": hp, "magical_defense": mdef, "movement": 0},
+                           skill="Hard Stab"), (2, 3))], random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.units[0].mp = b.units[0].max_mp = 5000
+        return b, b.units[0], b.units[1]
+
+    def plan(self, b, m):
+        return [p for p in b.plans(m, tiles={m.tile}) if p.skill is not None
+                and p.skill.name == self.NAME][0]
+
+    def test_numbers(self):
+        for level, mp, pct, hits in ((1, 20, 140, 3), (19, 56, 212, 3), (20, 58, 216, 5)):
+            skill = SKILLS[self.NAME].at_level(level)
+            self.assertEqual((skill.mp_cost, skill.damage_percent, skill.hit_count),
+                             (mp, pct, hits))
+        self.assertNotIn(self.NAME, [s.name for s in self.setup(mastery=4)[1].usable_skills()])
+
+    def test_damage_and_estimate_match(self):
+        for level, wind in ((1, 0), (9, 1), (10, 0), (10, 1), (15, 0), (20, 1)):
+            b, m, ogre = self.setup(level)
+            ogre.windswept = wind
+            matk = m.stats()["magical_damage"]
+            pct = 136 + 4 * level
+            boost = 130 if wind and level >= 10 else 100
+            hits, shatter = (5 if level == 20 else 3), (25 if level >= 15 else 0)
+            want = sum(matk * pct * boost // 10000 - max(0, 100 - shatter * i)
+                       for i in range(1, hits + 1))
+            plan = self.plan(b, m)
+            b.execute(m, plan)
+            dealt = 10 ** 6 - ogre.hp
+            self.assertAlmostEqual(dealt, want, delta=hits, msg=level)
+            self.assertEqual(plan.hits[0][1], dealt)
+            self.assertEqual(ogre.shattered, shatter * hits)
+
+    def test_windswept_at_the_end(self):
+        b, m, ogre = self.setup(4)
+        b.execute(m, self.plan(b, m))
+        self.assertEqual(ogre.windswept, 0)
+        b, m, ogre = self.setup(5)
+        b.execute(m, self.plan(b, m))
+        # its own hits don't set it off: it's on only after the last one
+        self.assertEqual((ogre.windswept, ogre.skill_timer.left), (1, 3))
+        b.execute(m, self.plan(b, m))
+        self.assertEqual((ogre.windswept, ogre.skill_timer.left), (1, 4))
+        b, m, ogre = self.setup(20)
+        b.evades = lambda *a, **k: True
+        b.execute(m, self.plan(b, m))
+        self.assertEqual((ogre.windswept, ogre.shattered), (0, 0))      # nothing landed
+
+    def test_staff_range_and_a_dead_target(self):
+        b, m, ogre = self.setup(5, hp=10)
+        b.execute(m, self.plan(b, m))
+        self.assertFalse(ogre.alive)
+        self.assertEqual(b.run().winner, "ally")
+
+
 if __name__ == "__main__":
     unittest.main()
