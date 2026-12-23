@@ -2026,9 +2026,9 @@ specializes in:
 - **Push** - Water Spell, **Water Mastery 1, MP 15** (redone 2026-12-23; was
   80%, straight lines only): "Deals 120% of MATK as damage to the target in
   range and deal 1 knockback based on the user's position." **Any target in
-  range**; the push goes away from the caster, never diagonally. Assumed: a
-  diagonal target is pushed along the longer distance, a tie goes up / down
-  (`combat.push_side`). **Skill Gains:** +2 MP and +4% MATK per level;
+  range**; the push goes away from the caster, never diagonally: a diagonal
+  target is pushed along the longer distance, a tie goes up / down (confirmed;
+  `combat.push_side`). **Skill Gains:** +2 MP and +4% MATK per level;
   **level 5: Waterlogged, after the push; 10: +50% damage to Waterlogged
   enemies; 15: Knockback +1; 20: Waterlogged goes on before the hit**, so the
   same cast gets the +50% and the wall damage. Level 20: 196%, Knockback 2,
