@@ -1386,11 +1386,13 @@ specializes in:
     its own calculation, like Cleave, can't be evaded. Every barrage hit does it.
   - **Water:** a **crit knocks the target back 1** (Unmovable ignores it).
   - **Earth:** a **crit Staggers 2** instead of 1.
-- **Wind = AOE.** Other elements get AOE too; wind's is usually bigger.
+- **Wind = debuffs** (2026-12-23: it ended up that way, with Windswept,
+  Disoriented, Slowness and Sluggish; the first idea was "wind = AOE"). It still
+  has AOE, like the other elements.
   **Each spell sets its own shape**, **placed from where the caster
   stands and pointed toward the target - exactly like knockback's
   direction.** (`skills.area_tiles`)
-- **Water = knockback:** most water spells move the target. **The spell
+- **Water = knockback** (kept, 2026-12-23)**:** most water spells move the target. **The spell
   sets the distance (tiles) and direction.** The target **stops at the
   furthest tile it can reach: other units (allies or enemies) and the
   edge block it.** Push 1 when the next tile is taken = no push.
