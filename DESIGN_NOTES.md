@@ -2045,8 +2045,8 @@ specializes in:
   later.** **No permanent lock (confirmed):** a delayed skill can't be delayed
   again until the enemy uses it (every 3rd turn becomes every 4th at most).
   **Any wind damage counts** (confirmed): wind spells (another Gust, Gale) and
-  a bow with a wind quiver, its extra arrow too (assumed: physical bows as
-  well). An evaded hit does nothing. Gust on a Windswept enemy sets it off,
+  a bow with a wind quiver, its extra arrow too, physical bows as well
+  ("as long as it is of wind element, it triggers"). An evaded hit does nothing. Gust on a Windswept enemy sets it off,
   then puts a new one on. Ends at Cycle End (Gust 20: the next one); no
   stacking, the longer one stays; Purify removes it. No effect on an enemy
   without a skill (**all enemies are planned to have one**). (Code:
