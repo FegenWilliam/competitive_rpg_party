@@ -638,6 +638,18 @@ class Ground(object):
         return self.primordial or self.left >= 2
 
 
+class Typhoon(object):
+    """A wind mage's Typhoon after the cast: hits at Cycle Start, stats and
+    Skill Level as at the cast. Up until the end of its last Cycle."""
+
+    def __init__(self, caster, skill, cycle):
+        self.caster = caster
+        self.cast = self.skill = skill
+        self.hits = 1                 # hits so far
+        self.until = cycle + skill.typhoon_hits - 1      # last Cycle
+        self.stats = dict(caster.stats())
+
+
 class Barrier(object):
     """Wind Barrier: the caster's stats and Skill Level are as at the cast."""
 
@@ -726,6 +738,7 @@ class Battle(object):
             u.battle = self
         self.aoe_targets = 1          # targets of the AOE spell being worked out
         self.burn = BurnTracker()
+        self.typhoons = {}            # caster uid -> Typhoon
         self.grounds = {}             # Burning Ground: tile -> Ground
         for c in fires:               # Husna's Primordial Flame, level 20
             skill, stats, _ = c.primordial_fire
@@ -1072,7 +1085,8 @@ class Battle(object):
         total = 0
         for v, d in plan.hits:
             average = d * self.crit_ratio(unit, v, plan.skill, plan.tile)
-            total += average + self.burn_estimate(unit, v, plan.skill, int(average))
+            total += (average + self.burn_estimate(unit, v, plan.skill, int(average))
+                      + self.typhoon_estimate(v, plan.skill, average))
         return total + self.ground_estimate(unit, plan)
 
     # --- Burning Ground ---------------------------------------------------
@@ -1091,7 +1105,9 @@ class Battle(object):
             u.disoriented = False
             u.slowed = False
             u.barrierless = False
-            u.windswept = max(0, u.windswept - 1)
+            if not any(s.cast.windswept and s.caster.side != u.side and self.cycles < s.until
+                       for s in self.typhoons.values()):
+                u.windswept = max(0, u.windswept - 1)    # a Typhoon keeps it on
 
     def spread_fire(self):
         """Cycle End: primordial fire spreads to the 8 tiles around each of
@@ -1130,7 +1146,26 @@ class Battle(object):
             if ground.left <= 0:
                 del self.grounds[tile]
 
-    def ground_hit(self, ground, victim):
+    def typhoon_ticks(self):
+        """Cycle Start: every typhoon hits every enemy (own evasion and crit),
+        each hit its first one's % stronger than the last."""
+        for storm in list(self.typhoons.values()):
+            if storm.hits >= storm.cast.typhoon_hits:
+                continue
+            storm.hits += 1
+            storm.skill = storm.cast.at_percent(storm.cast.damage_percent * storm.hits)
+            victims = [u for u in self.units if u.alive and u.side != storm.caster.side]
+            self.aoe_targets = len(victims)
+            try:
+                for victim in victims:
+                    self.ground_hit(storm, victim, dodgeable=True)
+            finally:
+                self.aoe_targets = 1
+
+    def ground_hit(self, ground, victim, dodgeable=False):
+        """One later hit of a Burning Ground or a Typhoon."""
+        if not victim.alive:
+            return
         caster, skill = ground.caster, ground.skill
         caster.stats = lambda weapon=None: ground.stats      # as at the cast
         self.estimating = True                # spends no MP (Conduit-Booster)
@@ -1140,6 +1175,11 @@ class Battle(object):
         finally:
             self.estimating = False
             del caster.stats
+        if dodgeable and not skill.undodgeable and self.evades(victim):
+            lost = evaded_damage(sum(ticks))
+            if lost:
+                self.damage(caster, victim, lost, skill.name)
+            return
         for tick in ticks:
             if tick > 0:
                 self.damage(caster, victim, tick, skill.name)
@@ -1153,8 +1193,25 @@ class Battle(object):
             victim.scorched = max(victim.scorched, skill.scorch)
         if skill.landed_barrierless:
             victim.barrierless = True
-        self.burn.fire_hit(victim.uid, sum(ticks), self.burn_percent(caster, skill))
-        self.burner[victim.uid] = caster.uid
+        if skill.element == "fire":
+            self.burn.fire_hit(victim.uid, sum(ticks), self.burn_percent(caster, skill))
+            self.burner[victim.uid] = caster.uid
+        elif skill.element == "wind":
+            was = victim.windswept > 0
+            if was:
+                self.set_off_windswept(victim)
+            self.typhoon_debuffs(victim, skill, was)
+
+    def typhoon_debuffs(self, victim, skill, was_windswept):
+        """What each Typhoon hit that lands puts on."""
+        if was_windswept and skill.windswept_stagger:
+            victim.movement.stagger(skill.windswept_stagger)
+        if skill.windswept:
+            victim.windswept = max(victim.windswept, skill.windswept)
+        if skill.landed_disorient:
+            victim.disoriented = True
+        if skill.landed_slow:
+            victim.slowed = True
 
     def burning_for(self, unit):
         """The tiles that burn this unit - none if it doesn't notice them this
@@ -1184,6 +1241,14 @@ class Battle(object):
         if stays <= 0 or not any(u.tile in reach for u in self.friends(unit)):
             return 0                          # it walks off, or on to someone
         return sum(stays ** i for i in range(1, 6))
+
+    def typhoon_estimate(self, victim, skill, first):
+        """Damage a Typhoon's later hits are expected to do to this enemy,
+        for ranking (never for kills)."""
+        if skill is None or not skill.typhoon_hits:
+            return 0
+        later = sum(range(2, skill.typhoon_hits + 1)) * first
+        return max(0, min(later, victim.hp - first))
 
     def ground_estimate(self, unit, plan):
         """Damage the ground is expected to do later, for ranking (never for
@@ -2167,6 +2232,9 @@ class Battle(object):
                      if p.skill is None or not p.skill.ground_cycles or p.kills
                      or p.target.tile not in self.grounds
                      or not self.grounds[p.target.tile].lasts()]
+        storm = self.typhoons.get(unit.uid)
+        if storm is not None and storm.hits < storm.cast.typhoon_hits:
+            plans = [p for p in plans if p.skill is None or not p.skill.typhoon_hits]
         saving = self.blessing_reserve(unit)  # MP kept for Optika's Divine Barrage
         if saving:
             plans = [p for p in plans if p.is_basic or p.skill is None
@@ -2639,7 +2707,8 @@ class Battle(object):
         dance = self.dance_plan(unit)          # free, at full Favour
         if dance is not None:
             return dance
-        plans = [p for p in self.plans(unit) if allow is None or allow(p)]
+        plans = [p for p in self.plans(unit) if (allow is None or allow(p))
+                 and (p.skill is None or not p.skill.typhoon_hits or p.kills)]   # Typhoon: to kill
         if not plans:
             return self.move_closer(unit, min(opponents, key=lambda o: (o.hp, -o.tile[1])))
         target = min(self.in_order(p.target for p in plans), key=lambda o: (o.hp, -o.tile[1]))
@@ -3016,7 +3085,8 @@ class Battle(object):
             d = dict((u.uid, d) for u, d in p.hits).get(unit.lock.uid, 0)
             d *= self.crit_ratio(unit, unit.lock, p.skill, p.tile)
             return (d + self.burn_estimate(unit, unit.lock, p.skill, int(d))
-                    + self.ground_estimate(unit, p))
+                    + self.ground_estimate(unit, p)
+                    + self.typhoon_estimate(unit.lock, p.skill, d))
         return max(plans, key=lambda p: (on_lock(p), -p.moves, p.tile[1]))
 
     def _heat_seeking(self, unit, opponents):
@@ -3555,6 +3625,7 @@ class Battle(object):
             if skill.ground_cycles or skill.primordial:    # its tiles, wherever the target ends up
                 burning = [t for t in (target.tile, plan.extra_tile) if t is not None]
             landed = set()
+            swept = set(v.uid for v, _ in plan.hits if v.windswept)
             aoe = skill.area or skill.centered_area or skill.all_enemies
             self.aoe_targets = len(plan.hits) if aoe else 1
             try:
@@ -3565,6 +3636,8 @@ class Battle(object):
                 self.aoe_targets = 1
             if skill.ground_cycles or skill.primordial:
                 self.set_ground(unit, skill, burning)
+            if skill.typhoon_hits:            # a new one replaces its caster's old one
+                self.typhoons[unit.uid] = Typhoon(unit, skill, self.cycles)
             if skill.ground_returns:          # the floor's next battles start with it
                 unit.character.primordial_fire = (skill, self.grounds[burning[0]].stats,
                                                   self.floor)
@@ -3588,6 +3661,8 @@ class Battle(object):
                     self.apply_break(victim, "magical_defense", skill.after_shatter, unit)
                 if skill.landed_stagger and victim.uid in landed:
                     victim.movement.stagger(skill.landed_stagger)
+                if skill.typhoon_hits and victim.uid in landed:
+                    self.typhoon_debuffs(victim, skill, victim.uid in swept)
                 if skill.windswept and victim.uid in landed:
                     victim.windswept = max(victim.windswept, skill.windswept)
                 if skill.scorch and victim.uid in landed:    # the longer one stays
@@ -3816,6 +3891,11 @@ class Battle(object):
             hits_before = self.real_hits
             if self.grounds:
                 self.ground_ticks()               # Burning Ground
+                winner = self.winner()
+                if winner:
+                    break
+            if self.typhoons:
+                self.typhoon_ticks()
                 winner = self.winner()
                 if winner:
                     break

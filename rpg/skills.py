@@ -97,7 +97,8 @@ class Skill(object):
                  primordial=False, flood_percent=0, ground_returns=False,
                  windswept=0, mp_cost_flat=0, windswept_damage=0,
                  barrier_cycles=0, barrier_percent=0, barrier_reduction=0,
-                 barrier_breaks=(0, 0), barrier_movement=0):
+                 barrier_breaks=(0, 0), barrier_movement=0,
+                 typhoon_hits=0, windswept_stagger=0, landed_slow=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -248,6 +249,12 @@ class Skill(object):
         # % less damage from attacks; barrier_breaks: (Armor Break, Shatter)
         # on the attacker; barrier_movement: + Movement.
         self.barrier_cycles = barrier_cycles
+        # Typhoon: hits in all, the cast then 1 per Cycle Start, the nth at n x
+        # its %; windswept_stagger: Stagger if the enemy was Windswept before
+        # the hit; landed_slow: Slowness on every enemy hit.
+        self.typhoon_hits = typhoon_hits
+        self.windswept_stagger = windswept_stagger
+        self.landed_slow = landed_slow
         self.barrier_percent = barrier_percent
         self.barrier_reduction = barrier_reduction
         self.barrier_breaks = barrier_breaks
@@ -1054,6 +1061,17 @@ SKILLS = {
         per_level={"mp_cost": 3, "barrier_percent": 4},
         at_levels={5: {"barrier_reduction": 20}, 10: {"barrier_breaks": (10, 15)},
                    15: {"barrier_movement": 1}, 20: {"undodgeable": True}}),
+    "Typhoon": Skill(
+        "Typhoon", SPELL, mp_cost=50, element="wind",
+        description="Deal 100% of MATK to every enemy, 200% at the next Cycle Start "
+                    "and 300% at the one after.",
+        level=15, damage_type="magical", damage_percent=100, all_enemies=True, typhoon_hits=3,
+        # Skill Gains (2026-12-23): +5 MP and +5% per level; 5: Windswept,
+        # which stays while the typhoon is up; 10: Stagger 1 if the enemy was
+        # Windswept; 15: Disoriented; 20: Slowness.
+        per_level={"mp_cost": 5, "damage_percent": 5},
+        at_levels={5: {"windswept": 1}, 10: {"windswept_stagger": 1},
+                   15: {"landed_disorient": True}, 20: {"landed_slow": True}}),
     # Swirling Staff's innate spell.
     "Gale": Skill(
         "Gale", SPELL, mp_cost=35, element="wind", innate=True,

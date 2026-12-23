@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1021 tests (with the old prototype's), all
+**Status (2026-12-23):** 1028 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2079,6 +2079,26 @@ specializes in:
   protects often isn't the one attacked).
   Turtle on itself. Aggressive, Focus, Kiting never. Not cast (assumed) while
   one is up, or below level 5 when no enemy is melee.
+- **Typhoon** - Wind Spell, **Wind Mastery 15, MP 50** (2026-12-23): "Creates
+  a Typhoon on the battlefield, dealing 100% of MATK to all enemies" (never
+  allies). **3 hits in total (confirmed): 100% at the cast, 200% at the next
+  Cycle Start, 300% at the one after**; it's up until the end of that 3rd
+  Cycle. Every enemy rolls its own evasion on every hit (nobody can walk out
+  of it), and each hit can CRIT. MATK and Skill Level are as at the cast; it
+  goes on if the caster dies and ends with the battle. The later hits cost no
+  MP and aren't an attack or a skill use (no Thorns). **One per caster**: a
+  recast starts over; two wind mages can each have one. **Skill Gains:** +5 MP
+  and +5% MATK (the base, so every hit) per level; **level 5: Windswept, which
+  doesn't end at Cycle End while the typhoon is up** (set off by something
+  else, the next hit puts it back; its own hits set it off, then put it back);
+  **10: Stagger 1 if the enemy was already Windswept before the hit; 15:
+  Disoriented; 20: Slowness** (after each hit, until Cycle End). Level 20:
+  195 / 390 / 585%, 145 MP. (Code: `Typhoon`, `Battle.typhoon_ticks`,
+  `Skill(typhoon_hits=, windswept_stagger=, landed_slow=)`.)
+  **Strategies (confirmed):** Aggressive, Focus count the later hits as damage
+  (never kills); no recast while it's up (**assumed: once its 3rd hit is done,
+  a recast is fine**); Kiting, Support to kill; Guardian from level 5; Turtle
+  never.
 - **Windswept** (debuff, 2026-12-23) - does nothing by itself. **The next wind
   damage that hits the enemy removes it and makes its enemy skill come 1 turn
   later.** **No permanent lock (confirmed):** a delayed skill can't be delayed

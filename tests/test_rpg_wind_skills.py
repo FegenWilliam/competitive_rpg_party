@@ -365,5 +365,115 @@ class WindBarrierTest(unittest.TestCase):
             self.assertIn(b.run().winner, ("ally", "enemy"))
 
 
+class TyphoonTest(unittest.TestCase):
+    NAME = "Typhoon"
+
+    def setup(self, level=1, strategy="aggressive", friend=False, hp=10 ** 6, evasion=0):
+        c = Character("Mia", attributes={"INT": 50}, strategy=strategy,
+                      arts_levels={"wind magic": 15})
+        c.equip(Weapon("Staff", "staff", attack=100, element="wind"))
+        c.skill_uses[self.NAME] = SKILLS[self.NAME].uses_needed(level)
+        party = [(c, (4, 3), None, None)]
+        if friend:
+            party.append((Character("Bo"), (4, 5), None, None))
+        b = Battle(party, [(Enemy("Ogre", {"hp": hp, "magical_defense": 10, "movement": 4,
+                                           "evasion": evasion}, skill="Hard Stab"), t)
+                           for t in ((0, 0), (0, 7))], random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.cycles = 1
+        b.units[0].mp = b.units[0].max_mp = 5000
+        return b, b.units[0], b.units[len(party):]
+
+    def cast(self, b, m):
+        plan = [p for p in b.plans(m, tiles={m.tile}) if p.skill is not None
+                and p.skill.name == self.NAME][0]
+        b.execute(m, plan)
+
+    def test_numbers(self):
+        for level, mp, pct in ((1, 50, 100), (20, 145, 195)):
+            skill = SKILLS[self.NAME].at_level(level)
+            self.assertEqual((skill.mp_cost, skill.damage_percent, skill.typhoon_hits),
+                             (mp, pct, 3))
+
+    def test_three_growing_hits_on_everyone(self):
+        b, m, foes = self.setup()
+        matk = m.stats()["magical_damage"]
+        self.cast(b, m)
+        m.stat_mods["magical_damage"] = 10 ** 5              # as at the cast
+        uses, mp = m.character.skill_uses[self.NAME], m.mp
+        want = matk - 10
+        for n in (2, 3, 4, 5):
+            self.assertEqual([10 ** 6 - u.hp for u in foes], [want] * 2)
+            b.typhoon_ticks()
+            want += matk * n - 10 if n <= 3 else 0
+        self.assertEqual((m.character.skill_uses[self.NAME], m.mp), (uses, mp))
+
+    def test_caster_dies_and_evasion(self):
+        b, m, foes = self.setup(5)
+        self.cast(b, m)
+        m.hp = 0
+        before = foes[0].hp
+        foes[0].windswept = 0
+        b.evades = lambda unit, *a, **k: unit is foes[0]
+        other = foes[1].hp
+        b.typhoon_ticks()
+        self.assertEqual((foes[0].hp, foes[0].windswept), (before, 0))
+        self.assertLess(foes[1].hp, other)
+
+    def test_debuffs(self):
+        for level, wind, stagger, dis, slow in ((4, 0, 0, False, False), (5, 1, 0, False, False),
+                                                (10, 1, 1, False, False), (15, 1, 1, True, False),
+                                                (20, 1, 1, True, True)):
+            b, m, (ogre, _) = self.setup(level)
+            self.cast(b, m)
+            # Stagger only if it was Windswept before the hit
+            self.assertEqual((ogre.windswept, ogre.movement.staggered, ogre.disoriented,
+                              ogre.slowed), (wind, 0, dis, slow))
+            self.assertEqual(ogre.skill_timer.left, 3)
+            b.cycle_end_debuffs()
+            self.assertEqual((ogre.windswept, ogre.disoriented, ogre.slowed), (wind, False, False))
+            b.cycles = 2
+            b.typhoon_ticks()
+            self.assertEqual((ogre.windswept, ogre.movement.staggered, ogre.disoriented,
+                              ogre.slowed), (wind, stagger, dis, slow))
+            self.assertEqual(ogre.skill_timer.left, 4 if wind else 3)
+            b.cycle_end_debuffs()
+            b.cycles = 3
+            b.typhoon_ticks()
+            self.assertEqual(ogre.skill_timer.left, 4 if wind else 3)     # delayed once only
+            b.cycle_end_debuffs()                           # it's over: Windswept ends too
+            self.assertEqual(ogre.windswept, 0)
+
+    def test_one_per_caster_no_recast_while_it_hits(self):
+        def offered():
+            return any(p.skill is not None and p.skill.name == self.NAME for p in b.plans(m))
+        b, m, foes = self.setup()
+        self.cast(b, m)
+        self.assertFalse(offered())
+        b.typhoon_ticks()
+        self.assertFalse(offered())
+        b.typhoon_ticks()
+        self.assertTrue(offered())                          # its last hit is done
+        self.cast(b, m)
+        self.assertEqual((len(b.typhoons), b.typhoons[m.uid].hits), (1, 1))
+
+    def test_who_uses_it(self):
+        for strategy, level, uses in (("aggressive", 1, True), ("focus", 1, True),
+                                      ("guardian", 4, False), ("guardian", 5, True),
+                                      ("support", 5, False), ("kiting", 5, False),
+                                      ("turtle", 5, False)):
+            b, m, _ = self.setup(level, strategy=strategy, friend=True)
+            b.reachable = lambda unit, **k: {unit.tile: []}
+            plan = b.decide(m)
+            self.assertEqual(plan is not None and plan.skill is not None
+                             and plan.skill.name == self.NAME, uses, (strategy, level))
+
+    def test_later_hits_can_win(self):
+        b, m, foes = self.setup(hp=600)
+        m.hp = m.max_hp = 10 ** 6
+        self.assertEqual(b.run().winner, "ally")
+
+
 if __name__ == "__main__":
     unittest.main()
