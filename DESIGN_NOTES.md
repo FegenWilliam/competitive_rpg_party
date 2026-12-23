@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1020 tests (with the old prototype's), all
+**Status (2026-12-23):** 1021 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2075,7 +2075,8 @@ specializes in:
   on the ally most likely to be attacked: the one holding Aggro, else the one
   most enemies are after (they keep a target until it dies, then take the
   lowest HP; "the closest to the enemies" was tried first and missed).
-  Guardian after CC: itself while holding Aggro, else the ally it protects.
+  Guardian after CC, on the same one (confirmed 2026-12-23; the ally it
+  protects often isn't the one attacked).
   Turtle on itself. Aggressive, Focus, Kiting never. Not cast (assumed) while
   one is up, or below level 5 when no enemy is melee.
 - **Windswept** (debuff, 2026-12-23) - does nothing by itself. **The next wind

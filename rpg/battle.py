@@ -3076,7 +3076,7 @@ class Battle(object):
         cc = [p for p in plans if not p.is_basic and priority(p) < 4]
         if cc:
             return min(cc, key=lambda p: (priority(p), p.target is not threat, p.target.hp))
-        barrier = self.barrier_plan(unit, unit if self.holds_aggro(unit) else ward, {block})
+        barrier = self.barrier_plan(unit, self.likely_target(unit), {block})
         if barrier is not None:
             return barrier
         path = self.reachable(unit).get(block, [])

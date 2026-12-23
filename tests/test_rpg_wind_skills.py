@@ -342,6 +342,13 @@ class WindBarrierTest(unittest.TestCase):
         plan = b.decide(mia)
         self.assertIsNone(plan.heal_target if plan is not None else None)
 
+    def test_guardian_follows_the_enemies(self):
+        for prey in (0, 1):
+            b, mia, bo, ogre = self.setup(strategy="guardian")
+            ogre.skill_timer.delay()
+            ogre.lock = (mia, bo)[prey]
+            self.assertIs(b.decide(mia).heal_target, ogre.lock)
+
     def test_likely_target_is_who_the_enemies_are_after(self):
         b, mia, bo, first = self.setup(foes=((1, 3), (1, 4)))
         second = b.units[3]
