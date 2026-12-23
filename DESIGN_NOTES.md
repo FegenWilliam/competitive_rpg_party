@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1081 tests (with the old prototype's), all
+**Status (2026-12-23):** 1086 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2231,7 +2231,7 @@ specializes in:
   first; the Stagger isn't used up; Sluggish helps (4 with Stagger 3 -> 1 -> 0)
   but isn't enough alone; an enemy that never moves isn't affected. (Code:
   `Battle.concuss`, `check_concussion`, `Movement.on_stagger`,
-  `Skill(concussion=True)`; no skill has it yet.)
+  `Skill(concussion=True)`.)
 - **Drowning** (debuff, 2026-12-23) - **1% of the target's max HP as magical
   damage at the cast and at every Cycle Start** (3 times per Ocean); MDEF
   reduces it (at least 1), no CRIT, can't be evaded. Only from Summon Ocean.
@@ -2258,8 +2258,16 @@ specializes in:
   stacking, the longer one stays; Purify removes it. No effect on an enemy
   without a skill (**all enemies are planned to have one**). (Code:
   `Unit.windswept`, `EnemySkillTimer.delay`.)
-- **Shake** - Earth Spell, **MP 20**: "Deal 120% of MATK as damage to the
-  target and Stagger 1." 
+- **Shake** - Earth Spell, **Earth Mastery 1, MP 15** (redone 2026-12-23; was
+  20 MP, 120%): "Deal 110% of MATK as damage to the target and inflict Stagger
+  1." **Skill Gains:** +2 MP and +4% MATK per level; **level 5: Stagger 2; 10:
+  Concussion; 15: +20% damage against enemies with 0 Movement; 20: +40% against
+  Stunned enemies.** Level 20: 186%, 53 MP. **Assumed:** "0 Movement" = none for
+  its next turn (after Stagger and Sluggish, or an enemy that never moves); both
+  are checked before the hit and add up (+60%). An evaded hit doesn't Stagger
+  (like water's push). **Strategies assumed:** Aggressive and Focus by damage,
+  Kiting and Support to kill, Guardian first of all when its Concussion would
+  Stun, else as Stagger CC; Turtle never.
 - **Bolt** - **the staff's Basic Attack, not a Spell** (changed
   2026-12-16), though it works like one. **No MP cost, magical damage:
   110% MATK** (MATK before the staff + the staff's ATK), **exactly the
@@ -2414,7 +2422,7 @@ specializes in:
 - **Strategy behaviour:**
   - **Aggressive** - the reckless DPS. **Priority: finish off enemies
     first** (a dead enemy can't attack), **then the most total calculated
-    damage.** Gust on 3 enemies = 270% beats Shake's 120%; Gust on 1 = 90%
+    damage.** Gust on 3 enemies = 270% beats Shake's 110%; Gust on 1 = 90%
     loses to it. A sword user looks for the target that **cleaves the
     most enemies**; with Gale it centers the area where it **hits the
     most enemies**. Ties (assumed): lowest-HP main target, then the

@@ -252,7 +252,7 @@ class CritOrderTest(unittest.TestCase):
         from rpg.equipment import Weapon
         from rpg.skills import get_skill, skill_damage
         staff = Weapon("Staff", "staff", attack=50, innate_spell="Gale", element="earth")
-        # 120% of 100 = 120, x 200% = 240, - 40
+        # 110% of 100 = 110, x 200% = 220, - 40
         self.assertEqual(skill_damage(get_skill("Shake"), {"magical_damage": 50 + 50},
                                       {"magical_defense": 40}, staff,
-                                      crit_damage_percent=100), 200)
+                                      crit_damage_percent=100), 180)

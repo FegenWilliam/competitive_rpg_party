@@ -106,7 +106,8 @@ class Skill(object):
                  ocean_cycles=0, ocean_movement=0, drowning_percent=0,
                  ocean_disorient=False, ocean_knockback=0,
                  ocean_waterlogged_percent=0, ocean_spell_damage=0,
-                 charge_cycles=0, charge_taken=0, concussion=False):
+                 charge_cycles=0, charge_taken=0, concussion=False,
+                 no_movement_damage=0, stunned_damage=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -299,6 +300,8 @@ class Skill(object):
         # knocks an enemy out of the battle at Cycle End.
         self.charge_cycles = charge_cycles
         self.charge_taken = charge_taken
+        self.no_movement_damage = no_movement_damage  # % more on enemies with 0 Movement
+        self.stunned_damage = stunned_damage          # % more on Stunned enemies
         self.concussion = concussion          # on enemies hit, after its Stagger
         self.storm_stagger = storm_stagger
         self.storm_buff = storm_buff or {}
@@ -1092,9 +1095,15 @@ SKILLS = {
         at_levels={5: {"after_shatter": 5}, 10: {"windswept": 1},
                    15: {"mp_cost_flat": 5}, 20: {"windswept": 1}}),
     "Shake": Skill(
-        "Shake", SPELL, mp_cost=20, element="earth",
-        description="Deal 120% of MATK as damage to the target and Stagger 1.",
-        damage_type="magical", damage_percent=120, stagger=1),
+        "Shake", SPELL, mp_cost=15, element="earth",
+        description="Deal 110% of MATK as damage to the target and Stagger 1.",
+        level=1, damage_type="magical", damage_percent=110, landed_stagger=1,
+        # Skill Gains (2026-12-23): +2 MP and +4% per level; 5: Stagger +1; 10:
+        # Concussion; 15: +20% against enemies with 0 Movement; 20: +40%
+        # against Stunned enemies.
+        per_level={"mp_cost": 2, "damage_percent": 4},
+        at_levels={5: {"landed_stagger": 1}, 10: {"concussion": True},
+                   15: {"no_movement_damage": 20}, 20: {"stunned_damage": 40}}),
     "Wind Blades": Skill(
         "Wind Blades", SPELL, mp_cost=30, element="wind",
         description="Deal 100% of MATK to a target in range 3 times.",

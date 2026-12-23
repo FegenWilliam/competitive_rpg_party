@@ -1004,6 +1004,10 @@ class Battle(object):
                 skill_boost += skill.scorched_damage     # Fireball
             if defender.waterlogged or skill.waterlogged_before:
                 skill_boost += skill.waterlogged_damage  # Push
+            if skill.no_movement_damage and self.movement_left(defender) <= 0:
+                skill_boost += skill.no_movement_damage  # Shake
+            if defender.stunned:
+                skill_boost += skill.stunned_damage
             if defender.windswept or skill.on_windswept:
                 skill_boost += skill.windswept_damage    # Wind Blades
             if (self.oceans and skill.category == SPELL and skill.element == "water"
@@ -2283,13 +2287,23 @@ class Battle(object):
     def check_concussion(self, unit):
         """If Stagger leaves the unit no Movement for its next turn, it's
         Stunned (usual Stun rules). Returns True if it was."""
-        movement, lost = unit.stats().get("movement", 0), unit.movement.staggered
-        if not lost or movement <= 0:
+        if not unit.movement.staggered or unit.stats().get("movement", 0) <= 0:
             return False                      # not the Stagger's doing
-        left = max(0, movement - lost)
-        if unit.sluggish:
-            left //= 2
-        return left == 0 and self.stun(unit, 1)
+        return self.movement_left(unit) == 0 and self.stun(unit, 1)
+
+    def movement_left(self, unit, more=0):
+        """Its Movement next turn, after Stagger (`more` on top) and Sluggish."""
+        left = max(0, unit.stats().get("movement", 0) - unit.movement.staggered - more)
+        return left // 2 if unit.sluggish else left
+
+    def would_concuss(self, plan):
+        """Would this plan's Concussion Stun its target (CRITs not counted)?"""
+        skill, target = plan.skill, plan.target
+        lost = skill.stagger + skill.landed_stagger
+        return (skill.concussion and target is not None and self.can_stun(target)
+                and (lost or target.movement.staggered) > 0
+                and target.stats().get("movement", 0) > 0
+                and self.movement_left(target, lost) == 0)
 
     def stun(self, unit, turns):
         """Stun for this many of its turns, if it can be stunned. Returns
@@ -2391,6 +2405,13 @@ class Battle(object):
         back = true_damage(taken * pct // 100)
         if back:
             self.damage(unit, attacker, back, "Thorns")
+
+    def earth_affinity(self, unit, victim, skill):
+        """Elemental Affinity (Earth): enemies its spells Stagger take more."""
+        if (skill.category == SPELL and unit.character is not None
+                and unit.character.perk_flag("earth_affinity")):
+            from .classes import EARTH_AFFINITY_PERCENT
+            victim.earth_marked = EARTH_AFFINITY_PERCENT
 
     def water_affinity(self, unit, victim, skill):
         """Elemental Affinity (Water): each push of a water spell Staggers 1."""
@@ -3604,6 +3625,8 @@ class Battle(object):
             if (p.skill.crit_stun and p.target is not None
                     and self.crit_rate(unit, p.target, p.skill) >= 100):
                 return 0
+            if self.would_concuss(p):
+                return 0                      # Shake from 10, when it Stuns
             if p.skill.center_stun and p.target.tile == p.center and self.can_stun(p.target):
                 return 0                      # Water Ball at 20, right on it
             if p.skill.disorient or p.skill.landed_disorient:
@@ -4144,10 +4167,7 @@ class Battle(object):
                     continue
                 if skill.stagger:
                     victim.movement.stagger(skill.stagger)
-                    if (skill.category == SPELL and unit.character is not None
-                            and unit.character.perk_flag("earth_affinity")):
-                        from .classes import EARTH_AFFINITY_PERCENT
-                        victim.earth_marked = EARTH_AFFINITY_PERCENT
+                    self.earth_affinity(unit, victim, skill)
                 if (unit.enemy is not None and getattr(unit.enemy, "skill_stagger", 0)
                         and victim.uid in landed):
                     victim.movement.stagger(unit.enemy.skill_stagger)   # Trial: Earthen
@@ -4159,6 +4179,7 @@ class Battle(object):
                     self.apply_break(victim, "magical_defense", skill.after_shatter, unit)
                 if skill.landed_stagger and victim.uid in landed:
                     victim.movement.stagger(skill.landed_stagger)
+                    self.earth_affinity(unit, victim, skill)
                 if skill.concussion and victim.uid in landed:
                     self.concuss(victim)
                 if skill.typhoon_hits and victim.uid in landed:

@@ -250,8 +250,8 @@ class GustTest(unittest.TestCase):
 class ShakeTest(unittest.TestCase):
     def test_definition(self):
         shake = get_skill("Shake")
-        self.assertEqual((shake.category, shake.element, shake.mp_cost), (SPELL, "earth", 20))
-        self.assertEqual((shake.damage_percent, shake.stagger), (120, 1))
+        self.assertEqual((shake.category, shake.element, shake.mp_cost), (SPELL, "earth", 15))
+        self.assertEqual((shake.damage_percent, shake.landed_stagger), (110, 1))
         self.assertIsNone(shake.area)
 
 

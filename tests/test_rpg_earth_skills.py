@@ -6,7 +6,7 @@ from rpg.battle import Battle, Plan
 from rpg.character import Character
 from rpg.combat import Enemy
 from rpg.equipment import Weapon
-from rpg.skills import SPELL, Skill
+from rpg.skills import SKILLS, SPELL, Skill
 
 
 class ConcussionTest(unittest.TestCase):
@@ -80,6 +80,74 @@ class ConcussionTest(unittest.TestCase):
                           damage_percent=100, landed_stagger=4, concussion=True)
             b.execute(m, Plan(quake, m.tile, [], ogre, hits=[(ogre, 1)]))
             self.assertEqual(ogre.stunned, 0 if evaded else 1)
+
+
+class ShakeTest(unittest.TestCase):
+    def setup(self, level=1, strategy="aggressive", movement=4, foes=((0, 3),), hp=10 ** 6):
+        c = Character("Mia", attributes={"INT": 50}, strategy=strategy)
+        c.equip(Weapon("Staff", "staff", attack=100, element="earth"))
+        c.skill_uses["Shake"] = SKILLS["Shake"].uses_needed(level)
+        b = Battle([(c, (2, 3), None, None), (Character("Bo"), (4, 5), None, None)],
+                   [(Enemy("Ogre", {"hp": hp, "magical_defense": 0, "movement": movement}), t)
+                    for t in foes], random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.cycles = 1
+        b.units[0].mp = b.units[0].max_mp = 5000
+        self.matk = b.units[0].stats()["magical_damage"]
+        return b, b.units[0], b.units[2:]
+
+    def cast(self, b, m, ogre):
+        plan = [p for p in b.plans(m, tiles={m.tile}) if p.skill is not None
+                and p.skill.name == "Shake" and p.target is ogre][0]
+        before = ogre.hp
+        b.execute(m, plan)
+        self.assertEqual(before - ogre.hp, plan.hits[0][1])
+        return before - ogre.hp
+
+    def test_numbers(self):
+        for level, mp, pct, stagger in ((1, 15, 110, 1), (5, 23, 126, 2), (20, 53, 186, 2)):
+            skill = SKILLS["Shake"].at_level(level)
+            self.assertEqual((skill.mp_cost, skill.damage_percent, skill.landed_stagger),
+                             (mp, pct, stagger))
+
+    def test_damage_boosts(self):
+        # checked before the hit: its own Stagger doesn't count
+        for level, lost, stunned, boost in ((14, 4, 0, 0), (15, 4, 0, 20), (15, 2, 0, 0),
+                                            (19, 4, 1, 20), (20, 4, 1, 60), (20, 0, 1, 40)):
+            b, m, (ogre,) = self.setup(level)
+            ogre.movement.stagger(lost)
+            ogre.stunned = stunned
+            pct = 110 + 4 * (level - 1)
+            self.assertEqual(self.cast(b, m, ogre), self.matk * pct // 100 * (100 + boost) // 100)
+
+    def test_stagger_and_concussion(self):
+        for level, movement, staggered, stunned in ((4, 1, 1, 0), (9, 2, 2, 0), (10, 2, 2, 1),
+                                                    (10, 3, 2, 0)):
+            b, m, (ogre,) = self.setup(level, movement=movement)
+            self.cast(b, m, ogre)
+            self.assertEqual((ogre.movement.staggered, ogre.stunned), (staggered, stunned))
+        b, m, (ogre,) = self.setup(10)                       # two of them: 4
+        self.cast(b, m, ogre)
+        self.cast(b, m, ogre)
+        self.assertEqual(ogre.stunned, 1)
+        b, m, (ogre,) = self.setup(10)
+        b.evades = lambda *a, **k: True
+        b.execute(m, Plan(m.character.leveled_skill("Shake"), m.tile, [], ogre, hits=[(ogre, 1)]))
+        self.assertEqual((ogre.movement.staggered, ogre.concussed), (0, False))
+
+    def test_earth_affinity(self):
+        b, m, (ogre,) = self.setup()
+        m.character.perk_flag = lambda name: name == "earth_affinity"
+        self.cast(b, m, ogre)
+        self.assertTrue(ogre.earth_marked)
+
+    def test_guardian_goes_for_the_stun(self):
+        b, m, (one, two) = self.setup(10, "guardian", foes=((1, 3), (1, 4)))
+        for near in (one, two):
+            one.movement.staggered = two.movement.staggered = 0
+            near.movement.stagger(2)
+            self.assertIs(b.decide(m).target, near)
 
 
 if __name__ == "__main__":
