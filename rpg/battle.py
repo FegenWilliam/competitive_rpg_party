@@ -26,12 +26,13 @@ from .battle_summary import BattleSummary
 from .battlefield import (COLUMNS, ENEMY_FACING, PARTY_FACING, ROWS, WEAPON_RANGE, attack_tiles,
                           weapon_attack_tiles)
 from .combat import (CRIT_STAGGER, Movement, evaded_damage, evades, first_side,
-                     is_crit, knockback)
+                     is_crit, knockback, push_side)
 from .constants import ATTRIBUTES
 from .damage import (MIN_DAMAGE, bonus_tick, defense_of, elven_bonus_damage, hit_ticks,
                      total_attack, true_damage)
 from .elements import BURN_PERCENT, SCORCH_PERCENT, BurnTracker
-from .skills import (BASIC_ATTACK, SKILLS, SPELL, area_tiles, can_target, gear_skill_boost,
+from .skills import (BASIC_ATTACK, SKILLS, SPELL, WATERLOGGED_HIT, WATERLOGGED_PERCENT,
+                     area_tiles, can_target, gear_skill_boost,
                      centered_area_tiles, get_skill, heal_amount, is_innate, skill_ticks,
                      skill_mp_cost)
 from .strategies import (ENEMY_SKILL_EVERY, SUPPORT_MP_FLOOR_PERCENT, EnemySkillTimer, Option, aggressive_choice,
@@ -310,6 +311,7 @@ class Unit(object):
         self.on_extra_attack = False
         self.wary = True            # notices burning ground this turn
         self.wind_barrier = None    # Barrier: Wind Barrier around this unit
+        self.waterlogged = False    # Waterlogged: a blocked push hurts, until Cycle End
         self.sluggish = False       # Sluggish: half Movement (only from a stormcloud)
         self.windswept = 0          # Windswept: Cycle Ends left (wind damage: skill +1 turn)
         self.scorched = 0           # Scorch: of its own turns left (fire damage +25%)
@@ -693,6 +695,7 @@ class Plan(object):
         self.target = target          # main target Unit
         self.center = center          # centered AOE (Gale)
         self.hits = list(hits)        # [(Unit, estimated damage)]
+        self.walls = {}               # uid: Waterlogged's part of it (no CRIT)
         self.heal_target = heal_target
 
     @property
@@ -975,6 +978,8 @@ class Battle(object):
                 if is_innate(skill, attacker.weapon) else 0      # Magic User: innate spells +30%
             if defender.scorched:
                 skill_boost += skill.scorched_damage     # Fireball
+            if defender.waterlogged or skill.waterlogged_before:
+                skill_boost += skill.waterlogged_damage  # Push
             if defender.windswept or skill.on_windswept:
                 skill_boost += skill.windswept_damage    # Wind Blades
             skill_boost += gear_skill_boost(skill, stats)    # +% Arts / Spell damage mods
@@ -1108,7 +1113,8 @@ class Battle(object):
         """A plan's damage for ranking: every hit at its average with crits."""
         total = 0
         for v, d in plan.hits:
-            average = d * self.crit_ratio(unit, v, plan.skill, plan.tile)
+            wall = plan.walls.get(v.uid, 0)
+            average = (d - wall) * self.crit_ratio(unit, v, plan.skill, plan.tile) + wall
             total += (average + self.burn_estimate(unit, v, plan.skill, int(average))
                       + self.typhoon_estimate(v, plan.skill, average))
         return total + self.ground_estimate(unit, plan)
@@ -1129,6 +1135,7 @@ class Battle(object):
             u.disoriented = False
             u.slowed = False
             u.barrierless = False
+            u.waterlogged = False
             if not any(s.cast.windswept and s.caster.side != u.side and self.cycles < s.until
                        for s in self.typhoons.values()):
                 u.windswept = max(0, u.windswept - 1)    # a Typhoon keeps it on
@@ -1933,6 +1940,8 @@ class Battle(object):
             found.append("windswept")
         if unit.sluggish:
             found.append("sluggish")
+        if unit.waterlogged:
+            found.append("waterlogged")
         return found
 
     def purify(self, unit):
@@ -1960,6 +1969,7 @@ class Battle(object):
         unit.scorched = 0
         unit.windswept = 0
         unit.sluggish = False
+        unit.waterlogged = False
 
     def purify_plans(self, unit):
         """Purify on the ally who needs it most: stunned first, then
@@ -2178,6 +2188,55 @@ class Battle(object):
         if back:
             self.damage(unit, attacker, back, "Thorns")
 
+    def push(self, attacker, victim, origin, distance):
+        """Knockback away from `origin`. On a Waterlogged victim every tile it
+        couldn't move (a unit, the edge, or it's Unmovable) hurts."""
+        end, short = self.push_result(victim, origin, distance)
+        victim.tile = end
+        if victim.waterlogged and short:
+            for tick in self.waterlogged_ticks(attacker, victim, short):
+                if tick > 0:
+                    self.damage(attacker, victim, tick, "Waterlogged")
+
+    def push_result(self, victim, origin, distance):
+        """(where it ends up, how many tiles short)."""
+        if self.has_gear_effect(victim, "unmovable"):
+            return victim.tile, distance
+        end = knockback(origin, victim.tile, distance, self.occupied(exclude=victim))
+        return end, distance - abs(end[0] - victim.tile[0]) - abs(end[1] - victim.tile[1])
+
+    def waterlogged_ticks(self, attacker, victim, short):
+        """WATERLOGGED_PERCENT of the pusher's MATK per tile, no limit: water
+        damage, one hit; no CRIT, can't be evaded."""
+        estimating, self.estimating = getattr(self, "estimating", False), True
+        try:                                  # spends no MP (Conduit-Booster)
+            return self.hit_ticks(attacker, victim,
+                                  WATERLOGGED_HIT.at_percent(WATERLOGGED_PERCENT * short), None)
+        finally:
+            self.estimating = estimating
+
+    def count_walls(self, unit, plan):
+        """Add what Waterlogged would deal to a push plan's hits (sure if the
+        hit lands; plan.walls: apart, as it can't CRIT)."""
+        skill, home = plan.skill, unit.tile
+        hits = []
+        unit.tile = plan.tile
+        try:
+            for v, d in plan.hits:
+                if (v.waterlogged or skill.waterlogged_before) and d < v.hp:
+                    origin = plan.tile
+                    if skill.area:
+                        dr, dc = push_side(plan.tile, plan.target.tile)
+                        origin = (v.tile[0] - dr, v.tile[1] - dc)
+                    short = self.push_result(v, origin, skill.knockback)[1]
+                    if short:
+                        plan.walls[v.uid] = sum(self.waterlogged_ticks(unit, v, short))
+                        d += plan.walls[v.uid]
+                hits.append((v, d))
+        finally:
+            unit.tile = home
+        plan.hits = hits
+
     def set_off_windswept(self, unit):
         """Any wind damage on a Windswept enemy: its skill comes later."""
         storm = self.in_storm(unit)           # always on, and no limit on delays
@@ -2302,6 +2361,9 @@ class Battle(object):
                 plans.extend(self._plans_from(unit, tile, path, opponents, basic, skills, home))
             finally:
                 unit.tile = home
+        for p in plans:
+            if p.skill is not None and p.skill.knockback and p.hits:
+                self.count_walls(unit, p)
         if divine_only:
             return [p for p in plans if p.skill is not None and p.skill.divine]
         plans = [p for p in plans if p.skill is None or not p.skill.divine
@@ -3174,7 +3236,8 @@ class Battle(object):
             return self.move_closer(unit, unit.lock)
         def on_lock(p):                       # average with crits
             d = dict((u.uid, d) for u, d in p.hits).get(unit.lock.uid, 0)
-            d *= self.crit_ratio(unit, unit.lock, p.skill, p.tile)
+            wall = p.walls.get(unit.lock.uid, 0)
+            d = (d - wall) * self.crit_ratio(unit, unit.lock, p.skill, p.tile) + wall
             return (d + self.burn_estimate(unit, unit.lock, p.skill, int(d))
                     + self.ground_estimate(unit, p)
                     + self.typhoon_estimate(unit.lock, p.skill, d))
@@ -3336,7 +3399,8 @@ class Battle(object):
             dodgeable = False                 # Optika's Divine Barrage, level 10
         if amount is None:
             crit_pct = self.roll_crit(attacker, target, skill)
-            if skill is not None and skill.armor_break and attacker is not None:
+            if (skill is not None and (skill.armor_break or skill.waterlogged_before)
+                    and attacker is not None):
                 # Sunder: the Armor Break goes on first (if the hit lands),
                 # so this hit benefits from it.
                 if dodgeable and self.evades(target):
@@ -3346,7 +3410,10 @@ class Battle(object):
                         self.damage(attacker, target, lost, source)
                     return lost
                 dodgeable = False
-                self.apply_break(target, "physical_defense", skill.armor_break, attacker)
+                if skill.armor_break:
+                    self.apply_break(target, "physical_defense", skill.armor_break, attacker)
+                if skill.waterlogged_before:
+                    target.waterlogged = True     # Push at 20
             amount = self.hit_ticks(attacker, target, skill, crit_pct, weapon)
         ticks = list(amount) if isinstance(amount, (list, tuple)) else [amount]
         if dodgeable and self.evades(target):
@@ -3408,10 +3475,8 @@ class Battle(object):
                 target.unarmored = True
             if skill.crit_stun:
                 self.stun(target, skill.crit_stun)
-        if (quiver == "water" and is_crit and target.alive
-                and not self.has_gear_effect(target, "unmovable")):
-            target.tile = knockback(attacker.tile, target.tile, WATER_QUIVER_KNOCKBACK,
-                                    self.occupied(exclude=target))
+        if quiver == "water" and is_crit and target.alive:
+            self.push(attacker, target, attacker.tile, WATER_QUIVER_KNOCKBACK)
         if quiver == "wind" and source != WIND_ARROW:
             self.wind_arrow(attacker, target)
         if amount > 0 and source != EXPLOSION:
@@ -3778,7 +3843,7 @@ class Battle(object):
                             if is_innate(skill, unit.weapon) else []):
                     if mod.stat:
                         victim.stat_mods[mod.stat] = victim.stat_mods.get(mod.stat, 0) + mod.value
-                if skill.knockback and not self.has_gear_effect(victim, "unmovable"):
+                if skill.knockback and victim.uid in landed:     # only a hit pushes
                     origin = unit.tile
                     if skill.area and target is not None:
                         # An area push goes the way the spell is aimed (Tidal
@@ -3786,9 +3851,11 @@ class Battle(object):
                         from .combat import push_direction
                         dr, dc = push_direction(unit.tile, target.tile)
                         origin = (victim.tile[0] - dr, victim.tile[1] - dc)
-                    victim.tile = knockback(origin, victim.tile, skill.knockback,
-                                            self.occupied(exclude=victim))
+                    self.push(unit, victim, origin, skill.knockback)
+                    if skill.waterlogged:     # after its own push
+                        victim.waterlogged = True
                     if (skill.category == SPELL and skill.element == "water"
+                            and not self.has_gear_effect(victim, "unmovable")
                             and unit.character is not None
                             and unit.character.perk_flag("water_affinity")):
                         victim.movement.stagger(1)    # Water affinity

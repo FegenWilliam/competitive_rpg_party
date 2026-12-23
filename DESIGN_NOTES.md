@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1037 tests (with the old prototype's), all
+**Status (2026-12-23):** 1046 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1396,8 +1396,9 @@ specializes in:
   sets the distance (tiles) and direction.** The target **stops at the
   furthest tile it can reach: other units (allies or enemies) and the
   edge block it.** Push 1 when the next tile is taken = no push.
-  **No diagonal pushes** (simpler): a knockback spell can only target a
-  unit in the caster's row or column.
+  **No diagonal pushes**: Push can target anyone in range (2026-12-23), but
+  still pushes in a straight line. **An evaded spell doesn't push** (all water
+  spells, 2026-12-23).
   Knockback isn't a chosen move (Turtle keeps stacks).
   (`combat.knockback`)
 - **Earth = stagger:** lowers movement like a crit, but **an earth spell
@@ -2022,8 +2023,18 @@ specializes in:
   just Sunder. (`Battle.crit_rate`, `crit_ratio`, `ranking_damage`.)
 - **Skill strategy wiring is done skill by skill** (designer, 2026-12-21):
   each new skill gets talked through for how every strategy uses it.
-- **Push** - Water Spell, **MP 15**: "Deal 80% of MATK as damage and
-  push the enemy 1 tile backwards" - away from the caster.
+- **Push** - Water Spell, **Water Mastery 1, MP 15** (redone 2026-12-23; was
+  80%, straight lines only): "Deals 120% of MATK as damage to the target in
+  range and deal 1 knockback based on the user's position." **Any target in
+  range**; the push goes away from the caster, never diagonally. Assumed: a
+  diagonal target is pushed along the longer distance, a tie goes up / down
+  (`combat.push_side`). **Skill Gains:** +2 MP and +4% MATK per level;
+  **level 5: Waterlogged, after the push; 10: +50% damage to Waterlogged
+  enemies; 15: Knockback +1; 20: Waterlogged goes on before the hit**, so the
+  same cast gets the +50% and the wall damage. Level 20: 196%, Knockback 2,
+  53 MP. **Strategies (confirmed):** Aggressive and Focus count the wall
+  damage, Kiting and Support use it to kill, Guardian as knockback CC, Turtle
+  never.
   (Examples from the 3-row field: top = enemy start row, middle = middle
   row, bottom = party start row.) Caster bottom col 5, enemy middle
   col 5 -> enemy to top col 5. Caster middle col 6 -> enemy to middle
@@ -2127,6 +2138,15 @@ specializes in:
 - **Sluggish** (debuff, 2026-12-23) - **halves Movement**, after Stagger,
   rounded down (rounding assumed: 4 with Stagger 2 -> 1). Only from
   Stormwinds so far. (`Unit.sluggish`)
+- **Waterlogged** (debuff, 2026-12-23) - **when a push can't move the target
+  the full distance, it takes 80% of the pusher's MATK per missing tile** (a
+  unit or the edge in the way). **No limit** ("that's the fantasy"): Tidal
+  Wave counts as a push of 10. Water magical damage, MDEF once per push; no
+  CRIT, can't be evaded; the unit it bumps into takes nothing. **Any push sets
+  it off** (Tidal Wave, a water quiver's CRIT) and it isn't used up. Ends at
+  Cycle End. **Unmovable** targets don't move but take the damage for every
+  tile. (Was 5% of max HP per tile in the first draft. Code:
+  `Unit.waterlogged`, `Battle.push`, `WATERLOGGED_PERCENT`.)
 - **Windswept** (debuff, 2026-12-23) - does nothing by itself. **The next wind
   damage that hits the enemy removes it and makes its enemy skill come 1 turn
   later.** **No permanent lock (confirmed):** a delayed skill can't be delayed

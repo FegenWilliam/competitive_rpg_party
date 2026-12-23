@@ -127,8 +127,9 @@ class KnockbackTest(unittest.TestCase):
         self.assertEqual(push_direction((BOTTOM, col(5)), (TOP, col(5))), (-1, 0))
 
     def test_no_diagonal_push(self):
-        with self.assertRaises(ValueError):
-            knockback((BOTTOM, col(4)), (MIDDLE, col(5)), 1)
+        # a diagonal target goes the longer way; a tie: straight up or down
+        self.assertEqual(knockback((BOTTOM, col(4)), (MIDDLE, col(5)), 1), (TOP, col(5)))
+        self.assertEqual(knockback((BOTTOM, col(4)), (MIDDLE, col(6)), 1), (MIDDLE, col(7)))
         with self.assertRaises(ValueError):
             push_direction((BOTTOM, col(4)), (TOP, col(5)))
 
@@ -147,7 +148,7 @@ class PushTest(unittest.TestCase):
     def test_damage(self):
         staff = Weapon("Staff", "staff", attack=0, innate_spell="Gale", element="water")
         self.assertEqual(skill_damage(get_skill("Push"), {"magical_damage": 100},
-                                      {"magical_defense": 10}, staff), 70)
+                                      {"magical_defense": 10}, staff), 110)
 
     def test_water_staff_gives_push(self):
         c = Character("A")

@@ -176,10 +176,21 @@ def push_direction(origin, target):
     return ((dr > 0) - (dr < 0), (dc > 0) - (dc < 0))
 
 
+def push_side(origin, target):
+    """push_direction for a target anywhere: a diagonal one is pushed along
+    the longer distance (a tie: up or down). Never diagonally."""
+    dr, dc = target[0] - origin[0], target[1] - origin[1]
+    if abs(dr) >= abs(dc):
+        dc = 0
+    else:
+        dr = 0
+    return push_direction((0, 0), (dr, dc))
+
+
 def knockback(origin, target, distance, occupied=()):
     """Where the target ends up. origin: the tile the push comes from.
     occupied: tiles of every other unit."""
-    step = push_direction(origin, target)
+    step = push_side(origin, target)
     tile = target
     for _ in range(distance):
         nxt = (tile[0] + step[0], tile[1] + step[1])

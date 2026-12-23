@@ -264,17 +264,17 @@ class StandardDamageTest(unittest.TestCase):
 
     def test_percent_includes_weapon_atk(self):
         staff = Weapon("Staff", "staff", attack=50, innate_spell="Gale", element="water")
-        # 80% of (50 + 100) = 120
+        # 120% of (50 + 100) = 180
         self.assertEqual(skill_damage(get_skill("Push"), {"magical_damage": 100 + 50},
-                                      {"magical_defense": 0}, staff), 120)
+                                      {"magical_defense": 0}, staff), 180)
 
 
 class TargetingTest(unittest.TestCase):
-    def test_push_not_diagonal(self):
+    def test_push_targets_anyone_in_range(self):
         from rpg.skills import can_target
         push = get_skill("Push")
-        self.assertTrue(push.is_self)
-        self.assertFalse(can_target(push, (3, 4), (2, 5)))
+        self.assertFalse(push.is_self)
+        self.assertTrue(can_target(push, (3, 4), (2, 5)))
         self.assertTrue(can_target(push, (3, 4), (2, 4)))
         self.assertTrue(can_target(push, (2, 5), (2, 4)))
 

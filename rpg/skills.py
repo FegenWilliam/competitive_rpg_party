@@ -99,7 +99,8 @@ class Skill(object):
                  barrier_cycles=0, barrier_percent=0, barrier_reduction=0,
                  barrier_breaks=(0, 0), barrier_movement=0,
                  typhoon_hits=0, windswept_stagger=0, landed_slow=False,
-                 storm_percent=0, storm_stagger=0, storm_buff=None):
+                 storm_percent=0, storm_stagger=0, storm_buff=None,
+                 waterlogged=False, waterlogged_before=False, waterlogged_damage=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -259,6 +260,11 @@ class Skill(object):
         # every Cycle Start; storm_stagger on every enemy at Cycle Start;
         # storm_buff: stats every ally gets while it's up.
         self.storm_percent = storm_percent
+        # Push: Waterlogged on the enemy hit, after the push (or before the
+        # hit); % more damage on Waterlogged enemies.
+        self.waterlogged = waterlogged
+        self.waterlogged_before = waterlogged_before
+        self.waterlogged_damage = waterlogged_damage
         self.storm_stagger = storm_stagger
         self.storm_buff = storm_buff or {}
         self.windswept_stagger = windswept_stagger
@@ -575,10 +581,11 @@ class Skill(object):
     @property
     def is_self(self):
         """"Self": the effect is placed from where the caster stands
-        (Push's knockback, Gust's area in front of the caster). Self skills
-        can't be aimed diagonally. Without Self, the area or target is
-        chosen within the caster's range (or the range the skill names)."""
-        return bool(self.knockback or self.area)
+        (Gust's area in front of the caster). Self skills can't be aimed
+        diagonally. Without Self, the area or target is chosen within the
+        caster's range (or the range the skill names); Push too (2026-12-23),
+        only its direction comes from where the caster stands."""
+        return bool(self.area)
 
     def unusable_reason(self, weapon_type, mp, element=None):
         """None if the skill can be used, else why not.
@@ -611,11 +618,17 @@ HEALING_MAGIC = "healing magic"   # no element; any staff; its own arts level
 
 def can_target(skill, caster, target):
     """False if the target tile is diagonal to the caster and the skill is
-    tied to the caster's position (no diagonal Push or Gust). Range is
+    tied to the caster's position (no diagonal Gust). Range is
     checked separately (weapon range)."""
     if skill.is_self:
         return caster[0] == target[0] or caster[1] == target[1]
     return True
+
+
+WATERLOGGED_PERCENT = 80      # of the pusher's MATK, per tile the push is short
+# What Waterlogged deals (.at_percent), as a hit of its own.
+WATERLOGGED_HIT = Skill("Waterlogged", SPELL, 0, "", element="water",
+                        damage_type="magical", damage_percent=WATERLOGGED_PERCENT)
 
 
 def magic_type(element):
@@ -1153,9 +1166,14 @@ SKILLS = {
         description="Heal 1 target (the caster too) for 40 + 5% of MATK."),
     "Push": Skill(
         "Push", SPELL, mp_cost=15, element="water",
-        description="Deal 80% of MATK as damage and push the enemy 1 tile "
-                    "backwards.",
-        damage_type="magical", damage_percent=80, knockback=1),
+        description="Deal 120% of MATK to a target in range and push it 1 tile away.",
+        damage_type="magical", damage_percent=120, knockback=1,
+        # Skill Gains (2026-12-23): +2 MP and +4% per level; 5: Waterlogged;
+        # 10: +50% against Waterlogged enemies; 15: Knockback +1; 20: the
+        # Waterlogged goes on before the hit.
+        per_level={"mp_cost": 2, "damage_percent": 4},
+        at_levels={5: {"waterlogged": True}, 10: {"waterlogged_damage": 50},
+                   15: {"knockback": 1}, 20: {"waterlogged_before": True}}),
     "Fireball": Skill(
         "Fireball", SPELL, mp_cost=15, element="fire",
         description="Deal 130% of MATK as damage to a target in range.",
