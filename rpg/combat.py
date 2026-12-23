@@ -210,6 +210,7 @@ class Movement(object):
     def __init__(self):
         self.left = 0
         self.staggered = 0      # movement lost next turn (crits, earth)
+        self.on_stagger = None  # called after a Stagger (Concussion)
 
     def stagger(self, amount=CRIT_STAGGER):
         """Staggered: less movement on the next turn. A crit is 1; earth
@@ -217,6 +218,8 @@ class Movement(object):
         if amount < 0:
             raise ValueError("Stagger can't be negative.")
         self.staggered += amount
+        if self.on_stagger is not None:
+            self.on_stagger()
 
     def start_turn(self, movement_stat):
         self.left = max(0, movement_stat - self.staggered)

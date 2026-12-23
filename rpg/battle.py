@@ -312,6 +312,7 @@ class Unit(object):
         self.wary = True            # notices burning ground this turn
         self.wind_barrier = None    # Barrier: Wind Barrier around this unit
         self.charge = None          # Primordial Launcher: (skill, last Cycle)
+        self.concussed = False      # Concussion: until Cycle End (Battle.concuss)
         self.waterlogged = False    # Waterlogged: a blocked push hurts, until Cycle End
         self.sluggish = False       # Sluggish: half Movement (only from a stormcloud)
         self.windswept = 0          # Windswept: Cycle Ends left (wind damage: skill +1 turn)
@@ -1161,7 +1162,8 @@ class Battle(object):
             u.disoriented = False
             u.slowed = False
             u.barrierless = False
-            u.waterlogged = u.sluggish = False
+            u.waterlogged = u.sluggish = u.concussed = False
+            u.movement.on_stagger = None
             if not any(s.cast.windswept and s.caster.side != u.side and self.cycles < s.until
                        for s in self.typhoons.values()):
                 u.windswept = max(0, u.windswept - 1)    # a Typhoon keeps it on
@@ -2120,6 +2122,8 @@ class Battle(object):
             found.append("sluggish")
         if unit.waterlogged:
             found.append("waterlogged")
+        if unit.concussed:
+            found.append("concussion")
         if self.ocean_value(self.foe_side(unit), "drowning_percent"):
             found.append("drowning")
         return found
@@ -2149,7 +2153,8 @@ class Battle(object):
         unit.scorched = 0
         unit.windswept = 0
         unit.sluggish = False
-        unit.waterlogged = False
+        unit.waterlogged = unit.concussed = False
+        unit.movement.on_stagger = None
 
     def purify_plans(self, unit):
         """Purify on the ally who needs it most: stunned first, then
@@ -2270,9 +2275,14 @@ class Battle(object):
         return not unit.stunned and self.cycles >= unit.stun_free_from
 
     def concuss(self, unit):
-        """Concussion: checked once, when applied. If Stagger leaves the unit
-        no Movement for its next turn, it's Stunned (usual Stun rules).
-        Returns True if it was."""
+        """Concussion, until Cycle End: checked now and at every Stagger."""
+        unit.concussed = True
+        unit.movement.on_stagger = lambda: self.check_concussion(unit)
+        return self.check_concussion(unit)
+
+    def check_concussion(self, unit):
+        """If Stagger leaves the unit no Movement for its next turn, it's
+        Stunned (usual Stun rules). Returns True if it was."""
         movement, lost = unit.stats().get("movement", 0), unit.movement.staggered
         if not lost or movement <= 0:
             return False                      # not the Stagger's doing

@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1080 tests (with the old prototype's), all
+**Status (2026-12-23):** 1081 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2221,15 +2221,17 @@ specializes in:
   setting per character, picked before going in (`Character.save_launcher_mp`,
   on by default - assumed). On: Aggressive, Focus and Kiting keep the MP for
   one cast until the boss room, on every floor. Off: they spend freely.
-- **Concussion** (earth's debuff, 2026-12-23) - "when applied, it checks the
-  movement of the target. If the movement is 0 and is caused by at least 1
-  Stagger, **Stun the target**." The usual Stun rules: 1 turn, not in the Cycle
-  right after a Stun, immune bosses never. **Assumed:** it checks once, right
-  away, for the target's next turn, and doesn't linger (a later Stagger doesn't
-  set it off); a skill's own Stagger (and its CRIT's) counts, as it goes on
-  after it; the Stagger isn't used up; Sluggish helps (4 with Stagger 3 -> 1 ->
-  0) but isn't enough alone; an enemy that never moves isn't affected. (Code:
-  `Battle.concuss`, `Skill(concussion=True)`; no skill has it yet.)
+- **Concussion** (earth's debuff, 2026-12-23) - **until Cycle End: whenever
+  Stagger leaves the target no Movement for its next turn, it's Stunned.**
+  "When applied, it checks the movement of the target. If the movement is 0 and
+  is caused by at least 1 Stagger, Stun the target"; **every later Stagger that
+  Cycle checks again** (any source, CRITs too): 1 Movement, Concussion, then
+  Stagger 1 = Stunned. The usual Stun rules: 1 turn, not in the Cycle right
+  after a Stun, immune bosses never. **Assumed:** a skill's own Stagger goes on
+  first; the Stagger isn't used up; Sluggish helps (4 with Stagger 3 -> 1 -> 0)
+  but isn't enough alone; an enemy that never moves isn't affected. (Code:
+  `Battle.concuss`, `check_concussion`, `Movement.on_stagger`,
+  `Skill(concussion=True)`; no skill has it yet.)
 - **Drowning** (debuff, 2026-12-23) - **1% of the target's max HP as magical
   damage at the cast and at every Cycle Start** (3 times per Ocean); MDEF
   reduces it (at least 1), no CRIT, can't be evaded. Only from Summon Ocean.

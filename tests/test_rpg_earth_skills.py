@@ -47,12 +47,30 @@ class ConcussionTest(unittest.TestCase):
         ogre.movement.stagger(4)
         self.assertFalse(b.concuss(ogre))
 
-    def test_checked_once_when_applied(self):
-        b, _, ogre = self.setup()
-        ogre.movement.stagger(3)
+    def test_later_staggers_set_it_off_until_cycle_end(self):
+        b, _, ogre = self.setup(1)
         self.assertFalse(b.concuss(ogre))
-        ogre.movement.stagger(1)                             # too late
+        self.assertEqual(b.debuffs(ogre), ["concussion"])
+        ogre.movement.stagger(1)
+        self.assertEqual(ogre.stunned, 1)
+        b, _, ogre = self.setup()
+        b.concuss(ogre)
+        ogre.movement.stagger(3)
         self.assertEqual(ogre.stunned, 0)
+        b.cycle_end_debuffs()                                # over
+        ogre.movement.stagger(1)
+        self.assertEqual((ogre.stunned, ogre.concussed), (0, False))
+        b, _, ogre = self.setup(1)
+        b.concuss(ogre)
+        b.purify(ogre)
+        ogre.movement.stagger(1)
+        self.assertEqual(ogre.stunned, 0)
+
+    def test_a_crit_sets_it_off(self):
+        b, m, ogre = self.setup(1)
+        b.concuss(ogre)
+        b.strike(m, ogre, None, "Basic Attack", amount=5, crit=True)
+        self.assertEqual(ogre.stunned, 1)
 
     def test_from_a_skill_after_its_own_stagger(self):
         for evaded in (False, True):
