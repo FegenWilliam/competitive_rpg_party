@@ -102,7 +102,10 @@ class Skill(object):
                  storm_percent=0, storm_stagger=0, storm_buff=None,
                  waterlogged=False, waterlogged_before=False, waterlogged_damage=0,
                  scatter=False, center_percent=0, center_stun=0,
-                 later_undodgeable=False, waterlogged_percent=0):
+                 later_undodgeable=False, waterlogged_percent=0,
+                 ocean_cycles=0, ocean_movement=0, drowning_percent=0,
+                 ocean_disorient=False, ocean_knockback=0,
+                 ocean_waterlogged_percent=0, ocean_spell_damage=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -277,6 +280,19 @@ class Skill(object):
         # skill pushes (0 = WATERLOGGED_PERCENT).
         self.later_undodgeable = later_undodgeable
         self.waterlogged_percent = waterlogged_percent
+        # Summon Ocean: over the battlefield for ocean_cycles Cycles (the cast's
+        # included). Allies +ocean_movement; every enemy Waterlogged, Sluggish
+        # and Drowning (drowning_percent of its max HP), Disoriented too with
+        # ocean_disorient. Allies' water spells: +ocean_knockback tiles and
+        # +ocean_spell_damage % damage; Waterlogged deals at least
+        # ocean_waterlogged_percent of MATK per tile.
+        self.ocean_cycles = ocean_cycles
+        self.ocean_movement = ocean_movement
+        self.drowning_percent = drowning_percent
+        self.ocean_disorient = ocean_disorient
+        self.ocean_knockback = ocean_knockback
+        self.ocean_waterlogged_percent = ocean_waterlogged_percent
+        self.ocean_spell_damage = ocean_spell_damage
         self.storm_stagger = storm_stagger
         self.storm_buff = storm_buff or {}
         self.windswept_stagger = windswept_stagger
@@ -1210,6 +1226,18 @@ SKILLS = {
         per_level={"mp_cost": 3, "damage_min": 8, "damage_max": 8},
         at_levels={5: {"waterlogged": True}, 10: {"later_undodgeable": True},
                    15: {"hit_count": 1}, 20: {"waterlogged_percent": 120}}),
+    "Summon Ocean": Skill(
+        "Summon Ocean", SPELL, mp_cost=70, element="water",
+        description="Fill the battlefield with water for 3 Cycles: allies get +1 Movement; "
+                    "enemies are always Waterlogged, Sluggish and Drowning (1% of their max HP "
+                    "as magical damage now and at every Cycle Start).",
+        level=15, ocean_cycles=3, ocean_movement=1, drowning_percent=1,
+        # Skill Gains (2026-12-23): +4 MP per level; while it's up: 5: enemies
+        # Disoriented; 10: water spells Knockback +1; 15: Waterlogged deals
+        # 100% of MATK; 20: water spells +50% damage.
+        per_level={"mp_cost": 4},
+        at_levels={5: {"ocean_disorient": True}, 10: {"ocean_knockback": 1},
+                   15: {"ocean_waterlogged_percent": 100}, 20: {"ocean_spell_damage": 50}}),
     "Fireball": Skill(
         "Fireball", SPELL, mp_cost=15, element="fire",
         description="Deal 130% of MATK as damage to a target in range.",

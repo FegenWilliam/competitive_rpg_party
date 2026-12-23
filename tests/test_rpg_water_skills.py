@@ -320,5 +320,121 @@ class WaterJetTest(unittest.TestCase):
                              and plan.skill.knockback > 0, uses, strategy)
 
 
+class SummonOceanTest(unittest.TestCase):
+    def setup(self, level=1, foes=((0, 3),), strategy="aggressive", hp=10 ** 6, mdef=0,
+              tile=(2, 3), **other):
+        c = Character("Mia", attributes={"INT": 50}, strategy=strategy,
+                      arts_levels={"water magic": 15})
+        c.equip(Weapon("Staff", "staff", attack=100, element="water"))
+        for name, at in [("Summon Ocean", level)] + [(k.replace("_", " "), v)
+                                                     for k, v in other.items()]:
+            c.skill_uses[name] = SKILLS[name].uses_needed(at)
+        b = Battle([(c, tile, None, None), (Character("Bo"), (4, 5), None, None)],
+                   [(Enemy("Ogre", {"hp": hp, "magical_defense": mdef, "movement": 4}), t)
+                    for t in foes], random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.cycles = 1
+        b.units[0].mp = b.units[0].max_mp = 5000
+        self.matk = b.units[0].stats()["magical_damage"]
+        return b, b.units[0], b.units[1], b.units[2:]
+
+    def cast(self, b, m):
+        b.execute(m, Plan(m.character.leveled_skill("Summon Ocean"), m.tile, []))
+
+    def use(self, b, m, name, foe):
+        plan = [p for p in b.plans(m, tiles={m.tile}) if p.skill is not None
+                and p.skill.name == name and p.target is foe
+                and p.center in (None, foe.tile)][0]
+        before = foe.hp
+        b.execute(m, plan)
+        return before - foe.hp, dict((u.uid, d) for u, d in plan.hits)[foe.uid]
+
+    def test_debuffs_movement_and_duration(self):
+        b, m, bo, (ogre,) = self.setup(4)
+        before = bo.stats()["movement"]
+        self.cast(b, m)
+        for cycle in (1, 2, 3):
+            b.cycles = cycle
+            self.assertEqual((ogre.waterlogged, ogre.sluggish, ogre.disoriented,
+                              bo.stats()["movement"]), (True, True, False, before + 1))
+            self.assertIn("drowning", b.debuffs(ogre))
+            b.cycle_end_debuffs()
+        self.assertEqual((ogre.waterlogged, ogre.sluggish, bo.stats()["movement"], b.oceans),
+                         (False, False, before, {}))
+        self.assertEqual(b.debuffs(ogre), [])
+        b, m, bo, (ogre,) = self.setup(5)
+        self.cast(b, m)
+        self.assertEqual((ogre.disoriented, m.disoriented), (True, False))
+
+    def test_drowning(self):
+        for mdef, each in ((0, 10000), (100, 9900), (20000, 1)):
+            b, m, bo, (ogre,) = self.setup(mdef=mdef)
+            self.cast(b, m)
+            self.assertEqual(10 ** 6 - ogre.hp, each)
+            m.hp = 0                                         # goes on if the caster dies
+            b.drown("ally")
+            self.assertEqual(10 ** 6 - ogre.hp, 2 * each)
+
+    def test_two_oceans_do_not_add_up(self):
+        b, m, bo, (ogre,) = self.setup()
+        self.cast(b, m)
+        b.oceans[bo.uid] = b.oceans[m.uid]
+        ogre.hp = 10 ** 6
+        b.drown("ally")
+        self.assertEqual((10 ** 6 - ogre.hp, b.ocean_value("ally", "ocean_movement")), (10000, 1))
+
+    def test_knockback(self):
+        for level, more in ((9, 0), (10, 1)):
+            b, m, _, (ogre,) = self.setup(level, foes=((2, 4),))
+            self.cast(b, m)
+            self.use(b, m, "Push", ogre)
+            self.assertEqual(ogre.tile, (2, 5 + more))
+        b, m, _, (ogre, mid) = self.setup(10, foes=((2, 5), (2, 4)), tile=(4, 3))
+        self.cast(b, m)
+        b.rng.random = lambda: 3.5 / 8                       # the center one goes left
+        b.execute(m, Plan(m.character.leveled_skill("Water Ball"), m.tile, [], mid,
+                          center=(2, 4), hits=[(mid, 1), (ogre, 1)]))
+        self.assertEqual((ogre.tile, mid.tile), ((2, 7), (2, 1)))
+
+    def test_waterlogged_takes_the_highest(self):
+        for level, jet, pct in ((14, 1, 80), (15, 1, 100), (15, 20, 120)):
+            b, m, _, (ogre,) = self.setup(level, Water_Jet=jet)
+            self.cast(b, m)
+            skill = m.character.leveled_skill("Water Jet")
+            self.assertEqual(sum(b.waterlogged_ticks(m, ogre, 2, skill.waterlogged_percent)),
+                             self.matk * pct * 2 // 100)
+
+    def test_water_spells_hit_harder(self):
+        # Push 10 and its +50%: they add up; the wall damage isn't raised
+        for level, boost, tiles in ((19, 150, 2), (20, 200, 2)):
+            b, m, _, (ogre,) = self.setup(level, Push=10)
+            self.cast(b, m)
+            dealt, expected = self.use(b, m, "Push", ogre)
+            self.assertEqual(dealt, self.matk * 156 // 100 * boost // 100 + self.matk * tiles)
+            self.assertEqual(expected, dealt)
+        b, m, _, (ogre,) = self.setup(20, Water_Jet=20)      # the big combo
+        self.cast(b, m)
+        dealt, expected = self.use(b, m, "Water Jet", ogre)
+        self.assertEqual((dealt, expected), (self.matk * (352 * 3 * 3 // 2 + 720) // 100,) * 2)
+
+    def test_strategies(self):
+        def casts(b, m):
+            plan = b.decide(m)
+            return plan is not None and plan.skill is not None and plan.skill.ocean_cycles > 0
+        for strategy, uses in (("aggressive", True), ("focus", True), ("guardian", True),
+                               ("support", True), ("kiting", True), ("turtle", False)):
+            b, m, _, _ = self.setup(strategy=strategy)
+            self.assertEqual(casts(b, m), uses, strategy)
+            self.cast(b, m)                                  # not while it's up
+            self.assertFalse(casts(b, m), strategy)
+            b, m, _, _ = self.setup(strategy=strategy, hp=500)       # over soon
+            self.assertFalse(casts(b, m), strategy)
+        for mp, uses in ((84, False), (85, True)):           # and a Push after it
+            b, m, _, _ = self.setup()
+            m.mp = mp
+            self.assertEqual(casts(b, m), uses)
+
+
 if __name__ == "__main__":
     unittest.main()

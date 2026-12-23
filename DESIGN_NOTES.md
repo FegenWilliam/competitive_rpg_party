@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1060 tests (with the old prototype's), all
+**Status (2026-12-23):** 1067 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -263,7 +263,7 @@ can it change something in this table while in a dungeon?**
 
 | Locked | Comes from | Would be broken by, for example | Code |
 |---|---|---|---|
-| Stat sheet (before buffs) | attributes, gear, class, rank | spending Attribute Points or swapping gear mid-run (Stormwinds' Movement, EVA and MAX EVA go on top: `Unit.stats`) | `sheet` |
+| Stat sheet (before buffs) | attributes, gear, class, rank | spending Attribute Points or swapping gear mid-run (Stormwinds' Movement, EVA and MAX EVA and Summon Ocean's Movement go on top: `Unit.stats`) | `sheet` |
 | Cleave (gear + class) | sword, mods, amulet, Sword perks | a skill or trial that gives Cleave | `cleave` |
 | Barrage gain / cap / save | bow, quiver, mods, Bow perks | a skill that raises the Barrage cap (bow buffs and Optika's Divine Barrage go on top: `Unit.barrage_stats`) | `barrage` |
 | Gear effects (implicits) | every equipped item | an item broken, disabled or upgraded mid-run | `implicit_total` |
@@ -2136,8 +2136,8 @@ specializes in:
   battle. Assumed: nor when its strike alone is way overkill
   (`DIVINE_OVERKILL`).
 - **Sluggish** (debuff, 2026-12-23) - **halves Movement**, after Stagger,
-  rounded down (rounding assumed: 4 with Stagger 2 -> 1). Only from
-  Stormwinds so far. (`Unit.sluggish`)
+  rounded down (rounding assumed: 4 with Stagger 2 -> 1). From Stormwinds and
+  Summon Ocean; ends at Cycle End otherwise. (`Unit.sluggish`)
 - **Water Ball** - Water Spell, **Water Mastery 5, MP 30** (2026-12-23):
   "Deals 140% of MATK as damage to a 3x3 area in range. All enemies hit will be
   pushed outside of the damage range." The center can be any tile in range,
@@ -2172,6 +2172,29 @@ specializes in:
   **Mage Adept's water perk Staggers 1 per push** (confirmed), so 3 from level
   15. Strategies assumed like Push: Aggressive and Focus count the wall
   damage, Kiting and Support to kill, Guardian as knockback CC, Turtle never.
+- **Summon Ocean** - Water Spell, **Water Mastery 15, MP 70** (2026-12-23):
+  "Summon a massive amount of water that fills the whole battlefield" for **3
+  Cycles, the cast's included** (ends at that last Cycle End). **Allies +1
+  Movement** (the caster too); **every enemy is always Waterlogged, Sluggish
+  and Drowning** while it's up (can't be removed; real immunity counts). It
+  goes on if the caster dies and ends with the battle. **Two Oceans don't add
+  up**: the better one counts; a recast starts the 3 Cycles over.
+  **Skill Gains:** +4 MP per level; while it's up: **level 5: enemies
+  Disoriented; 10: every water spell's knockback +1** (Push 2/3, Water Ball 2
+  and 3 in the center, each Water Jet hit 2, Tidal Wave 11; not the water
+  quiver)**; 15: Waterlogged deals 100% of MATK per tile instead of 80%** (any
+  push by anyone, the pusher's MATK; Water Jet's 120% stays, **the highest
+  counts**)**; 20: allies' water spells +50% damage** (adds to other skill
+  boosts; not the wall damage or Drowning). Level 20: 146 MP. (Code: `Ocean`,
+  `Battle.start_ocean`, `ocean_value`, `push_tiles`, `ocean_plan`.)
+  **Strategies (confirmed):** Aggressive, Focus, Kiting when the battle will
+  last (DRAFT: enemy HP over 3x the caster's best action, `OCEAN_MIN_ACTIONS`)
+  and there's MP for a water spell after it; Guardian for Sluggish and
+  Disoriented; Support when nobody needs healing; Turtle never. No recast
+  while one is up.
+- **Drowning** (debuff, 2026-12-23) - **1% of the target's max HP as magical
+  damage at the cast and at every Cycle Start** (3 times per Ocean); MDEF
+  reduces it (at least 1), no CRIT, can't be evaded. Only from Summon Ocean.
 - **Waterlogged** (debuff, 2026-12-23) - **when a push can't move the target
   the full distance, it takes 80% of the pusher's MATK per missing tile** (a
   unit or the edge in the way). **No limit** ("that's the fantasy"): Tidal

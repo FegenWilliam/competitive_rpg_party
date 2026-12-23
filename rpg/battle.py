@@ -29,7 +29,7 @@ from .combat import (CRIT_STAGGER, Movement, evaded_damage, evades, first_side,
                      is_crit, knockback, push_side)
 from .constants import ATTRIBUTES
 from .damage import (MIN_DAMAGE, bonus_tick, defense_of, elven_bonus_damage, hit_ticks,
-                     total_attack, true_damage)
+                     suppress, total_attack, true_damage)
 from .elements import BURN_PERCENT, SCORCH_PERCENT, BurnTracker
 from .skills import (BASIC_ATTACK, SKILLS, SPELL, WATERLOGGED_HIT, WATERLOGGED_PERCENT,
                      area_tiles, can_target, gear_skill_boost,
@@ -435,6 +435,9 @@ class Unit(object):
         if field is not None and field.storms:
             for stat, value in field.storm_buff(self.side).items():
                 stats[stat] = stats.get(stat, 0) + value
+        if field is not None and field.oceans:
+            stats["movement"] = (stats.get("movement", 0)
+                                 + field.ocean_value(self.side, "ocean_movement"))
         if self.character is not None:        # battle EVA (Stealth, Quickening) is capped too
             stats["evasion"] = min(stats.get("evasion", 0), stats["evasion_cap"],
                                    EVASION_HARD_CAP)
@@ -645,6 +648,8 @@ class Ground(object):
         return self.primordial or self.left >= 2
 
 
+OCEAN_MIN_ACTIONS = 3         # DRAFT: Summon Ocean when the enemies' HP is over this
+                              # many of the caster's best actions
 # Water Ball: where the enemy on the center tile can be pushed.
 SCATTER_STEPS = tuple((r, c) for r in (-1, 0, 1) for c in (-1, 0, 1) if r or c)
 
@@ -670,6 +675,15 @@ class Typhoon(object):
         self.hits = 1                 # hits so far
         self.until = cycle + skill.typhoon_hits - 1      # last Cycle
         self.stats = dict(caster.stats())
+
+
+class Ocean(object):
+    """Summon Ocean: Skill Level as at the cast."""
+
+    def __init__(self, caster, skill, cycle):
+        self.caster = caster
+        self.skill = skill
+        self.until = cycle + skill.ocean_cycles - 1      # last Cycle
 
 
 class Barrier(object):
@@ -750,6 +764,7 @@ class Battle(object):
         self.difficulty = difficulty
         self.real_hits = 0            # damage events, stall damage excluded
         self.storms = []              # Acva's Primordial Stormwinds
+        self.oceans = {}              # caster uid -> Ocean (Summon Ocean)
         self.area_center = None       # center tile of the area being cast or planned
         self.units = []
         for character, tile, hp, mp in allies:
@@ -989,6 +1004,9 @@ class Battle(object):
                 skill_boost += skill.waterlogged_damage  # Push
             if defender.windswept or skill.on_windswept:
                 skill_boost += skill.windswept_damage    # Wind Blades
+            if (self.oceans and skill.category == SPELL and skill.element == "water"
+                   and skill.name != WATERLOGGED_HIT.name):
+                skill_boost += self.ocean_value(attacker.side, "ocean_spell_damage")
             skill_boost += gear_skill_boost(skill, stats)    # +% Arts / Spell damage mods
             if (skill.category == SPELL and skill.element == "wind" and self.aoe_targets > 1
                     and attacker.character.perk_flag("wind_affinity")):
@@ -1142,10 +1160,14 @@ class Battle(object):
             u.disoriented = False
             u.slowed = False
             u.barrierless = False
-            u.waterlogged = False
+            u.waterlogged = u.sluggish = False
             if not any(s.cast.windswept and s.caster.side != u.side and self.cycles < s.until
                        for s in self.typhoons.values()):
                 u.windswept = max(0, u.windswept - 1)    # a Typhoon keeps it on
+        if self.oceans:
+            self.oceans = dict((uid, o) for uid, o in self.oceans.items() if self.cycles < o.until)
+            for u in self.units:
+                u.stats_changed()
         self.storm_debuffs()
 
     def spread_fire(self):
@@ -1205,11 +1227,76 @@ class Battle(object):
         return best
 
     def storm_debuffs(self):
-        """Under a stormcloud these are always on."""
+        """Under a stormcloud or in an Ocean these are always on."""
         for u in self.units:
+            if self.ocean_value(self.foe_side(u), "ocean_cycles"):
+                u.waterlogged = u.sluggish = True
+                if self.ocean_value(self.foe_side(u), "ocean_disorient"):
+                    u.disoriented = True
             if self.in_storm(u):
                 u.windswept = max(1, u.windswept)
                 u.disoriented = u.slowed = u.sluggish = True
+
+    def foe_side(self, unit):
+        return ENEMY if unit.side == ALLY else ALLY
+
+    def ocean_value(self, side, name):
+        """What this side's Oceans give (the best one; two don't add up)."""
+        return max([getattr(o.skill, name) for o in self.oceans.values()
+                    if o.caster.side == side] or [0])
+
+    def start_ocean(self, unit, skill):
+        self.oceans[unit.uid] = Ocean(unit, skill, self.cycles)
+        for u in self.units:
+            u.stats_changed()
+        self.storm_debuffs()
+        self.drown(unit.side)
+
+    def drown(self, side):
+        """Drowning: X% of max HP as magical damage, MDEF counts; no CRIT,
+        can't be evaded. Once per enemy, however many Oceans."""
+        oceans = [o for o in self.oceans.values() if o.caster.side == side]
+        if not oceans:
+            return
+        best = max(oceans, key=lambda o: o.skill.drowning_percent)
+        for u in self.units:
+            if u.alive and u.side != side:
+                dstats = u.stats()
+                amount = (u.max_hp * best.skill.drowning_percent // 100
+                          - dstats.get("magical_defense", 0))
+                tick = suppress([max(MIN_DAMAGE, int(amount))], dstats, "magical")[0]
+                if tick > 0:
+                    self.damage(best.caster, u, tick, "Drowning")
+
+    def ocean_plan(self, unit, tile=None, path=()):
+        """Summon Ocean, if its side has none up and the battle will last:
+        the enemies' HP is over OCEAN_MIN_ACTIONS times its best action.
+        Attackers also need the MP for a water spell after it. Turtle never."""
+        if unit.character is None or unit.on_extra_attack or unit.strategy == "turtle":
+            return None
+        usable = unit.usable_skills()
+        skill = next((s for s in usable if s.ocean_cycles), None)
+        if skill is None or self.ocean_value(unit.side, "ocean_cycles"):
+            return None
+        cost = unit.character.skill_mp_cost
+        if unit.strategy == "support":
+            if not support_may_spend_mp(skill, unit.mp, unit.max_mp, would_kill=True):
+                return None
+        elif unit.strategy != "guardian":
+            spells = [cost(s) for s in usable if s.element == "water" and s.damage_type]
+            if not spells or unit.mp < cost(skill) + min(spells):
+                return None
+        best = max([sum(min(d, v.hp) for v, d in p.hits) for p in self.plans(unit)] or [0])
+        if sum(o.hp for o in self.opponents(unit)) <= OCEAN_MIN_ACTIONS * best:
+            return None
+        return Plan(skill, unit.tile if tile is None else tile, path)
+
+    def push_tiles(self, unit, skill, tiles=None):
+        """How far this skill pushes (Summon Ocean, level 10: water spells +1)."""
+        tiles = skill.knockback if tiles is None else tiles
+        if self.oceans and skill.category == SPELL and skill.element == "water":
+            tiles += self.ocean_value(unit.side, "ocean_knockback")
+        return tiles
 
     def storm_ticks(self):
         """Cycle Start: Stagger on every enemy (level 5), then the strike."""
@@ -1579,7 +1666,8 @@ class Battle(object):
             if i == 0 and hit and skill.later_undodgeable:
                 sure = True
             if hit and skill.knockback and target.alive and unit.alive:
-                self.push(unit, target, unit.tile, skill.knockback, percent=skill.waterlogged_percent)
+                self.push(unit, target, unit.tile, self.push_tiles(unit, skill),
+                          percent=skill.waterlogged_percent)
                 self.water_affinity(unit, target, skill)
                 if skill.waterlogged:         # from the next hit on
                     target.waterlogged = True
@@ -1958,6 +2046,8 @@ class Battle(object):
             found.append("sluggish")
         if unit.waterlogged:
             found.append("waterlogged")
+        if self.ocean_value(self.foe_side(unit), "drowning_percent"):
+            found.append("drowning")
         return found
 
     def purify(self, unit):
@@ -2231,15 +2321,15 @@ class Battle(object):
         end = knockback(origin, victim.tile, distance, occupied, step)
         return end, distance - max(abs(end[0] - victim.tile[0]), abs(end[1] - victim.tile[1]))
 
-    def scatter_push(self, unit, victim, center, middle):
+    def scatter_push(self, unit, victim, center, middle, skill):
         """Water Ball: 1 tile straight away from the center (corners go
         diagonally); the enemy on it (middle) 2 tiles in a random direction."""
         if middle:
             step = SCATTER_STEPS[int(self.rng.random() * len(SCATTER_STEPS))]
-            self.push(unit, victim, None, 2, step)
+            self.push(unit, victim, None, self.push_tiles(unit, skill, 2), step)
         else:
-            self.push(unit, victim, None, 1, (victim.tile[0] - center[0],
-                                              victim.tile[1] - center[1]))
+            self.push(unit, victim, None, self.push_tiles(unit, skill, 1),
+                      (victim.tile[0] - center[0], victim.tile[1] - center[1]))
 
     def count_scatter_walls(self, unit, plan):
         """count_walls for Water Ball: the center's is the average of the 8
@@ -2254,7 +2344,8 @@ class Battle(object):
         for v, d in plan.hits:                # the outer ones go first
             if d < v.hp and v.tile != plan.center:
                 step = (v.tile[0] - plan.center[0], v.tile[1] - plan.center[1])
-                end, short = self.push_result(v, None, 1, step, others)
+                end, short = self.push_result(v, None, self.push_tiles(unit, plan.skill, 1),
+                                              step, others)
                 ends.add(end)
                 if v.waterlogged and short:
                     plan.walls[v.uid] = sum(self.waterlogged_ticks(unit, v, short))
@@ -2262,7 +2353,8 @@ class Battle(object):
             hits.append((v, d))
         for i, (v, d) in enumerate(hits):
             if v.waterlogged and d < v.hp and v.tile == plan.center:
-                shorts = [self.push_result(v, None, 2, step, others | ends)[1]
+                shorts = [self.push_result(v, None, self.push_tiles(unit, plan.skill, 2), step,
+                                           others | ends)[1]
                           for step in SCATTER_STEPS]
                 worth = dict((n, sum(self.waterlogged_ticks(unit, v, n)) if n else 0)
                              for n in set(shorts))
@@ -2281,8 +2373,9 @@ class Battle(object):
         near = lambda t: min(abs(t[0] - a[0]) + abs(t[1] - a[1]) for a in party)
         for v, d in plan.hits:
             if d < v.hp and v.tile != plan.center:
-                end = self.push_result(v, None, 1, (v.tile[0] - plan.center[0],
-                                                    v.tile[1] - plan.center[1]))[0]
+                end = self.push_result(v, None, self.push_tiles(unit, plan.skill, 1),
+                                       (v.tile[0] - plan.center[0],
+                                        v.tile[1] - plan.center[1]))[0]
                 if near(end) < near(v.tile):
                     return True
         return False
@@ -2290,11 +2383,13 @@ class Battle(object):
     def waterlogged_ticks(self, attacker, victim, short, percent=0):
         """WATERLOGGED_PERCENT (or the skill's own) of the pusher's MATK per tile, no limit: water
         damage, one hit; no CRIT, can't be evaded."""
+        percent = max(percent, WATERLOGGED_PERCENT, self.ocean_value(
+            self.foe_side(victim), "ocean_waterlogged_percent"))      # the highest
         estimating, self.estimating = getattr(self, "estimating", False), True
         try:                                  # spends no MP (Conduit-Booster)
             return self.hit_ticks(attacker, victim,
                                   WATERLOGGED_HIT.at_percent(
-                                      (percent or WATERLOGGED_PERCENT) * short), None)
+                                      percent * short), None)
         finally:
             self.estimating = estimating
 
@@ -2307,7 +2402,8 @@ class Battle(object):
         unit.tile = plan.tile
         try:
             for i in range(skill.hit_count):
-                victim.tile, short = self.push_result(victim, plan.tile, skill.knockback)
+                victim.tile, short = self.push_result(victim, plan.tile,
+                                                      self.push_tiles(unit, skill))
                 if short and (victim.waterlogged or i):
                     wall += sum(self.waterlogged_ticks(unit, victim, short,
                                                        skill.waterlogged_percent))
@@ -2336,7 +2432,7 @@ class Battle(object):
                     if skill.area:
                         dr, dc = push_side(plan.tile, plan.target.tile)
                         origin = (v.tile[0] - dr, v.tile[1] - dc)
-                    short = self.push_result(v, origin, skill.knockback)[1]
+                    short = self.push_result(v, origin, self.push_tiles(unit, skill))[1]
                     if short:
                         plan.walls[v.uid] = sum(self.waterlogged_ticks(unit, v, short))
                         d += plan.walls[v.uid]
@@ -2871,6 +2967,10 @@ class Battle(object):
         storm = self.storm_plan(unit)       # Acva's Primordial Stormwinds
         if storm is not None:
             return storm
+        if strategy != "guardian" or len(self.friends(unit)) == 1:
+            ocean = self.ocean_plan(unit)     # Guardian: from its blocking tile
+            if ocean is not None:
+                return ocean
         if strategy not in HEALERS and strategy != "turtle":
             stealth = self.stealth_plan(unit)     # Stealth first, unless it can kill now
             if stealth is not None and not any(p.kills for p in self.plans(unit)):
@@ -3390,6 +3490,9 @@ class Battle(object):
         holy = self.holy_plan(unit, guardian=True)   # only for a wider Slash Aura
         if holy is not None:
             return holy
+        ocean = self.ocean_plan(unit, block, self.reachable(unit).get(block, []))
+        if ocean is not None:
+            return ocean
         plans = self.plans(unit, tiles={block})
         threat = min(opponents, key=lambda o: abs(o.tile[0] - ward.tile[0]) +
                      abs(o.tile[1] - ward.tile[1]))
@@ -3787,6 +3890,9 @@ class Battle(object):
             self.start_storm(storm)
             self.storm_strike(storm)
             return 0
+        if skill is not None and skill.ocean_cycles:
+            self.start_ocean(unit, skill)
+            return 0
         if skill is not None and skill.holy_cycles:
             unit.holy = skill                 # Holy Sword State: 3+ full Cycles after this
             unit.holy_until = self.cycles + skill.holy_cycles
@@ -3975,9 +4081,9 @@ class Battle(object):
                         dr, dc = push_direction(unit.tile, target.tile)
                         origin = (victim.tile[0] - dr, victim.tile[1] - dc)
                     if skill.scatter:
-                        self.scatter_push(unit, victim, plan.center, victim is middle)
+                        self.scatter_push(unit, victim, plan.center, victim is middle, skill)
                     else:
-                        self.push(unit, victim, origin, skill.knockback)
+                        self.push(unit, victim, origin, self.push_tiles(unit, skill))
                     if skill.waterlogged:     # after its own push
                         victim.waterlogged = True
                     self.water_affinity(unit, victim, skill)
@@ -4190,6 +4296,11 @@ class Battle(object):
                     break
             if self.typhoons:
                 self.typhoon_ticks()
+                winner = self.winner()
+                if winner:
+                    break
+            if self.oceans:
+                self.drown(ALLY)
                 winner = self.winner()
                 if winner:
                     break
