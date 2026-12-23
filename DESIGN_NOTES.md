@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1086 tests (with the old prototype's), all
+**Status (2026-12-23):** 1091 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2268,6 +2268,18 @@ specializes in:
   (like water's push). **Strategies assumed:** Aggressive and Focus by damage,
   Kiting and Support to kill, Guardian first of all when its Concussion would
   Stun, else as Stagger CC; Turtle never.
+- **Rock Barrage** - Earth Spell, **Earth Mastery 5, MP 30** (2026-12-23):
+  "Deal 60% of MATK as damage to the target X times. X is 1 + (enemy's base
+  Movement - enemy's current Movement)": 4 base, 0 left = 5 shots. X is set at
+  the cast; every shot has its own evasion, CRIT and MDEF. **Skill Gains:** +2
+  MP and +3% MATK per level; **level 5: Stagger 1 for every 2 X (after the
+  shots); 10: Concussion if X is 2 or more; 15: every shot +20% of MATK on the
+  one before** (0/20/40/60/80)**; 20: +30% damage.** Level 20 with X = 5: 1020%,
+  68 MP. (Code: `Battle.with_hits`, `Skill(movement_hits=, hit_step=,
+  stagger_every_hits=, damage_boost=)`.) **Assumed:** Stagger and Concussion need
+  at least one shot to land; strategies like Shake. **OPEN (ask):** "current
+  Movement" counts the Stagger waiting for its next turn (and Sluggish). An
+  enemy's turn uses that up, so a lone mage always finds X = 1.
 - **Bolt** - **the staff's Basic Attack, not a Spell** (changed
   2026-12-16), though it works like one. **No MP cost, magical damage:
   110% MATK** (MATK before the staff + the staff's ATK), **exactly the

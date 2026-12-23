@@ -150,5 +150,75 @@ class ShakeTest(unittest.TestCase):
             self.assertIs(b.decide(m).target, near)
 
 
+class RockBarrageTest(unittest.TestCase):
+    def setup(self, level=1, strategy="aggressive", movement=4, foes=((0, 3),), lost=0,
+              sluggish=False):
+        c = Character("Mia", attributes={"INT": 50}, strategy=strategy,
+                      arts_levels={"earth magic": 5})
+        c.equip(Weapon("Staff", "staff", attack=100, element="earth"))
+        c.skill_uses["Rock Barrage"] = SKILLS["Rock Barrage"].uses_needed(level)
+        b = Battle([(c, (2, 3), None, None), (Character("Bo"), (4, 5), None, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "magical_defense": 0, "movement": movement}), t)
+                    for t in foes], random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.cycles = 1
+        b.units[0].mp = b.units[0].max_mp = 5000
+        self.matk = b.units[0].stats()["magical_damage"]
+        b.units[2].movement.staggered = lost
+        b.units[2].sluggish = sluggish
+        return b, b.units[0], b.units[2]
+
+    def cast(self, b, m, ogre):
+        plan = [p for p in b.plans(m, tiles={m.tile}) if p.skill is not None
+                and p.skill.name == "Rock Barrage" and p.target is ogre][0]
+        before = ogre.hp
+        b.execute(m, plan)
+        self.assertEqual(before - ogre.hp, plan.hits[0][1])
+        return before - ogre.hp
+
+    def test_numbers(self):
+        for level, mp, pct in ((1, 30, 60), (20, 68, 117)):
+            skill = SKILLS["Rock Barrage"].at_level(level)
+            self.assertEqual((skill.mp_cost, skill.damage_min, skill.damage_max), (mp, pct, pct))
+
+    def test_hits_per_movement_lost(self):
+        for movement, lost, sluggish, hits in ((4, 0, False, 1), (4, 1, False, 2), (4, 4, False, 5),
+                                               (4, 9, False, 5), (4, 0, True, 3), (4, 2, True, 4),
+                                               (6, 6, False, 7), (0, 3, False, 1)):
+            b, m, ogre = self.setup(1, movement=movement, lost=lost, sluggish=sluggish)
+            self.assertEqual(self.cast(b, m, ogre), self.matk * 60 // 100 * hits)
+
+    def test_gains(self):
+        # the designer's example: 4 Movement, 0 left = 5 shots
+        for level, stagger, stunned in ((4, 4, 0), (5, 6, 0), (10, 6, 1)):
+            b, m, ogre = self.setup(level, lost=4)
+            self.cast(b, m, ogre)
+            self.assertEqual((ogre.movement.staggered, ogre.stunned), (stagger, stunned))
+        b, m, ogre = self.setup(10)                          # X = 1: neither
+        self.cast(b, m, ogre)
+        self.assertEqual((ogre.movement.staggered, ogre.concussed), (0, False))
+        for level, base, more in ((14, 99, 0), (15, 102, 20), (20, 117, 20)):
+            b, m, ogre = self.setup(level, lost=4)
+            boost = 130 if level == 20 else 100
+            self.assertEqual(self.cast(b, m, ogre), sum(
+                self.matk * (base + more * i) // 100 * boost // 100 for i in range(5)))
+
+    def test_all_evaded_does_nothing(self):
+        b, m, ogre = self.setup(10, lost=4)
+        b.evades = lambda *a, **k: True
+        b.execute(m, Plan(m.character.leveled_skill("Rock Barrage"), m.tile, [], ogre,
+                          hits=[(ogre, 1)]))
+        self.assertEqual((ogre.movement.staggered, ogre.concussed), (4, False))
+
+    def test_strategies(self):
+        for strategy, uses in (("aggressive", True), ("focus", True), ("guardian", True),
+                               ("turtle", False)):
+            b, m, ogre = self.setup(10, strategy, lost=4)
+            plan = b.decide(m)
+            self.assertEqual(plan is not None and plan.skill is not None
+                             and plan.skill.name == "Rock Barrage", uses, strategy)
+
+
 if __name__ == "__main__":
     unittest.main()

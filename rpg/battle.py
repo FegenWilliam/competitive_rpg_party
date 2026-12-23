@@ -1004,6 +1004,7 @@ class Battle(object):
                 skill_boost += skill.scorched_damage     # Fireball
             if defender.waterlogged or skill.waterlogged_before:
                 skill_boost += skill.waterlogged_damage  # Push
+            skill_boost += skill.damage_boost            # Rock Barrage
             if skill.no_movement_damage and self.movement_left(defender) <= 0:
                 skill_boost += skill.no_movement_damage  # Shake
             if defender.stunned:
@@ -1646,6 +1647,7 @@ class Battle(object):
     def rolled_hits_estimate(self, unit, target, skill, crit_pct=None):
         """Every hit at the average roll, each later hit with the average
         Armor Break so far (one more when it lands before the hit)."""
+        skill = self.with_hits(skill, target)
         part = copy.copy(skill)
         part.hit_count = 0
         part.damage_percent = (skill.damage_min + skill.damage_max) // 2
@@ -1660,6 +1662,7 @@ class Battle(object):
                 if skill.hit_shatter:
                     target.stat_mods["magical_defense"] = saved_mdef - skill.hit_shatter * stacks
                 total += self.hit_amount(unit, target, part, crit_pct=crit_pct)
+                part.damage_percent += skill.hit_step
         finally:
             target.stat_mods["physical_defense"] = saved
             if skill.hit_shatter:
@@ -1728,10 +1731,23 @@ class Battle(object):
                     return
                 self.one_hit(unit, target, part, skill, name)
 
+    def with_hits(self, skill, target):
+        """Rock Barrage with its number of hits on this target: 1 + the
+        Movement it has lost. Concussion only from 2 hits. Others: as is."""
+        if not skill.movement_hits:
+            return skill
+        skill = copy.copy(skill)
+        skill.movement_hits = False
+        base = max(0, target.stats().get("movement", 0))
+        skill.hit_count = 1 + base - self.movement_left(target)
+        skill.concussion = skill.concussion and skill.hit_count >= 2
+        return skill
+
     def rolled_hits(self, unit, target, skill, name):
         """Sword Combo: hit after hit on the target, each its own attack
         with its own roll; Armor Break on each that lands. Wind Blades:
         Windswept once at the end. Water Jet: every hit that lands pushes."""
+        skill = self.with_hits(skill, target)
         on_windswept, landed, sure = target.windswept > 0, False, False
         for i in range(skill.hit_count):
             if not (target.alive and unit.alive):
@@ -1740,7 +1756,8 @@ class Battle(object):
             part.hit_count = 0
             part.on_windswept = on_windswept
             part.undodgeable = skill.undodgeable or sure
-            part.damage_percent = self.roll_between(skill.damage_min, skill.damage_max)
+            part.damage_percent = (self.roll_between(skill.damage_min, skill.damage_max)
+                                   + skill.hit_step * i)
             hit = self.one_hit(unit, target, part, skill, name)
             landed = hit or landed
             if i == 0 and hit and skill.later_undodgeable:
@@ -1751,6 +1768,13 @@ class Battle(object):
                 self.water_affinity(unit, target, skill)
                 if skill.waterlogged:         # from the next hit on
                     target.waterlogged = True
+        if skill.stagger_every_hits and landed and target.alive:   # Rock Barrage
+            more = skill.hit_count // skill.stagger_every_hits
+            if more:
+                target.movement.stagger(more)
+                self.earth_affinity(unit, target, skill)
+        if skill.concussion and landed and target.alive:
+            self.concuss(target)
         if skill.windswept and landed and target.alive:
             target.windswept = max(target.windswept, skill.windswept)
 
@@ -2299,8 +2323,13 @@ class Battle(object):
     def would_concuss(self, plan):
         """Would this plan's Concussion Stun its target (CRITs not counted)?"""
         skill, target = plan.skill, plan.target
+        if not skill.concussion or target is None:
+            return False
+        skill = self.with_hits(skill, target)
         lost = skill.stagger + skill.landed_stagger
-        return (skill.concussion and target is not None and self.can_stun(target)
+        if skill.stagger_every_hits:
+            lost += skill.hit_count // skill.stagger_every_hits
+        return (skill.concussion and self.can_stun(target)
                 and (lost or target.movement.staggered) > 0
                 and target.stats().get("movement", 0) > 0
                 and self.movement_left(target, lost) == 0)
@@ -3627,6 +3656,9 @@ class Battle(object):
                 return 0
             if self.would_concuss(p):
                 return 0                      # Shake from 10, when it Stuns
+            if (p.skill.stagger_every_hits and self.with_hits(p.skill, p.target).hit_count
+                    >= p.skill.stagger_every_hits):
+                return 1                      # Rock Barrage: a Stagger skill then
             if p.skill.center_stun and p.target.tile == p.center and self.can_stun(p.target):
                 return 0                      # Water Ball at 20, right on it
             if p.skill.disorient or p.skill.landed_disorient:

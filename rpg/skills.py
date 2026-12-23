@@ -107,7 +107,8 @@ class Skill(object):
                  ocean_disorient=False, ocean_knockback=0,
                  ocean_waterlogged_percent=0, ocean_spell_damage=0,
                  charge_cycles=0, charge_taken=0, concussion=False,
-                 no_movement_damage=0, stunned_damage=0):
+                 no_movement_damage=0, stunned_damage=0,
+                 movement_hits=False, hit_step=0, stagger_every_hits=0, damage_boost=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -302,6 +303,13 @@ class Skill(object):
         self.charge_taken = charge_taken
         self.no_movement_damage = no_movement_damage  # % more on enemies with 0 Movement
         self.stunned_damage = stunned_damage          # % more on Stunned enemies
+        # Rock Barrage: movement_hits: 1 hit more per Movement the target has
+        # lost; hit_step: every hit +X% on the last; stagger_every_hits:
+        # Stagger 1 per this many hits; damage_boost: +X% damage.
+        self.movement_hits = movement_hits
+        self.hit_step = hit_step
+        self.stagger_every_hits = stagger_every_hits
+        self.damage_boost = damage_boost
         self.concussion = concussion          # on enemies hit, after its Stagger
         self.storm_stagger = storm_stagger
         self.storm_buff = storm_buff or {}
@@ -1104,6 +1112,18 @@ SKILLS = {
         per_level={"mp_cost": 2, "damage_percent": 4},
         at_levels={5: {"landed_stagger": 1}, 10: {"concussion": True},
                    15: {"no_movement_damage": 20}, 20: {"stunned_damage": 40}}),
+    "Rock Barrage": Skill(
+        "Rock Barrage", SPELL, mp_cost=30, element="earth",
+        description="Deal 60% of MATK to a target in range 1 time, and 1 more for every "
+                    "Movement it has lost.",
+        level=5, damage_type="magical", hit_count=1, damage_min=60, damage_max=60,
+        movement_hits=True,
+        # Skill Gains (2026-12-23): +2 MP and +3% per level; 5: Stagger 1 per 2
+        # hits; 10: Concussion with 2+ hits; 15: every hit +20% on the last;
+        # 20: +30% damage.
+        per_level={"mp_cost": 2, "damage_min": 3, "damage_max": 3},
+        at_levels={5: {"stagger_every_hits": 2}, 10: {"concussion": True},
+                   15: {"hit_step": 20}, 20: {"damage_boost": 30}}),
     "Wind Blades": Skill(
         "Wind Blades", SPELL, mp_cost=30, element="wind",
         description="Deal 100% of MATK to a target in range 3 times.",
