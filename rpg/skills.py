@@ -100,7 +100,8 @@ class Skill(object):
                  barrier_breaks=(0, 0), barrier_movement=0,
                  typhoon_hits=0, windswept_stagger=0, landed_slow=False,
                  storm_percent=0, storm_stagger=0, storm_buff=None,
-                 waterlogged=False, waterlogged_before=False, waterlogged_damage=0):
+                 waterlogged=False, waterlogged_before=False, waterlogged_damage=0,
+                 scatter=False, center_percent=0, center_stun=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -265,6 +266,11 @@ class Skill(object):
         self.waterlogged = waterlogged
         self.waterlogged_before = waterlogged_before
         self.waterlogged_damage = waterlogged_damage
+        # Water Ball: scatter pushes everyone out of the area, away from its
+        # center tile. On the enemy there: center_percent % more, center_stun.
+        self.scatter = scatter
+        self.center_percent = center_percent
+        self.center_stun = center_stun
         self.storm_stagger = storm_stagger
         self.storm_buff = storm_buff or {}
         self.windswept_stagger = windswept_stagger
@@ -1174,6 +1180,18 @@ SKILLS = {
         per_level={"mp_cost": 2, "damage_percent": 4},
         at_levels={5: {"waterlogged": True}, 10: {"waterlogged_damage": 50},
                    15: {"knockback": 1}, 20: {"waterlogged_before": True}}),
+    "Water Ball": Skill(
+        "Water Ball", SPELL, mp_cost=30, element="water",
+        description="Deal 140% of MATK to a 3x3 area in range and push every enemy hit out of "
+                    "it, away from the center tile (the one on it: a random direction).",
+        level=5, damage_type="magical", damage_percent=140, knockback=1, scatter=True,
+        centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)],
+        # Skill Gains (2026-12-23): +3 MP and +4% per level; 5: Stagger 1; 10:
+        # Waterlogged, after the push; 15: double damage on the center tile;
+        # 20: the enemy there is Stunned.
+        per_level={"mp_cost": 3, "damage_percent": 4},
+        at_levels={5: {"landed_stagger": 1}, 10: {"waterlogged": True},
+                   15: {"center_percent": 100}, 20: {"center_stun": 1}}),
     "Fireball": Skill(
         "Fireball", SPELL, mp_cost=15, element="fire",
         description="Deal 130% of MATK as damage to a target in range.",

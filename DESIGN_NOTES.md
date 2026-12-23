@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1046 tests (with the old prototype's), all
+**Status (2026-12-23):** 1055 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1396,8 +1396,8 @@ specializes in:
   sets the distance (tiles) and direction.** The target **stops at the
   furthest tile it can reach: other units (allies or enemies) and the
   edge block it.** Push 1 when the next tile is taken = no push.
-  **No diagonal pushes**: Push can target anyone in range (2026-12-23), but
-  still pushes in a straight line. **An evaded spell doesn't push** (all water
+  **No diagonal pushes** (except Water Ball): Push can target anyone in range
+  (2026-12-23), but still pushes in a straight line. **An evaded spell doesn't push** (all water
   spells, 2026-12-23).
   Knockback isn't a chosen move (Turtle keeps stacks).
   (`combat.knockback`)
@@ -2138,12 +2138,32 @@ specializes in:
 - **Sluggish** (debuff, 2026-12-23) - **halves Movement**, after Stagger,
   rounded down (rounding assumed: 4 with Stagger 2 -> 1). Only from
   Stormwinds so far. (`Unit.sluggish`)
+- **Water Ball** - Water Spell, **Water Mastery 5, MP 30** (2026-12-23):
+  "Deals 140% of MATK as damage to a 3x3 area in range. All enemies hit will be
+  pushed outside of the damage range." The center can be any tile in range,
+  empty ones too; enemies only, each its own evasion and CRIT; an evaded hit
+  does nothing else to that enemy. **The push goes away from the center tile**
+  (not the caster, so it can push enemies towards the party): **the outer 8 go
+  1 tile straight out, corners diagonally** (the only diagonal push so far);
+  **the enemy on the center goes 2 tiles in a random one of the 8 directions**,
+  walls included. The outer ones move first. A blocked push stops as usual; a
+  diagonal step counts as 1 tile for Waterlogged.
+  **Skill Gains:** +3 MP and +4% MATK per level; **level 5: Stagger 1 on every
+  enemy hit; 10: Waterlogged, after the push; 15: double damage to the enemy on
+  the center tile** (the hit, not the wall damage)**; 20: that enemy is Stunned
+  1 Cycle** (normal rules). Level 20: 216% (432% in the center), 87 MP. (Code:
+  `Skill(scatter=, center_percent=, center_stun=)`, `Battle.scatter_push`.)
+  **Strategies (confirmed):** Aggressive by total damage, Focus when it's the
+  best on its target, Kiting and Support to kill, Guardian as CC (its Stun
+  first at 20), Turtle never. The center's wall damage counts as the average of
+  the 8 directions, never as a sure kill. Guardian never picks a center that
+  pushes an enemy closer to the party, Kiting and Support avoid it.
 - **Waterlogged** (debuff, 2026-12-23) - **when a push can't move the target
   the full distance, it takes 80% of the pusher's MATK per missing tile** (a
   unit or the edge in the way). **No limit** ("that's the fantasy"): Tidal
   Wave counts as a push of 10 (800% on a Waterlogged enemy at the wall; **the
   designer will rework Tidal Wave: water first, then healing, then all current
-  innate spells**, 2026-12-23). Water magical damage, MDEF once per push; no
+  innate spells; earth gets its own five skills too**, 2026-12-23). Water magical damage, MDEF once per push; no
   CRIT, can't be evaded; the unit it bumps into takes nothing. **Any push sets
   it off** (Tidal Wave, a water quiver's CRIT) and it isn't used up. Ends at
   Cycle End. **Unmovable** targets don't move but take the damage for every

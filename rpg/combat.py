@@ -187,10 +187,12 @@ def push_side(origin, target):
     return push_direction((0, 0), (dr, dc))
 
 
-def knockback(origin, target, distance, occupied=()):
+def knockback(origin, target, distance, occupied=(), step=None):
     """Where the target ends up. origin: the tile the push comes from.
-    occupied: tiles of every other unit."""
-    step = push_side(origin, target)
+    occupied: tiles of every other unit. step: a direction of its own (Water
+    Ball: diagonals too)."""
+    if step is None:
+        step = push_side(origin, target)
     tile = target
     for _ in range(distance):
         nxt = (tile[0] + step[0], tile[1] + step[1])

@@ -127,5 +127,124 @@ class PushTest(unittest.TestCase):
                              and plan.skill.name == "Push", uses, strategy)
 
 
+class WaterBallTest(unittest.TestCase):
+    def setup(self, level=1, foes=((1, 3),), strategy="aggressive", hp=10 ** 6, tile=(3, 3),
+              friend=None, affinity=False):
+        c = Character("Mia", attributes={"INT": 50}, strategy=strategy,
+                      arts_levels={"water magic": 5})
+        c.equip(Weapon("Staff", "staff", attack=100, element="water"))
+        c.skill_uses["Water Ball"] = SKILLS["Water Ball"].uses_needed(level)
+        party = [(c, tile, None, None)]
+        if friend:
+            party.append((Character("Bo"), friend, None, None))
+        b = Battle(party, [(Enemy("Ogre", {"hp": hp, "magical_defense": 0, "movement": 0}), t) for t in foes],
+                   random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.cycles = 1
+        b.units[0].mp = b.units[0].max_mp = 5000
+        self.matk = b.units[0].stats()["magical_damage"]
+        return b, b.units[0], b.units[len(party):]
+
+    def plan(self, b, m, center):
+        return [p for p in b.plans(m, tiles={m.tile}) if p.skill is not None
+                and p.skill.name == "Water Ball" and p.center == center][0]
+
+    def test_numbers(self):
+        for level, mp, pct in ((1, 30, 140), (20, 87, 216)):
+            skill = SKILLS["Water Ball"].at_level(level)
+            self.assertEqual((skill.mp_cost, skill.damage_percent), (mp, pct))
+
+    def test_everyone_goes_straight_out(self):
+        ring = [(r, c) for r in (1, 2, 3) for c in (2, 3, 4) if (r, c) != (2, 3)]
+        b, m, foes = self.setup(foes=ring, tile=(4, 0))
+        b.execute(m, Plan(m.character.leveled_skill("Water Ball"), m.tile, [], foes[0],
+                          center=(2, 3), hits=[(f, 1) for f in foes]))
+        self.assertEqual([f.tile for f in foes],
+                         [(2 + 2 * (r - 2), 3 + 2 * (c - 3)) for r, c in ring])
+
+    def test_center_goes_two_tiles_any_way(self):
+        ends = set()
+        for i in range(8):
+            b, m, (ogre,) = self.setup(foes=((2, 3),), tile=(4, 0))
+            b.rng.random = lambda i=i: (i + 0.5) / 8
+            b.execute(m, Plan(m.character.leveled_skill("Water Ball"), m.tile, [], ogre,
+                              center=(2, 3), hits=[(ogre, 1)]))
+            ends.add(ogre.tile)
+        self.assertEqual(ends, set((2 + 2 * r, 3 + 2 * c) for r in (-1, 0, 1)
+                                   for c in (-1, 0, 1) if r or c))
+
+    def test_outer_first_and_evaded_stays(self):
+        b, m, (mid, left) = self.setup(foes=((2, 3), (2, 2)), tile=(4, 0))
+        b.rng.random = lambda: 3.5 / 8                      # to the left
+        hit = Plan(m.character.leveled_skill("Water Ball"), m.tile, [], mid,
+                   center=(2, 3), hits=[(mid, 1), (left, 1)])
+        b.execute(m, hit)
+        self.assertEqual((left.tile, mid.tile), ((2, 1), (2, 2)))
+        b, m, (mid, left) = self.setup(20, foes=((2, 3), (2, 2)), tile=(4, 0))
+        b.evades = lambda *a, **k: True
+        hit.skill, hit.hits, hit.target = m.character.leveled_skill("Water Ball"), \
+            [(mid, 1), (left, 1)], mid
+        b.execute(m, hit)
+        self.assertEqual((left.tile, mid.tile, mid.stunned, mid.waterlogged,
+                          left.movement.staggered), ((2, 2), (2, 3), 0, False, 0))
+
+    def test_gains(self):
+        for level, pct, center, stagger, wet, stun in (
+                (4, 152, 1, 0, False, 0), (5, 156, 1, 1, False, 0), (10, 176, 1, 1, True, 0),
+                (15, 196, 2, 1, True, 0), (20, 216, 2, 1, True, 1)):
+            b, m, (mid, left) = self.setup(level, foes=((2, 3), (2, 2)), tile=(4, 3))
+            plan = self.plan(b, m, (2, 3))
+            expected = dict((u.uid, d) for u, d in plan.hits)
+            b.execute(m, plan)
+            for foe, times in ((mid, center), (left, 1)):
+                self.assertEqual(10 ** 6 - foe.hp, self.matk * pct * times // 100)
+                self.assertEqual(expected[foe.uid], 10 ** 6 - foe.hp)
+                self.assertEqual((foe.movement.staggered, foe.waterlogged), (stagger, wet))
+            self.assertEqual((mid.stunned, left.stunned), (stun, 0))
+
+    def test_walls(self):
+        # a corner enemy at the top wall: 1 tile short, sure
+        b, m, (ogre,) = self.setup(foes=((0, 2),))
+        ogre.waterlogged = True
+        plan = self.plan(b, m, (1, 3))
+        expected = plan.hits[0][1]
+        b.execute(m, plan)
+        self.assertEqual(ogre.tile, (0, 2))
+        self.assertEqual(10 ** 6 - ogre.hp, expected)
+        self.assertEqual(expected, self.matk * 140 // 100 + self.matk * 80 // 100)
+        # the center in the top row: 3 of 8 directions are 2 short
+        b, m, (ogre,) = self.setup(foes=((0, 3),), tile=(2, 2))
+        ogre.waterlogged = True
+        plan = self.plan(b, m, (0, 3))
+        self.assertEqual(plan.walls[ogre.uid], self.matk * 160 // 100 * 3 // 8)
+        # luck isn't a sure kill
+        b, m, (ogre,) = self.setup(foes=((0, 3),), tile=(2, 2), hp=self.matk * 150 // 100)
+        ogre.waterlogged = True
+        self.assertEqual(self.plan(b, m, (0, 3)).kills, 0)
+
+    def test_strategies(self):
+        for strategy, level, uses in (("aggressive", 1, True), ("focus", 1, True),
+                                      ("guardian", 1, True), ("turtle", 1, False),
+                                      ("support", 1, False)):
+            b, m, _ = self.setup(level, foes=((1, 3), (1, 4)), strategy=strategy, friend=(4, 5))
+            plan = b.decide(m)
+            self.assertEqual(plan is not None and plan.skill is not None
+                             and plan.skill.name == "Water Ball", uses, strategy)
+
+    def test_focus_puts_it_in_the_center(self):
+        b, m, (ogre,) = self.setup(15, foes=((1, 3),), strategy="focus")
+        self.assertEqual(b.decide(m).center, ogre.tile)
+
+    def test_guardian_never_pushes_closer(self):
+        b, m, foes = self.setup(20, foes=((1, 3), (1, 4)), strategy="guardian", friend=(4, 5))
+        plan = b.decide(m)
+        self.assertEqual(plan.skill.name, "Water Ball")
+        self.assertFalse(b.pushes_closer(m, plan))
+        self.assertEqual(plan.target.tile, plan.center)      # and Stuns
+        self.assertTrue(b.pushes_closer(m, Plan(plan.skill, m.tile, [], foes[0], center=(0, 3),
+                                                hits=[(f, 1) for f in foes])))
+
+
 if __name__ == "__main__":
     unittest.main()

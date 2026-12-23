@@ -645,6 +645,10 @@ class Ground(object):
         return self.primordial or self.left >= 2
 
 
+# Water Ball: where the enemy on the center tile can be pushed.
+SCATTER_STEPS = tuple((r, c) for r in (-1, 0, 1) for c in (-1, 0, 1) if r or c)
+
+
 class Storm(object):
     """Acva's Primordial Stormwinds: stats and Skill Level as at the cast."""
 
@@ -746,6 +750,7 @@ class Battle(object):
         self.difficulty = difficulty
         self.real_hits = 0            # damage events, stall damage excluded
         self.storms = []              # Acva's Primordial Stormwinds
+        self.area_center = None       # center tile of the area being cast or planned
         self.units = []
         for character, tile, hp, mp in allies:
             self.units.append(Unit(character.name, ALLY, tile, character=character, hp=hp, mp=mp))
@@ -974,6 +979,8 @@ class Battle(object):
                 # Slam: the enemy directly in front (an AOE's only tile next
                 # to the user) takes more.
                 percent = (percent or skill.damage_percent) + skill.front_bonus_percent
+            if skill.center_percent and defender.tile == self.area_center:
+                percent = (percent or skill.damage_percent) * (100 + skill.center_percent) // 100
             skill_boost = attacker.character.perk_total("innate_damage_percent") \
                 if is_innate(skill, attacker.weapon) else 0      # Magic User: innate spells +30%
             if defender.scorched:
@@ -2188,22 +2195,80 @@ class Battle(object):
         if back:
             self.damage(unit, attacker, back, "Thorns")
 
-    def push(self, attacker, victim, origin, distance):
+    def push(self, attacker, victim, origin, distance, step=None):
         """Knockback away from `origin`. On a Waterlogged victim every tile it
         couldn't move (a unit, the edge, or it's Unmovable) hurts."""
-        end, short = self.push_result(victim, origin, distance)
+        end, short = self.push_result(victim, origin, distance, step)
         victim.tile = end
         if victim.waterlogged and short:
             for tick in self.waterlogged_ticks(attacker, victim, short):
                 if tick > 0:
                     self.damage(attacker, victim, tick, "Waterlogged")
 
-    def push_result(self, victim, origin, distance):
-        """(where it ends up, how many tiles short)."""
+    def push_result(self, victim, origin, distance, step=None, occupied=None):
+        """(where it ends up, how many tiles short). A diagonal step is 1."""
         if self.has_gear_effect(victim, "unmovable"):
             return victim.tile, distance
-        end = knockback(origin, victim.tile, distance, self.occupied(exclude=victim))
-        return end, distance - abs(end[0] - victim.tile[0]) - abs(end[1] - victim.tile[1])
+        if occupied is None:
+            occupied = self.occupied(exclude=victim)
+        end = knockback(origin, victim.tile, distance, occupied, step)
+        return end, distance - max(abs(end[0] - victim.tile[0]), abs(end[1] - victim.tile[1]))
+
+    def scatter_push(self, unit, victim, center, middle):
+        """Water Ball: 1 tile straight away from the center (corners go
+        diagonally); the enemy on it (middle) 2 tiles in a random direction."""
+        if middle:
+            step = SCATTER_STEPS[int(self.rng.random() * len(SCATTER_STEPS))]
+            self.push(unit, victim, None, 2, step)
+        else:
+            self.push(unit, victim, None, 1, (victim.tile[0] - center[0],
+                                              victim.tile[1] - center[1]))
+
+    def count_scatter_walls(self, unit, plan):
+        """count_walls for Water Ball: the center's is the average of the 8
+        directions (never enough to count as a sure kill by luck)."""
+        if not any(v.waterlogged and d < v.hp for v, d in plan.hits):
+            return
+        hits = []
+        others = set(self.occupied()) - set(v.tile for v, _ in plan.hits)
+        others.discard(unit.tile)
+        others.add(plan.tile)
+        ends = set()
+        for v, d in plan.hits:                # the outer ones go first
+            if d < v.hp and v.tile != plan.center:
+                step = (v.tile[0] - plan.center[0], v.tile[1] - plan.center[1])
+                end, short = self.push_result(v, None, 1, step, others)
+                ends.add(end)
+                if v.waterlogged and short:
+                    plan.walls[v.uid] = sum(self.waterlogged_ticks(unit, v, short))
+                    d += plan.walls[v.uid]
+            hits.append((v, d))
+        for i, (v, d) in enumerate(hits):
+            if v.waterlogged and d < v.hp and v.tile == plan.center:
+                shorts = [self.push_result(v, None, 2, step, others | ends)[1]
+                          for step in SCATTER_STEPS]
+                worth = dict((n, sum(self.waterlogged_ticks(unit, v, n)) if n else 0)
+                             for n in set(shorts))
+                wall = sum(worth[n] for n in shorts) // len(shorts)
+                if d + min(worth.values()) < v.hp:
+                    wall = min(wall, v.hp - 1 - d)
+                plan.walls[v.uid] = wall
+                hits[i] = (v, d + wall)
+        plan.hits = hits
+
+    def pushes_closer(self, unit, plan):
+        """Would Water Ball bring a surviving enemy closer to its party?"""
+        if plan.skill is None or not plan.skill.scatter:
+            return False
+        party = [plan.tile if u is unit else u.tile for u in self.friends(unit)]
+        near = lambda t: min(abs(t[0] - a[0]) + abs(t[1] - a[1]) for a in party)
+        for v, d in plan.hits:
+            if d < v.hp and v.tile != plan.center:
+                end = self.push_result(v, None, 1, (v.tile[0] - plan.center[0],
+                                                    v.tile[1] - plan.center[1]))[0]
+                if near(end) < near(v.tile):
+                    return True
+        return False
 
     def waterlogged_ticks(self, attacker, victim, short):
         """WATERLOGGED_PERCENT of the pusher's MATK per tile, no limit: water
@@ -2219,6 +2284,9 @@ class Battle(object):
         """Add what Waterlogged would deal to a push plan's hits (sure if the
         hit lands; plan.walls: apart, as it can't CRIT)."""
         skill, home = plan.skill, unit.tile
+        if skill.scatter:
+            self.count_scatter_walls(unit, plan)
+            return
         hits = []
         unit.tile = plan.tile
         try:
@@ -2680,6 +2748,7 @@ class Battle(object):
                         main = self.unit_at(center) if self.unit_at(center) in hit else \
                             min(hit, key=lambda o: o.hp)
                         self.aoe_targets = len(hit)
+                        self.area_center = center
                         try:
                             plans.append(Plan(s, tile, path, main, center=center,
                                               hits=[(o, rain[o.uid] if rain else
@@ -2687,6 +2756,7 @@ class Battle(object):
                                                     for o in hit]))
                         finally:
                             self.aoe_targets = 1
+                            self.area_center = None
             elif s.all_enemies and tile == home:
                 self.aoe_targets = len(opponents)
                 try:
@@ -2871,7 +2941,7 @@ class Battle(object):
         best_basic = max(basics, key=far) if basics else None
         min_basic_moves = min(p.moves for p in basics) if basics else None
         for p in sorted([p for p in on_target if not p.is_basic],
-                        key=lambda p: (p.moves, -p.kills)):
+                        key=lambda p: (p.moves, self.pushes_closer(unit, p), -p.kills)):
             kills = any(u is target and d >= u.hp for u, d in p.hits)
             if p.skill.rain_hits and basics and p.kills <= max(b.kills for b in basics):
                 continue                      # Arrow Rain: not for a kill a Basic Attack gets
@@ -3289,6 +3359,8 @@ class Battle(object):
             if (p.skill.crit_stun and p.target is not None
                     and self.crit_rate(unit, p.target, p.skill) >= 100):
                 return 0
+            if p.skill.center_stun and p.target.tile == p.center and self.can_stun(p.target):
+                return 0                      # Water Ball at 20, right on it
             if p.skill.disorient or p.skill.landed_disorient:
                 return 0.5                    # Slash Aura, Aimed Shot from 10: right after Stun
             rank = guardian_skill_priority(p.skill)
@@ -3298,9 +3370,11 @@ class Battle(object):
                     for v, _ in p.hits):
                 return 2.5                    # Gust from 10: delays a skill, after Knockback
             return rank
-        cc = [p for p in plans if not p.is_basic and priority(p) < 4]
+        cc = [p for p in plans if not p.is_basic and priority(p) < 4
+              and not self.pushes_closer(unit, p)]
         if cc:
-            return min(cc, key=lambda p: (priority(p), p.target is not threat, p.target.hp))
+            return min(cc, key=lambda p: (priority(p), p.target is not threat, p.target.hp,
+                                          -len(p.hits)))
         barrier = self.barrier_plan(unit, self.likely_target(unit), {block})
         if barrier is not None:
             return barrier
@@ -3791,12 +3865,19 @@ class Battle(object):
             swept = set(v.uid for v, _ in plan.hits if v.windswept)
             aoe = skill.area or skill.centered_area or skill.all_enemies
             self.aoe_targets = len(plan.hits) if aoe else 1
+            hits, middle = plan.hits, None
+            if skill.centered_area:
+                self.area_center = plan.center
+                middle = self.unit_at(plan.center)
+            if skill.scatter:                 # the outer ones are pushed first
+                hits = sorted(hits, key=lambda h: h[0] is middle)
             try:
                 for victim, _ in plan.hits:
                     if victim.alive and self.strike(unit, victim, skill, name) > 0:
                         landed.add(victim.uid)
             finally:
                 self.aoe_targets = 1
+                self.area_center = None
             if skill.ground_cycles or skill.primordial:
                 self.set_ground(unit, skill, burning)
             if skill.typhoon_hits:            # a new one replaces its caster's old one
@@ -3804,7 +3885,7 @@ class Battle(object):
             if skill.ground_returns:          # the floor's next battles start with it
                 unit.character.primordial_fire = (skill, self.grounds[burning[0]].stats,
                                                   self.floor)
-            for victim, _ in plan.hits:
+            for victim, _ in hits:
                 if not victim.alive:
                     continue
                 if skill.stagger:
@@ -3833,6 +3914,8 @@ class Battle(object):
                 if victim.uid in landed:      # Holy Light Burst: everything it hit
                     if skill.landed_stun:
                         self.stun(victim, skill.landed_stun)
+                    if skill.center_stun and victim is middle:   # Water Ball
+                        self.stun(victim, skill.center_stun)
                     if skill.landed_unarmored:
                         victim.unarmored = True
                     if skill.landed_barrierless:
@@ -3851,7 +3934,10 @@ class Battle(object):
                         from .combat import push_direction
                         dr, dc = push_direction(unit.tile, target.tile)
                         origin = (victim.tile[0] - dr, victim.tile[1] - dc)
-                    self.push(unit, victim, origin, skill.knockback)
+                    if skill.scatter:
+                        self.scatter_push(unit, victim, plan.center, victim is middle)
+                    else:
+                        self.push(unit, victim, origin, skill.knockback)
                     if skill.waterlogged:     # after its own push
                         victim.waterlogged = True
                     if (skill.category == SPELL and skill.element == "water"
