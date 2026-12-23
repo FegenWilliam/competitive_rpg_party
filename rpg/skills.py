@@ -106,7 +106,7 @@ class Skill(object):
                  ocean_cycles=0, ocean_movement=0, drowning_percent=0,
                  ocean_disorient=False, ocean_knockback=0,
                  ocean_waterlogged_percent=0, ocean_spell_damage=0,
-                 charge_cycles=0, charge_taken=0):
+                 charge_cycles=0, charge_taken=0, concussion=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -299,6 +299,7 @@ class Skill(object):
         # knocks an enemy out of the battle at Cycle End.
         self.charge_cycles = charge_cycles
         self.charge_taken = charge_taken
+        self.concussion = concussion          # on enemies hit, after its Stagger
         self.storm_stagger = storm_stagger
         self.storm_buff = storm_buff or {}
         self.windswept_stagger = windswept_stagger

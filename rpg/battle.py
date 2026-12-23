@@ -2269,6 +2269,18 @@ class Battle(object):
             return False
         return not unit.stunned and self.cycles >= unit.stun_free_from
 
+    def concuss(self, unit):
+        """Concussion: checked once, when applied. If Stagger leaves the unit
+        no Movement for its next turn, it's Stunned (usual Stun rules).
+        Returns True if it was."""
+        movement, lost = unit.stats().get("movement", 0), unit.movement.staggered
+        if not lost or movement <= 0:
+            return False                      # not the Stagger's doing
+        left = max(0, movement - lost)
+        if unit.sluggish:
+            left //= 2
+        return left == 0 and self.stun(unit, 1)
+
     def stun(self, unit, turns):
         """Stun for this many of its turns, if it can be stunned. Returns
         True if it was."""
@@ -4137,6 +4149,8 @@ class Battle(object):
                     self.apply_break(victim, "magical_defense", skill.after_shatter, unit)
                 if skill.landed_stagger and victim.uid in landed:
                     victim.movement.stagger(skill.landed_stagger)
+                if skill.concussion and victim.uid in landed:
+                    self.concuss(victim)
                 if skill.typhoon_hits and victim.uid in landed:
                     self.typhoon_debuffs(victim, skill, victim.uid in swept)
                 if skill.windswept and victim.uid in landed:
