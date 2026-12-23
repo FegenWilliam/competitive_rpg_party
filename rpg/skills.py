@@ -105,7 +105,8 @@ class Skill(object):
                  later_undodgeable=False, waterlogged_percent=0,
                  ocean_cycles=0, ocean_movement=0, drowning_percent=0,
                  ocean_disorient=False, ocean_knockback=0,
-                 ocean_waterlogged_percent=0, ocean_spell_damage=0):
+                 ocean_waterlogged_percent=0, ocean_spell_damage=0,
+                 charge_cycles=0, charge_taken=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -293,6 +294,11 @@ class Skill(object):
         self.ocean_knockback = ocean_knockback
         self.ocean_waterlogged_percent = ocean_waterlogged_percent
         self.ocean_spell_damage = ocean_spell_damage
+        # Rana's Aquatic Primordial Launcher: charges for charge_cycles Cycles
+        # (the cast's included), taking charge_taken % more damage, then
+        # knocks an enemy out of the battle at Cycle End.
+        self.charge_cycles = charge_cycles
+        self.charge_taken = charge_taken
         self.storm_stagger = storm_stagger
         self.storm_buff = storm_buff or {}
         self.windswept_stagger = windswept_stagger
@@ -1238,6 +1244,17 @@ SKILLS = {
         per_level={"mp_cost": 4},
         at_levels={5: {"ocean_disorient": True}, 10: {"ocean_knockback": 1},
                    15: {"ocean_waterlogged_percent": 100}, 20: {"ocean_spell_damage": 50}}),
+    "Rana's Aquatic Primordial Launcher": Skill(
+        "Rana's Aquatic Primordial Launcher", SPELL, mp_cost=400, element="water",
+        description="Primordial. Charge for 3 Cycles (this one included): no moving, acting, "
+                    "Blocking or evading, and 300% more damage taken. Then knock any enemy out "
+                    "of the battle. Only killing the caster stops it.",
+        level=20, divine=True, charge_cycles=3, charge_taken=300,
+        # Skill Gains (2026-12-23): +20 MP per level; damage taken while
+        # charging: 5: +200%; 10: +50%; 15: -50%; 20: 1 Cycle less to charge.
+        per_level={"mp_cost": 20},
+        at_levels={5: {"charge_taken": -100}, 10: {"charge_taken": -150},
+                   15: {"charge_taken": -100}, 20: {"charge_cycles": -1}}),
     "Fireball": Skill(
         "Fireball", SPELL, mp_cost=15, element="fire",
         description="Deal 130% of MATK as damage to a target in range.",

@@ -225,6 +225,7 @@ class DungeonRun(object):
             c.divine_barrage = None
             c.primordial_fire = None
             c.primordial_storm = None
+            c.launch_worth = None
             c.irene_favour = 0                # Irene's Favour: lasts the run
             c.open_sheet()                    # stats: worked out once, here
         self.dungeon = dungeon

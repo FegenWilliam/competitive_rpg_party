@@ -106,6 +106,8 @@ class Character(object):
         self.primordial_fire = None
         # Acva's Primordial Stormwinds: (skill, stats at the cast, floor).
         self.primordial_storm = None
+        # Primordial Launcher: was the last boss worth it? (None: not known)
+        self.launch_worth = None
         self.irene_favour = 0          # kept for the whole run (Spear Dance)
 
     def skill_level(self, name):

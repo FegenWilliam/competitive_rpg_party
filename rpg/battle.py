@@ -311,6 +311,7 @@ class Unit(object):
         self.on_extra_attack = False
         self.wary = True            # notices burning ground this turn
         self.wind_barrier = None    # Barrier: Wind Barrier around this unit
+        self.charge = None          # Primordial Launcher: (skill, last Cycle)
         self.waterlogged = False    # Waterlogged: a blocked push hurts, until Cycle End
         self.sluggish = False       # Sluggish: half Movement (only from a stormcloud)
         self.windswept = 0          # Windswept: Cycle Ends left (wind damage: skill +1 turn)
@@ -1284,12 +1285,85 @@ class Battle(object):
                 return None
         elif unit.strategy != "guardian":
             spells = [cost(s) for s in usable if s.element == "water" and s.damage_type]
-            if not spells or unit.mp < cost(skill) + min(spells):
+            if not spells or unit.mp < cost(skill) + min(spells) + self.launch_reserve(unit):
                 return None
         best = max([sum(min(d, v.hp) for v, d in p.hits) for p in self.plans(unit)] or [0])
         if sum(o.hp for o in self.opponents(unit)) <= OCEAN_MIN_ACTIONS * best:
             return None
         return Plan(skill, unit.tile if tile is None else tile, path)
+
+    def launch(self):
+        """Cycle End: finished Primordial Launchers knock out the enemy with
+        the most HP, a normal kill for the caster. Nothing resists it but
+        Enemy.launch_immune (the game's true final boss, later). True if any."""
+        fired = False
+        for unit in self.units:
+            if unit.charge is None or not unit.alive or self.cycles < unit.charge[1]:
+                continue
+            skill, unit.charge = unit.charge[0], None
+            targets = [o for o in self.opponents(unit)
+                       if not getattr(o.enemy, "launch_immune", False)]
+            if targets:
+                target = max(targets, key=lambda o: (o.hp, -o.tile[1]))
+                self.damage(unit, target, target.hp, skill.name)
+                fired = True
+        return fired
+
+    def launch_plan(self, unit):
+        """Primordial Launcher, in the boss room: if the party can't win before
+        it fires and the caster likely survives the charge. Guardian and
+        Support only once it lowers damage (level 15) and with nobody at Low
+        HP; Turtle never."""
+        c = unit.character
+        if (c is None or not self.boss_battle or unit.on_extra_attack
+                or unit.strategy == "turtle"):
+            return None
+        known = next((s for s in c.ready_skills() if s.charge_cycles), None)
+        if known is None or c.divine_used.get(known.name) == self.floor:
+            return None
+        left = sum(o.hp for o in self.opponents(unit))
+        for u in self.friends(unit):          # what the party deals until then
+            if u.charge is not None:
+                continue
+            best, casts = 0, known.charge_cycles
+            for p in self.plans(u):
+                n = known.charge_cycles
+                if u is unit and not p.is_basic and p.skill is not None:
+                    n = min(n, u.mp // max(1, c.skill_mp_cost(p.skill)))
+                best = max(best, n * sum(min(d, v.hp) for v, d in p.hits))
+            if not best:                      # nobody in reach yet
+                best = casts * max(self.hit_amount(u, o, None) for o in self.opponents(unit))
+            left -= best
+        c.launch_worth = left > 0
+        if left <= 0 or not any(s.charge_cycles for s in unit.usable_skills()):
+            return None
+        if any(u.charge is not None for u in self.friends(unit)) and len(self.opponents(unit)) == 1:
+            return None                       # already on its way out
+        if unit.strategy in HEALERS:
+            if known.charge_taken >= 0 or any(is_low_hp(u.hp, u.max_hp)
+                                              for u in self.friends(unit)):
+                return None
+        elif known.charge_taken > 0 and is_low_hp(unit.hp, unit.max_hp):
+            return None
+        prey = self.likely_target(unit)
+        incoming = sum(self.hit_amount(o, unit, None) for o in self.opponents(unit)
+                       if o.lock is unit or (o.lock is None and prey is unit))
+        if incoming * known.charge_cycles * (100 + known.charge_taken) // 100 >= unit.hp:
+            return None
+        return Plan(known, unit.tile, [])
+
+    def launch_reserve(self, unit):
+        """MP Aggressive, Focus and Kiting keep for the Primordial Launcher
+        until the boss room, unless the last boss wasn't worth it."""
+        c = unit.character
+        if c is None or self.boss_battle or c.launch_worth is False \
+                or unit.strategy not in BUFFING:
+            return 0
+        skill = next((s for s in c.ready_skills() if s.charge_cycles), None)
+        if skill is None or c.divine_used.get(skill.name) == self.floor:
+            return 0
+        cost = c.skill_mp_cost(skill)
+        return cost if unit.mp >= cost else 0
 
     def push_tiles(self, unit, skill, tiles=None):
         """How far this skill pushes (Summon Ocean, level 10: water spells +1)."""
@@ -2141,7 +2215,7 @@ class Battle(object):
         """Block: a hit that lands is Blocked on a Block Chance roll and
         loses Block Damage Reduction % of its damage (every tick). Returns
         that %, or 0."""
-        if target.character is None:
+        if target.character is None or target.charge is not None:
             return 0
         stats = target.stats()
         chance = stats.get("block_chance", 0)
@@ -2155,6 +2229,8 @@ class Battle(object):
     def evades(self, target):
         """Evasion roll. No evading while in Parry Stance (Vengeance Parry
         is a Parry Stance that's always up)."""
+        if target.charge is not None:
+            return False                      # charging: no passive actions either
         if getattr(target, "parry", None) or self.has_gear_effect(target, "vengeance_parry"):
             return False
         acting = getattr(self, "acting", None)
@@ -2589,7 +2665,7 @@ class Battle(object):
         storm = self.typhoons.get(unit.uid)
         if storm is not None and storm.hits < storm.cast.typhoon_hits:
             plans = [p for p in plans if p.skill is None or not p.skill.typhoon_hits]
-        saving = self.blessing_reserve(unit)  # MP kept for Optika's Divine Barrage
+        saving = self.blessing_reserve(unit) or self.launch_reserve(unit)    # MP kept for an ultimate
         if saving:
             plans = [p for p in plans if p.is_basic or p.skill is None
                      or unit.mp - unit.character.skill_mp_cost(p.skill) >= saving]
@@ -2964,6 +3040,9 @@ class Battle(object):
             return soar
         if strategy in RETREATING and is_low_hp(unit.hp, unit.max_hp):
             return self.retreat(unit)
+        launcher = self.launch_plan(unit)   # Rana's Aquatic Primordial Launcher
+        if launcher is not None:
+            return launcher
         storm = self.storm_plan(unit)       # Acva's Primordial Stormwinds
         if storm is not None:
             return storm
@@ -3470,7 +3549,8 @@ class Battle(object):
         dance = self.dance_plan(unit, targets=self.lethal_to_allies(unit))
         if dance is not None:
             return dance
-        ward = min(friends, key=lambda u: (u.hp, -u.tile[1]))
+        # Whoever charges a Primordial Launcher first, else the lowest HP.
+        ward = min(friends, key=lambda u: (u.charge is None, u.hp, -u.tile[1]))
         goals = set(_neighbours(ward.tile))
         best = None
         for tile, path in self.reachable(unit).items():
@@ -3583,6 +3663,8 @@ class Battle(object):
     def damage(self, attacker, target, amount, source):
         if not target.alive:
             return
+        if target.charge is not None and amount > 0:     # Primordial Launcher
+            amount = max(1, amount * (100 + target.charge[0].charge_taken) // 100)
         target.hp = max(0, target.hp - amount)
         if target.hp == 0:
             self.immortality(target)
@@ -3650,7 +3732,8 @@ class Battle(object):
                 reductions.append(PARRY_RANGED_REDUCTION)
                 parry = None
         vengeance = (attacker is not None and target.character is not None
-                     and not parry and self.has_gear_effect(target, "vengeance_parry"))
+                     and not parry and target.charge is None
+                     and self.has_gear_effect(target, "vengeance_parry"))
         if vengeance:                         # always-up Parry Stance, every attack
             from .skills import SKILLS as _SKILLS
             reductions.append(_SKILLS["Parry"].parry[0] if melee
@@ -3889,6 +3972,9 @@ class Battle(object):
             unit.character.primordial_storm = (skill, storm.stats, self.floor)
             self.start_storm(storm)
             self.storm_strike(storm)
+            return 0
+        if skill is not None and skill.charge_cycles:
+            unit.charge = (skill, self.cycles + skill.charge_cycles - 1)
             return 0
         if skill is not None and skill.ocean_cycles:
             self.start_ocean(unit, skill)
@@ -4210,6 +4296,11 @@ class Battle(object):
             unit.scorched = max(0, unit.scorched - 1)
             self.worlds_time(unit)            # Turn End check
             return
+        if unit.charge is not None:           # Primordial Launcher: no turn
+            unit.earth_marked = 0
+            unit.scorched = max(0, unit.scorched - 1)
+            self.worlds_time(unit)
+            return
         unit.follow_up.new_turn()
         unit.relentless_used = 0
         unit.moved_by_choice = False
@@ -4244,9 +4335,9 @@ class Battle(object):
             extra += self.execute(unit, plan, extra_attack=is_extra)
             if not unit.alive:
                 return
-            if unit.soaring:
+            if unit.soaring or unit.charge is not None:
                 break                         # Soar costs the turn: just move
-        if self.winner() is None:
+        if self.winner() is None and unit.charge is None:
             self.leftover(unit)
         # Turn End
         self.worlds_time(unit)
@@ -4319,6 +4410,10 @@ class Battle(object):
                     break
             if winner:
                 break
+            if self.launch():                     # Primordial Launcher, first at Cycle End
+                winner = self.winner()
+                if winner:
+                    break
             if self.grounds:
                 self.spread_fire()                # Husna's Primordial Flame
                 winner = self.winner()

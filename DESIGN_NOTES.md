@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1067 tests (with the old prototype's), all
+**Status (2026-12-23):** 1076 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2192,6 +2192,32 @@ specializes in:
   and there's MP for a water spell after it; Guardian for Sluggish and
   Disoriented; Support when nobody needs healing; Turtle never. No recast
   while one is up.
+- **Rana's Aquatic Primordial Launcher** - Water Spell, **Water Mastery 20 -
+  Primordial, MP 400** (2026-12-23). "The true primordial final knockback": a
+  one shot. Once per floor (Primordial = Divine). **Charges for 3 Cycles, the
+  cast's included, and fires at that last Cycle End**, before anything else
+  there. **While charging the user can't move or act, passive actions included:
+  no Block, no evading** (nor Vengeance Parry), and **takes 300% more damage (x4)
+  from everything**, Burn, Poison and stall damage too, multiplied with other
+  reductions. **Only killing the user stops it** (Stun, Aggro and pushes land,
+  the charge goes on); allies can heal and protect them. The MP and the floor's
+  use are spent at the cast, whatever happens.
+  **At the end the enemy with the most HP, anywhere, is knocked out of the
+  battle**: no evasion, MDEF, immunity or Unmovable, and it counts as a normal
+  kill (its HP left = the damage in the summary). **Every boss, floor 100's
+  too. The only one immune will be the game's true final boss, who isn't in
+  the game yet: give it `Enemy.launch_immune`.**
+  **Skill Gains:** +20 MP per level; damage taken while charging: **level 5:
+  +200%; 10: +50%; 15: -50% (half damage); level 20: 2 Cycles to charge
+  instead of 3** (780 MP). (Code: `Skill(charge_cycles=, charge_taken=)`,
+  `Unit.charge`, `Battle.launch`, `launch_plan`.)
+  **Strategies (confirmed):** the boss room only, if the party can't win before
+  it fires; Aggressive, Focus, Kiting at once if they likely survive the charge
+  (not at Low HP before level 15); Guardian and Support from level 15 with
+  nobody at Low HP; Turtle never ("could use it too, but probably not"). The
+  party protects the caster: a Guardian guards them first. **Assumed (ask):**
+  Aggressive, Focus and Kiting keep the MP for one cast until the boss room
+  (`launch_reserve`), unless the last boss would have died before it fired.
 - **Drowning** (debuff, 2026-12-23) - **1% of the target's max HP as magical
   damage at the cast and at every Cycle Start** (3 times per Ocean); MDEF
   reduces it (at least 1), no CRIT, can't be evaded. Only from Summon Ocean.

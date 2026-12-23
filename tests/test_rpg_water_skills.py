@@ -436,5 +436,133 @@ class SummonOceanTest(unittest.TestCase):
             self.assertEqual(casts(b, m), uses)
 
 
+class PrimordialLauncherTest(unittest.TestCase):
+    NAME = "Rana's Aquatic Primordial Launcher"
+
+    def mia(self, level=1, strategy="aggressive"):
+        c = Character("Mia", attributes={"INT": 50, "VIT": 100}, strategy=strategy,
+                      arts_levels={"water magic": 20})
+        c.equip(Weapon("Staff", "staff", attack=100, element="water"))
+        c.skill_uses[self.NAME] = SKILLS[self.NAME].uses_needed(level)
+        return c
+
+    def setup(self, level=1, strategy="aggressive", hps=(10 ** 6, 5000), boss=True, atk=1, mp=5000):
+        b = Battle([(self.mia(level, strategy), (4, 0), None, None),
+                    (Character("Bo", attributes={"VIT": 50}), (3, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": h, "physical_damage": atk, "movement": 0},
+                           boss=boss and i == 0), (0, 3 + i)) for i, h in enumerate(hps)],
+                   random.Random(1))
+        b.cycles = 1
+        m = b.units[0]
+        m.max_mp = max(mp, 5000)
+        m.mp = mp
+        return b, m, b.units[1], b.units[2:]
+
+    def cast(self, b, m):
+        b.execute(m, Plan(m.character.leveled_skill(self.NAME), m.tile, []))
+
+    def test_numbers(self):
+        for level, mp, taken, cycles in ((1, 400, 300, 3), (5, 480, 200, 3), (10, 580, 50, 3),
+                                         (15, 680, -50, 3), (20, 780, -50, 2)):
+            skill = SKILLS[self.NAME].at_level(level)
+            self.assertEqual((skill.mp_cost, skill.charge_taken, skill.charge_cycles),
+                             (mp, taken, cycles))
+
+    def test_fires_at_cycle_end_on_the_most_hp(self):
+        for level, last in ((1, 3), (20, 2)):
+            b, m, _, (boss, small) = self.setup(level)
+            self.cast(b, m)
+            for cycle in range(1, last):
+                b.cycles = cycle
+                self.assertFalse(b.launch())
+                self.assertTrue(boss.alive)
+            b.cycles = last
+            self.assertTrue(b.launch())
+            self.assertEqual((boss.alive, small.alive, m.charge), (False, True, None))
+
+    def test_only_death_or_immunity_stops_it(self):
+        b, m, _, (boss, small) = self.setup()
+        boss.enemy.launch_immune = True
+        self.cast(b, m)
+        b.stun(m, 1)
+        b.cycles = 3
+        b.launch()
+        self.assertEqual((boss.alive, small.alive), (True, False))
+        b, m, _, (boss, small) = self.setup()
+        self.cast(b, m)
+        m.hp = 0
+        b.cycles = 3
+        self.assertFalse(b.launch())
+        self.assertTrue(boss.alive)
+
+    def test_damage_taken_from_everything(self):
+        for level, taken in ((1, 400), (5, 300), (10, 150), (15, 50)):
+            b, m, _, (boss, _) = self.setup(level)
+            self.cast(b, m)
+            for source in ("Basic Attack", "Burn"):
+                before = m.hp
+                b.damage(boss, m, 20, source)
+                self.assertEqual(before - m.hp, 20 * taken // 100)
+
+    def test_no_turn_no_block_no_evasion(self):
+        b, m, _, _ = self.setup()
+        m.stats = lambda weapon=None: {"evasion": 100, "block_chance": 100, "block_reduction": 50,
+                                       "movement": 5}
+        self.assertTrue(b.evades(m) and b.block(m))
+        del m.stats
+        self.cast(b, m)
+        m.stats = lambda weapon=None: {"evasion": 100, "block_chance": 100, "block_reduction": 50,
+                                       "movement": 5}
+        self.assertFalse(b.evades(m) or b.block(m))
+        b.decide = lambda unit: self.fail("it has no turn")
+        b.take_turn(m)
+
+    def test_who_casts_it(self):
+        def casts(b, m):
+            plan = b.decide(m)
+            return plan is not None and plan.skill is not None and plan.skill.name == self.NAME
+        for strategy, level, uses in (("aggressive", 1, True), ("focus", 1, True),
+                                      ("kiting", 1, True), ("guardian", 14, False),
+                                      ("guardian", 15, True), ("support", 14, False),
+                                      ("support", 15, True), ("turtle", 20, False)):
+            self.assertEqual(casts(*self.setup(level, strategy)[:2]), uses, (strategy, level))
+        self.assertFalse(casts(*self.setup(boss=False)[:2]))     # the boss room only
+        self.assertFalse(casts(*self.setup(hps=(100,))[:2]))     # the party wins first
+        b, m, _, (boss, _) = self.setup(atk=1000)
+        boss.lock = m
+        self.assertFalse(casts(b, m))                            # it wouldn't survive
+
+    def test_keeps_mp_for_it(self):
+        for worth, mp, spells in ((None, 420, False), (None, 450, True), (None, 300, True),
+                                  (False, 420, True)):
+            b, m, _, _ = self.setup(boss=False, mp=mp)
+            m.character.launch_worth = worth
+            m.tile = (2, 3)
+            found = any(p.skill is not None and not p.is_basic and p.skill.mp_cost > 20
+                        for p in b.plans(m, tiles={m.tile}))
+            self.assertEqual(found, spells, (worth, mp))
+
+    def test_guardian_protects_the_caster(self):
+        g = Character("Gus", strategy="guardian")
+        b = Battle([(self.mia(), (4, 0), None, None),
+                    (Character("Bo"), (4, 7), 1, None), (g, (4, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "movement": 4}, boss=True), (0, 3))],
+                   random.Random(1))
+        b.cycles = 1
+        mia, gus = b.units[0], b.units[2]
+        mia.charge = (SKILLS[self.NAME], 3)
+        gus.movement.start_turn(5)
+        plan = b.decide(gus)
+        self.assertLess(abs(plan.tile[1] - 0), abs(plan.tile[1] - 7))
+
+    def test_real_battle(self):
+        b, m, _, (boss, _) = self.setup()
+        b.cycles = 0
+        result = b.run()
+        self.assertEqual(result.winner, "ally")
+        self.assertFalse(boss.alive)
+        self.assertGreaterEqual(result.cycles, 3)
+
+
 if __name__ == "__main__":
     unittest.main()
