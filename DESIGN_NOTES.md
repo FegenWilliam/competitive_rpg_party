@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1092 tests (with the old prototype's), all
+**Status (2026-12-23):** 1106 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -264,7 +264,7 @@ can it change something in this table while in a dungeon?**
 
 | Locked | Comes from | Would be broken by, for example | Code |
 |---|---|---|---|
-| Stat sheet (before buffs) | attributes, gear, class, rank | spending Attribute Points or swapping gear mid-run (Stormwinds' Movement, EVA and MAX EVA and Summon Ocean's Movement go on top: `Unit.stats`) | `sheet` |
+| Stat sheet (before buffs) | attributes, gear, class, rank | spending Attribute Points or swapping gear mid-run (Stormwinds' Movement, EVA and MAX EVA and Summon Ocean's Movement and Earth Wall's PDEF / MDEF go on top: `Unit.stats`) | `sheet` |
 | Cleave (gear + class) | sword, mods, amulet, Sword perks | a skill or trial that gives Cleave | `cleave` |
 | Barrage gain / cap / save | bow, quiver, mods, Bow perks | a skill that raises the Barrage cap (bow buffs and Optika's Divine Barrage go on top: `Unit.barrage_stats`) | `barrage` |
 | Gear effects (implicits) | every equipped item | an item broken, disabled or upgraded mid-run | `implicit_total` |
@@ -2283,6 +2283,36 @@ specializes in:
   (assumed: they don't add up), so a lone mage can do Shake, then Rock Barrage.
   Only this skill looks back, not Shake's "0 Movement" or Concussion.
   (`Movement.last_lost`)
+- **Earth Wall** - Earth Spell, **Earth Mastery 10, MP 25** (2026-12-23): a wall
+  on 3 free tiles in a row (sideways or front to back; the middle one in range),
+  for **3 Cycles including this one**, gone at Cycle End. **Skill Gains:** +2 MP
+  per level; **level 5: allies near it +5% PDEF (Global); 10: +5% MDEF (Global);
+  15: enemies near it get Concussion, then Stagger 1; 20: allies' ranged attacks
+  pass through.** Level 20: 63 MP. Confirmed rules:
+  - **One per caster:** a recast moves it and starts the 3 Cycles over. It can't
+    be destroyed and stays if the caster dies.
+  - **Nobody walks through,** allies included, at every level. Soar passes over.
+  - **Ranged attacks aimed at a target** are blocked, both sides', if the straight
+    line crosses a wall tile (only touching a corner doesn't count).
+  - **Goes over it:** any AOE not centered on the wall (Meteor, Water Ball, Arrow
+    Rain), whole-battlefield skills, healing. **Waves stop at it:** Slash Aura,
+    Tidal Wave, Gust.
+  - **Pushes stop at it** like at the edge (Waterlogged hurts). Fire can't burn or
+    spread on it (assumed: fire already there goes out).
+  - **Near** = the usual Near, diagonals included. Two walls don't add up.
+  - **Level 15** happens at the cast and every Cycle Start: 3 times per wall.
+    Assumed: it can't be evaded, and Mage Adept's earth perk counts.
+  - **Strategies:** only if the party has none up. **Guardian:** where the most
+    enemies need more turns to attack its ward (assumed: right after a skill that
+    Stuns, before its other CC). **Turtle:** from level 5, beside itself, never
+    making melee enemies take longer to reach it (assumed: after Aggro and Parry).
+    **Support and Kiting:** only when it stops a melee enemy that could reach an
+    ally at Low HP next turn, unless they can kill something (assumed: before
+    healing, as Support always has Mini-Heal and would never cast it). Aggressive
+    and Focus never. Before level 20, never one that leaves an ally's ranged
+    attacks without a target, unless it saves someone at Low HP.
+  (Code: `Wall`, `Battle.walls`, `walled`, `raise_wall`, `guardian_wall`,
+  `turtle_wall`, `saving_wall`, `Unit.wall_cover`, `Skill(wave=True)`.)
 - **Bolt** - **the staff's Basic Attack, not a Spell** (changed
   2026-12-16), though it works like one. **No MP cost, magical damage:
   110% MATK** (MATK before the staff + the staff's ATK), **exactly the

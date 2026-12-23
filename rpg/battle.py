@@ -375,7 +375,7 @@ class Unit(object):
         else:
             mark = getattr(self, "mark", None)
             key = (id(weapon) if weapon is not None and weapon is not self.weapon else None,
-                   mark.stacks if mark else 0, self.in_proper_position(),
+                   mark.stacks if mark else 0, self.in_proper_position(), self.wall_cover(),
                    getattr(c, "bloodthirst_stacks", 0), c.divine_form_floor)
         found = self._stats.get(key)
         if found is None:
@@ -390,6 +390,17 @@ class Unit(object):
             return 0
         return self.proper_position
 
+    def wall_cover(self):
+        """(+% PDEF, +% MDEF), Global, from its side's Earth Walls it stands
+        near; two walls don't add up."""
+        battle = getattr(self, "battle", None)
+        if battle is None or not battle.wall_tiles:
+            return 0, 0
+        walls = [w.skill for w in battle.walls.values() if w.caster.side == self.side
+                 and any(is_near(self.tile, t) for t in w.tiles)]
+        return (max([w.wall_pdef for w in walls] or [0]),
+                max([w.wall_mdef for w in walls] or [0]))
+
     def work_out_stats(self, weapon=None):
         if self.character is not None:
             stacks = self.mark.stacks if getattr(self, "mark", None) else 0
@@ -398,6 +409,9 @@ class Unit(object):
             pct = self.in_proper_position()
             if pct:
                 extra = {"physical_damage": pct, "magical_damage": pct}
+            for stat, value in zip(("physical_defense", "magical_defense"), self.wall_cover()):
+                if value:                     # Earth Wall: Global
+                    extra[stat] = value
             pct = sum(b.get("bow_attack_percent", 0) for b in self.active_buffs())
             if pct:                           # Sharpshooter: the bow's own attack
                 tag = getattr(self.weapon, "attack_tag", None) or ""
@@ -701,11 +715,56 @@ class Barrier(object):
         self.hit.damage_percent = skill.barrier_percent
 
 
+class Wall(object):
+    """An Earth Wall. It stays if the caster dies."""
+
+    def __init__(self, caster, skill, tiles, cycle):
+        self.caster = caster
+        self.skill = skill
+        self.tiles = tuple(tiles)
+        self.until = cycle + skill.wall_cycles - 1       # last Cycle
+
+
+def _wall_spots():
+    """Every 3 tiles in a row on the board, by their middle tile."""
+    spots = {}
+    for r in range(ROWS):
+        for c in range(COLUMNS):
+            for dr, dc in ((0, 1), (1, 0)):
+                tiles = ((r - dr, c - dc), (r, c), (r + dr, c + dc))
+                if _on_board(tiles[0]) and _on_board(tiles[2]):
+                    spots.setdefault((r, c), []).append(tiles)
+    return spots
+
+
+_WALL_SPOTS = _wall_spots()
+_CROSSED = {}                                 # kept: {(from, to): tiles between}
+
+
+def _crossed(a, b):
+    """The tiles a straight shot from a to b goes through, without a and b.
+    Only touching a corner doesn't count."""
+    found = _CROSSED.get((a, b))
+    if found is None:
+        found = set()
+        dr, dc = b[0] - a[0], b[1] - a[1]
+        for r in range(min(a[0], b[0]), max(a[0], b[0]) + 1):
+            for c in range(min(a[1], b[1]), max(a[1], b[1]) + 1):
+                sides = [dr * (2 * (c - a[1]) + j) - dc * (2 * (r - a[0]) + i)
+                         for i in (-1, 1) for j in (-1, 1)]
+                if min(sides) < 0 < max(sides) and (r, c) not in (a, b):
+                    found.add((r, c))
+        _CROSSED[(a, b)] = found
+    return found
+
+
 class Plan(object):
     """One possible action: what, from which tile, at whom."""
 
     def __init__(self, skill, tile, path, target=None, center=None, hits=(),
-                 heal_target=None, aggro_targets=(), bonus=False, extra_tile=None):
+                 heal_target=None, aggro_targets=(), bonus=False, extra_tile=None,
+                 wall=None):
+        self.wall = wall              # Earth Wall's 3 tiles
         self.extra_tile = extra_tile  # Burning Ground from level 15: the 2nd tile
         self.bonus = bonus            # a bonus action: 2x MP, doesn't use the turn
         self.aggro_targets = list(aggro_targets)   # Taunt / Provoking Cry
@@ -767,6 +826,8 @@ class Battle(object):
         self.real_hits = 0            # damage events, stall damage excluded
         self.storms = []              # Acva's Primordial Stormwinds
         self.oceans = {}              # caster uid -> Ocean (Summon Ocean)
+        self.walls = {}               # caster uid -> Wall (Earth Wall)
+        self.wall_tiles = frozenset() # every wall's tiles
         self.area_center = None       # center tile of the area being cast or planned
         self.units = []
         for character, tile, hp, mp in allies:
@@ -864,7 +925,8 @@ class Battle(object):
         return None
 
     def occupied(self, exclude=None):
-        return set(u.tile for u in self.units if u.alive and u is not exclude)
+        """Tiles nobody else can be moved to: units and Earth Walls."""
+        return set(u.tile for u in self.units if u.alive and u is not exclude) | self.wall_tiles
 
     def reachable(self, unit, soaring=None):
         """{stop tile: path} within the movement left. Allies can be
@@ -872,17 +934,20 @@ class Battle(object):
         unit is Soaring (passes over them, still can't stop on them)."""
         soaring = unit.soaring if soaring is None else soaring
         opponents = set(u.tile for u in self.opponents(unit))
-        seen = _bfs(unit.tile, set() if soaring else opponents, unit.movement.left)
+        seen = _bfs(unit.tile, set() if soaring else opponents | self.wall_tiles,
+                    unit.movement.left)
         friends = set(u.tile for u in self.friends(unit) if u is not unit)
         return dict((t, _path(seen, t)) for t in seen
-                    if t not in friends and t not in opponents)
+                    if t not in friends and t not in opponents and t not in self.wall_tiles)
 
     def walk_distances(self, goals, mover_side):
         """{tile: steps to the nearest goal tile} for units of mover_side
         (the other side's units block). A tile that can't get there is
         missing."""
-        return _steps_to(goals, set(u.tile for u in self.units if u.alive
-                                    and u.side != mover_side and u.tile not in goals))
+        goals = [g for g in goals if g not in self.wall_tiles]
+        return _steps_to(goals, self.wall_tiles | set(
+            u.tile for u in self.units if u.alive and u.side != mover_side
+            and u.tile not in goals))
 
     def nearest_enemy_distance(self, unit, tile):
         opp = self.opponents(unit)
@@ -1155,6 +1220,8 @@ class Battle(object):
     def set_ground(self, unit, skill, tiles):
         """Set tiles on fire; a new fire replaces the old one on its tile."""
         for tile in tiles:
+            if tile in self.wall_tiles:
+                continue
             old = self.grounds.get(tile)
             if old is None or skill.primordial or not old.primordial:
                 self.grounds[tile] = Ground(unit, skill, skill.ground_cycles)
@@ -1172,6 +1239,9 @@ class Battle(object):
             if not any(s.cast.windswept and s.caster.side != u.side and self.cycles < s.until
                        for s in self.typhoons.values()):
                 u.windswept = max(0, u.windswept - 1)    # a Typhoon keeps it on
+        if self.walls:
+            self.walls = dict((uid, w) for uid, w in self.walls.items() if self.cycles < w.until)
+            self.count_wall_tiles()
         if self.oceans:
             self.oceans = dict((uid, o) for uid, o in self.oceans.items() if self.cycles < o.until)
             for u in self.units:
@@ -1188,9 +1258,9 @@ class Battle(object):
         for (r, c), ground in old:
             for tile in [(r + i, c + j) for i in (-1, 0, 1) for j in (-1, 0, 1)]:
                 if (0 <= tile[0] < ROWS and 0 <= tile[1] < COLUMNS
-                        and not (tile in self.grounds and self.grounds[tile].primordial)):
+                        and tile not in self.wall_tiles and not (tile in self.grounds and self.grounds[tile].primordial)):
                     self.grounds[tile] = ground
-        if len(self.grounds) < ROWS * COLUMNS or not all(
+        if len(self.grounds) < ROWS * COLUMNS - len(self.wall_tiles) or not all(
                 g.primordial for g in self.grounds.values()):
             return
         ground = old[0][1]
@@ -1259,6 +1329,202 @@ class Battle(object):
             u.stats_changed()
         self.storm_debuffs()
         self.drown(unit.side)
+
+    # --- Earth Wall -------------------------------------------------------
+    def raise_wall(self, unit, skill, tiles):
+        """One wall per caster: a new one replaces it. Fire under it goes out."""
+        wall = self.walls[unit.uid] = Wall(unit, skill, tiles, self.cycles)
+        self.count_wall_tiles()
+        for tile in wall.tiles:
+            self.grounds.pop(tile, None)
+        self.wall_stagger(wall)
+
+    def count_wall_tiles(self):
+        self.wall_tiles = frozenset(t for w in self.walls.values() for t in w.tiles)
+
+    def wall_stagger(self, wall):
+        """Level 15, at the cast and every Cycle Start: enemies near it get
+        Concussion, then Stagger."""
+        if not wall.skill.wall_stagger:
+            return
+        for u in self.units:
+            if (u.alive and u.side != wall.caster.side
+                    and any(is_near(u.tile, t) for t in wall.tiles)):
+                self.concuss(u)
+                u.movement.stagger(wall.skill.wall_stagger)
+                self.earth_affinity(wall.caster, u, wall.skill)
+
+    def walls_against(self, unit):
+        """The wall tiles that stop this unit's ranged attacks."""
+        if not self.wall_tiles:
+            return self.wall_tiles
+        return set(t for w in self.walls.values() for t in w.tiles
+                   if not (w.skill.wall_pass and w.caster.side == unit.side))
+
+    def walled(self, unit, tile, target_tile):
+        """True if a wall is in the way of an attack from tile to target_tile."""
+        return bool(self.wall_tiles) and not _crossed(tile, target_tile).isdisjoint(
+            self.walls_against(unit))
+
+    def past_walls(self, unit, skill, tile, toward, area):
+        """The area without what's behind a wall, for a wave."""
+        walls = self.walls_against(unit) if skill.wave else ()
+        if not walls:
+            return area
+        dr, dc = push_side(tile, toward)
+        kept = set()
+        for t in area:
+            ahead = (t[0] - tile[0]) * dr + (t[1] - tile[1]) * dc
+            if not any((t[0] - dr * i, t[1] - dc * i) in walls for i in range(ahead)):
+                kept.add(t)
+        return kept
+
+    def wall_skill(self, unit):
+        """Earth Wall, if this unit can cast it now and its side has none up."""
+        if (unit.character is None or unit.on_extra_attack
+                or any(w.caster.side == unit.side for w in self.walls.values())):
+            return None
+        skill = next((s for s in unit.usable_skills() if s.wall_cycles), None)
+        if skill is None or (unit.mp - unit.character.skill_mp_cost(skill)
+                             < self.launch_reserve(unit)):
+            return None
+        return skill
+
+    def wall_options(self, unit, tiles):
+        """[(wall tiles, caster tile, path)]: every free spot whose middle
+        tile is in range, from the nearest of `tiles` ({tile: path})."""
+        taken, found = self.occupied(exclude=unit), {}
+        for tile, path in sorted(tiles.items(), key=lambda tp: (len(tp[1]), tp[0])):
+            for middle in unit.range_tiles(tile):
+                for spot in _WALL_SPOTS.get(middle, ()):
+                    if spot not in found and tile not in spot and taken.isdisjoint(spot):
+                        found[spot] = (tile, path)
+        return [(spot,) + found[spot] for spot in sorted(found)]
+
+    def turns_to_attack(self, foe, prey, foes):
+        """How many turns until foe (walking past `foes`' tiles) can attack
+        prey with its basic range; 9 at most."""
+        goals = [t for t in _BESIDE if t not in foes and t not in self.wall_tiles
+                 and prey.tile in foe.range_tiles(t) and not self.walled(foe, t, prey.tile)]
+        steps = _steps_to(goals, foes | self.wall_tiles).get(foe.tile)
+        if steps is None:
+            return 9
+        steps -= self.movement_left(foe)
+        base = foe.stats().get("movement", 0)
+        if steps <= 0:
+            return 1
+        return min(9, 1 - (-steps // base)) if base > 0 else 9
+
+    def threat_turns(self, unit, preys, foes):
+        """{(foe uid, prey uid): turns_to_attack}."""
+        own = set(u.tile for u in self.friends(unit))
+        return dict(((o.uid, p.uid), self.turns_to_attack(o, p, own))
+                    for o in foes for p in preys)
+
+    def try_wall(self, unit, skill, option, look):
+        """What look() returns with that wall up and the caster on its tile."""
+        spot, tile, _ = option
+        home, walls = unit.tile, self.walls
+        self.walls = dict(walls)
+        self.walls[unit.uid] = Wall(unit, skill, spot, self.cycles)
+        self.count_wall_tiles()
+        unit.tile = tile
+        try:
+            return look()
+        finally:
+            unit.tile, self.walls = home, walls
+            self.count_wall_tiles()
+
+    def shooters(self, unit):
+        """The allies with ranged attacks that can hit an enemy next turn."""
+        found = set()
+        for u in self.friends(unit):
+            if is_melee(u):
+                continue
+            left = 0 if u.strategy == "turtle" else self.movement_left(u)
+            opponents = self.opponents(u)
+            stops = _bfs(u.tile, set(o.tile for o in opponents) | self.wall_tiles, left)
+            if any(o.tile in reach and not self.walled(u, t, o.tile)
+                   for t in stops for reach in (u.range_tiles(t),) for o in opponents):
+                found.add(u.uid)
+        return found
+
+    def best_wall(self, unit, skill, ranked, saves=lambda option: False):
+        """The best-ranked option that doesn't take the last target from an
+        ally's ranged attacks, or that saves someone. ranked: [(key, option)]."""
+        before = None
+        for _, option in sorted(ranked, key=lambda ko: ko[0], reverse=True):
+            if not skill.wall_pass and not saves(option):
+                if before is None:
+                    before = self.shooters(unit)
+                if before - self.try_wall(unit, skill, option, lambda: self.shooters(unit)):
+                    continue
+            spot, tile, path = option
+            return Plan(skill, tile, path, wall=spot)
+        return None
+
+    def guardian_wall(self, unit, ward, block):
+        """Where the most enemies need more turns to attack the ward."""
+        skill = self.wall_skill(unit)
+        if skill is None:
+            return None
+        foes = self.opponents(unit)
+        look = lambda: self.threat_turns(unit, [ward], foes)
+        home, unit.tile = unit.tile, block
+        before = look()
+        unit.tile = home
+        ranked, saving = [], set()
+        for option in self.wall_options(unit, {block: self.reachable(unit).get(block, [])}):
+            after = self.try_wall(unit, skill, option, look)
+            later = [after[k] - before[k] for k in before if after[k] > before[k]]
+            if later:
+                ranked.append(((len(later), sum(later)), option))
+                if is_low_hp(ward.hp, ward.max_hp) and any(
+                        before[k] == 1 < after[k] for k in before):
+                    saving.add(option[0])
+        return self.best_wall(unit, skill, ranked, lambda option: option[0] in saving)
+
+    def saving_wall(self, unit):
+        """Support and Kiting: only if a melee enemy could reach an ally at
+        Low HP next turn, and the wall stops it."""
+        low = [u for u in self.friends(unit) if is_low_hp(u.hp, u.max_hp)]
+        skill = self.wall_skill(unit) if low else None
+        if skill is None or (unit.strategy == "support" and not support_may_spend_mp(
+                skill, unit.mp, unit.max_mp, would_kill=True)):
+            return None
+        foes = [o for o in self.opponents(unit) if is_melee(o)]
+        look = lambda: sum(1 for n in self.threat_turns(unit, low, foes).values() if n == 1)
+        before = look()
+        if not before:
+            return None
+        ranked = []
+        for option in self.wall_options(unit, self.reachable(unit)):
+            after = self.try_wall(unit, skill, option, look)
+            if after < before:
+                ranked.append(((-after, -len(option[2])), option))
+        return self.best_wall(unit, skill, ranked, lambda option: True)
+
+    def turtle_wall(self, unit):
+        """From level 5, right beside itself: no melee enemy may need longer
+        to reach it. Then the most enemies near it (level 15), then the most
+        ranged ones kept away."""
+        skill = self.wall_skill(unit)
+        if skill is None or not skill.wall_pdef:
+            return None
+        foes = self.opponents(unit)
+        look = lambda: self.threat_turns(unit, [unit], foes)
+        before, ranked = look(), []
+        for option in self.wall_options(unit, {unit.tile: []}):
+            if not any(is_near(unit.tile, t) for t in option[0]):
+                continue
+            after = self.try_wall(unit, skill, option, look)
+            if any(after[(o.uid, unit.uid)] > before[(o.uid, unit.uid)]
+                   for o in foes if is_melee(o)):
+                continue
+            caught = sum(1 for o in foes if any(is_near(o.tile, t) for t in option[0]))
+            ranked.append(((caught if skill.wall_stagger else 0,
+                            sum(1 for k in before if after[k] > before[k])), option))
+        return self.best_wall(unit, skill, ranked)
 
     def drown(self, side):
         """Drowning: X% of max HP as magical damage, MDEF counts; no CRIT,
@@ -1489,7 +1755,8 @@ class Battle(object):
         """The free tiles next to victim that don't burn (or will: `more`)."""
         burning = [t for t, g in self.grounds.items() if g.caster.side == unit.side]
         return [t for t in _neighbours(victim.tile)
-                if t not in more and t not in burning and self.unit_at(t) is None]
+                if t not in more and t not in burning and t not in self.wall_tiles
+                and self.unit_at(t) is None]
 
     def ground_hits_expected(self, unit, victim, more=()):
         """How many times burning ground would hit it: only if it can't walk
@@ -1832,6 +2099,7 @@ class Battle(object):
         cleave = self.unit_cleave(unit)
         width = cleave // 2
         lines = [0] + [d for k in range(1, width // 2 + 1) for d in (-k, k)]
+        walls = self.walls_against(unit)
 
         def line(side):
             out, ahead = [], skill.wave_from
@@ -1839,6 +2107,8 @@ class Battle(object):
                 t = (tile[0] + dr * ahead + sr * side, tile[1] + dc * ahead + sc * side)
                 if not (0 <= tile[0] + dr * ahead < ROWS and 0 <= tile[1] + dc * ahead < COLUMNS):
                     return out
+                if t in walls:
+                    return out                # an Earth Wall stops it
                 if 0 <= t[0] < ROWS and 0 <= t[1] < COLUMNS:
                     out.append(t)
                 ahead += 1
@@ -2924,12 +3194,14 @@ class Battle(object):
     def _plans_from(self, unit, tile, path, opponents, basic, skills, home):
         plans = []
         in_range = unit.range_tiles(tile)
-        targets = [o for o in opponents if o.tile in in_range]
+        targets = [o for o in opponents if o.tile in in_range
+                   and not self.walled(unit, tile, o.tile)]
         for s in skills:
             if not s.attack_range:
                 continue                      # Spear Throw: its own (bow) range
             reach = set(attack_tiles(None, tile, unit.facing, s.attack_range)) | set(_neighbours(tile))
-            for t in [o for o in opponents if o.tile in reach]:
+            for t in [o for o in opponents if o.tile in reach
+                      and not self.walled(unit, tile, o.tile)]:
                 plans.append(Plan(s, tile, path, t,
                                   hits=[(t, self.rolled_hits_estimate(unit, t, s))]))
         for s in skills:
@@ -2998,7 +3270,8 @@ class Battle(object):
                                       hits=[(t, self.rolled_hits_estimate(unit, t, s))]))
                     continue
                 if s.area:
-                    area = set(area_tiles(s, tile, t.tile))
+                    area = self.past_walls(unit, s, tile, t.tile,
+                                           set(area_tiles(s, tile, t.tile)))
                     hit = [o for o in opponents if o.tile in area]
                     if t not in hit:
                         hit.append(t)
@@ -3028,6 +3301,8 @@ class Battle(object):
                 if s.rain_hits:
                     rain = dict((o.uid, self.rain_estimate(unit, o, s)) for o in opponents)
                 for center in in_range:
+                    if center in self.wall_tiles:
+                        continue
                     area = set(centered_area_tiles(s, center))
                     hit = [o for o in opponents if o.tile in area]
                     if hit:
@@ -3065,7 +3340,8 @@ class Battle(object):
     def move_closer(self, unit, target):
         """A move-only plan toward target (when it can't be reached)."""
         reach = self.reachable(unit)
-        goals = set(_neighbours(target.tile)) | unit.range_tiles(target.tile)
+        goals = set(_neighbours(target.tile)) | set(
+            t for t in unit.range_tiles(target.tile) if not self.walled(unit, t, target.tile))
         steps = self.walk_distances(goals, unit.side)
         burning = self.burning_for(unit) if self.grounds else ()
         if burning and any(t not in burning for t in reach):
@@ -3096,6 +3372,10 @@ class Battle(object):
                 return self.move_closer(unit, forced)
             pick = [p for p in plans if not p.is_basic] or plans
             return min(pick, key=lambda p: (p.moves, -p.tile[1]))
+        if strategy in ("support", "kiting"):   # Earth Wall, before healing: 1 per 3 Cycles
+            wall = self.saving_wall(unit)
+            if wall is not None and not any(p.kills for p in self.plans(unit)):
+                return wall
         if strategy in HEALERS:
             patient_id = low_hp_target([(u.uid, u.hp, u.max_hp) for u in self.friends(unit)])
             if patient_id is not None:
@@ -3567,6 +3847,9 @@ class Battle(object):
                   or self.barrier_plan(unit, unit, {unit.tile}))
         if stance is not None:
             return stance
+        wall = self.turtle_wall(unit)
+        if wall is not None:
+            return wall
         dance = self.dance_plan(unit, tiles={unit.tile})   # after Aggro and Parry
         if dance is not None:
             return dance
@@ -3674,6 +3957,10 @@ class Battle(object):
             return rank
         cc = [p for p in plans if not p.is_basic and priority(p) < 4
               and not self.pushes_closer(unit, p)]
+        if not any(priority(p) == 0 for p in cc):       # Earth Wall: right after Stun
+            wall = self.guardian_wall(unit, ward, block)
+            if wall is not None:
+                return wall
         if cc:
             return min(cc, key=lambda p: (priority(p), p.target is not threat, p.target.hp,
                                           -len(p.hits)))
@@ -4057,6 +4344,9 @@ class Battle(object):
             return 0
         if skill is not None and skill.ocean_cycles:
             self.start_ocean(unit, skill)
+            return 0
+        if skill is not None and skill.wall_cycles:
+            self.raise_wall(unit, skill, plan.wall)
             return 0
         if skill is not None and skill.holy_cycles:
             unit.holy = skill                 # Holy Sword State: 3+ full Cycles after this
@@ -4475,6 +4765,8 @@ class Battle(object):
                 winner = self.winner()
                 if winner:
                     break
+            for wall in list(self.walls.values()):
+                self.wall_stagger(wall)
             for side in order:
                 if side == ALLY:
                     queue = [u for u in allies if u.alive]

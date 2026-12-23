@@ -108,7 +108,9 @@ class Skill(object):
                  ocean_waterlogged_percent=0, ocean_spell_damage=0,
                  charge_cycles=0, charge_taken=0, concussion=False,
                  no_movement_damage=0, stunned_damage=0,
-                 movement_hits=False, hit_step=0, stagger_every_hits=0, damage_boost=0):
+                 movement_hits=False, hit_step=0, stagger_every_hits=0, damage_boost=0,
+                 wall_cycles=0, wall_pdef=0, wall_mdef=0, wall_stagger=0, wall_pass=False,
+                 wave=False):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -310,6 +312,16 @@ class Skill(object):
         self.hit_step = hit_step
         self.stagger_every_hits = stagger_every_hits
         self.damage_boost = damage_boost
+        # Earth Wall: 3 tiles nobody can enter or shoot through for wall_cycles
+        # Cycles. Allies near it: +wall_pdef% / +wall_mdef% (Global). Enemies
+        # near it: Concussion, then Stagger wall_stagger, at the cast and every
+        # Cycle Start. wall_pass: allies' ranged attacks go through.
+        self.wall_cycles = wall_cycles
+        self.wall_pdef = wall_pdef
+        self.wall_mdef = wall_mdef
+        self.wall_stagger = wall_stagger
+        self.wall_pass = wall_pass
+        self.wave = wave                      # an area an Earth Wall stops (Tidal Wave)
         self.concussion = concussion          # on enemies hit, after its Stagger
         self.storm_stagger = storm_stagger
         self.storm_buff = storm_buff or {}
@@ -1124,6 +1136,17 @@ SKILLS = {
         per_level={"mp_cost": 2, "damage_min": 3, "damage_max": 3},
         at_levels={5: {"stagger_every_hits": 2}, 10: {"concussion": True},
                    15: {"hit_step": 20}, 20: {"damage_boost": 30}}),
+    "Earth Wall": Skill(
+        "Earth Wall", SPELL, mp_cost=25, element="earth",
+        description="Raise a wall on 3 free tiles in a row for 3 Cycles (this one included). "
+                    "Nobody can walk or shoot through it.",
+        level=10, wall_cycles=3,
+        # Skill Gains (2026-12-23): +2 MP per level; 5 / 10: allies near it
+        # +5% PDEF / MDEF (Global); 15: Concussion, then Stagger 1 on enemies
+        # near it; 20: allies' ranged attacks pass.
+        per_level={"mp_cost": 2},
+        at_levels={5: {"wall_pdef": 5}, 10: {"wall_mdef": 5}, 15: {"wall_stagger": 1},
+                   20: {"wall_pass": True}}),
     "Wind Blades": Skill(
         "Wind Blades", SPELL, mp_cost=30, element="wind",
         description="Deal 100% of MATK to a target in range 3 times.",
@@ -1201,7 +1224,7 @@ SKILLS = {
                     "the caster, as wide as the row, and push them to the "
                     "farthest tile possible.",
         damage_type="magical", damage_percent=150, knockback=TIDAL_WAVE_PUSH,
-        area=[(ahead, side) for ahead in (1, 2, 3)
+        wave=True, area=[(ahead, side) for ahead in (1, 2, 3)
               for side in range(-(COLUMNS - 1), COLUMNS)]),
     # Boulder Crush Staff's innate spell.
     "Boulder Crush": Skill(

@@ -235,5 +235,198 @@ class RockBarrageTest(unittest.TestCase):
                              and plan.skill.name == "Rock Barrage", uses, strategy)
 
 
+class EarthWallTest(unittest.TestCase):
+    def mage(self, level=1, strategy="aggressive", name="Mia"):
+        c = Character(name, attributes={"INT": 50, "VIT": 50}, strategy=strategy,
+                      arts_levels={"earth magic": 10})
+        c.equip(Weapon("Staff", "staff", attack=100, element="earth"))
+        c.skill_uses["Earth Wall"] = SKILLS["Earth Wall"].uses_needed(level)
+        return c
+
+    def setup(self, level=1, strategy="aggressive", foes=((0, 3),), at=(3, 3), bo=(4, 5),
+              attack_range=(0, 1), movement=4, bo_hp=None):
+        b = Battle([(self.mage(level, strategy), at, None, None), (Character("Bo"), bo, bo_hp, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "magical_defense": 0, "movement": movement,
+                                    "physical_damage": 1}, attack_range=attack_range), t)
+                    for t in foes], random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.cycles = 1
+        for u in b.units:
+            u.movement.left = u.stats().get("movement", 0)
+        b.units[0].mp = b.units[0].max_mp = 5000
+        return b, b.units[0], b.units[1], b.units[2]
+
+    def wall(self, b, m, tiles):
+        b.execute(m, Plan(m.character.leveled_skill("Earth Wall"), m.tile, [], wall=tiles))
+
+    ROW = ((1, 2), (1, 3), (1, 4))
+
+    def test_numbers(self):
+        for level, mp, pdef, mdef, stagger, through in (
+                (1, 25, 0, 0, 0, False), (5, 33, 5, 0, 0, False), (10, 43, 5, 5, 0, False),
+                (15, 53, 5, 5, 1, False), (20, 63, 5, 5, 1, True)):
+            w = SKILLS["Earth Wall"].at_level(level)
+            self.assertEqual((w.mp_cost, w.wall_pdef, w.wall_mdef, w.wall_stagger, w.wall_pass),
+                             (mp, pdef, mdef, stagger, through))
+
+    def test_three_cycles_and_one_per_caster(self):
+        b, m, bo, ogre = self.setup()
+        self.wall(b, m, self.ROW)
+        for cycle, up in ((1, True), (2, True), (3, False)):
+            b.cycles = cycle
+            b.cycle_end_debuffs()
+            self.assertEqual(bool(b.wall_tiles), up)
+        b.cycles = 1
+        self.wall(b, m, self.ROW)
+        b.cycles = 2
+        self.wall(b, m, ((2, 0), (2, 1), (2, 2)))
+        self.assertEqual(b.wall_tiles, {(2, 0), (2, 1), (2, 2)})
+        self.assertEqual(b.walls[m.uid].until, 4)
+        m.hp = 0
+        b.cycle_end_debuffs()
+        self.assertTrue(b.wall_tiles)                        # stays without its caster
+
+    def test_nobody_walks_through_but_soar_passes(self):
+        for level in (1, 20):
+            b, m, bo, ogre = self.setup(level, at=(2, 0), movement=2)
+            self.wall(b, m, ((2, 1), (2, 2), (2, 3)))
+            self.assertFalse(b.wall_tiles & set(b.reachable(m)))
+            m.movement.left = 2
+            self.assertNotIn((2, 2), b.reachable(m, soaring=True))
+            m.tile, m.movement.left = (3, 2), 2
+            self.assertNotIn((1, 2), b.reachable(m, soaring=False))
+            self.assertIn((1, 2), b.reachable(m, soaring=True))
+
+    def names(self, b, unit):
+        return set(p.target.uid for p in b.plans(unit, tiles={unit.tile}))
+
+    def test_ranged_attacks(self):
+        # (2 tiles away, wall between): both sides blocked; 20: allies pass
+        for level, passes in ((1, False), (20, True)):
+            b, m, bo, ogre = self.setup(level, foes=((1, 3),), attack_range=(1, 2))
+            self.assertTrue(self.names(b, m) and self.names(b, ogre))
+            self.wall(b, m, ((2, 2), (2, 3), (2, 4)))
+            self.assertEqual(bool(self.names(b, m)), passes)
+            self.assertFalse(self.names(b, ogre))
+        b, m, bo, ogre = self.setup(foes=((2, 4),), attack_range=(1, 2))
+        self.wall(b, m, ((2, 1), (2, 2), (2, 3)))
+        self.assertTrue(self.names(b, m))                    # past its end
+
+    def test_areas_go_over(self):
+        b, m, bo, ogre = self.setup(foes=((1, 3),))
+        self.wall(b, m, ((2, 2), (2, 3), (2, 4)))
+        for skill in ("Meteor", "Volcano"):
+            plans = b._plans_from(m, m.tile, [], [ogre], False, [SKILLS[skill]], m.tile)
+            self.assertTrue(any(ogre in [v for v, _ in p.hits] for p in plans))
+            self.assertFalse(any(p.center in b.wall_tiles for p in plans))
+
+    def test_waves_stop(self):
+        b, m, bo, ogre = self.setup(foes=((1, 3), (1, 5), (2, 5)))
+        wave = SKILLS["Tidal Wave"]
+        def hit():
+            plans = b._plans_from(m, m.tile, [], b.units[2:], False, [wave], m.tile)
+            return max([len(p.hits) for p in plans] or [0])
+        m.tile = (3, 5)
+        self.assertEqual(hit(), 3)
+        self.wall(b, m, ((2, 2), (2, 3), (2, 4)))
+        self.assertEqual(hit(), 2)                           # not the one behind it
+        aura = SKILLS["Slash Aura"]
+        m.tile = (4, 3)
+        self.assertEqual(b.wave_victims(m, m.tile, (3, 3), aura, b.units[2:]), [])
+
+    def test_pushes_and_fire_stop(self):
+        b, m, bo, ogre = self.setup(foes=((2, 3),))
+        self.wall(b, m, self.ROW)
+        ogre.waterlogged = True
+        before = ogre.hp
+        b.push(m, ogre, m.tile, 2)
+        self.assertEqual(ogre.tile, (2, 3))
+        self.assertEqual(before - ogre.hp, 2 * (m.stats()["magical_damage"] * 80 // 100))
+        b.set_ground(m, SKILLS["Burning Ground"], [(1, 3), (2, 3)])
+        self.assertEqual(set(b.grounds), {(2, 3)})
+        self.wall(b, m, ((2, 0), (2, 1), (2, 2)))
+        b.set_ground(m, SKILLS["Burning Ground"], [(1, 3)])
+        self.wall(b, m, self.ROW)
+        self.assertEqual(set(b.grounds), {(2, 3)})           # the fire under it goes out
+
+    def test_defense_near_it(self):
+        for level, pdef, mdef in ((1, 0, 0), (5, 5, 0), (10, 5, 5)):
+            b, m, bo, ogre = self.setup(level)
+            c = m.character
+            bo.tile = (3, 5)
+            plain = m.stats()
+            self.wall(b, m, ((2, 0), (2, 1), (2, 2)))        # diagonal counts as near
+            want = c.stats(extra_percent={"physical_defense": pdef, "magical_defense": mdef})
+            for stat in ("physical_defense", "magical_defense"):
+                self.assertEqual(m.stats()[stat], want[stat])
+            m.tile = (4, 4)
+            self.assertEqual(m.stats()["physical_defense"], plain["physical_defense"])
+
+    def test_concussion_and_stagger(self):
+        for movement, stunned in ((1, 1), (4, 0)):
+            b, m, bo, ogre = self.setup(15, foes=((0, 3), (0, 6)), movement=movement)
+            self.wall(b, m, self.ROW)
+            self.assertEqual((ogre.movement.staggered, ogre.concussed, ogre.stunned),
+                             (1, True, stunned))
+            self.assertFalse(b.units[3].concussed)           # not near
+            b.wall_stagger(b.walls[m.uid])                   # the next Cycle Start
+            self.assertEqual(ogre.movement.staggered, 2)
+        b, m, bo, ogre = self.setup(14)
+        self.wall(b, m, self.ROW)
+        self.assertFalse(ogre.concussed)
+
+    def used(self, plan):
+        return plan is not None and plan.skill is not None and plan.skill.name == "Earth Wall"
+
+    def test_guardian(self):
+        # the Ogre could attack Bo next turn; with the wall it can't
+        b, m, bo, ogre = self.setup(strategy="guardian", at=(3, 3), bo=(4, 3), foes=((1, 3),))
+        plan = b.decide(m)
+        self.assertTrue(self.used(plan))
+        before = b.turns_to_attack(ogre, bo, {m.tile, bo.tile})
+        b.move(m, plan.path)
+        b.execute(m, plan)
+        self.assertGreater(b.turns_to_attack(ogre, bo, {m.tile, bo.tile}), before)
+        self.assertFalse(self.used(b.decide(m)))             # one is up
+
+    def test_turtle(self):
+        for level, uses in ((4, False), (5, True)):
+            b, m, bo, ogre = self.setup(level, "turtle")
+            before = b.turns_to_attack(ogre, m, {m.tile, bo.tile})
+            plan = b.decide(m)
+            self.assertEqual(self.used(plan), uses)
+        b.execute(m, plan)
+        self.assertGreater(m.wall_cover()[0], 0)
+        self.assertLessEqual(b.turns_to_attack(ogre, m, {m.tile, bo.tile}), before)
+
+    def test_support_and_kiting_to_save_an_ally(self):
+        for strategy in ("support", "kiting"):
+            for hp, uses in ((None, False), (1, True)):
+                b, m, bo, ogre = self.setup(1, strategy, at=(4, 1), bo=(4, 0),
+                                            foes=((2, 0),), movement=1, bo_hp=hp)
+                plan = b.decide(m)
+                self.assertEqual(self.used(plan), uses, (strategy, hp))
+                if uses:
+                    b.move(m, plan.path)
+                    b.execute(m, plan)
+                    self.assertGreater(b.turns_to_attack(ogre, bo, {m.tile, bo.tile}), 1)
+
+    def test_attackers_never(self):
+        for strategy in ("aggressive", "focus"):
+            b, m, bo, ogre = self.setup(20, strategy, bo_hp=1)
+            self.assertFalse(self.used(b.decide(m)))
+
+    def test_not_in_the_partys_way(self):
+        b, m, bo, ogre = self.setup(1, foes=((1, 3),))
+        m.movement.left = 0
+        m.stat_mods["movement"] = -9                         # it can't walk around
+        skill = m.character.leveled_skill("Earth Wall")
+        option = (((2, 2), (2, 3), (2, 4)), m.tile, [])
+        self.assertIsNone(b.best_wall(m, skill, [((1,), option)]))
+        self.assertIsNotNone(b.best_wall(m, skill, [((1,), option)], lambda o: True))
+        self.assertIsNotNone(b.best_wall(m, SKILLS["Earth Wall"].at_level(20), [((1,), option)]))
+
+
 if __name__ == "__main__":
     unittest.main()
