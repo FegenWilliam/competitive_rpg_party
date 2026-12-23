@@ -94,7 +94,8 @@ class Skill(object):
                  min_barrage=0, requires_buff=None, blessing=None, blessing_attacks=0,
                  burn_rate=0, scorch=0, scorched_damage=0, ground_cycles=0,
                  ground_extra=False, landed_stagger=0, bonus_percent=0,
-                 primordial=False, flood_percent=0, ground_returns=False):
+                 primordial=False, flood_percent=0, ground_returns=False,
+                 windswept=0, mp_cost_flat=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -232,6 +233,10 @@ class Skill(object):
         self.primordial = primordial
         self.flood_percent = flood_percent
         self.ground_returns = ground_returns
+        # Gust: Windswept on every enemy hit, for this many Cycle Ends; flat
+        # MP off this skill's cost (with the gear's flat reduction).
+        self.windswept = windswept
+        self.mp_cost_flat = mp_cost_flat
         self.skill_barrage = skill_barrage
         self.bow_break = bow_break                    # Armor Break / Shatter after the hit
         self.bow_bleed = bow_bleed                    # Bleed / Burn %
@@ -997,10 +1002,16 @@ SKILLS = {
                     "don't trigger it).",
         parry=(80, 200)),
     "Gust": Skill(
-        "Gust", SPELL, mp_cost=12, element="wind",
-        description="Deal 60% of MATK as damage to 3 tiles in front of the caster.",
-        damage_type="magical", damage_percent=60,
-        area=[(1, -1), (1, 0), (1, 1)]),
+        "Gust", SPELL, mp_cost=15, element="wind",
+        description="Deal 90% of MATK as damage to 3 tiles in front of the caster.",
+        damage_type="magical", damage_percent=90,
+        area=[(1, -1), (1, 0), (1, 1)],
+        # Skill Gains (2026-12-23): +2 MP and +3% per level; 5: Shatter 5
+        # after the hit; 10: Windswept; 15: -5 MP (flat); 20: its Windswept
+        # lasts 1 more Cycle.
+        per_level={"mp_cost": 2, "damage_percent": 3},
+        at_levels={5: {"after_shatter": 5}, 10: {"windswept": 1},
+                   15: {"mp_cost_flat": 5}, 20: {"windswept": 1}}),
     "Shake": Skill(
         "Shake", SPELL, mp_cost=20, element="earth",
         description="Deal 120% of MATK as damage to the target and Stagger 1.",

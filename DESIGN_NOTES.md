@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-22):** 997 tests (with the old prototype's), all
+**Status (2026-12-23):** 1007 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2027,10 +2027,30 @@ specializes in:
   col 5 -> enemy to top col 5. Caster middle col 6 -> enemy to middle
   col 4; a unit on middle col 4 blocks it (no push), one on col 3
   doesn't.
-- **Gust** - Wind Spell, **MP 12**: "Deal 60% of MATK as damage to 3
-  tiles in front of the caster": **the tile in front and the two beside
-  it**, pointed at the target like knockback (target to the caster's
-  left -> the 3 tiles of the column on its left).
+- **Gust** - Wind Spell, **Wind Mastery 1, MP 15** (redone 2026-12-23; was
+  12 MP, 60%): "Deals 90% of MATK as damage to 3 tiles in front of the caster":
+  **the tile in front and the two beside it**, pointed at the target like
+  knockback (target to the caster's left -> the 3 tiles of the column on its
+  left), never diagonal. Each enemy its own evasion and CRIT. **Skill Gains:**
+  +2 MP and +3% MATK per level; **level 5: Shatter 5 after the hit; 10:
+  Windswept; 15: -5 MP; 20: its Windswept lasts 1 more Cycle.** The -5 MP is a
+  flat reduction for this skill only, with the gear's flat reduction (before
+  any %). Level 20: 147%, 48 MP. (Code: `Skill(windswept=, mp_cost_flat=)`.)
+  **Strategies (confirmed):** Aggressive by total damage; Focus when it's the
+  best on its target; Kiting, Support to kill; Guardian from level 10, only on
+  enemies that have a skill (and, assumed, not when it's already delayed; after
+  Stun, Stagger and Knockback); Turtle never.
+- **Windswept** (debuff, 2026-12-23) - does nothing by itself. **The next wind
+  damage that hits the enemy removes it and makes its enemy skill come 1 turn
+  later.** **No permanent lock (confirmed):** a delayed skill can't be delayed
+  again until the enemy uses it (every 3rd turn becomes every 4th at most).
+  **Any wind damage counts** (confirmed): wind spells (another Gust, Gale) and
+  a bow with a wind quiver, its extra arrow too (assumed: physical bows as
+  well). An evaded hit does nothing. Gust on a Windswept enemy sets it off,
+  then puts a new one on. Ends at Cycle End (Gust 20: the next one); no
+  stacking, the longer one stays; Purify removes it. No effect on an enemy
+  without a skill (**all enemies are planned to have one**). (Code:
+  `Unit.windswept`, `EnemySkillTimer.delay`.)
 - **Shake** - Earth Spell, **MP 20**: "Deal 120% of MATK as damage to the
   target and Stagger 1." 
 - **Bolt** - **the staff's Basic Attack, not a Spell** (changed
@@ -2187,7 +2207,7 @@ specializes in:
 - **Strategy behaviour:**
   - **Aggressive** - the reckless DPS. **Priority: finish off enemies
     first** (a dead enemy can't attack), **then the most total calculated
-    damage.** Gust on 3 enemies = 180% beats Shake's 120%; Gust on 1 = 60%
+    damage.** Gust on 3 enemies = 270% beats Shake's 120%; Gust on 1 = 90%
     loses to it. A sword user looks for the target that **cleaves the
     most enemies**; with Gale it centers the area where it **hits the
     most enemies**. Ties (assumed): lowest-HP main target, then the

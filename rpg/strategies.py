@@ -20,8 +20,8 @@ it holds Aggressive's choices.
 Aggressive - the reckless DPS. Priority:
 1. kill: the choice that finishes off the most enemies (a dead enemy
    can't attack anymore);
-2. then the most TOTAL calculated damage: Gust hitting 3 enemies (3 x 60%
-   = 180%) beats Shake on one (120%); Gust hitting only 1 (60%) doesn't.
+2. then the most TOTAL calculated damage: Gust hitting 3 enemies (3 x 90%
+   = 270%) beats Shake on one (120%); Gust hitting only 1 (90%) doesn't.
 Positioning feeds into this: a sword user looks for the target whose
 cleave hits the most enemies, Gale is centered where it hits the most.
 Ties: the lowest-HP main target (the general fallback), then the right.
@@ -175,12 +175,26 @@ ENEMY_SKILL_EVERY = 3   # enemies have no MP: their skill every 3 turns
 
 class EnemySkillTimer(object):
     """Counts an enemy's turns. Its skill comes on every 3rd turn (3, 6,
-    9...); the other turns are Basic Attacks."""
+    9...); the other turns are Basic Attacks. Windswept can delay it by 1
+    turn, once until the skill is used (no permanent lock)."""
 
     def __init__(self, turns=0, every=ENEMY_SKILL_EVERY):
         self.turns = turns
         self.every = max(1, every)     # Floor Trials can make it more often
+        self.left = self.every - turns % self.every    # turns until the skill
+        self.delayed = False
 
     def next_turn_uses_skill(self):
         self.turns += 1
-        return self.turns % self.every == 0
+        self.left -= 1
+        if self.left > 0:
+            return False
+        self.left = self.every
+        self.delayed = False
+        return True
+
+    def delay(self):
+        """The skill comes 1 turn later, unless it was already delayed."""
+        if not self.delayed:
+            self.left += 1
+            self.delayed = True

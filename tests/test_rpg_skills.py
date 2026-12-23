@@ -209,8 +209,8 @@ class ArtsLevelTest(unittest.TestCase):
 class GustTest(unittest.TestCase):
     def test_definition(self):
         gust = get_skill("Gust")
-        self.assertEqual((gust.category, gust.element, gust.mp_cost), (SPELL, "wind", 12))
-        self.assertEqual(gust.damage_percent, 60)
+        self.assertEqual((gust.category, gust.element, gust.mp_cost), (SPELL, "wind", 15))
+        self.assertEqual(gust.damage_percent, 90)
 
     def test_three_tiles_in_front(self):
         from rpg.skills import area_tiles

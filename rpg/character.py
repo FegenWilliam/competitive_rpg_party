@@ -416,7 +416,7 @@ class Character(object):
         # Gear: flat -MP Cost first, then -% MP Cost (the cost left rounds
         # up, so % can't take a skill to 0 - only flat can; hard cap 80%).
         stats = self.sheet()
-        cost = max(0, cost - stats.get("mp_cost_reduction", 0))
+        cost = max(0, cost - stats.get("mp_cost_reduction", 0) - skill.mp_cost_flat)
         pct = stats.get("mp_cost_percent", 0)
         if pct > 0:
             cost = -(-cost * (100 - pct) // 100)

@@ -308,6 +308,7 @@ class Unit(object):
         self.soaring = False        # Soar this turn: movement passes over enemies
         self.on_extra_attack = False
         self.wary = True            # notices burning ground this turn
+        self.windswept = 0          # Windswept: Cycle Ends left (wind damage: skill +1 turn)
         self.scorched = 0           # Scorch: of its own turns left (fire damage +25%)
         self.earth_marked = 0       # Earth affinity: +% damage taken while Staggered
         self.armor_broken = 0       # PDEF lost to Armor Break (a debuff)
@@ -1055,6 +1056,16 @@ class Battle(object):
             if old is None or skill.primordial or not old.primordial:
                 self.grounds[tile] = Ground(unit, skill, skill.ground_cycles)
 
+    def cycle_end_debuffs(self):
+        """Armor Break, Shatter and these debuffs end at Cycle End."""
+        self.expire_breaks(lambda e: True)
+        for u in self.units:
+            u.unarmored = False
+            u.disoriented = False
+            u.slowed = False
+            u.barrierless = False
+            u.windswept = max(0, u.windswept - 1)
+
     def spread_fire(self):
         """Cycle End: primordial fire spreads to the 8 tiles around each of
         its tiles. Once it's everywhere it hits every enemy
@@ -1727,6 +1738,8 @@ class Battle(object):
             found.append("earth mark")
         if unit.scorched:
             found.append("scorch")
+        if unit.windswept:
+            found.append("windswept")
         return found
 
     def purify(self, unit):
@@ -1752,6 +1765,7 @@ class Battle(object):
         unit.breaks = []
         unit.earth_marked = 0
         unit.scorched = 0
+        unit.windswept = 0
 
     def purify_plans(self, unit):
         """Purify on the ally who needs it most: stunned first, then
@@ -2941,7 +2955,12 @@ class Battle(object):
                 return 0
             if p.skill.disorient or p.skill.landed_disorient:
                 return 0.5                    # Slash Aura, Aimed Shot from 10: right after Stun
-            return guardian_skill_priority(p.skill)
+            rank = guardian_skill_priority(p.skill)
+            if rank > 2.5 and p.skill.windswept and any(
+                    v.enemy is not None and v.enemy.skill and not v.skill_timer.delayed
+                    for v, _ in p.hits):
+                return 2.5                    # Gust from 10: delays a skill, after Knockback
+            return rank
         cc = [p for p in plans if not p.is_basic and priority(p) < 4]
         if cc:
             return min(cc, key=lambda p: (priority(p), p.target is not threat, p.target.hp))
@@ -3140,6 +3159,10 @@ class Battle(object):
             element = getattr(skill, "element", None)
         if skill is not None and skill.fire_damage:
             element = "fire"                  # True Meteor
+        if element == "wind" and amount > 0 and target.windswept:
+            target.windswept = 0              # any wind damage sets it off
+            if target.enemy is not None:
+                target.skill_timer.delay()
         if skill is not None and skill.bleed_percent and amount > 0:
             bled = amount
             if skill.burn_percent:            # Sama's Bow: its physical hit only
@@ -3441,6 +3464,8 @@ class Battle(object):
                     self.apply_break(victim, "magical_defense", skill.after_shatter, unit)
                 if skill.landed_stagger and victim.uid in landed:
                     victim.movement.stagger(skill.landed_stagger)
+                if skill.windswept and victim.uid in landed:
+                    victim.windswept = max(victim.windswept, skill.windswept)
                 if skill.scorch and victim.uid in landed:    # the longer one stays
                     victim.scorched = max(victim.scorched, skill.scorch)
                 if victim.uid in landed:      # Holy Light Burst: everything it hit
@@ -3692,12 +3717,7 @@ class Battle(object):
                     break
             # Cycle End: every Armor Break / Shatter stack comes off (so they
             # help whoever attacks after them in the same Cycle).
-            self.expire_breaks(lambda e: True)
-            for u in self.units:
-                u.unarmored = False           # these end at Cycle End too
-                u.disoriented = False
-                u.slowed = False
-                u.barrierless = False
+            self.cycle_end_debuffs()
             quiet = quiet + 1 if self.real_hits == hits_before else 0
             if quiet >= STALL_CYCLES:
                 self.stall_damage()
