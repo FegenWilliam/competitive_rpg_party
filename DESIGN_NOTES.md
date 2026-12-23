@@ -2141,7 +2141,9 @@ specializes in:
 - **Waterlogged** (debuff, 2026-12-23) - **when a push can't move the target
   the full distance, it takes 80% of the pusher's MATK per missing tile** (a
   unit or the edge in the way). **No limit** ("that's the fantasy"): Tidal
-  Wave counts as a push of 10. Water magical damage, MDEF once per push; no
+  Wave counts as a push of 10 (800% on a Waterlogged enemy at the wall; **the
+  designer will rework Tidal Wave: water first, then healing, then all current
+  innate spells**, 2026-12-23). Water magical damage, MDEF once per push; no
   CRIT, can't be evaded; the unit it bumps into takes nothing. **Any push sets
   it off** (Tidal Wave, a water quiver's CRIT) and it isn't used up. Ends at
   Cycle End. **Unmovable** targets don't move but take the damage for every
