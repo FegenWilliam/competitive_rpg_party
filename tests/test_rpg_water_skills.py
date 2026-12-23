@@ -533,14 +533,17 @@ class PrimordialLauncherTest(unittest.TestCase):
         self.assertFalse(casts(b, m))                            # it wouldn't survive
 
     def test_keeps_mp_for_it(self):
-        for worth, mp, spells in ((None, 420, False), (None, 450, True), (None, 300, True),
-                                  (False, 420, True)):
+        for save, mp, spells in ((True, 420, False), (True, 450, True), (True, 300, True),
+                                 (False, 420, True)):
             b, m, _, _ = self.setup(boss=False, mp=mp)
-            m.character.launch_worth = worth
+            self.assertTrue(m.character.save_launcher_mp)    # on unless switched off
+            m.character.save_launcher_mp = save
+            again = Character.from_dict(m.character.to_dict())
+            self.assertEqual(again.save_launcher_mp, save)
             m.tile = (2, 3)
             found = any(p.skill is not None and not p.is_basic and p.skill.mp_cost > 20
                         for p in b.plans(m, tiles={m.tile}))
-            self.assertEqual(found, spells, (worth, mp))
+            self.assertEqual(found, spells, (save, mp))
 
     def test_guardian_protects_the_caster(self):
         g = Character("Gus", strategy="guardian")

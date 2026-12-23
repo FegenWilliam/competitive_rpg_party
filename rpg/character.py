@@ -79,6 +79,9 @@ class Character(object):
         # Conduit-Booster (picked before going in): (min, max) MP spent per
         # attack; (0, 0) = off. The least is 2.
         self.conduit_booster = (0, 0)
+        # Primordial Launcher (picked before going in, if the character has
+        # it): keep the MP for one cast until the boss room.
+        self.save_launcher_mp = True
         # Level per arts type ("axe", "wind magic"...). Every type starts at
         # level 1, so only raised ones are stored. Each has its own exp bar
         # (progression - not designed yet).
@@ -106,8 +109,6 @@ class Character(object):
         self.primordial_fire = None
         # Acva's Primordial Stormwinds: (skill, stats at the cast, floor).
         self.primordial_storm = None
-        # Primordial Launcher: was the last boss worth it? (None: not known)
-        self.launch_worth = None
         self.irene_favour = 0          # kept for the whole run (Spear Dance)
 
     def skill_level(self, name):
@@ -880,6 +881,7 @@ class Character(object):
                               for slot, item in self.equipment.items()),
             "strategy": self.strategy,
             "conduit_settings": dict(self.conduit_settings),
+            "save_launcher_mp": self.save_launcher_mp,
             "blood_sacrifice": self.blood_sacrifice,
             "conduit_booster": list(self.conduit_booster),
             "arts_levels": dict(self.arts_levels),
@@ -902,6 +904,7 @@ class Character(object):
         c.skill_uses = dict(d.get("skill_uses", {}))
         c.seen_skills = set(d.get("seen_skills", []))
         c.conduit_settings.update(d.get("conduit_settings", {}))
+        c.save_launcher_mp = d.get("save_launcher_mp", True)
         c.blood_sacrifice = d.get("blood_sacrifice", 0)
         c.conduit_booster = tuple(d.get("conduit_booster", (0, 0)))
         return c

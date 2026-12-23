@@ -1319,8 +1319,8 @@ class Battle(object):
                 or unit.strategy == "turtle"):
             return None
         known = next((s for s in c.ready_skills() if s.charge_cycles), None)
-        if known is None or c.divine_used.get(known.name) == self.floor:
-            return None
+        if known is None or not any(s.charge_cycles for s in unit.usable_skills()):
+            return None                       # not learned, used on this floor or no MP
         left = sum(o.hp for o in self.opponents(unit))
         for u in self.friends(unit):          # what the party deals until then
             if u.charge is not None:
@@ -1334,8 +1334,7 @@ class Battle(object):
             if not best:                      # nobody in reach yet
                 best = casts * max(self.hit_amount(u, o, None) for o in self.opponents(unit))
             left -= best
-        c.launch_worth = left > 0
-        if left <= 0 or not any(s.charge_cycles for s in unit.usable_skills()):
+        if left <= 0:
             return None
         if any(u.charge is not None for u in self.friends(unit)) and len(self.opponents(unit)) == 1:
             return None                       # already on its way out
@@ -1354,9 +1353,10 @@ class Battle(object):
 
     def launch_reserve(self, unit):
         """MP Aggressive, Focus and Kiting keep for the Primordial Launcher
-        until the boss room, unless the last boss wasn't worth it."""
+        until the boss room, if the player picked that
+        (Character.save_launcher_mp)."""
         c = unit.character
-        if c is None or self.boss_battle or c.launch_worth is False \
+        if c is None or self.boss_battle or not c.save_launcher_mp \
                 or unit.strategy not in BUFFING:
             return 0
         skill = next((s for s in c.ready_skills() if s.charge_cycles), None)

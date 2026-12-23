@@ -172,7 +172,8 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   Tidal Wave, Boulder Crush.
 - **Per-character settings picked before a run** (new; menus will need
   them): `Character.conduit_settings`, `blood_sacrifice`,
-  `conduit_booster`.
+  `conduit_booster`, `save_launcher_mp` (keep MP for Rana's Aquatic Primordial
+  Launcher).
 - **NEXT (designer, 2026-12-21): more skills** (in progress), **then back to
   the economy** in another chat: character / weapon / element mastery
   EXP and curves (rename Weapon / Element Mastery in code), gold, crystal
@@ -2215,9 +2216,11 @@ specializes in:
   it fires; Aggressive, Focus, Kiting at once if they likely survive the charge
   (not at Low HP before level 15); Guardian and Support from level 15 with
   nobody at Low HP; Turtle never ("could use it too, but probably not"). The
-  party protects the caster: a Guardian guards them first. **Confirmed:**
-  Aggressive, Focus and Kiting keep the MP for one cast until the boss room
-  (`launch_reserve`), unless the last boss would have died before it fired.
+  party protects the caster: a Guardian guards them first. **Saving MP for
+  it is the player's choice** (designer: "rather than the code deciding it"): a
+  setting per character, picked before going in (`Character.save_launcher_mp`,
+  on by default - assumed). On: Aggressive, Focus and Kiting keep the MP for
+  one cast until the boss room, on every floor. Off: they spend freely.
 - **Drowning** (debuff, 2026-12-23) - **1% of the target's max HP as magical
   damage at the cast and at every Cycle Start** (3 times per Ocean); MDEF
   reduces it (at least 1), no CRIT, can't be evaded. Only from Summon Ocean.
@@ -2225,8 +2228,8 @@ specializes in:
   the full distance, it takes 80% of the pusher's MATK per missing tile** (a
   unit or the edge in the way). **No limit** ("that's the fantasy"): Tidal
   Wave counts as a push of 10 (800% on a Waterlogged enemy at the wall; **the
-  designer will rework Tidal Wave: water first, then healing, then all current
-  innate spells; earth gets its own five skills too**, 2026-12-23). Water magical damage, MDEF once per push; no
+  designer will rework Tidal Wave: water, then earth, then healing, then all current
+  innate spells**, 2026-12-23). Water magical damage, MDEF once per push; no
   CRIT, can't be evaded; the unit it bumps into takes nothing. **Any push sets
   it off** (Tidal Wave, a water quiver's CRIT) and it isn't used up. Ends at
   Cycle End. **Unmovable** targets don't move but take the damage for every
