@@ -1369,7 +1369,7 @@ SKILLS = {
         title="Clementis's Children",
         description="Divine. For 5 Cycles, all allies heal 50% of their Max HP at each Cycle "
                     "Start, and an ally that would die heals 80% of its Max HP instead (once "
-                    "per ally).",
+                    "per ally). Dead allies use theirs to come back.",
         sanctuary_cycles=5, sanctuary_saves=1, sanctuary_life=80, sanctuary_heal=50,
         # Skill Gains (2026-12-24): +40 MP per level; every 4 levels: +10% Max HP
         # per Cycle Start; 5: removes all debuffs then; 10: a save gives 100%

@@ -459,6 +459,35 @@ class SanctuaryTest(unittest.TestCase):
             b.damage(ogre, mia, 10 ** 6, "Club")
             self.assertTrue(mia.alive)                # counted for each ally
 
+    def test_dead_allies_use_a_save_to_come_back(self):
+        for level, hp, left in ((1, 800, 0), (10, 1000, 0), (20, 1000, 2)):
+            b, mia, bo, ogre = self.setup(level)
+            bo.max_mp, bo.mp = 50, 0
+            b.damage(ogre, bo, 10 ** 6, "Club")
+            ogre.tile = (4, 5)                        # stands where Bo fell
+            skill = [s for s in mia.usable_skills() if s.sanctuary_cycles][0]
+            b.execute(mia, Plan(skill, mia.tile, []))
+            self.assertEqual((bo.hp, bo.mp), (hp, 50 if level >= 10 else 0))
+            self.assertEqual(abs(bo.tile[0] - 4) + abs(bo.tile[1] - 5), 1)
+            for _ in range(left):
+                b.damage(ogre, bo, 10 ** 6, "Club")
+                self.assertTrue(bo.alive)
+            b.damage(ogre, bo, 10 ** 6, "Club")
+            self.assertFalse(bo.alive)
+
+    def test_no_coming_back_from_the_worlds_time(self):
+        b, mia, bo, ogre = self.setup(1)
+        b.damage(ogre, bo, 10 ** 6, "Club")
+        bo.no_revive = True
+        skill = [s for s in mia.usable_skills() if s.sanctuary_cycles][0]
+        b.execute(mia, Plan(skill, mia.tile, []))
+        self.assertFalse(bo.alive)
+
+    def test_a_dead_ally_counts_as_in_danger(self):
+        b, mia, bo, ogre = self.setup(1)
+        b.damage(ogre, bo, 10 ** 6, "Club")
+        self.assertEqual(b.decide(mia).skill.name, "Clementis's Sanctuary")
+
     def test_debuffs_from_5(self):
         for level, left in ((4, ["stun", "poison"]), (5, [])):
             b, mia, bo, _ = self.cast(level)

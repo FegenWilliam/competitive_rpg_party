@@ -1409,9 +1409,23 @@ class Battle(object):
                 return True
         return False
 
+    def sanctuary_revive(self, caster):
+        """On the cast, each dead ally uses one of its saves to come back:
+        where it fell (from an earlier battle: its formation tile), or on the
+        nearest free tile."""
+        for u in self.can_revive(caster):
+            taken = self.occupied()
+            free = [(r, c) for r in range(ROWS) for c in range(COLUMNS) if (r, c) not in taken]
+            if not free:
+                return
+            tile = min(free, key=lambda t: (abs(t[0] - u.tile[0]) + abs(t[1] - u.tile[1]),
+                                            -t[0], t[1]))
+            self.bring_back(u, tile)
+            self.sanctuary_save(u)
+
     def sanctuary_plan(self, unit):
         """Support and Guardian, once per floor: when allies are in danger (at
-        Low HP, or an enemy can kill them in one hit) - 1 in the boss room,
+        Low HP, dead, or an enemy can kill them in one hit) - 1 in the boss room,
         SANCTUARY_IN_DANGER elsewhere - and the battle will last."""
         skill = next((s for s in unit.usable_skills() if s.sanctuary_cycles), None)
         if skill is None or self.sanctuaries:
@@ -1420,7 +1434,7 @@ class Battle(object):
         danger = [u for u in self.friends(unit) if not u.is_golem and (
             is_low_hp(u.hp, u.max_hp)
             or any(self.hit_amount(o, u, None) >= u.hp for o in opponents))]
-        if len(danger) < (1 if self.boss_battle else SANCTUARY_IN_DANGER):
+        if len(danger) + len(self.can_revive(unit)) < (1 if self.boss_battle else SANCTUARY_IN_DANGER):
             return None
         best = max([sum(min(d, v.hp) for v, d in p.hits) for p in self.plans(unit)] or [0])
         if sum(o.hp for o in opponents) <= OCEAN_MIN_ACTIONS * best:
@@ -1451,9 +1465,9 @@ class Battle(object):
         return [u for u in self.units if u.side == unit.side and not u.alive
                 and not u.is_golem and not u.no_revive and u.max_hp > 0]
 
-    def revive(self, caster, unit, skill, tile):
-        """Back on `tile`, without the buffs and debuffs it died with. It acts
-        from the next Cycle on."""
+    def bring_back(self, unit, tile):
+        """A dead unit on `tile` again, without the buffs and debuffs it died
+        with; the caller sets its HP. It acts from the next Cycle on."""
         for name in CURABLE:
             self.cure(unit, name)
         unit.black_flame = (0, 0, None)
@@ -1465,6 +1479,11 @@ class Battle(object):
                 o.aggro_on, o.aggro_turns = None, 0
         unit.tile = tile
         unit.movement.left = 0
+        unit.stats_changed()
+
+    def revive(self, caster, unit, skill, tile):
+        """Revival: the dead ally comes back on `tile`."""
+        self.bring_back(unit, tile)
         unit.hp = max(1, min(unit.max_hp, caster.character.heal_amount(
             skill, caster.stats(), unit.max_hp)))
         unit.stats_changed()
@@ -5011,6 +5030,7 @@ class Battle(object):
             return 0
         if skill is not None and skill.sanctuary_cycles:
             self.sanctuaries[unit.uid] = Sanctuary(skill, self.cycles + skill.sanctuary_cycles)
+            self.sanctuary_revive(unit)
             return 0
         if skill is not None and skill.revives:
             self.revive(unit, plan.heal_target, skill, plan.center)

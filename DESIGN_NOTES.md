@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1184 tests (with the old prototype's), all
+**Status (2026-12-24):** 1187 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2535,9 +2535,13 @@ specializes in:
     ends with the battle; 5 Cycle Starts after the cast, saves in the cast's
     Cycle too; goes on if the caster dies; its %s are fixed (no healing bonus),
     but Efficient Healing lowers its cost; it saves before Immortality does; it
-    doesn't bring back who is already dead, nor stop The World's Time; golems get
-    nothing. **Strategies (assumed, DRAFT):** Support and Guardian, before
-    Revival and heals, if allies are in danger (Low HP, or an enemy can kill them
+    doesn't stop The World's Time; golems get nothing.
+    **Dead allies come back on the cast by using one of their saves** (designer),
+    with the same HP (and MP) as a save: at level 1 that was their only one.
+    Assumed: from earlier battles too, as Revival; where they fell (earlier
+    battle: their formation tile) or the nearest free tile; they act from the
+    next Cycle. **Strategies (assumed, DRAFT):** Support and Guardian, before
+    Revival and heals, if allies are in danger (dead, Low HP, or an enemy can kill them
     in one hit: 1 in the boss room, 2 elsewhere) and the battle will last. They
     don't save MP for it. (`Battle.sanctuary_plan`, `sanctuary_ticks`,
     `sanctuary_save`.)
