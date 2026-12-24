@@ -381,7 +381,7 @@ class EarthWallTest(unittest.TestCase):
 
     def test_guardian(self):
         # the Ogre could attack Bo next turn; with the wall it can't
-        b, m, bo, ogre = self.setup(strategy="guardian", at=(3, 3), bo=(4, 3), foes=((1, 3),))
+        b, m, bo, ogre = self.setup(20, strategy="guardian", at=(3, 3), bo=(4, 3), foes=((1, 3),))
         plan = b.decide(m)
         self.assertTrue(self.used(plan))
         before = b.turns_to_attack(ogre, bo, {m.tile, bo.tile})

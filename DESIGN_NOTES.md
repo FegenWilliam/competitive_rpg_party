@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1127 tests (with the old prototype's), all
+**Status (2026-12-24):** 1130 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1773,6 +1773,14 @@ specializes in:
   user who dies to its own attack (Thorns, Explosive Attacks) kept hitting -
   now the rest of the skill, the Final Hit and Follow Up are lost;
   (3) estimates left out Holy Sword's level 20 True Damage.
+- **Skill audit (2026-12-24)**, every skill built so far: numbers and effects
+  checked against the designer's own messages at levels 1, 5, 10, 15 and 20, then
+  cast live. Fixed: (1) **Heavy Strike and Boulder Crush Staggered / Stunned a
+  target that evaded**; now only on a hit, like every other skill; (2) **a unit
+  walking to a target it can't reach stopped beside whoever stood in the way** (a
+  boss could do nothing all battle): a tile someone stands on no longer counts as
+  a place to attack from; (3) **Guardians didn't count the tile they stand on as
+  blocked** when picking where to block.
 - **Skill Extra Attack counts attack skills, and Parry on its
   counterattack** (designer, 2026-12-22). Taunt, heals, Stealth and buffs
   add nothing, nor does casting Parry. The counterattack isn't on the

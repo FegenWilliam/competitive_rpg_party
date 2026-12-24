@@ -2,12 +2,13 @@ import random
 import unittest
 
 from rpg import battle as battle_module
-from rpg.battle import ALLY, ENEMY, Battle
+from rpg.battle import ALLY, ENEMY, Battle, Plan
 from rpg.battlefield import ENEMY_ROW, FRONT_ROW, PARTY_BACK_ROW, PARTY_ROW
 from tests.example_items import create_item
 from rpg.character import Character
 from rpg.combat import Enemy
 from rpg.equipment import Subweapon, Weapon
+from rpg.skills import SKILLS
 
 
 class Dice(object):
@@ -430,6 +431,60 @@ class EndTest(unittest.TestCase):
             for u in b.units:
                 self.assertTrue(0 <= u.hp <= u.max_hp)
                 self.assertGreaterEqual(u.mp, 0)
+
+
+class StandingInTheWayTest(unittest.TestCase):
+    """Found in the skill audit (2026-12-24)."""
+
+    def test_an_enemy_walks_around_whoever_blocks_its_target(self):
+        import random
+        from rpg.combat import Enemy
+        from rpg.equipment import Weapon
+        party = []
+        for name, tile, hp in (("Ann", (0, 3), 100), ("Bo", (1, 2), 100), ("Cy", (0, 4), 50)):
+            party.append((Character(name), tile, hp, 0))
+        b = Battle(party, [(Enemy("Boss", {"hp": 10 ** 6, "physical_damage": 1, "movement": 4}),
+                            (0, 2))], random.Random(1))
+        b.cycles = 1
+        boss = b.units[3]
+        for _ in range(2):                    # Cy, behind Ann: 2 turns to walk round
+            self.assertEqual(b.units[2].hp, 50)
+            b.take_turn(boss)
+        self.assertLess(b.units[2].hp, 50)
+
+    def test_a_guardian_blocks_the_tile_it_stands_on(self):
+        import random
+        from rpg.combat import Enemy
+        from rpg.equipment import Weapon
+        ward, guard = Character("Mia"), Character("Gus", strategy="guardian")
+        guard.equip(Weapon("Sword", "sword", attack=1))
+        # Two ways to the ward in the corner; the enemy is on the row.
+        b = Battle([(ward, (4, 0), 10, 0), (guard, (3, 1), None, 0)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "movement": 4}), (4, 4))], random.Random(1))
+        b.units[1].movement.start_turn(4)
+        plan = b.decide(b.units[1])
+        self.assertEqual(plan.tile, (4, 1))
+
+
+class EvadedStaggerTest(unittest.TestCase):
+    def test_an_evaded_hit_does_not_stagger_or_stun(self):
+        import random
+        from rpg.combat import Enemy
+        from rpg.equipment import Weapon
+        for name, weapon, level in (("Heavy Strike", "axe", 5), ("Heavy Strike", "axe", 20),
+                                    ("Boulder Crush", "staff", 1)):
+            for evaded in (False, True):
+                c = Character("Ann")
+                c.equip(Weapon("W", weapon, attack=10))
+                b = Battle([(c, (1, 3), None, 100)], [(Enemy("Ogre", {"hp": 10 ** 6}), (0, 3))],
+                           random.Random(1))
+                b.evades = lambda *a: evaded
+                b.roll_crit = lambda *a, **k: None
+                ann, ogre = b.units
+                b.execute(ann, Plan(SKILLS[name].at_level(level), ann.tile, [], ogre,
+                                    hits=[(ogre, 1)]))
+                self.assertEqual(bool(ogre.movement.staggered or ogre.stunned), not evaded,
+                                 (name, level))
 
 
 if __name__ == "__main__":

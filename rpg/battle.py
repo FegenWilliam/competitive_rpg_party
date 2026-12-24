@@ -3419,6 +3419,11 @@ class Battle(object):
         reach = self.reachable(unit)
         goals = set(_neighbours(target.tile)) | set(
             t for t in unit.range_tiles(target.tile) if not self.walled(unit, t, target.tile))
+        # A tile someone stands on can't be attacked from: counting it would
+        # leave the unit waiting beside whoever blocks the way. (Friends may
+        # step aside: theirs count when no other is free.)
+        goals -= set(u.tile for u in self.opponents(unit))
+        goals = goals - self.occupied(unit) or goals
         steps = self.walk_distances(goals, unit.side)
         burning = self.burning_for(unit) if self.grounds else ()
         if burning and any(t not in burning for t in reach):
@@ -3999,7 +4004,8 @@ class Battle(object):
         best = None
         for tile, path in self.reachable(unit).items():
             saved, unit.tile = unit.tile, tile
-            steps = self.walk_distances(goals, opponents[0].side)
+            taken = set(u.tile for u in self.side(unit.side))    # they can't stop there
+            steps = self.walk_distances(goals - taken, opponents[0].side)
             unit.tile = saved
             worst = min(steps.get(o.tile, 999) for o in opponents)
             closeness = abs(tile[0] - ward.tile[0]) + abs(tile[1] - ward.tile[1])
@@ -4593,13 +4599,13 @@ class Battle(object):
             for victim, _ in hits:
                 if not victim.alive:
                     continue
-                if skill.stagger:
+                if skill.stagger and victim.uid in landed:    # only if it hit
                     victim.movement.stagger(skill.stagger)
                     self.earth_affinity(unit, victim, skill)
                 if (unit.enemy is not None and getattr(unit.enemy, "skill_stagger", 0)
                         and victim.uid in landed):
                     victim.movement.stagger(unit.enemy.skill_stagger)   # Trial: Earthen
-                if skill.stun:
+                if skill.stun and victim.uid in landed:
                     self.stun(victim, skill.stun)
                 if skill.after_break and victim.uid in landed:   # Puncture
                     self.apply_break(victim, "physical_defense", skill.after_break, unit)
