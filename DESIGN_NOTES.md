@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1167 tests (with the old prototype's), all
+**Status (2026-12-24):** 1175 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2508,7 +2508,23 @@ specializes in:
     (`Battle.pool_plan`, `pool_detour`, `pool_heal`, `Pool`.)
   - **Blessed** (2026-12-24, a buff): heals 5% of Max HP at the next Cycle Start,
     then it's gone. Assumed: doesn't stack; no healing bonus applies to it.
-  - **Revival:** a super high level healing spell - later.
+  - **Revival** (2026-12-24) - **Holy Mastery 15, MP 80**: a dead ally comes
+    back **on a chosen free tile in range** with **5% of their Max HP + 10% of
+    MATK** as HP. **Skill Gains:** +3 MP and +1% Max HP per level; **5:**
+    Blessed; **10:** Sanctified; **15:** 20% of MATK instead; **20:** the revived
+    ally deals +100% Damage for 3 Cycles. Level 20: 24% Max HP + 20% MATK, 137
+    MP. **Assumed:** it's a healing spell (Healing Efficiency, % Healing and the
+    Cleric perks count); the ally keeps their MP, loses the buffs and debuffs they
+    died with, and acts from the next Cycle; the 3 Cycles are full ones after
+    this one; the +100% adds up with % Damage from gear; not for golems, nor who
+    died to The World's Time; only allies who died in this battle (open question).
+    **Strategies (assumed):** Support and Guardian, before anything else (no Basic
+    Attack first: a kill could end the battle): the first dead ally in party
+    order, on the tile farthest from the enemies. (`Battle.revive`, `revive_plan`.)
+  - **Sanctified** (2026-12-24, a buff): the next debuff the ally takes is removed
+    at once, and Sanctified with it. Assumed: lasts until then or the battle's
+    end; if one hit gives several, only one goes (the Stun first); Black Flame
+    doesn't trigger it, as Purify can't remove it. (`Battle.sanctify`.)
 - **Buffs and debuffs last the whole battle unless they say otherwise** (see
   the glossary's Debuffs).
 - **Elven bonus is separate from skill damage** - always 100% of PATK,
@@ -3608,8 +3624,8 @@ specializes in:
         damage (only true damage hurts).
       - **The World's Time** (new): the wearer **dies once 3 Cycles have
         passed**, checked at its Turn End (a stunned turn too); the timer
-        starts over every battle. Dying this way **can't be revived** (no
-        revival spell; `Unit.no_revive` - revival isn't built yet).
+        starts over every battle. Dying this way **can't be revived**
+        (`Unit.no_revive`).
         Immortality doesn't save it.
       - **Over-Capacity Belt** - -2 Movement; **Over-Limit**; no
         requirements, Level 95 (playtest 1: Dungeon Reward Chest).
@@ -3984,7 +4000,6 @@ specializes in:
   until the rewards session. Default formation: columns 1, 3, 5, 7.
 - **Dungeon clear reward (Dungeon Reward Chest):** how it picks from its
   pool (playtest 1: the 23 Level 70+ bases).
-- **Revival spell** (later).
 - **Progression** (rabbit hole): character exp curve, and the arts exp
   bars (one per arts type: how exp is gained, what levels 21-50 give).
 - **Skills**: the extras line (how it unlocks), tome unique skills, a plain

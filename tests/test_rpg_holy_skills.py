@@ -290,5 +290,99 @@ class HealingPoolTest(unittest.TestCase):
         self.assertNotEqual(b.decide(mia).skill.name, "Healing Pool")
 
 
+class RevivalTest(unittest.TestCase):
+    """MATK 1000 + 100 (staff), a dead ally with 1000 Max HP."""
+
+    def setup(self, level, strategy="support", extra=0):
+        c = Character("Mia", strategy=strategy, arts_levels={"holy magic": 15})
+        c.equip(Weapon("Staff", "staff", attack=100, stat_bonuses={
+            "magical_damage": 1000, "extra_attack": extra}))
+        c.skill_uses["Revival"] = SKILLS["Revival"].uses_needed(level)
+        b = Battle([(c, (3, 3), None, None), (Character("Bo", strategy="focus"), (2, 4), None, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "physical_damage": 1}), (0, 0))],
+                   random.Random(1))
+        mia, bo, ogre = b.units
+        b.cycles, mia.mp = 1, 1000
+        bo.max_hp = 1000
+        b.damage(ogre, bo, 10 ** 6, "Club")
+        return b, mia, bo, [s for s in mia.usable_skills() if s.name == "Revival"][0]
+
+    def cast(self, b, mia, bo, skill, tile=(4, 4)):
+        b.execute(mia, Plan(skill, mia.tile, [], heal_target=bo, center=tile))
+
+    def test_hp_and_mp(self):
+        for level, mp, hp in ((1, 80, 50 + 110), (14, 119, 180 + 110), (15, 122, 190 + 220),
+                              (20, 137, 240 + 220)):
+            b, mia, bo, skill = self.setup(level)
+            self.assertFalse(bo.alive)
+            self.cast(b, mia, bo, skill)
+            self.assertEqual((skill.mp_cost, bo.hp, bo.tile, skill.level), (mp, hp, (4, 4), 15))
+
+    def test_comes_back_clean(self):
+        b, mia, bo, skill = self.setup(1)
+        bo.stunned, bo.poison, bo.buffs = 1, [(5, "Ogre")], {"Focus": ({"crit_rate": 5}, 99)}
+        self.cast(b, mia, bo, skill)
+        self.assertEqual((b.debuffs(bo), bo.buffs, bo.sanctified), ([], {}, None))
+
+    def test_blessed_from_5(self):
+        for level, blessed in ((4, False), (5, True)):
+            b, mia, bo, skill = self.setup(level)
+            self.cast(b, mia, bo, skill)
+            self.assertEqual(bo.blessed, blessed)
+
+    def test_sanctified_from_10(self):
+        for level, holds in ((9, False), (10, True)):
+            b, mia, bo, skill = self.setup(level)
+            self.cast(b, mia, bo, skill)
+            self.assertEqual(bo.sanctified is not None, holds)
+        ogre = b.units[-1]
+        b.apply_break(bo, "physical_defense", 30, ogre)
+        bo.stunned = 1
+        b.sanctify()                                  # the Stun goes, the other stays
+        self.assertEqual((bo.stunned, bo.armor_broken, bo.sanctified), (0, 30, None))
+        bo.stunned = 1
+        b.sanctify()
+        self.assertEqual(bo.stunned, 1)               # used up
+
+    def test_sanctified_in_a_real_attack(self):
+        b, mia, bo, skill = self.setup(10)
+        self.cast(b, mia, bo, skill)
+        ogre = b.units[-1]
+        ogre.enemy.armor_break = 30                   # Trial: Armor Breaker
+        b.evades = lambda *a, **k: False
+        bo.hp = 1000
+        b.strike(ogre, bo, None, "Club", amount=[5])
+        self.assertEqual((bo.armor_broken, bo.sanctified), (0, None))
+        b.strike(ogre, bo, None, "Club", amount=[5])
+        self.assertEqual(bo.armor_broken, 30)
+
+    def test_double_damage_at_20_for_3_cycles(self):
+        b, mia, bo, skill = self.setup(20)
+        self.cast(b, mia, bo, skill)
+        self.assertEqual(bo.stats()["damage_bonus"], 100)
+        b.cycles += 3
+        self.assertEqual(bo.stats()["damage_bonus"], 100)
+        b.cycles += 1
+        self.assertEqual(bo.stats().get("damage_bonus", 0), 0)
+
+    def test_support_and_guardian_revive_first(self):
+        for strategy, uses in (("support", True), ("guardian", True), ("aggressive", False)):
+            b, mia, bo, _ = self.setup(1, strategy, extra=20)   # not a Bolt first
+            mia.hp = 1
+            plan = b.next_plan(mia, False)
+            name = plan.skill.name if plan is not None and plan.skill is not None else None
+            self.assertEqual(name == "Revival", uses, strategy)
+            if uses:
+                b.move(mia, plan.path)
+                b.execute(mia, plan)
+                self.assertTrue(bo.alive)
+                self.assertNotEqual(bo.tile, mia.tile)
+
+    def test_who_cannot(self):
+        b, mia, bo, _ = self.setup(1)
+        bo.no_revive = True                           # The World's Time
+        self.assertIsNone(b.revive_plan(mia))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -63,7 +63,7 @@ class Skill(object):
                  heal_max_hp=0, heal_bonus=0, heal_buff=0, stagger_cure=0,
                  stagger_cure_all=False, heal_more=0, heal_center=0, heal_cures=0,
                  heal_efficiency_times=1, pool_cycles=0, pool_extra=False,
-                 heal_blesses=False,
+                 heal_blesses=False, revives=False, heal_sanctifies=False, revive_damage=0,
                  stun=0, aggro=False, defensive=False, dual_wield=False,
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
                  defense_ignore_percent=0, fills_meter_once=False,
@@ -177,6 +177,11 @@ class Skill(object):
         self.pool_cycles = pool_cycles
         self.pool_extra = pool_extra
         self.heal_blesses = heal_blesses
+        # Revival: brings a dead ally back with this healing as its HP / it
+        # gets Sanctified / and +% Damage for 3 Cycles.
+        self.revives = revives
+        self.heal_sanctifies = heal_sanctifies
+        self.revive_damage = revive_damage
         self.stun = stun                      # turns the target's turn is skipped
         self.aggro = aggro                    # makes enemies focus on the user
         self.defensive = defensive            # a defensive skill (none exist yet)
@@ -665,7 +670,7 @@ class Skill(object):
             return self.weapon_type
         if self.innate:
             return None
-        if self.heal or self.cleanse:
+        if self.heal or self.cleanse or self.revives:
             return HOLY_MAGIC
         return magic_type(self.element) if self.element else None
 
@@ -1337,6 +1342,15 @@ SKILLS = {
         per_level={"mp_cost": 2, "heal": 10},
         at_levels={5: {"heal_cures": 1}, 10: {"heal_blesses": True}, 15: {"heal_more": 30},
                    20: {"pool_extra": True}}),
+    "Revival": Skill(
+        "Revival", SPELL, mp_cost=80, level=15, heal_percent=10, heal_max_hp=5, revives=True,
+        description="Revive a dead ally on a free tile in range with 5% of their Max HP + 10% "
+                    "of MATK as HP.",
+        # Skill Gains (2026-12-24): +3 MP and +1% Max HP per level; 5: Blessed;
+        # 10: Sanctified; 15: 20% of MATK; 20: +100% Damage for 3 Cycles.
+        per_level={"mp_cost": 3, "heal_max_hp": 1},
+        at_levels={5: {"heal_blesses": True}, 10: {"heal_sanctifies": True},
+                   15: {"heal_percent": 10}, 20: {"revive_damage": 100}}),
     "Push": Skill(
         "Push", SPELL, mp_cost=15, element="water",
         description="Deal 120% of MATK to a target in range and push it 1 tile away.",

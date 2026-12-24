@@ -325,7 +325,7 @@ class Character(object):
         of all that, and a perk's % of MATK: not boosted), then x (100 +
         Powerful Heals + % Healing). Mass Heal: Healing Efficiency counts
         double at level 20; the middle tile x 1.5 comes last."""
-        if not skill.heal:
+        if not skill.heal and not skill.revives:
             raise ValueError("{} doesn't heal.".format(skill.name))
         from .damage import total_attack
         weapon = self.equipment.get("weapon")
@@ -422,7 +422,7 @@ class Character(object):
         if c is not None:
             cost = cost * c.skill_mp_percent(skill.name, self.class_rank(),
                                              self.weapon_type()) // 100
-            if skill.heal:                 # Efficient Healing: all healing spells
+            if skill.heal or skill.revives:    # Efficient Healing: all healing spells
                 cost = cost * c.skill_mp_percent(HOLY_MAGIC, self.class_rank(),
                                                  self.weapon_type()) // 100
         # Gear: flat -MP Cost first, then -% MP Cost (the cost left rounds

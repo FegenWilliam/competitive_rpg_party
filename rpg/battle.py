@@ -341,6 +341,7 @@ class Unit(object):
         self.on_extra_attack = False
         self.wary = True            # notices burning ground this turn
         self.blessed = False        # healed at the next Cycle Start
+        self.sanctified = None      # the debuffs it had when Sanctified (a set), or None
         self.wind_barrier = None    # Barrier: Wind Barrier around this unit
         self.charge = None          # Primordial Launcher: (skill, last Cycle)
         self.concussed = False      # Concussion: until Cycle End (Battle.concuss)
@@ -731,6 +732,7 @@ class Pool(object):
         self.stats = dict(caster.stats())
 
 
+REVIVE_DAMAGE_CYCLES = 3
 BLESSED_PERCENT = 5           # % of Max HP a Blessed ally heals at the next Cycle Start
 # DRAFT, when to cast a Healing Pool: heals to expect from it for the ally on
 # it, and for a hurt ally up to POOL_NEAR steps away.
@@ -927,6 +929,7 @@ class Battle(object):
         self.burn = BurnTracker()
         self.typhoons = {}            # caster uid -> Typhoon
         self.grounds = {}             # Burning Ground: tile -> Ground
+        self.sanctified = []          # units with Sanctified
         self.pools = {}               # Healing Pool: tile -> Pool
         self.pool_used = {}           # {(caster, ally): the Cycle its pools last healed them}
         for c in fires:               # Husna's Primordial Flame, level 20
@@ -1364,6 +1367,73 @@ class Battle(object):
             total += (average + self.burn_estimate(unit, v, plan.skill, int(average))
                       + self.typhoon_estimate(v, plan.skill, average))
         return total + self.ground_estimate(unit, plan)
+
+    # --- Revival ----------------------------------------------------------
+    def give_sanctified(self, unit):
+        unit.sanctified = set(self.debuffs(unit))
+        if unit not in self.sanctified:
+            self.sanctified.append(unit)
+
+    def sanctify(self):
+        """Sanctified: the first debuff a unit takes goes away at once, and
+        Sanctified with it (of several at once: the Stun, else one of them)."""
+        for unit in list(self.sanctified):
+            now = [name for name in self.debuffs(unit) if name in CURABLE]
+            unit.sanctified &= set(now)       # an old one ended
+            new = [name for name in now if name not in unit.sanctified]
+            if new and unit.alive:
+                self.cure(unit, new[0])       # (debuffs() lists Stun first)
+            if new or not unit.alive:
+                unit.sanctified = None
+                self.sanctified.remove(unit)
+
+    def can_revive(self, unit):
+        """Dead allies that can come back: no golems, nor The World's Time."""
+        return [u for u in self.units if u.side == unit.side and not u.alive
+                and not u.is_golem and not u.no_revive and u.max_hp > 0]
+
+    def revive(self, caster, unit, skill, tile):
+        """Back on `tile`, without the buffs and debuffs it died with. It acts
+        from the next Cycle on."""
+        for name in CURABLE:
+            self.cure(unit, name)
+        unit.black_flame = (0, 0, None)
+        unit.buffs, unit.holy, unit.parry, unit.charge = {}, None, None, None
+        unit.wind_barrier, unit.lock, unit.blessed = None, None, False
+        unit.stealth_turns = unit.stealth_attacks = unit.stealth_eva = 0
+        for o in self.units:                  # Aggro on it is over
+            if o.aggro_on == unit.uid:
+                o.aggro_on, o.aggro_turns = None, 0
+        unit.tile = tile
+        unit.movement.left = 0
+        unit.hp = max(1, min(unit.max_hp, caster.character.heal_amount(
+            skill, caster.stats(), unit.max_hp)))
+        unit.stats_changed()
+        if skill.heal_blesses:
+            unit.blessed = True
+        if skill.heal_sanctifies:
+            self.give_sanctified(unit)
+        if skill.revive_damage:
+            unit.buffs[skill.name] = ({"damage_bonus": skill.revive_damage},
+                                      self.cycles + REVIVE_DAMAGE_CYCLES)
+
+    def revive_plan(self, unit):
+        """Revival on the first dead ally in party order, on the free tile the
+        farthest from the enemies, with the fewest steps."""
+        skill = next((s for s in unit.usable_skills() if s.revives), None)
+        dead = self.can_revive(unit) if skill is not None else []
+        if not dead:
+            return None
+        burning = self.burning_for(unit) if self.grounds else ()
+        taken = self.occupied(exclude=unit)
+        plans = [Plan(skill, tile, path, heal_target=dead[0], center=spot)
+                 for tile, path in self.reachable(unit).items()
+                 for spot in unit.heal_tiles(tile)
+                 if spot != tile and spot not in taken and spot not in burning]
+        if not plans:
+            return None
+        return min(plans, key=lambda p: (-self.nearest_enemy_distance(unit, p.center), p.moves,
+                                         -p.tile[1], p.tile, p.center))
 
     # --- Healing Pool -----------------------------------------------------
     def set_pool(self, unit, skill, tile):
@@ -3827,6 +3897,10 @@ class Battle(object):
                 return self.move_closer(unit, forced)
             pick = [p for p in plans if not p.is_basic] or plans
             return min(pick, key=lambda p: (p.moves, -p.tile[1]))
+        if strategy in HEALERS:             # Revival first: the dead miss the next battles
+            revival = self.revive_plan(unit)
+            if revival is not None:
+                return revival
         if strategy in ("support", "kiting"):   # Earth Wall, before healing: 1 per 3 Cycles
             wall = self.saving_wall(unit)
             if wall is not None and not any(p.kills for p in self.plans(unit)):
@@ -4693,6 +4767,8 @@ class Battle(object):
         elif element == "fire" and amount > 0:
             self.burn.fire_hit(target.uid, amount, self.burn_percent(attacker, skill))
             self.burner[target.uid] = attacker.uid
+        if self.sanctified:
+            self.sanctify()
         return amount
 
     def explode(self, attacker, target, amount, weapon=None):
@@ -4796,6 +4872,8 @@ class Battle(object):
             return self._execute(unit, plan, extra_attack)
         finally:
             self.acting = None
+            if self.sanctified:
+                self.sanctify()
 
     def _execute(self, unit, plan, extra_attack=False):
         skill, target = plan.skill, plan.target
@@ -4866,6 +4944,9 @@ class Battle(object):
             return 0
         if plan.heal_target is not None and skill.cleanse:
             self.purify(plan.heal_target)
+            return 0
+        if skill is not None and skill.revives:
+            self.revive(unit, plan.heal_target, skill, plan.center)
             return 0
         if skill is not None and skill.pool_cycles:
             self.set_pool(unit, skill, plan.center)
@@ -5143,6 +5224,7 @@ class Battle(object):
         skill = plan.skill
         if (skill is None or plan.is_basic or unit.character is None
                 or skill.fills_meter_once
+                or skill.revives              # a kill could end the battle first
                 or not uses_extra_attack_meter(unit.weapon_type)
                 or unit.stats().get("extra_attack", 0) < EXTRA_ATTACK_METER_SIZE):
             return None
@@ -5321,6 +5403,8 @@ class Battle(object):
                     break
             for wall in list(self.walls.values()):
                 self.wall_stagger(wall)
+            if self.sanctified:               # what the Cycle Start brought
+                self.sanctify()
             for side in order:
                 if side == ALLY:
                     queue = [u for u in self.units if u.side == ALLY and u.alive]
