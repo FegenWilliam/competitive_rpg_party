@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1139 tests (with the old prototype's), all
+**Status (2026-12-24):** 1144 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -276,7 +276,7 @@ can it change something in this table while in a dungeon?**
 |---|---|---|---|
 | Stat sheet (before buffs) | attributes, gear, class, rank | spending Attribute Points or swapping gear mid-run (Stormwinds' Movement, EVA and MAX EVA and Summon Ocean's Movement and Earth Wall's PDEF / MDEF go on top: `Unit.stats`) | `sheet` |
 | Cleave (gear + class) | sword, mods, amulet, Sword perks | a skill or trial that gives Cleave | `cleave` |
-| Barrage gain / cap / save | bow, quiver, mods, Bow perks | a skill that raises the Barrage cap (bow buffs and Optika's Divine Barrage go on top: `Unit.barrage_stats`) | `barrage` |
+| Barrage gain / cap / save | bow, quiver, mods, Bow perks | a skill that raises the Barrage cap (bow buffs, what Extra Attack gives and Optika's Divine Barrage go on top: `Unit.barrage_stats`) | `barrage` |
 | Gear effects (implicits) | every equipped item | an item broken, disabled or upgraded mid-run | `implicit_total` |
 | Focused Slash cap | Sword perks | a buff that raises it | `focused_slash_cap` |
 | Has the Backstab perk | class, rank | a skill that lends Backstab | `class_flag` |
@@ -629,7 +629,17 @@ any of the 4 directions.
     Higher caps need more save.
   - Only switching targets breaks it. A skill on the same target keeps
     stacks but never adds (except Skill Barrage).
-  - The Extra Attack Meter **multiplies**: double attack at 3 stacks = 6 hits.
+  - ~~The Extra Attack Meter multiplies~~ **Bows have no Extra Attack Meter**
+    (designer, 2026-12-24), like axes: one action per turn, never an Extra
+    Attack. Extra Attack raises the Barrage instead: **+1 Cap per 5, +1 Gain
+    per 10, +1 Save per 15**. Buffed Extra Attack counts. "Max Barrage Gain"
+    still limits it. Optika's Divine Barrage triples the bow's own Cap only;
+    this is added after. (`weapon_mechanics.extra_attack_barrage`,
+    `Unit.barrage_stats`.) **Why:** bows cleared a solo 10-floor test 2.6x
+    faster than the next weapon, as every Extra Attack fired the whole Barrage
+    again. Now 431 / 430 Cycles at Mastery 10 / 15 (sword 403 / 320, staffs
+    about 480 / 450, spear 669 / 415, axe 501 / 558; before: 157 / 122).
+    *Watch:* Aimed Shot, which multiplies stacks, Save and Gain.
 - **Staff - Innate Spell.** ~~Every staff has~~ **A staff may have**
   (2026-12-21: "not all staffs have an innate", to avoid making too many
   spells) a skill you get by equipping it.
@@ -1793,7 +1803,7 @@ specializes in:
   Wall, Ocean, Launcher, Stormwinds and Wind Barrier may now be cast on an Extra
   Attack too. The skill goes first if no enemy can be Basic Attacked from where
   it stands or where the skill is used (Aggressive and Focus also walk up to
-  one). Not for axes (no meter) or bonus actions. **Assumed exceptions:** in
+  one). Not for axes and bows (no meter) or bonus actions. **Assumed exceptions:** in
   Stealth (the guaranteed Backstab is kept for the skill), skills that fill the
   meter themselves (Cross Strike), and the last Basic Attack of Optika's Divine
   Barrage. (`Battle.opener`)
@@ -1946,8 +1956,7 @@ specializes in:
 - **Bow skills and Barrage, Aggressive / Focus (confirmed 2026-12-22):** they
   use a bow skill only if it **kills**, or **beats the Barrage attack it
   delays** (the last Basic Attack that target would take: full stacks on a
-  boss, fewer on a weak enemy; plus the Extra Attack Meter it would fill, which
-  skills don't). Divine skills keep their own rules. (Code:
+  boss, fewer on a weak enemy). Divine skills keep their own rules. (Code:
   `Battle.keep_barrage`.) *Watch:* Aimed Shot is then rarely used with a high
   Barrage Cap, so it levels slowly; scaling with Cap would fix that.
 - **Staff skills unlock at Element Mastery 1, 5, 10, 15, 20** (designer,

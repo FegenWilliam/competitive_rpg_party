@@ -152,7 +152,7 @@ def effects_for(weapon_type=None):
 EXTRA_ATTACK_METER_SIZE = 10
 HEAVY_HITTER_STR_RATIO = 0.5
 AXE_ATTACKS_PER_TURN_CAP = 1
-WEAPONS_WITHOUT_EXTRA_ATTACK_METER = ("axe",)
+WEAPONS_WITHOUT_EXTRA_ATTACK_METER = ("axe", "bow")
 
 
 def uses_extra_attack_meter(weapon_type):

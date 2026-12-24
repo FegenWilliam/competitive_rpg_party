@@ -3,6 +3,7 @@
 import random
 import unittest
 
+from rpg.attributes import uses_extra_attack_meter
 from rpg.battle import Battle, Plan
 from rpg.character import Character
 from rpg.combat import Enemy
@@ -10,9 +11,51 @@ from rpg.equipment import Subweapon, Weapon
 from rpg.skills import SKILLS
 
 
+class ExtraAttackIsBarrageTest(unittest.TestCase):
+    """Bows have no Extra Attack Meter: Extra Attack raises the Barrage stats."""
+
+    def setup(self, extra, **bow):
+        c = Character("Ann", strategy="aggressive")
+        c.equip(Weapon("Bow", "bow", attack=100, stat_bonuses={"extra_attack": extra}, **bow))
+        foe = Enemy("Ogre", {"hp": 10 ** 6})
+        b = Battle([(c, (3, 3), None, None)], [(foe, (1, 3))], random.Random(1))
+        b.evades = lambda *a, **k: False
+        return b, b.units[0], b.units[1]
+
+    def test_steps(self):
+        for extra, want in ((0, (1, 2, 0)), (4, (1, 2, 0)), (5, (1, 3, 0)), (10, (2, 4, 0)),
+                            (14, (2, 4, 0)), (15, (2, 5, 1)), (62, (7, 14, 4)), (-4, (1, 2, 0))):
+            self.assertEqual(self.setup(extra)[1].barrage_stats(), want, extra)
+
+    def test_never_an_extra_attack(self):
+        b, ann, ogre = self.setup(60)                 # Gain 7, Cap 14, Save 4
+        shots = []
+        for _ in range(3):
+            before = ann.barrage.stacks
+            b.take_turn(ann)
+            shots.append(ann.barrage.stacks - before)
+            self.assertEqual(ann.meter.fill, 0)
+        self.assertEqual(shots, [1, 7, 6])            # 1, 8, then the Cap: 14
+
+    def test_buffed_extra_attack_counts(self):
+        _, ann, _ = self.setup(8)
+        self.assertEqual(ann.barrage_stats(), (1, 3, 0))
+        stats = dict(ann.stats(), extra_attack=10)    # +2, like Focus at level 15
+        ann.stats = lambda: stats
+        self.assertEqual(ann.barrage_stats(), (2, 4, 0))
+
+    def test_max_barrage_gain_still_limits(self):
+        _, ann, _ = self.setup(60, mods=[{"effect": "max_barrage_gain", "value": 1}])
+        self.assertEqual(ann.barrage_stats()[0], 1)
+
+    def test_other_weapons_keep_the_meter(self):
+        self.assertFalse(uses_extra_attack_meter("bow"))
+        self.assertTrue(uses_extra_attack_meter("sword"))
+
+
 class AimedShotTest(unittest.TestCase):
     def setup(self, level, damage_type="physical", gain=1, foe=None, element=None):
-        c = Character("Ann", attributes={"DEX": 50, "INT": 50})
+        c = Character("Ann", attributes={"DEX": 40, "INT": 50})
         bow = Weapon("Bow", "bow", attack=100, damage_type=damage_type)
         bow.barrage_gain = gain
         c.equip(bow)
@@ -57,7 +100,7 @@ class AimedShotTest(unittest.TestCase):
 
     def test_guardian_from_level_10(self):
         for level, uses in ((9, False), (10, True)):
-            c = Character("Gus", attributes={"DEX": 50}, strategy="guardian")
+            c = Character("Gus", attributes={"DEX": 40}, strategy="guardian")
             c.equip(Weapon("Bow", "bow", attack=100))
             c.skill_uses["Aimed Shot"] = SKILLS["Aimed Shot"].uses_needed(level)
             b = Battle([(c, (3, 3), None, None), (Character("Bo"), (4, 3), None, None)],
@@ -102,10 +145,9 @@ class AimedShotTest(unittest.TestCase):
         b.execute(ann, Plan(skill, ann.tile, [], ogre, hits=[(ogre, 0)]))
         self.assertEqual(ann.barrage.stacks, 2)
 
-    def picks(self, strategy, level, cap, hp, extra=False):
+    def picks(self, strategy, level, cap, hp):
         b, ann, ogre, _ = self.setup(level, foe={"hp": hp, "physical_defense": 0})
         ann.character.strategy = strategy
-        ann.on_extra_attack = extra               # an Extra Attack fills nothing
         ann.weapon.barrage_cap = cap
         ann.character.open_sheet()
         ogre.hp = hp
@@ -114,9 +156,7 @@ class AimedShotTest(unittest.TestCase):
     def test_only_when_it_beats_the_barrage_it_delays(self):
         for strategy in ("aggressive", "focus"):
             self.assertEqual(self.picks(strategy, 1, 5, 10 ** 6), [])       # 150% < 500%
-            # 226% beats 200%, but not with the 5 Extra Attack it would fill (300%).
-            self.assertEqual(self.picks(strategy, 20, 2, 10 ** 6), [])
-            self.assertEqual(self.picks(strategy, 20, 2, 10 ** 6, extra=True), ["Aimed Shot"])
+            self.assertEqual(self.picks(strategy, 20, 2, 10 ** 6), ["Aimed Shot"])  # 226% > 200%
             self.assertEqual(self.picks(strategy, 20, 5, 10 ** 6), [])
             self.assertEqual(self.picks(strategy, 1, 5, 10), ["Aimed Shot"])        # kills
         self.assertEqual(self.picks("kiting", 1, 5, 10 ** 6), ["Aimed Shot"])
@@ -124,7 +164,7 @@ class AimedShotTest(unittest.TestCase):
 
 class FocusTest(unittest.TestCase):
     def setup(self, level, mp=1000, cap=8, gain=1, strategy="aggressive", hp=10 ** 6):
-        c = Character("Ann", attributes={"DEX": 50}, strategy=strategy, arts_levels={"bow": 3})
+        c = Character("Ann", attributes={"DEX": 40}, strategy=strategy, arts_levels={"bow": 3})
         bow = Weapon("Bow", "bow", attack=100)
         bow.barrage_gain, bow.barrage_cap = gain, cap
         c.equip(bow)
@@ -171,7 +211,7 @@ class FocusTest(unittest.TestCase):
         mp = ann.mp
         b.take_turn(ann)
         self.assertEqual(ann.mp, mp)                  # already up
-        self.assertEqual(ann.barrage.stacks, 5)       # 1, +2, and +2 on an Extra Attack
+        self.assertEqual(ann.barrage.stacks, 3)       # 1, +2
 
     def test_normal_cast_only_if_it_pays_off(self):
         b, ann, ogre = self.setup(1, mp=30, cap=8)    # no MP for 2x and a skill
@@ -212,7 +252,7 @@ class FocusTest(unittest.TestCase):
 class SharpshooterTest(unittest.TestCase):
     def setup(self, level, mp=1000, cap=5, damage_type="physical", mastery=5, hp=10 ** 6,
               strategy="aggressive"):
-        c = Character("Ann", attributes={"DEX": 50, "INT": 50}, strategy=strategy,
+        c = Character("Ann", attributes={"DEX": 40, "INT": 50}, strategy=strategy,
                       arts_levels={"bow": mastery})
         bow = Weapon("Bow", "bow", attack=100, damage_type=damage_type)
         bow.barrage_cap = cap
@@ -284,7 +324,7 @@ class SharpshooterTest(unittest.TestCase):
 class ArrowRainTest(unittest.TestCase):
     def setup(self, level, stacks=4, cap=8, damage_type="physical", foes=((1, 3), (1, 4), (1, 7)),
               strategy="aggressive", hp=10 ** 6):
-        c = Character("Ann", attributes={"DEX": 50, "INT": 50}, strategy=strategy,
+        c = Character("Ann", attributes={"DEX": 40, "INT": 50}, strategy=strategy,
                       arts_levels={"bow": 10})
         bow = Weapon("Bow", "bow", attack=100, damage_type=damage_type)
         bow.barrage_cap = cap
@@ -373,7 +413,7 @@ class ArrowRainTest(unittest.TestCase):
 
 class ArrowOfOptikaTest(unittest.TestCase):
     def setup(self, level, mp=2000, cap=2, foes=2, mastery=15, strategy="aggressive"):
-        c = Character("Ann", attributes={"DEX": 50}, strategy=strategy,
+        c = Character("Ann", attributes={"DEX": 40}, strategy=strategy,
                       arts_levels={"bow": mastery})
         bow = Weapon("Bow", "bow", attack=100)
         bow.barrage_cap = cap
@@ -434,7 +474,7 @@ class DivineBarrageTest(unittest.TestCase):
 
     def setup(self, level, mp=5000, cap=2, hp=10 ** 6, boss=True, strategy="aggressive",
               kind="physical", foes=1, char=None, floor=1):
-        c = char or Character("Ann", attributes={"DEX": 50}, strategy=strategy,
+        c = char or Character("Ann", attributes={"DEX": 40}, strategy=strategy,
                               arts_levels={"bow": 20})
         if char is None:
             bow = Weapon("Bow", "bow", attack=100, damage_type=kind)

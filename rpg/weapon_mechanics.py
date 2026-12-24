@@ -56,10 +56,22 @@ def cleave_targets(enemy_hp, target, cleave):
 #     switching. Higher caps need more save to keep up.
 #   - A skill on the same target keeps the stacks but doesn't add any
 #     (unless the skill says so). A skill on another target is a switch.
-#   - The Extra Attack Meter multiplies: a double attack at 3 stacks = 6 hits.
+#   - Bows have no Extra Attack Meter (like axes; designer, 2026-12-24): a bow
+#     never gets Extra Attacks. Its Extra Attack raises the Barrage stats
+#     instead: +1 Cap per 5, +1 Gain per 10, +1 Save per 15.
 BASE_BARRAGE_GAIN = 1
 BASE_BARRAGE_CAP = 2
 BASE_BARRAGE_SAVE = 0
+EXTRA_ATTACK_PER_CAP = 5
+EXTRA_ATTACK_PER_GAIN = 10
+EXTRA_ATTACK_PER_SAVE = 15
+
+
+def extra_attack_barrage(extra_attack):
+    """The (gain, cap, save) a bow gets from its Extra Attack."""
+    points = max(0, extra_attack)
+    return (points // EXTRA_ATTACK_PER_GAIN, points // EXTRA_ATTACK_PER_CAP,
+            points // EXTRA_ATTACK_PER_SAVE)
 
 
 class BarrageTracker(object):

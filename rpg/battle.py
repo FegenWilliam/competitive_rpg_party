@@ -41,7 +41,7 @@ from .strategies import (ENEMY_SKILL_EVERY, SUPPORT_MP_FLOOR_PERCENT, EnemySkill
                          aggressive_moves_after, guardian_skill_priority, is_low_hp,
                          kiting_uses_skill, low_hp_target, support_may_spend_mp,
                          turtle_skill_priority)
-from .weapon_mechanics import (BarrageTracker, FollowUpTracker, MarkTracker,
+from .weapon_mechanics import (BarrageTracker, FollowUpTracker, MarkTracker, extra_attack_barrage,
                                cleave_targets, follow_up_triggers, is_beside, is_near)
 
 ALLY, ENEMY = "ally", "enemy"
@@ -550,7 +550,8 @@ class Unit(object):
         return 1 + more if more else 0
 
     def barrage_stats(self):
-        """The character's (gain, cap, save) plus Barrage Gain, Cap and Save buffs.
+        """The character's (gain, cap, save), plus Barrage Gain, Cap and Save
+        buffs, plus what its Extra Attack gives (buffed Extra Attack counts).
         A "Max Barrage Gain" weapon still limits the total."""
         gain, cap, save = self.character.barrage()
         buffs = self.active_buffs()
@@ -561,6 +562,8 @@ class Unit(object):
         cap += sum(stats.get("barrage_cap", 0) for stats in buffs)      # Sharpshooter
         save += sum(stats.get("barrage_save", 0) for stats in buffs)    # Arrow of Optika
         more = sum(stats.get("barrage_gain", 0) for stats in buffs)
+        extra = extra_attack_barrage(self.stats().get("extra_attack", 0))
+        more, cap, save = more + extra[0], cap + extra[1], save + extra[2]
         if more:
             gain = min([gain + more] + list(self.weapon.effects("max_barrage_gain")))
         return gain, cap, save
@@ -3199,8 +3202,7 @@ class Battle(object):
     def keep_barrage(self, unit, plans):
         """Aggressive and Focus with a bow: skills never add Barrage, so one
         delays the stacks. Drop a skill unless it kills or beats the Barrage
-        attack it delays: the last Basic Attack this target would take, with
-        the Extra Attack Meter it would fill."""
+        attack it delays: the last Basic Attack this target would take."""
         if (unit.character is None or unit.weapon_type != "bow"
                 or unit.strategy not in ("aggressive", "focus")):
             return plans
@@ -3209,10 +3211,6 @@ class Battle(object):
             shots = self.blessed_shots(unit, plans, gain, cap)
             if shots is not None:
                 return shots
-        # A Basic Attack also fills the Extra Attack Meter (a skill and an
-        # Extra Attack don't): part of another attack.
-        meter = 1.0 if unit.on_extra_attack else (
-            1 + max(0, unit.stats().get("extra_attack", 0)) / float(EXTRA_ATTACK_METER_SIZE))
         delayed = {}
 
         # Arrow Rain on one enemy: only with the MP left for the buffs (Focus,
@@ -3233,7 +3231,7 @@ class Battle(object):
             if (p.skill.skill_barrage >= gain
                     and unit.barrage.last_target in [u.uid for u, _ in p.hits]):
                 # Skill Barrage builds the stacks as fast: nothing is delayed.
-                return p.total_damage > (self.barrage_hits(unit, target) * meter
+                return p.total_damage > (self.barrage_hits(unit, target)
                                          * self.hit_amount(unit, target, None))
             if target.uid not in delayed:
                 hit = max(1, self.hit_amount(unit, target, None))
@@ -3241,7 +3239,7 @@ class Battle(object):
                 while hp > hits * hit and hits < cap and gain > 0:
                     hp -= hits * hit
                     hits = min(hits + gain, cap)
-                delayed[target.uid] = hits * hit * meter
+                delayed[target.uid] = hits * hit
             return p.total_damage > delayed[target.uid]
         return [p for p in plans if worth(p)]
 
@@ -4069,18 +4067,20 @@ class Battle(object):
         stats = unit.stats()
         gain, cap, _ = unit.barrage_stats()
         limits = list(unit.weapon.effects("max_barrage_gain"))
+        extra = stats.get("extra_attack", 0)              # a buff's adds Barrage
+        now, then = (extra_attack_barrage(n) for n in (
+            extra, extra + (buff or {}).get("extra_attack", 0)))
         hits, hp, spent = self.barrage_hits(unit, target), target.hp, 0
         while True:
             more = buff if buff and spent < cycles else {}
-            now_cap = cap + more.get("barrage_cap", 0)
-            now_gain = min([gain + more.get("barrage_gain", 0)] + limits)
+            now_cap = cap + more.get("barrage_cap", 0) + (then[1] - now[1] if more else 0)
+            now_gain = min([gain + more.get("barrage_gain", 0)
+                            + (then[0] - now[0] if more else 0)] + limits)
             hits = min(hits, now_cap)
             rate = min(100, max(0, stats.get("crit_rate", 0) + more.get("crit_rate", 0)))
             crit = max(0, stats.get("crit_damage", 0) + more.get("crit_damage", 0))
-            extra = stats.get("extra_attack", 0) + more.get("extra_attack", 0)
             damage = (hits * hit * (1 + rate * crit / 10000.0)
-                      * (1 + more.get("bow_attack_percent", 0) / 100.0)
-                      * (1 + extra / float(EXTRA_ATTACK_METER_SIZE)))
+                      * (1 + more.get("bow_attack_percent", 0) / 100.0))
             if damage >= hp or (not more and (hits >= cap or gain <= 0)):
                 return spent + hp / damage
             hp -= damage
