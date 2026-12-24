@@ -646,7 +646,7 @@ class Unit(object):
         memo = self._battle.memo if self._battle is not None else None
         if memo is None or self.character is None:
             return self.work_out_usable_skills()
-        key = ("usable", self.uid, self.character.divine_barrage, self.holy_state())
+        key = ("usable", self.uid, self.character.divine_barrage, self.holy_state(), self.mp)
         if key not in memo:
             memo[key] = self.work_out_usable_skills()
         return memo[key]
@@ -3442,11 +3442,13 @@ class Battle(object):
         damage, one hit; no CRIT, can't be evaded."""
         percent = max(percent, WATERLOGGED_PERCENT, self.ocean_value(
             self.foe_side(victim), "ocean_waterlogged_percent"))      # the highest
+        return self.remember("waterlogged", attacker, victim, WATERLOGGED_HIT, percent * short,
+                             lambda: self.waterlogged_hit(attacker, victim, percent * short))
+
+    def waterlogged_hit(self, attacker, victim, percent):
         estimating, self.estimating = getattr(self, "estimating", False), True
         try:                                  # spends no MP (Conduit-Booster)
-            return self.hit_ticks(attacker, victim,
-                                  WATERLOGGED_HIT.at_percent(
-                                      percent * short), None)
+            return self.hit_ticks(attacker, victim, WATERLOGGED_HIT.at_percent(percent), None)
         finally:
             self.estimating = estimating
 
@@ -3627,6 +3629,7 @@ class Battle(object):
             return self.work_out_plans(unit, tiles, divine_only)
         key = ("plans", unit.uid, unit.tile, None if tiles is None else frozenset(tiles),
                divine_only, unit.movement.left, unit.soaring, unit.holy_state(),
+               unit.mp, unit.stealthed,           # (Stealth's "what if" changes both)
                unit.character.divine_barrage if unit.character is not None else None,
                frozenset(self.wall_tiles))
         if key not in self.memo:

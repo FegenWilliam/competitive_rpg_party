@@ -41,6 +41,11 @@ on something a decision **tries out** (not a unit's stats), add it to that key.
 Walking routes and area shapes are kept for good (the board never changes): if
 the board's size or movement rules ever change in battle, look at `_routes`,
 `_steps` and `centered_area_tiles`. (`DecisionMemoTest` compares battles.)
+**Round 3 (2026-12-24):** holy, innate and class skills checked: only Waterlogged's push
+damage was worked out again and again (89% the same); it's in the memo now. Fixed: the
+kept attack list didn't notice Stealth's "what if" (Stealth, MP), so Assassins below
+Stealth level 5 skipped the bonus action. **The attack list and usable skills have keys
+too** (`Battle.plans`, `Unit.usable_skills`): anything a decision tries out goes in them.
 **Balance is judged as a race (designer, 2026-12-22):** the game is competitive,
 so time spent grinding one build (every skill leveled, perfect gear, lots of
 MP) is time lost to the other players. A maxed-out combo being huge is **not**
@@ -48,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1228 tests (with the old prototype's), all
+**Status (2026-12-24):** 1230 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1607,7 +1612,9 @@ specializes in:
   hit that lands); **level 10: a lone target takes 2 hits per hit** -
   checked **once, at the start** (2 enemies at the start = 1 hit each
   even if one dies); **level 15: max 7 repeats**; **level 20: (Extra
-  Attack + Cleave) / 3.** Level 20: 195% per hit, 73 MP. (Code:
+  Attack + Cleave) / 3.** Level 20: 195% per hit, 73 MP. **Late-game option (designer, 2026-12-24, not built):** level 10 doubles
+  only the first 5 spins, level 15 is max 6 repeats - fine as it is since
+  attributes give little Extra Attack; look again in playtest. (Code:
   `Skill(repeat_divisor=, repeat_max=, single_double=)`, `Battle.cyclone`,
   `one_hit` - shared with Sword Combo.)
   **Strategies (confirmed):** ranked by all hits added up (Armor Break

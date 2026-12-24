@@ -11,7 +11,7 @@ from rpg.character import DUNGEON_FACTS, Character
 from rpg.combat import Enemy
 from rpg.dungeon import Dungeon, DungeonRun
 from rpg.enemies import EnemyTemplate
-from rpg.equipment import Weapon
+from rpg.equipment import Subweapon, Weapon
 from rpg.skills import SKILLS, WEAPON_ART
 
 ATTRIBUTES = ("STR", "INT", "DEX", "VIT", "AGI", "LUK")
@@ -217,28 +217,56 @@ class ForgetfulBattle(Battle):
 class DecisionMemoTest(unittest.TestCase):
     """What a unit remembers while it decides never changes a battle."""
 
-    def fight(self, kind, seed):
+    INNATE = {"fire": "Black Flame", "wind": "Soar", "water": "Tidal Wave",
+              "earth": "Boulder Crush"}
+    CLASSES = {"sword": ("Sword Adept", "Duelist", "Defender"), "axe": ("Axe Adept", "Duelist"),
+               "spear": ("Spear Adept", "Duelist", "Defender"), "bow": ("Bow Adept",),
+               "staff": ("Mage Adept", "Cleric Adept"), "dagger": ("Assassin",)}
+
+    def fight(self, kind, seed, classes=False, healers=0):
+        """healers: how many of the 4 are Clerics on support; the others start
+        hurt, dead or debuffed, against enemies that last."""
         rng = random.Random(seed)
         party = []
         for i in range(4):
-            weapon = rng.choice(("axe", "sword", "spear", "bow", "staff", "staff"))
+            weapon = rng.choice(("axe", "sword", "spear", "bow", "staff", "staff")
+                                + (("dagger",) if classes else ()))
+            if i < healers:
+                weapon = "staff"
             element = rng.choice(("fire", "wind", "water", "earth")) if weapon == "staff" else None
             levels = dict((e + " magic", 20) for e in ("fire", "wind", "water", "earth", "holy"))
             levels[weapon] = rng.choice((5, 20))
             c = Character("P%d" % i, attributes=dict((a, rng.randint(40, 200)) for a in ATTRIBUTES),
                           arts_levels=levels, strategy=rng.choice(
                               ("aggressive", "focus", "guardian", "turtle", "kiting", "support")))
-            c.equip(Weapon("W", weapon, attack=80, element=element,
-                           stat_bonuses={"mp": 800, "extra_attack": rng.choice((0, 12))}))
+            stats = {"mp": 800, "extra_attack": rng.choice((0, 12))}
+            if classes:
+                c.character_class = rng.choice(self.CLASSES[weapon])
+                c.class_ranks = {c.character_class: 5, c.class_info().prerequisite: 5}
+            if weapon == "dagger":
+                c.equip(Subweapon("W", "dagger", attack=80, stat_bonuses=stats), "weapon")
+            else:
+                c.equip(Weapon("W", weapon, attack=80, element=element, stat_bonuses=stats,
+                               innate_spell=self.INNATE[element] if classes and element else None))
+            if c.character_class == "Duelist":
+                c.equip(Weapon("W2", weapon, attack=80), "subweapon")
+            if i < healers:
+                c.character_class, c.strategy = "Cleric Adept", "support"
+                c.class_ranks = {"Cleric Adept": 5, "Cleric Trainee": 5}
             for name in SKILLS:
                 c.skill_uses[name] = SKILLS[name].uses_needed(rng.choice((2, 10, 20)))
             c.irene_favour = rng.choice((0, 20))
-            party.append((c, (3 + i % 2, 2 * i), None, None))
-        foes = [(Enemy("E%d" % i, {"hp": rng.choice((900, 6000)), "physical_damage": 160,
+            hp = None if i < healers or not healers else rng.choice((0, 30, 120))
+            party.append((c, (3 + i % 2, 2 * i), hp, None))
+        foes = [(Enemy("E%d" % i, {"hp": rng.choice((900, 6000)) * (10 if healers else 1),
+                                   "physical_damage": 160,
                                    "physical_defense": 40, "magical_defense": 40,
                                    "movement": rng.choice((3, 4, 6))}, boss=(i == 0)),
                  (1, 1 + i)) for i in range(rng.randint(1, 5))]
         battle, seen = kind(party, foes, rng), []
+        for u in battle.units:
+            if healers and u.character is not None and u.alive:
+                u.slowed, u.sluggish = rng.random() < 0.5, rng.random() < 0.5
         damage = battle.damage
         battle.damage = lambda who, target, amount, source: (
             seen.append((who and who.uid, target.uid, amount, source, target.tile)),
@@ -249,6 +277,16 @@ class DecisionMemoTest(unittest.TestCase):
     def test_same_battles_without_it(self):
         for seed in range(12):
             self.assertEqual(self.fight(Battle, seed), self.fight(ForgetfulBattle, seed), seed)
+
+    def test_same_battles_with_classes_and_innate_spells(self):
+        for seed in range(100, 116):
+            self.assertEqual(self.fight(Battle, seed, True),
+                             self.fight(ForgetfulBattle, seed, True), seed)
+
+    def test_same_battles_with_healers(self):
+        for seed in list(range(200, 208)) + [2228, 2301, 2320, 2321]:   # (Stealth's what if)
+            self.assertEqual(self.fight(Battle, seed, True, 2),
+                             self.fight(ForgetfulBattle, seed, True, 2), seed)
 
 
 class LockedOnDungeonEnterTest(unittest.TestCase):
