@@ -311,20 +311,18 @@ class DualWieldSkillTest(unittest.TestCase):
         from rpg.equipment import Weapon
         novice = self.duelist("sword", cls="Novice Duelist")
         self.assertIn("Double Strike", novice.skills())
-        self.assertNotIn("Cross Slash", novice.skills())      # Cross: Duelist only
+        self.assertNotIn("Cross Combo", novice.skills())      # Duelist only
         d = self.duelist("sword")
         self.assertIn("Double Strike", d.skills())
-        self.assertIn("Cross Slash", d.skills())
-        self.assertNotIn("Cross Strike", d.skills())
-        self.assertIn("Cross Strike", self.duelist("axe").skills())
-        self.assertIn("Cross Swipe", self.duelist("spear").skills())
+        for weapon in ("sword", "axe", "spear"):
+            self.assertIn("Cross Combo", self.duelist(weapon).skills())
         plain = Character("P", attributes=dict(ATTRS), character_class="Sword Trainee")
         plain.equip(Weapon("Main", "sword", attack=40))
         self.assertNotIn("Double Strike", plain.skills())
         single = Character("S", attributes=dict(ATTRS), character_class="Novice Duelist")
         single.equip(Weapon("Main", "sword", attack=40))
         self.assertNotIn("Double Strike", single.skills())
-        self.assertNotIn("Cross Slash", single.skills())
+        self.assertNotIn("Cross Combo", single.skills())
 
     def test_dual_wield_costs_movement_and_initiative(self):
         from rpg.equipment import Weapon
@@ -426,58 +424,103 @@ class DualWieldSkillTest(unittest.TestCase):
         b.execute(u, Plan(get_skill("Double Strike"), u.tile, [], e, hits=[(e, 0)]))
         self.assertEqual(e.hp, 1000)
 
-    def test_cross_slash_extra_targets(self):
+    def combo(self, weapon, level=1, main=0, sub=0, enemies=None, dice=0.99, cleave=0):
+        """(battle, duelist, enemies, their Cross Combo)"""
         from rpg.battlefield import ENEMY_ROW
-        from rpg.skills import get_skill
+        from rpg.skills import SKILLS
+        d = self.duelist(weapon)
+        d.equipment["weapon"].cleave = cleave
+        d.equipment["weapon"].enhancement = main
+        d.equipment["subweapon"].enhancement = sub
+        d.skill_uses["Cross Combo"] = SKILLS["Cross Combo"].uses_needed(level)
+        b = self.battle(d, enemies or [({"hp": 10 ** 6, "physical_defense": 200},
+                                        (ENEMY_ROW, 3))], dice=dice)
+        return b, b.units[0], b.units[1:], d.leveled_skill("Cross Combo")
+
+    def test_cross_combo_skill_gains(self):
+        # level, main+, sub+: MP, % of both hits, pairs, % PDEF ignored, Bleed
+        for level, main, sub, mp, strikes, pairs, ignored, bleeds in (
+                (1, 20, 20, 35, (125, 100), 2, 0, False), (5, 20, 20, 43, (145, 120), 2, 0, True),
+                (15, 20, 19, 63, (195, 170), 2, 9, True), (20, 20, 20, 73, (220, 195), 3, 10, True),
+                (20, 200, 220, 73, (220, 195), 3, 100, True)):
+            b, u, (e,), s = self.combo("sword", level, main, sub)
+            self.assertEqual((s.mp_cost, s.strikes, s.strike_pairs, s.defense_ignore_percent),
+                             (mp, strikes, pairs, ignored))
+            self.assertEqual(s.damage_percent, sum(strikes) * pairs)
+            patk, pdef = u.stats()["physical_damage"], 200 - 200 * ignored // 100
+            want = sum(max(1, patk * p // 100 - pdef) for p in strikes) * pairs
+            self.assertEqual(b.multi_strike_estimate(u, e, s), want)
+            b.multi_strike(u, [e], s, s.name)
+            self.assertEqual(10 ** 6 - e.hp, want)
+            self.assertEqual(bool(e.bleed), bleeds)
+
+    def test_cross_combo_sword_extra_targets(self):
+        from rpg.battlefield import ENEMY_ROW
         row = [({"hp": 10 ** 6}, (ENEMY_ROW, c)) for c in (1, 2, 3, 4, 5)]
-        d = self.duelist("sword")
-        d.equipment["weapon"].cleave = 0
-        b = self.battle(d, row)
-        u, main = b.units[0], b.units[3]
-        s = get_skill("Cross Slash")
-        self.assertEqual(b.cross_extra_targets(u, main, s), [])        # Cleave 0-1: none
-        d.equipment["weapon"].cleave = 2
-        d.open_sheet()
-        self.assertEqual(len(b.cross_extra_targets(u, main, s)), 1)    # every 2 Cleave: 1
-        d.equipment["weapon"].cleave = 4
-        d.open_sheet()
-        self.assertEqual([x.tile[1] for x in b.cross_extra_targets(u, main, s)], [2, 4])
-        d.equipment["weapon"].cleave = 8
-        d.open_sheet()
-        self.assertEqual(len(b.cross_extra_targets(u, main, s)), 2)    # up to 2
+        for cleave, extra in ((0, []), (2, []), (3, 1), (5, 1), (6, [2, 4]), (12, [2, 4])):
+            b, u, foes, s = self.combo("sword", enemies=row, cleave=cleave)
+            hit = [x.tile[1] for x in b.cross_extra_targets(u, foes[2], s)]
+            self.assertEqual(len(hit) if isinstance(extra, int) else hit, extra)
+        b, u, foes, s = self.combo("axe", enemies=row, cleave=12)
+        self.assertEqual(b.cross_extra_targets(u, foes[2], s), [])       # sword only
 
-    def test_cross_swipe_ignores_half_defense_and_fills_the_meter(self):
-        from rpg.battlefield import ENEMY_ROW
+    def test_cross_combo_spear_skill_extra_attack(self):
         from rpg.battle import Plan
-        from rpg.skills import get_skill
-        b = self.battle(self.duelist("spear"), [({"hp": 10 ** 6, "physical_defense": 51},
-                                                 (ENEMY_ROW, 3))])
-        u, e = b.units
-        s = get_skill("Cross Swipe")
-        total = u.stats()["physical_damage"]          # holds 40 + 15 weapon ATK
-        self.assertEqual(self.strikes(b, u, e, s)[0], total * 125 // 100 - 26)  # 51 - 25
-        u.meter.fill = 3
-        self.assertEqual(b.execute(u, Plan(s, u.tile, [], e, hits=[(e, 0)])), 1)
-        self.assertEqual(u.meter.fill, 3)                    # one full fill, the rest kept
-        self.assertEqual(b.execute(u, Plan(s, u.tile, [], e, hits=[(e, 0)]),
-                                   extra_attack=True), 0)    # not on an Extra Attack
+        b, u, (e,), s = self.combo("spear")
+        self.assertEqual((s.skill_extra_attack, s.strike_break_before), (5, 0))
+        plan = Plan(s, u.tile, [], e, hits=[(e, 0)])
+        self.assertEqual(b.execute(u, plan), 0)
+        self.assertEqual(u.meter.fill, 5)                 # once per use
+        self.assertEqual(b.execute(u, plan), 1)
+        self.assertEqual(self.combo("sword")[3].skill_extra_attack, 0)
 
-    def test_cross_strike_heavy_hitter_and_crit_damage(self):
+    def test_cross_combo_axe_breaks_before_every_hit(self):
+        b, u, (e,), s = self.combo("axe")
+        b.follow_up = lambda *a, **k: None
+        patk = u.stats()["physical_damage"]
+        plain = [sum(b.strike_amount(u, e, s, p, broken=10 * (i + 1)))
+                 for i, p in enumerate((125, 100, 125, 100))]
+        self.assertGreater(patk, 0)
+        self.assertEqual(b.multi_strike_estimate(u, e, s), sum(plain))
+        b.multi_strike(u, [e], s, s.name)
+        self.assertEqual((10 ** 6 - e.hp, e.armor_broken), (sum(plain), 40))
+
+    def test_cross_combo_second_hit_cant_be_evaded_after_the_first(self):
+        # evaded? per roll asked for, and which hits land
+        for level, rolls, landed, asked in (
+                (9, [False, True, False, True], [0, 2], 4),
+                (10, [False, False], [0, 1, 2, 3], 2),
+                (10, [True, True, False], [2, 3], 3),       # the next pair starts over
+                (10, [True, False, True, True], [1], 4),
+                (20, [False, True, False, False], [0, 1, 3, 4, 5], 4)):
+            b, u, (e,), s = self.combo("axe", level)
+            left, count = list(rolls), [0]
+
+            def evades(target):
+                count[0] += 1
+                return left.pop(0)
+            b.evades = evades
+            b.multi_strike(u, [e], s, s.name)
+            self.assertEqual(count[0], asked)
+            self.assertEqual(e.armor_broken, 10 * len(landed))    # none when evaded
+
+    def test_cross_combo_check_is_per_enemy(self):
         from rpg.battlefield import ENEMY_ROW
-        from rpg.damage import hit_damage
-        from rpg.skills import get_skill
-        b = self.battle(self.duelist("axe"), [({"hp": 10 ** 6}, (ENEMY_ROW, 3))])
-        u, e = b.units
-        s = get_skill("Cross Strike")
-        st = u.stats()
-        self.assertEqual(sum(b.strike_amount(u, e, s, 125)),
-                         hit_damage(st, e.stats(), "physical", u.weapon,
-                                    heavy_hitter_multiplier=2.0,
-                                    stat_percent=125))
-        self.assertEqual(sum(b.strike_amount(u, e, s, 125, crit_pct=50)),
-                         hit_damage(st, e.stats(), "physical", u.weapon,
-                                    heavy_hitter_multiplier=2.0,
-                                    stat_percent=125, crit_damage_percent=100))
+        row = [({"hp": 10 ** 6}, (ENEMY_ROW, c)) for c in (3, 4)]
+        b, u, (one, two), s = self.combo("sword", 10, enemies=row, cleave=3)
+        b.evades = lambda target: target is two
+        b.multi_strike(u, [one, two], s, s.name)
+        self.assertLess(one.hp, 10 ** 6)
+        self.assertEqual(two.hp, 10 ** 6)
+
+    def test_old_cross_skills_become_cross_combo(self):
+        d = self.duelist("sword")
+        d.skill_uses.update({"Cross Slash": 5, "Cross Swipe": 7, "Double Strike": 2})
+        d.seen_skills.add("Cross Slash")
+        c = Character.from_dict(d.to_dict())
+        self.assertEqual(c.skill_uses, {"Cross Combo": 12, "Double Strike": 2})
+        self.assertIn("Cross Combo", c.seen_skills)
+        self.assertNotIn("Cross Slash", c.seen_skills)
 
     def test_aggressive_uses_it_in_a_battle(self):
         import random

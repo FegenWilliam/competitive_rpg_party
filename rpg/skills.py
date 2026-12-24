@@ -68,8 +68,9 @@ class Skill(object):
                  stun=0, aggro=False, defensive=False, dual_wield=False,
                  strike_percent=0, main_enhancement_percent=0, sub_enhancement_percent=0,
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
-                 defense_ignore_percent=0, fills_meter_once=False,
-                 crit_damage_bonus=0, class_skill=False, parry=None,
+                 defense_ignore_percent=0, strike_pairs=1, strike_break_before=0,
+                 pair_undodgeable=False, enhancement_ignore_divisor=0,
+                 weapon_effects=None, class_skill=False, parry=None,
                  aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
                  cleanse=False, pass_over_enemies=False,
                  soar_movement=0, soar_extra_attack=0,
@@ -210,19 +211,26 @@ class Skill(object):
         # off-hand (whose on-hit effects it triggers).
         self.strikes = tuple(strikes) if strikes else None
         if self.strikes:
-            self.damage_percent = sum(self.strikes)
+            self.damage_percent = sum(self.strikes) * strike_pairs
         # Added to every strike (Skill Gains); to the first / second one for
         # each Enhancement Level of the main weapon / subweapon (for_weapons).
         self.strike_percent = strike_percent
         self.main_enhancement_percent = main_enhancement_percent
         self.sub_enhancement_percent = sub_enhancement_percent
-        self.extra_target_per_cleave = extra_target_per_cleave   # Cross Slash
+        self.extra_target_per_cleave = extra_target_per_cleave   # Cross Combo, sword
         self.max_extra_targets = max_extra_targets
-        self.defense_ignore_percent = defense_ignore_percent       # Cross Strike
-        self.fills_meter_once = fills_meter_once                   # Cross Strike
-        self.crit_damage_bonus = crit_damage_bonus                 # Cross Strike
-        # Class skills: only from a class perk (Double Strike, the Cross
-        # trio, Parry); weapon_type None = any weapon.
+        self.defense_ignore_percent = defense_ignore_percent
+        # Cross Combo: the strikes come this many times; Armor Break before
+        # every hit that lands; a pair's second hit can't be evaded if its
+        # first wasn't; ignores (both Enhancement Levels) / divisor % PDEF.
+        self.strike_pairs = strike_pairs
+        self.strike_break_before = strike_break_before
+        self.pair_undodgeable = pair_undodgeable
+        self.enhancement_ignore_divisor = enhancement_ignore_divisor
+        # {weapon type: {attr: value}}, set for the equipped weapon (for_weapon_type)
+        self.weapon_effects = dict(weapon_effects or {})
+        # Class skills: only from a class perk (Double Strike, Cross Combo,
+        # Parry); weapon_type None = any weapon.
         self.class_skill = class_skill or dual_wield
         # Parry: (% damage taken off, counterattack % of PATK)
         self.parry = parry
@@ -574,7 +582,7 @@ class Skill(object):
         leveled.mp_cost = max(0, leveled.mp_cost)
         if leveled.hit_count:
             leveled.damage_percent = (leveled.damage_min + leveled.damage_max) // 2
-        if leveled.strikes and leveled.strike_percent:
+        if leveled.strikes:
             leveled = leveled.with_strikes([leveled.strike_percent] * len(leveled.strikes))
         return leveled
 
@@ -583,14 +591,31 @@ class Skill(object):
         import copy
         mine = copy.copy(self)
         mine.strikes = tuple(p + m for p, m in zip(self.strikes, more))
-        mine.damage_percent = sum(mine.strikes)
+        mine.damage_percent = sum(mine.strikes) * mine.strike_pairs
         return mine
 
     def for_weapons(self, main, sub):
-        """With what a dual wielder's two weapons add (Double Strike). main,
-        sub: their Enhancement Levels."""
+        """With what a dual wielder's two weapons add (Double Strike, Cross
+        Combo). main, sub: their Enhancement Levels."""
         more = [self.main_enhancement_percent * main, self.sub_enhancement_percent * sub]
-        return self.with_strikes(more) if any(more) else self
+        mine = self.with_strikes(more) if any(more) else self
+        if self.enhancement_ignore_divisor:
+            import copy
+            mine = copy.copy(mine)
+            mine.defense_ignore_percent = min(100, self.defense_ignore_percent
+                                              + (main + sub) // self.enhancement_ignore_divisor)
+        return mine
+
+    def for_weapon_type(self, weapon_type):
+        """With its effect for the equipped weapon (Cross Combo)."""
+        effects = self.weapon_effects.get(weapon_type)
+        if not effects:
+            return self
+        import copy
+        mine = copy.copy(self)
+        for attr, value in effects.items():
+            setattr(mine, attr, value)
+        return mine
 
     def for_user(self, extra_attack, dex):
         """Rapid Thrust with this user's hits, CRIT and DEX damage worked
@@ -817,12 +842,22 @@ SKILLS = {
         per_level={"mp_cost": 1, "strike_percent": 3},
         at_levels={5: {"after_break": 15}, 10: {"bleed_percent": 20},
                    15: {"sub_enhancement_percent": 1}, 20: {"main_enhancement_percent": 2}}),
-    "Cross Slash": Skill(
-        "Cross Slash", WEAPON_ART, mp_cost=35, weapon_type="sword", dual_wield=True,
-        description="Dual Wield only. Deal 125%+125% of PATK as damage. Targets "
-                    "an extra enemy for every 2 Cleave, up to 2.",
-        damage_type="physical", strikes=(125, 125),
-        extra_target_per_cleave=2, max_extra_targets=2),
+    "Cross Combo": Skill(
+        "Cross Combo", WEAPON_ART, mp_cost=35, dual_wield=True,
+        description="Dual Wield only. Deal 125% and 100% of PATK as 2 separate hits, 2 "
+                    "times. Sword: targets an extra enemy for every 3 Cleave, up to 2. "
+                    "Spear: Skill Extra Attack 5. Axe: Armor Break 10 before every hit.",
+        damage_type="physical", strikes=(125, 100), strike_pairs=2,
+        weapon_effects={"sword": {"extra_target_per_cleave": 3, "max_extra_targets": 2},
+                        "spear": {"skill_extra_attack": 5},
+                        "axe": {"strike_break_before": 10}},
+        # Skill Gains (2026-12-24): +2 MP and +5% on both hits per level; 5:
+        # Bleed; 10: in each pair, the second hit can't be evaded if the first
+        # wasn't; 15: ignores (both weapons' Enhancement Levels) / 4 % PDEF,
+        # rounded down; 20: 3 pairs.
+        per_level={"mp_cost": 2, "strike_percent": 5},
+        at_levels={5: {"bleed_percent": 20}, 10: {"pair_undodgeable": True},
+                   15: {"enhancement_ignore_divisor": 4}, 20: {"strike_pairs": 1}}),
     "Puncture": Skill(
         "Puncture", WEAPON_ART, mp_cost=10, weapon_type="spear",
         description="Deal 110% PATK to a target in range. Ignores 10% PDEF.",
@@ -1006,19 +1041,6 @@ SKILLS = {
                    15: {"dance": spear_dance(100, 100, 100)},
                    20: {"mp_cost": 60, "favour_rate": 1, "undodgeable": True,
                         "always_crit": True}}),
-    "Cross Swipe": Skill(
-        "Cross Swipe", WEAPON_ART, mp_cost=35, weapon_type="spear", dual_wield=True,
-        description="Dual Wield only. Deal 125%+125% of PATK as damage. Ignores "
-                    "50% of the target's defense; fills the Extra Attack Meter "
-                    "once (not on an Extra Attack).",
-        damage_type="physical", strikes=(125, 125),
-        defense_ignore_percent=50, fills_meter_once=True),
-    "Cross Strike": Skill(
-        "Cross Strike", WEAPON_ART, mp_cost=35, weapon_type="axe", dual_wield=True,
-        description="Dual Wield only. Deal 125%+125% of PATK as damage. Each "
-                    "strike has 200% Heavy Hitter and +50% CRIT DMG.",
-        damage_type="physical", strikes=(125, 125),
-        heavy_hitter_multiplier=2.0, crit_damage_bonus=50),
     "Sunder": Skill(
         "Sunder", WEAPON_ART, mp_cost=25, weapon_type="axe",
         description="Deal 200% PATK that applies Armor Break 20 before the hit.",

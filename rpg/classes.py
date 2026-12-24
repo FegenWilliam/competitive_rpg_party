@@ -299,9 +299,9 @@ CLASSES["Spear Adept"] = CharacterClass("Spear Adept", INTERMEDIATE, [
 
 CLASSES["Duelist"] = CharacterClass("Duelist", INTERMEDIATE, [
     # Novice is gone, and with it Adept and Not a Novice (they only undid it).
-    Perk("Dual-Wield", "Same as Novice Duelist. Also unlocks Cross Slash / Swipe / "
-         "Strike.", flags=("dual_wield",),
-         skills=("Double Strike", "Cross Slash", "Cross Swipe", "Cross Strike"),
+    Perk("Dual-Wield", "Same as Novice Duelist. Also unlocks Cross "
+         "Combo.", flags=("dual_wield",),
+         skills=("Double Strike", "Cross Combo"),
          replaces=("Dual-Wield", "Novice", "Adept", "Not a Novice")),
     Perk("Second-Weapon", "The second weapon Follows Up like a dagger.",
          flags=("second_weapon_follow_up",)),

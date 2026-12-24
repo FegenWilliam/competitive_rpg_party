@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1208 tests (with the old prototype's), all
+**Status (2026-12-24):** 1212 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -283,7 +283,7 @@ can it change something in this table while in a dungeon?**
 | Class and active perks | class, rank, weapon, staff element | ranking up, or changing weapon or element mid-run | `class_info`, `active_perks` |
 | Usable skill list | Weapon Mastery, class, gear | anything that grants or blocks a skill | `ready_skills` |
 | Bow type (P / M / both) and Barrage Gain inside bow skills | the bow, Barrage gear | a skill that changes the bow's damage type or Barrage Gain mid-run | `leveled_skill` (`Skill.for_bow`) |
-| Enhancement Levels inside Double Strike | both weapons' +N, read **once, on dungeon enter** | **no enhancing inside a dungeon** (confirmed 2026-12-24): the town / shop screens must refuse it when they're built | `weapon_enhancements` (`Character._enhanced`) |
+| Enhancement Levels inside Double Strike and Cross Combo | both weapons' +N, read **once, on dungeon enter** | **no enhancing inside a dungeon** (confirmed 2026-12-24): the town / shop screens must refuse it when they're built | `weapon_enhancements` (`Character._enhanced`) |
 | Skill Levels | uses | nothing: a level up already refreshes that skill | `leveled_skill` |
 | Skill MP costs | skill, level, MP cost stats | a buff that lowers MP costs | `skill_mp_cost` |
 
@@ -326,8 +326,8 @@ Confirmed 2026-12-16. Code names follow these where it matters
   enemy (or in Stealth): +300% PATK as Bonus Damage (Thief). Assassinate
   checks for Backstab position too. **Stealth** - a status: +50% EVA,
   and the next attack always counts as a Backstab (Assassin).
-- **Class skill** - a skill unlocked by a class perk (Double Strike, the
-  Cross trio, Parry). **Parry Stance** - Parry's stance until your next
+- **Class skill** - a skill unlocked by a class perk (Double Strike,
+  Cross Combo, Parry). **Parry Stance** - Parry's stance until your next
   Turn Start.
 - **Party** - a player's team of 4 characters. Each of the (up to) 4
   competitors has one party.
@@ -541,7 +541,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   bar of size 10; each time it fills you get **an Extra Attack right away**
   (a bonus action). 10 AGI = 2 per attack -> the 5th attack fills it.
   **Exceptions:** Skill Extra Attack (skills), Extra Attack Extra Attack
-  (spears), Follow Up (half rate), Cross Swipe (fills it once). Gear gives
+  (spears), Follow Up (half rate). Gear gives
   Extra Attack points, not whole attacks per turn - **one exception:** the
   Number 1 Belt's +1 Attacks per turn.
 - **Initiative:** a simple number check deciding whether the party
@@ -1809,8 +1809,7 @@ specializes in:
   Attack too. The skill goes first if no enemy can be Basic Attacked from where
   it stands or where the skill is used (Aggressive and Focus also walk up to
   one). Not for axes and bows (no meter) or bonus actions. **Assumed exceptions:** in
-  Stealth (the guaranteed Backstab is kept for the skill), skills that fill the
-  meter themselves (Cross Strike), and the last Basic Attack of Optika's Divine
+  Stealth (the guaranteed Backstab is kept for the skill), and the last Basic Attack of Optika's Divine
   Barrage. (`Battle.opener`)
 - **No idling (designer, 2026-12-24):**
   1. **Guardian:** of the tiles that block equally well, it takes one it can
@@ -2968,7 +2967,7 @@ specializes in:
       Learner (replaces it). Studious, X Experience and X Graduate are
       inherited.
     - **Duelist:** Dual-Wield and Second-Weapon are the same (Duelist's
-      Dual-Wield replaces Novice Duelist's; it adds the Cross trio).
+      Dual-Wield replaces Novice Duelist's; it adds Cross Combo).
       **Novice is gone, and so are Adept (R3) and Not a Novice (R5)** -
       they were only there to undo Novice. Duelist's own +15% PATK perk is
       **Duelling**.
@@ -2987,7 +2986,7 @@ specializes in:
 - Needs Character Level 35 and **Novice Duelist at rank 5**. **Novice is
   gone** (Novice Duelist's Novice, Adept and Not a Novice aren't
   inherited).
-- **Dual-Wield:** same as Novice Duelist (also unlocks the Cross trio).
+- **Dual-Wield:** same as Novice Duelist (also unlocks Cross Combo).
 - **Second-Weapon:** same as Novice Duelist.
 - **Duelling:** +15% PATK.
 - Rank 3 - **Parry:** unlocks the skill Parry.
@@ -3014,18 +3013,22 @@ specializes in:
   Armor Break and Bleed (the usual 20%) on each hit that lands, after it, so the
   second hit has the first one's Armor Break; the 1% / 2% have no cap.
   (`Skill.for_weapons`, `strike_percent`.)
-- **The Cross trio** - MP 35, **Duelist only**: deal **125% + 125% of
-  PATK**. By weapon:
-  - **Sword - Cross Slash:** targets **an extra enemy for every 2 Cleave,
-    up to 2** (Cleave 2-3: 1, Cleave 4+: 2). Extra targets are picked
-    like Cleave's (same row, nearest first) and take both strikes; they
-    **can** evade (no-evasion is unique to Cleave).
-  - **Spear - Cross Swipe:** **ignores 50% of the target's defense**, and
-    **fills the Extra Attack Meter once** (+10, current fill kept)
-    unless it's an Extra Attack; that fill can trigger Relentless
-    Stabbing.
-  - **Axe - Cross Strike:** each strike has **200% Heavy Hitter** and
-    **+50% CRIT DMG**.
+- **Cross Combo** (2026-12-24; replaces Cross Slash / Swipe / Strike, whose
+  uses are added together in old saves) - MP 35, **Duelist only**, one skill and
+  one Skill Level for every weapon: deal **125% and 100% of PATK as 2 separate
+  hits, 2 times** (2 "pairs"). By the weapon equipped:
+  - **Sword:** targets **an extra enemy for every 3 Cleave, up to 2** (Cleave
+    3-5: 1, 6+: 2), picked like Cleave's (same row, nearest first).
+  - **Spear:** **Skill Extra Attack 5** (once per use, like the others).
+  - **Axe:** **Armor Break 10 before every hit.**
+  - **Skill Gains:** +2 MP and +5% PATK on both hits per level; **5: Bleed; 10:
+    in each pair, the second hit can't be evaded if the first wasn't** (each pair
+    checks again)**; 15: ignores (main + sub Enhancement Level) / 4 PDEF, rounded
+    down; 20: 3 pairs.** Level 20: (220% + 195%) x 3, 73 MP.
+  - **Assumed:** level 15 is a **percent** (two +20 weapons: 10%; at most 100%);
+    the level 10 check is per enemy; extra enemies take every hit in full and can
+    evade; no Armor Break from an evaded hit. (`Skill.for_weapon_type`,
+    `strike_pairs`, `Battle.multi_strike`.)
 - **Parry** - MP 30 (Duelist rank 3), **Dual Wield only** (sword, axe,
   spear): enter **Parry Stance for the turn**. The **next melee attack you
   take** has its damage **reduced by 80%**, and you **counterattack with

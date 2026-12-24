@@ -140,6 +140,8 @@ class Character(object):
         if skill.strikes and self.dual_wielding():
             # In a dungeon: the levels it entered with (no enhancing inside).
             skill = skill.for_weapons(*(self._enhanced or self.weapon_enhancements()))
+        if skill.weapon_effects:
+            skill = skill.for_weapon_type(self.weapon_type())
         return skill
 
     def record_skill_use(self, name):
@@ -927,6 +929,13 @@ class Character(object):
         if "Mini-Heal" in c.seen_skills:
             c.seen_skills.remove("Mini-Heal")
             c.seen_skills.add("Heal")
+        for old in ("Cross Slash", "Cross Swipe", "Cross Strike"):   # one skill since 2026-12-24
+            uses = c.skill_uses.pop(old, 0)
+            if uses:
+                c.skill_uses["Cross Combo"] = c.skill_uses.get("Cross Combo", 0) + uses
+            if old in c.seen_skills:
+                c.seen_skills.remove(old)
+                c.seen_skills.add("Cross Combo")
         c.conduit_settings.update(d.get("conduit_settings", {}))
         c.save_launcher_mp = d.get("save_launcher_mp", True)
         c.blood_sacrifice = d.get("blood_sacrifice", 0)
