@@ -466,6 +466,48 @@ class StandingInTheWayTest(unittest.TestCase):
         self.assertEqual(plan.tile, (4, 1))
 
 
+class BasicAttackFirstTest(unittest.TestCase):
+    """10+ Extra Attack: a Basic Attack before any skill (2026-12-24)."""
+
+    def used(self, extra_attack, strategy="aggressive", weapon="staff", stealth=False):
+        """What the first turn uses, in order: [(name, on an Extra Attack)]."""
+        import random
+        from rpg.combat import Enemy
+        element = "earth" if strategy == "guardian" else "wind"     # Shake / Wind Blades
+        c = Character("Ann", strategy=strategy,
+                      arts_levels={"earth magic": 1, "wind magic": 5, "axe": 5})
+        c.equip(Weapon("W", weapon, attack=50, element=element if weapon == "staff" else None))
+        b = Battle([(c, (2, 3), None, 500), (Character("Bo"), (3, 3), None, 0)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "movement": 4}), (1, 3))], random.Random(1))
+        ann, seen, execute = b.units[0], [], b.execute
+        ann.stat_mods.update(extra_attack=extra_attack)
+        if stealth:
+            ann.stealth_turns = 3
+
+        def spy(unit, plan, extra_attack=False):
+            seen.append(("Basic" if plan.is_basic else plan.skill.name, extra_attack))
+            return execute(unit, plan, extra_attack=extra_attack)
+        b.execute = spy
+        b.cycles = 1
+        b.take_turn(ann)
+        return seen
+
+    def test_from_10_extra_attack(self):
+        self.assertEqual([n for n, _ in self.used(0)], ["Wind Blades"])
+        self.assertEqual([n for n, _ in self.used(9)], ["Wind Blades"])
+        for strategy in ("aggressive", "focus", "guardian"):
+            seen = self.used(20, strategy)
+            self.assertEqual(seen[0], ("Basic", False), strategy)
+            self.assertEqual(len(seen), 3)           # 20 = 2 Extra Attacks
+            self.assertTrue(all(n != "Basic" and extra for n, extra in seen[1:]), seen)
+
+    def test_axes_have_no_meter(self):
+        self.assertNotEqual(self.used(20, weapon="axe")[0][0], "Basic")
+
+    def test_stealth_is_kept_for_the_skill(self):
+        self.assertNotEqual(self.used(20, stealth=True)[0][0], "Basic")
+
+
 class EvadedStaggerTest(unittest.TestCase):
     def test_an_evaded_hit_does_not_stagger_or_stun(self):
         import random

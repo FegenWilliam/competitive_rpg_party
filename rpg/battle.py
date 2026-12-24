@@ -897,7 +897,7 @@ class Battle(object):
     def golem_plan(self, unit):
         """Keo's Primordial Golem Summoning as soon as it can, unless one
         action can end this battle. Turtle never."""
-        if unit.character is None or unit.on_extra_attack or unit.strategy == "turtle":
+        if unit.character is None or unit.strategy == "turtle":
             return None
         skill = next((s for s in unit.usable_skills() if s.golem_percent), None)
         if skill is None or any(p.kills >= len(self.opponents(unit)) for p in self.plans(unit)):
@@ -1426,7 +1426,7 @@ class Battle(object):
 
     def wall_skill(self, unit):
         """Earth Wall, if this unit can cast it now and its side has none up."""
-        if (unit.character is None or unit.on_extra_attack
+        if (unit.character is None
                 or any(w.caster.side == unit.side for w in self.walls.values())):
             return None
         skill = next((s for s in unit.usable_skills() if s.wall_cycles), None)
@@ -1591,7 +1591,7 @@ class Battle(object):
         """Summon Ocean, if its side has none up and the battle will last:
         the enemies' HP is over OCEAN_MIN_ACTIONS times its best action.
         Attackers also need the MP for a water spell after it. Turtle never."""
-        if unit.character is None or unit.on_extra_attack or unit.strategy == "turtle":
+        if unit.character is None or unit.strategy == "turtle":
             return None
         usable = unit.usable_skills()
         skill = next((s for s in usable if s.ocean_cycles), None)
@@ -1633,7 +1633,7 @@ class Battle(object):
         Support only once it lowers damage (level 15) and with nobody at Low
         HP; Turtle never."""
         c = unit.character
-        if (c is None or not self.boss_battle or unit.on_extra_attack
+        if (c is None or not self.boss_battle
                 or unit.strategy == "turtle"):
             return None
         known = next((s for s in c.ready_skills() if s.charge_cycles), None)
@@ -1707,7 +1707,7 @@ class Battle(object):
         """Acva's Primordial Stormwinds as early on the floor as it can,
         unless one action can end this battle or its strike alone is way
         overkill (DIVINE_OVERKILL). Turtle never."""
-        if unit.character is None or unit.on_extra_attack or unit.strategy == "turtle":
+        if unit.character is None or unit.strategy == "turtle":
             return None
         skill = next((s for s in unit.usable_skills() if s.storm_percent), None)
         if skill is None:
@@ -2972,7 +2972,7 @@ class Battle(object):
     def barrier_plan(self, unit, ally, tiles=None):
         """Wind Barrier on `ally` (from `tiles`), or None: it's up past this
         Cycle, or nothing about it would help against these enemies."""
-        if unit.character is None or unit.on_extra_attack:
+        if unit.character is None:
             return None
         skill = next((s for s in unit.usable_skills() if s.barrier_cycles), None)
         if skill is None or (ally.barrier() is not None and ally.wind_barrier.until > self.cycles):
@@ -4730,6 +4730,36 @@ class Battle(object):
                                              -len(reach[t]), t[1]))
             self.move(unit, reach[tile])
 
+    def opener(self, unit, plan):
+        """The Basic Attack to make before the skill in `plan`, or None.
+        Every strategy (designer, 2026-12-24): with 10+ Extra Attack a Basic
+        Attack earns Extra Attacks and a skill doesn't, so the skill waits
+        for one of those."""
+        skill = plan.skill
+        if (skill is None or plan.is_basic or unit.character is None
+                or skill.fills_meter_once
+                or not uses_extra_attack_meter(unit.weapon_type)
+                or unit.stats().get("extra_attack", 0) < EXTRA_ATTACK_METER_SIZE):
+            return None
+        if unit.stealth_turns > 0:
+            return None                       # its Backstab is for the skill
+        if unit.blessing() and unit.character.divine_barrage[1] <= 1:
+            return None                       # would end Optika's Divine Barrage
+        basics = [p for p in self.plans(unit) if p.is_basic]
+        if unit.forced is not None and unit.forced.alive:
+            basics = [p for p in basics if p.target is unit.forced]
+        elif unit.strategy == "focus" and unit.lock is not None and unit.lock.alive:
+            basics = [p for p in basics if p.target is unit.lock]
+        # From where it stands or where the skill is used, so that the skill
+        # can still follow. Aggressive and Focus also walk up to an enemy.
+        here = [p for p in basics if p.tile in (unit.tile, plan.tile)]
+        if not here and unit.strategy in ("aggressive", "focus"):
+            here = basics
+        if not here:
+            return None
+        return max(here, key=lambda p: (p.target is plan.target, p.kills, p.total_damage,
+                                        -p.moves, p.tile[1]))
+
     def take_turn(self, unit):  # noqa: C901 - one turn, in order
         # Turn Start
         unit.parry = None                     # Parry Stance lasts until now
@@ -4808,6 +4838,8 @@ class Battle(object):
             plan = self.decide(unit)
             if plan is None:
                 break
+            if not is_extra:
+                plan = self.opener(unit, plan) or plan
             self.move(unit, plan.path)
             if plan.skill is None and plan.target is None and plan.heal_target is None:
                 break                         # only moved closer

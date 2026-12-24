@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1130 tests (with the old prototype's), all
+**Status (2026-12-24):** 1133 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1773,6 +1773,22 @@ specializes in:
   user who dies to its own attack (Thorns, Explosive Attacks) kept hitting -
   now the rest of the skill, the Final Hit and Follow Up are lost;
   (3) estimates left out Holy Sword's level 20 True Damage.
+- **Basic Attack first (designer, 2026-12-24), every strategy:** with **10 or
+  more Extra Attack**, a character that wants to use a skill makes a **Basic
+  Attack first** and uses the skill on the Extra Attack it earns (a skill doesn't
+  fill the meter, so going first threw those Extra Attacks away). Golem, Earth
+  Wall, Ocean, Launcher, Stormwinds and Wind Barrier may now be cast on an Extra
+  Attack too. The skill goes first if no enemy can be Basic Attacked from where
+  it stands or where the skill is used (Aggressive and Focus also walk up to
+  one). Not for axes (no meter) or bonus actions. **Assumed exceptions:** in
+  Stealth (the guaranteed Backstab is kept for the skill), skills that fill the
+  meter themselves (Cross Strike), and the last Basic Attack of Optika's Divine
+  Barrage. (`Battle.opener`)
+- **Open, found 2026-12-24 (not changed):** (1) a Guardian picks its blocking
+  tile without looking at whether it can attack from there, so it often stands
+  idle; (2) staff / bow range only points at the other side's rows, so an enemy
+  that got behind can only be hit from the 4 tiles beside it; (3) Kiting and
+  Support use a skill for a kill a Basic Attack would get too.
 - **Skill audit (2026-12-24)**, every skill built so far: numbers and effects
   checked against the designer's own messages at levels 1, 5, 10, 15 and 20, then
   cast live. Fixed: (1) **Heavy Strike and Boulder Crush Staggered / Stunned a
