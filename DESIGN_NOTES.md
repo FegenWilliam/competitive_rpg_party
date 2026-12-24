@@ -3059,19 +3059,21 @@ specializes in:
 ### Aggro (`rpg/battle.py`, skills in `rpg/skills.py`)
 - **Aggro** = a forced taunt: on its next turn the enemy **must move
   toward and attack** the user (skill on its skill turns, else a Basic
-  Attack). If it can't reach, it moves as close as it can. **Always 1
-  turn**, unless anything else adds to it.
+  Attack). If it can't reach, it moves as close as it can (**the bare
+  minimum**, designer 2026-12-24; it only stays put if nothing brings it closer).
+  **Always 1 turn**, unless anything else adds to it.
 - **Taunt** (redone 2026-12-24; was 20 MP, 2 tiles, no diagonals) - MP 18:
   target an enemy **within 3 tiles** of you, **diagonals included** (the 7x7
   square, as Provoking Cry's ring), and apply Aggro.
-  - **Skill Gains:** +1 MP per level; **5: the user takes 20% less damage until
-    Cycle End; 10: +10 EVA; 15: +10% PDEF and MDEF (Global) until Cycle End; 20:
-    Disoriented on the target.** Level 20: 37 MP. (Level 20 on purpose: earlier it
-    would make Guardians far too strong.) **Assumed:** the EVA ends at Cycle End
-    too (MAX EVA still counts); the 20% is every attack from anyone, multiplied
-    with Block and Parry like Wind Barrier's; another Taunt doesn't stack. If
-    the enemies act first in a Cycle, "until Cycle End" is over before their
-    next attack. (`Skill(aggro_buff=, aggro_disorient=)`.)
+  - **Skill Gains:** +1 MP per level; **5: the user takes 20% less damage;
+    10: +10 EVA; 15: +10% PDEF and MDEF (Global) - all until the user's next Turn
+    Start; 20: Disoriented on the target.** Level 20: 37 MP. (Level 20 on purpose: earlier it
+    would make Guardians far too strong.) **Changed the same day** from "until Cycle
+    End", which did nothing when the enemies act first; Taunt's Disoriented lasts to
+    the Cycle End **after the enemy's taunted turn**. **Assumed:** MAX EVA still
+    limits the EVA; the 20% is every attack from anyone, multiplied
+    with Block and Parry like Wind Barrier's; another Taunt doesn't stack.
+    (`Skill(aggro_buff=, aggro_disorient=)`.)
 - **Provoking Cry** - MP 50: apply Aggro to **all enemies in a 2 tile ring
   radius** around you.
 - **Turtle** uses Aggro skills first (on enemies not already under its

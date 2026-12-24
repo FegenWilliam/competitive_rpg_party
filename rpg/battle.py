@@ -75,6 +75,9 @@ STANCE_OVERKILL = 3       # DRAFT: over this x the target's HP = majorly overkil
 AGGRO_TURNS = 1                  # Aggro lasts the enemy's next turn
 
 
+TURN_BUFF = float("inf")    # a buff's last Cycle: it ends at the unit's Turn Start
+
+
 def in_aggro_reach(skill, user_tile, tile):
     """In the square around the user, diagonals included."""
     dr, dc = abs(user_tile[0] - tile[0]), abs(user_tile[1] - tile[1])
@@ -320,6 +323,7 @@ class Unit(object):
         self.skill_chain = (None, 0)   # (skill name, uses in a row) - Spinning Strike
         self.unarmored = False         # Unarmored: PDEF 0 until Cycle End
         self.disoriented = False       # Disoriented: deals 50% damage until Cycle End
+        self.taunt_disoriented = False    # by Taunt: at least until its taunted turn is over
         self.slowed = False            # Slowness: -50 EVA until Cycle End
         self.barrierless = False       # Barrierless: MDEF 0 until Cycle End
         self.bleed = 0                 # Bleed pool (damage x %), ticks at Turn Start
@@ -1662,7 +1666,9 @@ class Battle(object):
         self.expire_breaks(lambda e: True)
         for u in self.units:
             u.unarmored = False
-            u.disoriented = False
+            # Taunt's stays while the enemy's taunted turn is still to come.
+            u.taunt_disoriented = u.taunt_disoriented and u.aggro_turns > 0
+            u.disoriented = u.disoriented and u.taunt_disoriented
             u.slowed = False
             u.barrierless = False
             u.waterlogged = u.sluggish = u.concussed = False
@@ -5112,9 +5118,9 @@ class Battle(object):
                     victim.aggro_on = unit.uid     # a new Taunt replaces an old one
                     victim.aggro_turns = AGGRO_TURNS
                     if skill.aggro_disorient:
-                        victim.disoriented = True
-            if skill.aggro_buff:              # Taunt: until this Cycle's end
-                unit.buffs[skill.name] = (dict(skill.aggro_buff), self.cycles)
+                        victim.disoriented = victim.taunt_disoriented = True
+            if skill.aggro_buff:              # Taunt: until its next Turn Start
+                unit.buffs[skill.name] = (dict(skill.aggro_buff), TURN_BUFF)
             return 0
         if skill is not None and skill.pass_over_enemies:
             soarer = plan.heal_target if plan.heal_target is not None else unit
@@ -5471,6 +5477,8 @@ class Battle(object):
     def take_turn(self, unit):  # noqa: C901 - one turn, in order
         # Turn Start
         unit.parry = None                     # Parry Stance lasts until now
+        for name in [n for n, (_, until) in unit.buffs.items() if until == TURN_BUFF]:
+            del unit.buffs[name]              # Taunt's too
         if unit.poison:
             ticks, unit.poison = unit.poison, []
             for amount, source in ticks:

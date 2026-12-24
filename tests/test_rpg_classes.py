@@ -849,7 +849,15 @@ class AggroTest(unittest.TestCase):
             b.strike(g, tank, None, "Basic Attack")
             want = full * (100 - less) // 100
             self.assertEqual(hp - tank.hp, want * 50 // 100 if dizzy else want)
-            b.cycles = 2                                   # over at Cycle End
+            b.cycle_end_debuffs()                          # over at its next Turn Start
+            b.cycles = 2
+            self.assertEqual(tank.stats()["evasion"] - before["evasion"], eva)
+            self.assertEqual(g.disoriented, dizzy)         # its taunted turn is to come
+            b.take_turn(g)
+            b.cycle_end_debuffs()
+            self.assertFalse(g.disoriented)
+            tank.stunned = 1
+            b.take_turn(tank)
             self.assertEqual(dict(tank.stats()), before)
 
     def test_taunt_reach_with_diagonals(self):

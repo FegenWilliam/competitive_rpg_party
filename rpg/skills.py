@@ -246,7 +246,8 @@ class Skill(object):
         # Aggro skills: how far it reaches (tiles, diagonals included).
         # aggro_ring False = one enemy (Taunt); True = every enemy in the ring
         # around the user (Provoking Cry). aggro_buff: buff stats for the user
-        # until Cycle End; aggro_disorient: the enemies are Disoriented.
+        # until its next Turn Start; aggro_disorient: the enemies are
+        # Disoriented, at least until their taunted turn is over.
         self.aggro_reach = aggro_reach
         self.aggro_ring = aggro_ring
         self.aggro_buff = dict(aggro_buff or {})
@@ -1203,9 +1204,10 @@ SKILLS = {
         "Taunt", WEAPON_ART, mp_cost=18, class_skill=True, aggro=True, aggro_reach=3,
         description="Target an enemy within 3 tiles of you (diagonals included) and "
                     "force them to move and attack you (Aggro).",
-        # Skill Gains (2026-12-24): +1 MP per level; for the user until Cycle
-        # End: 5: 20% less damage from attacks, 10: +10 EVA, 15: +10% PDEF
-        # and MDEF (Global); 20: Disoriented on the target.
+        # Skill Gains (2026-12-24): +1 MP per level; for the user until its next
+        # Turn Start: 5: 20% less damage from attacks, 10: +10 EVA, 15: +10% PDEF
+        # and MDEF (Global); 20: Disoriented on the target,
+        # through its taunted turn.
         per_level={"mp_cost": 1},
         at_levels={5: {"aggro_buff": {"damage_reduction": 20}},
                    10: {"aggro_buff": {"damage_reduction": 20, "evasion": 10}},
