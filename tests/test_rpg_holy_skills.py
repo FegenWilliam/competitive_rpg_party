@@ -29,7 +29,7 @@ class HealTest(unittest.TestCase):
         return target.hp - before
 
     def test_numbers(self):
-        for level, mp, flat in ((1, 20, 20), (10, 38, 56), (20, 58, 96)):
+        for level, mp, flat in ((1, 20, 20), (10, 29, 56), (20, 39, 96)):
             skill = self.setup(level)[3]
             self.assertEqual((skill.mp_cost, skill.heal), (mp, flat))
 

@@ -2461,10 +2461,10 @@ specializes in:
   - **Heal** (2026-12-24; replaces Mini-Heal, whose uses carry over) - **Holy
     Mastery 1, MP 20**: heals **an ally in range or the caster for 5% of the
     target's Max HP + 20 + 8% of MATK.** Capped at max HP; can't revive.
-    **Skill Gains:** +2 MP and +4 flat healing per level; **5:** the caster gets
+    **Skill Gains:** +1 MP and +4 flat healing per level; **5:** the caster gets
     +10% Healing for the next Cycle, doesn't stack; **10:** +10% of its healing
     as Bonus Healing; **15:** removes up to 2 Staggers from the target; **20:**
-    all of them. Level 20: 96 flat, 58 MP. **Assumed:** the +10% starts after
+    all of them. Level 20: 96 flat, 39 MP. **Assumed:** the +10% starts after
     the heal that gives it, lasts to the end of the next Cycle (a recast
     refreshes it) and adds up with Powerful Heals and % Healing; the 10% Bonus
     Healing is of the spell's own healing, before those; removing Staggers doesn't

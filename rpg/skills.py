@@ -1295,10 +1295,10 @@ SKILLS = {
         "Heal", SPELL, mp_cost=20, level=1, heal=20, heal_percent=8, heal_max_hp=5,
         description="Heal an ally in range or the caster for 5% of the target's Max HP "
                     "+ 20 + 8% of MATK.",
-        # Skill Gains (2026-12-24): +2 MP and +4 flat healing per level; 5: +10%
+        # Skill Gains (2026-12-24): +1 MP and +4 flat healing per level; 5: +10%
         # Healing for the caster until the end of the next Cycle; 10: +10% of
         # its healing as Bonus Healing; 15: takes 2 Staggers off; 20: all.
-        per_level={"mp_cost": 2, "heal": 4},
+        per_level={"mp_cost": 1, "heal": 4},
         at_levels={5: {"heal_buff": 10}, 10: {"heal_bonus": 10},
                    15: {"stagger_cure": 2}, 20: {"stagger_cure_all": True}}),
     "Push": Skill(
