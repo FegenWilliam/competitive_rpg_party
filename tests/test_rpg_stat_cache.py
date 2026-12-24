@@ -209,6 +209,48 @@ class SameSeedSameBattleTest(unittest.TestCase):
         self.assertGreater(len(c.active_perks()), len(before))
 
 
+class ForgetfulBattle(Battle):
+    """Works everything out every time."""
+    memo = property(lambda self: None, lambda self, value: None)
+
+
+class DecisionMemoTest(unittest.TestCase):
+    """What a unit remembers while it decides never changes a battle."""
+
+    def fight(self, kind, seed):
+        rng = random.Random(seed)
+        party = []
+        for i in range(4):
+            weapon = rng.choice(("axe", "sword", "spear", "bow", "staff", "staff"))
+            element = rng.choice(("fire", "wind", "water", "earth")) if weapon == "staff" else None
+            levels = dict((e + " magic", 20) for e in ("fire", "wind", "water", "earth", "holy"))
+            levels[weapon] = rng.choice((5, 20))
+            c = Character("P%d" % i, attributes=dict((a, rng.randint(40, 200)) for a in ATTRIBUTES),
+                          arts_levels=levels, strategy=rng.choice(
+                              ("aggressive", "focus", "guardian", "turtle", "kiting", "support")))
+            c.equip(Weapon("W", weapon, attack=80, element=element,
+                           stat_bonuses={"mp": 800, "extra_attack": rng.choice((0, 12))}))
+            for name in SKILLS:
+                c.skill_uses[name] = SKILLS[name].uses_needed(rng.choice((2, 10, 20)))
+            c.irene_favour = rng.choice((0, 20))
+            party.append((c, (3 + i % 2, 2 * i), None, None))
+        foes = [(Enemy("E%d" % i, {"hp": rng.choice((900, 6000)), "physical_damage": 160,
+                                   "physical_defense": 40, "magical_defense": 40,
+                                   "movement": rng.choice((3, 4, 6))}, boss=(i == 0)),
+                 (1, 1 + i)) for i in range(rng.randint(1, 5))]
+        battle, seen = kind(party, foes, rng), []
+        damage = battle.damage
+        battle.damage = lambda who, target, amount, source: (
+            seen.append((who and who.uid, target.uid, amount, source, target.tile)),
+            damage(who, target, amount, source))[1]
+        battle.run()
+        return seen
+
+    def test_same_battles_without_it(self):
+        for seed in range(12):
+            self.assertEqual(self.fight(Battle, seed), self.fight(ForgetfulBattle, seed), seed)
+
+
 class LockedOnDungeonEnterTest(unittest.TestCase):
     def test_every_kept_fact_is_in_the_design_notes(self):
         path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),

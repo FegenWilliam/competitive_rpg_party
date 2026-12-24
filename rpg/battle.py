@@ -19,6 +19,7 @@ them. A summary (rpg/battle_summary.py) collects the highlights.
 
 import copy
 from collections import deque
+from functools import lru_cache
 
 from .attributes import (EVASION_HARD_CAP, EXTRA_ATTACK_METER_SIZE, ExtraAttackMeter,
                          uses_extra_attack_meter)
@@ -104,6 +105,8 @@ def _on_board(tile):
     return 0 <= tile[0] < ROWS and 0 <= tile[1] < COLUMNS
 
 
+ROUTES_KEPT = 20000      # walking routes remembered (memory only)
+
 # {tile: the tiles beside it}: the board never changes, so made once.
 _BESIDE = dict(((r, c), tuple(t for t in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1))
                               if _on_board(t)))
@@ -114,7 +117,21 @@ def _neighbours(tile):
     return _BESIDE[tile]
 
 
+@lru_cache(maxsize=ROUTES_KEPT)
+def _routes(start, blocked, limit):
+    """{tile: path} for every tile within `limit` steps (shared: don't
+    change it). The board never changes, so the same spot with the same
+    tiles blocked always has the same routes."""
+    seen = _bfs(start, blocked, limit)
+    return dict((t, _path(seen, t)) for t in seen)
+
+
 def _steps_to(goals, blocked):
+    return _steps(frozenset(goals), frozenset(blocked))
+
+
+@lru_cache(maxsize=ROUTES_KEPT)
+def _steps(goals, blocked):
     """{tile: steps to the nearest goal}, walking around `blocked`. One
     search from the goals outwards instead of one per starting tile."""
     steps = dict((g, 0) for g in goals if _on_board(g))
@@ -248,6 +265,9 @@ class Unit(object):
     conduit_stacks = _stat_field("conduit_stacks")
     battle = _stat_field("battle")
 
+    # Before __init__ sets them (they're read a lot: no getattr each time).
+    _battle = _holy = _wind_barrier = mark = None
+
     def stats_changed(self):
         self.__dict__["_stats"] = {}
 
@@ -378,7 +398,7 @@ class Unit(object):
         if c is None:
             key = None
         else:
-            mark = getattr(self, "mark", None)
+            mark = self.mark
             key = (id(weapon) if weapon is not None and weapon is not self.weapon else None,
                    mark.stacks if mark else 0, self.in_proper_position(), self.wall_cover(),
                    getattr(c, "bloodthirst_stacks", 0), c.divine_form_floor)
@@ -389,16 +409,17 @@ class Unit(object):
 
     def in_proper_position(self):
         """Proper Position's % while no enemy is beside it, else 0."""
-        battle = getattr(self, "battle", None)
-        if not self.proper_position or battle is None or any(
-                is_beside(self.tile, o.tile) for o in battle.opponents(self)):
+        if not self.proper_position:
+            return 0
+        battle = self._battle
+        if battle is None or any(is_beside(self.tile, o.tile) for o in battle.opponents(self)):
             return 0
         return self.proper_position
 
     def wall_cover(self):
         """(+% PDEF, +% MDEF), Global, from its side's Earth Walls it stands
         near; two walls don't add up."""
-        battle = getattr(self, "battle", None)
+        battle = self._battle
         if battle is None or not battle.wall_tiles:
             return 0, 0
         walls = [w.skill for w in battle.walls.values() if w.caster.side == self.side
@@ -408,9 +429,9 @@ class Unit(object):
 
     def work_out_stats(self, weapon=None):
         if self.character is not None:
-            stacks = self.mark.stacks if getattr(self, "mark", None) else 0
+            stacks = self.mark.stacks if self.mark else 0
             extra = {}
-            battle = getattr(self, "battle", None)
+            battle = self._battle
             pct = self.in_proper_position()
             if pct:
                 extra = {"physical_damage": pct, "magical_damage": pct}
@@ -452,7 +473,7 @@ class Unit(object):
         barrier = self.barrier()
         if barrier is not None and barrier.skill.barrier_movement:
             stats["movement"] = stats.get("movement", 0) + barrier.skill.barrier_movement
-        field = getattr(self, "battle", None)
+        field = self._battle
         if field is not None and field.storms:
             for stat, value in field.storm_buff(self.side).items():
                 stats[stat] = stats.get(stat, 0) + value
@@ -473,7 +494,7 @@ class Unit(object):
         holy = self.holy_state()
         if holy is not None and holy.holy_extra_attack:
             stats["extra_attack"] = stats.get("extra_attack", 0) + holy.holy_extra_attack
-        if (self.character is not None and getattr(self, "battle", None) is not None
+        if (self.character is not None and self._battle is not None
                 and self.character.divine_form_floor == self.battle.floor):
             stats["heavy_hitter_times"] = 2   # Divine Form: Heavy Hitter twice
         if getattr(self, "earth_marked", 0):
@@ -499,7 +520,7 @@ class Unit(object):
     def total_attribute(self, attr):
         """The character's total of an attribute right now: points, gear and
         battle bonuses (Hero's Power, Divine Form's STR)."""
-        battle = getattr(self, "battle", None)
+        battle = self._battle
         base = self.character.total_attributes().get(attr, 0)
         total = base + self.attr_buffs.get(attr, 0)
         if battle is not None:
@@ -510,14 +531,14 @@ class Unit(object):
 
     def barrier(self):
         """The Wind Barrier around it, or None."""
-        battle = getattr(self, "battle", None)
-        mine = getattr(self, "wind_barrier", None)
+        battle = self._battle
+        mine = self._wind_barrier
         return mine if mine is not None and battle is not None and battle.cycles <= mine.until \
             else None
 
     def active_buffs(self):
         """The stats of every buff skill that's up (Quickening)."""
-        battle = getattr(self, "battle", None)
+        battle = self._battle
         if battle is None:
             return []
         return [stats for stats, until in self.buffs.values() if battle.cycles <= until]
@@ -548,19 +569,21 @@ class Unit(object):
         """Optika's Divine Barrage's effects while it has Basic Attacks left
         on this floor, else {}."""
         up = self.character.divine_barrage if self.character is not None else None
-        battle = getattr(self, "battle", None)
+        battle = self._battle
         if up is None or battle is None or up[1] <= 0 or up[2] != battle.floor:
             return {}
         return up[0].blessing
 
     def has_buff(self, name):
-        return (name in self.buffs and getattr(self, "battle", None) is not None
+        return (name in self.buffs and self._battle is not None
                 and self.battle.cycles <= self.buffs[name][1])
 
     def holy_state(self):
         """The Holy Sword State's skill if it's up, else None."""
-        battle = getattr(self, "battle", None)
-        if getattr(self, "holy", None) is None or battle is None:
+        if self._holy is None:
+            return None
+        battle = self._battle
+        if battle is None:
             return None
         return self.holy if battle.cycles <= self.holy_until else None
 
@@ -588,6 +611,15 @@ class Unit(object):
 
     def usable_skills(self):
         """Skills it can use right now (MP, weapon, element)."""
+        memo = self._battle.memo if self._battle is not None else None
+        if memo is None or self.character is None:
+            return self.work_out_usable_skills()
+        key = ("usable", self.uid, self.character.divine_barrage, self.holy_state())
+        if key not in memo:
+            memo[key] = self.work_out_usable_skills()
+        return memo[key]
+
+    def work_out_usable_skills(self):
         if self.enemy is not None:
             name = self.enemy.skill
             if self.skill_turn and name in SKILLS:
@@ -832,6 +864,8 @@ class BattleResult(object):
 
 
 class Battle(object):
+    memo = None       # while a unit decides: what's been worked out (remember())
+
     def __init__(self, allies, enemies, rng, floor=1, difficulty=1, fires=(), storms=()):
         """allies: [(Character, tile, hp, mp)] in turn order (hp/mp None =
         full). enemies: [(Enemy, tile)]. rng: random.Random. floor and
@@ -977,11 +1011,11 @@ class Battle(object):
         unit is Soaring (passes over them, still can't stop on them)."""
         soaring = unit.soaring if soaring is None else soaring
         opponents = set(u.tile for u in self.opponents(unit))
-        seen = _bfs(unit.tile, set() if soaring else opponents | self.wall_tiles,
-                    unit.movement.left)
+        routes = _routes(unit.tile, frozenset() if soaring
+                         else frozenset(opponents | self.wall_tiles), unit.movement.left)
         friends = set(u.tile for u in self.friends(unit) if u is not unit)
-        return dict((t, _path(seen, t)) for t in seen
-                    if t not in friends and t not in opponents and t not in self.wall_tiles)
+        shut = friends | opponents | self.wall_tiles
+        return dict((t, path) for t, path in routes.items() if t not in shut)
 
     def walk_distances(self, goals, mover_side):
         """{tile: steps to the nearest goal tile} for units of mover_side
@@ -999,10 +1033,48 @@ class Battle(object):
         return min(abs(tile[0] - o.tile[0]) + abs(tile[1] - o.tile[1]) for o in opp)
 
     # --- damage estimates and hits -----------------------------------
+    def remember(self, name, attacker, defender, skill, more, work_out):
+        """work_out(), once per decision for everything a hit's damage depends
+        on (`more`: what else it does). A character weighs every attack from
+        every tile it can get to, and where it stands rarely changes the
+        damage. New things a hit depends on during a decision (not on a
+        Unit's stats) go in this key: see DESIGN_NOTES, "Decision memo"."""
+        memo = self.memo
+        if memo is None:
+            return work_out()
+        stats, dstats = attacker.stats(), defender.stats()
+        backstab = beside = center = aoe = percent = None
+        if skill is None:
+            backstab = self.is_backstab(attacker, defender)
+        else:
+            percent = skill.damage_percent
+            if skill.backstab_percent:
+                backstab = self.is_backstab(attacker, defender)
+            if skill.front_bonus_percent:
+                beside = is_beside(attacker.tile, defender.tile)
+            if skill.center_percent:
+                center = defender.tile == self.area_center
+            if skill.element == "wind":
+                aoe = self.aoe_targets
+        c = attacker.character
+        key = (name, attacker.uid, defender.uid, id(stats), id(dstats), id(skill), percent,
+               backstab, beside, center, aoe, c.divine_barrage if c is not None else None, more)
+        found = memo.get(key)
+        if found is None:                     # (kept with it: ids stay unique)
+            found = memo[key] = (work_out(), stats, dstats, skill)
+        return found[0]
+
     def hit_amount(self, attacker, defender, skill, crit_pct=None, weapon=None,
                    damage_boost=0):
         """Total damage of one hit (every tick, before evasion). An estimate:
         spends no MP (Conduit-Booster)."""
+        if self.memo is None or weapon is not None:
+            return self.work_out_hit(attacker, defender, skill, crit_pct, weapon, damage_boost)
+        return self.remember("hit", attacker, defender, skill, (crit_pct, damage_boost),
+                             lambda: self.work_out_hit(attacker, defender, skill, crit_pct,
+                                                       None, damage_boost))
+
+    def work_out_hit(self, attacker, defender, skill, crit_pct, weapon, damage_boost):
         self.estimating = True
         try:
             return (sum(self.hit_ticks(attacker, defender, skill, crit_pct, weapon,
@@ -1977,6 +2049,10 @@ class Battle(object):
         return low + min(high - low, int(self.rng.random() * (high - low + 1)))
 
     def rolled_hits_estimate(self, unit, target, skill, crit_pct=None):
+        return self.remember("rolled_hits", unit, target, skill, crit_pct,
+                             lambda: self._rolled_hits_estimate(unit, target, skill, crit_pct))
+
+    def _rolled_hits_estimate(self, unit, target, skill, crit_pct):
         """Every hit at the average roll, each later hit with the average
         Armor Break so far (one more when it lands before the hit)."""
         skill = self.with_hits(skill, target)
@@ -1986,7 +2062,7 @@ class Battle(object):
         avg_break = (skill.hit_break_min + skill.hit_break_max) // 2
         saved = target.stat_mods.get("physical_defense", 0)
         saved_mdef = target.stat_mods.get("magical_defense", 0)
-        total = 0
+        total, own = 0, target.__dict__["_stats"]
         try:
             for i in range(skill.hit_count):
                 stacks = i + (1 if skill.hit_break_before else 0)
@@ -1999,9 +2075,14 @@ class Battle(object):
             target.stat_mods["physical_defense"] = saved
             if skill.hit_shatter:
                 target.stat_mods["magical_defense"] = saved_mdef
+            target.__dict__["_stats"] = own   # nothing changed after all
         return total
 
     def rain_estimate(self, unit, target, skill, crit_pct=None):
+        return self.remember("rain", unit, target, skill, crit_pct,
+                             lambda: self._rain_estimate(unit, target, skill, crit_pct))
+
+    def _rain_estimate(self, unit, target, skill, crit_pct):
         """Every hit of Arrow Rain on one enemy, each later one with the
         Armor Break / Shatter so far."""
         breaks = [(stat, value, target.stat_mods.get(stat, 0)) for stat, value in (
@@ -2009,7 +2090,7 @@ class Battle(object):
             if value]
         if not breaks:
             return skill.rain_hits * self.hit_amount(unit, target, skill, crit_pct=crit_pct)
-        total = 0
+        total, own = 0, target.__dict__["_stats"]
         try:
             for i in range(skill.rain_hits):
                 for stat, value, saved in breaks:
@@ -2018,6 +2099,7 @@ class Battle(object):
         finally:
             for stat, _, saved in breaks:
                 target.stat_mods[stat] = saved
+            target.__dict__["_stats"] = own
         return total
 
     def arrow_rain(self, unit, plan, skill, name):
@@ -2048,6 +2130,10 @@ class Battle(object):
                            floor=unit.barrage_floor())
 
     def dance_estimate(self, unit, target, skill, crit_pct=None):
+        return self.remember("dance", unit, target, skill, crit_pct,
+                             lambda: self._dance_estimate(unit, target, skill, crit_pct))
+
+    def _dance_estimate(self, unit, target, skill, crit_pct):
         """All the Spear Dance's hits (the hits of a part are all alike)."""
         if skill.always_crit:
             crit_pct = self.crit_damage_on(unit, target, skill)
@@ -2240,17 +2326,22 @@ class Battle(object):
         return 2 if skill.single_double and enemies == 1 else 1
 
     def cyclone_estimate(self, unit, target, skill, enemies, crit_pct=None):
+        return self.remember("cyclone", unit, target, skill, (enemies, crit_pct),
+                             lambda: self._cyclone_estimate(unit, target, skill, enemies, crit_pct))
+
+    def _cyclone_estimate(self, unit, target, skill, enemies, crit_pct):
         """Every hit on this target, each later one with the Armor Break
         so far."""
         hits = (1 + self.cyclone_repeats(unit, skill)) * self.cyclone_hits_each(skill, enemies)
         saved = target.stat_mods.get("physical_defense", 0)
-        total = 0
+        total, own = 0, target.__dict__["_stats"]
         try:
             for i in range(hits):
                 target.stat_mods["physical_defense"] = saved - skill.hit_break_max * i
                 total += self.hit_amount(unit, target, skill, crit_pct=crit_pct)
         finally:
             target.stat_mods["physical_defense"] = saved
+            target.__dict__["_stats"] = own
         return total
 
     def cyclone(self, unit, skill, name):
@@ -2370,6 +2461,10 @@ class Battle(object):
             unit.character.divine_form_floor = self.floor
 
     def multi_strike_estimate(self, unit, target, skill):
+        return self.remember("multi_strike", unit, target, skill, None,
+                             lambda: self._multi_strike_estimate(unit, target, skill))
+
+    def _multi_strike_estimate(self, unit, target, skill):
         return sum(sum(self.strike_amount(unit, target, skill, p))
                    + self.holy_true_damage(unit) for p in skill.strikes)
 
@@ -3035,6 +3130,17 @@ class Battle(object):
         """Every attack plan from the tiles it can get to (or `tiles`).
         Divine skills only where divine_ok allows; divine_only: just the
         Divine skills' plans, unfiltered (save_plan)."""
+        if self.memo is None:
+            return self.work_out_plans(unit, tiles, divine_only)
+        key = ("plans", unit.uid, unit.tile, None if tiles is None else frozenset(tiles),
+               divine_only, unit.movement.left, unit.soaring, unit.holy_state(),
+               unit.character.divine_barrage if unit.character is not None else None,
+               frozenset(self.wall_tiles))
+        if key not in self.memo:
+            self.memo[key] = self.work_out_plans(unit, tiles, divine_only)
+        return list(self.memo[key])
+
+    def work_out_plans(self, unit, tiles, divine_only):
         reach = self.reachable(unit)
         if tiles is not None:
             reach = dict((t, p) for t, p in reach.items() if t in tiles)
@@ -3378,7 +3484,7 @@ class Battle(object):
                 for center in in_range:
                     if center in self.wall_tiles:
                         continue
-                    area = set(centered_area_tiles(s, center))
+                    area = centered_area_tiles(s, center)
                     hit = [o for o in opponents if o.tile in area]
                     if hit:
                         main = self.unit_at(center) if self.unit_at(center) in hit else \
@@ -3486,7 +3592,24 @@ class Battle(object):
     # --- strategies ------------------------------------------------------
     def decide(self, unit):
         """The next Plan for unit, or None (nothing to do)."""
-        return self.basic_kill(unit, self.strategy_plan(unit))
+        if self.memo is not None:
+            return self.basic_kill(unit, self.strategy_plan(unit))
+        self.memo = {}
+        try:
+            return self.basic_kill(unit, self.strategy_plan(unit))
+        finally:
+            self.memo = None
+
+    def next_plan(self, unit, is_extra):
+        """What a turn does next: the decision, and the Basic Attack first."""
+        self.memo = {}
+        try:
+            plan = self.decide(unit)
+            if plan is None or is_extra:
+                return plan
+            return self.opener(unit, plan) or plan
+        finally:
+            self.memo = None
 
     def strategy_plan(self, unit):
         strategy = unit.strategy
@@ -3565,8 +3688,9 @@ class Battle(object):
         key = lambda p: (p.kills, self.aggressive_damage(unit, p),
                          -(main(p).hp if main(p) is not None else 0),
                          main(p).tile[1] if main(p) is not None else 0)
-        best = max(key(p) for p in plans)
-        matching = [p for p in plans if key(p) == best]
+        keys = [key(p) for p in plans]
+        best = max(keys)
+        matching = [p for p, k in zip(plans, keys) if k == best]
         return min(matching, key=lambda p: (p.moves, -p.tile[1]))
 
     def keep_chain(self, unit, plans):
@@ -4895,11 +5019,9 @@ class Battle(object):
             else:
                 actions -= 1
             unit.on_extra_attack = is_extra
-            plan = self.decide(unit)
+            plan = self.next_plan(unit, is_extra)
             if plan is None:
                 break
-            if not is_extra:
-                plan = self.opener(unit, plan) or plan
             self.move(unit, plan.path)
             if plan.skill is None and plan.target is None and plan.heal_target is None:
                 break                         # only moved closer

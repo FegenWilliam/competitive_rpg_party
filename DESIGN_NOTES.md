@@ -31,6 +31,16 @@ anything yet); **Skill Levels are applied on dungeon enter and on a Skill Level
 up**. Only what changes in battle (MP, HPS, Favour, Holy Sword State, once per
 floor) is checked at each decision. (Code: `Character.ready_skills`.)
 **Class perks and gear facts:** also worked out once: see "Locked on dungeon enter".
+**Decision memo (2026-12-24, optimization round 2):** while one unit decides its
+next action, every damage estimate, usable skill and attack list is worked out
+once and kept, then forgotten (`Battle.memo`, `Battle.remember`). A hit's key
+holds: both units' stats, the skill, crit, Backstab, being beside the target, the
+AOE's center, AOE targets (wind) and Divine Barrage. **CHECK FOR EVERY NEW
+MECHANIC:** if a hit's damage newly depends on **where the caster stands** or
+on something a decision **tries out** (not a unit's stats), add it to that key.
+Walking routes and area shapes are kept for good (the board never changes): if
+the board's size or movement rules ever change in battle, look at `_routes`,
+`_steps` and `centered_area_tiles`. (`DecisionMemoTest` compares battles.)
 **Balance is judged as a race (designer, 2026-12-22):** the game is competitive,
 so time spent grinding one build (every skill leveled, perfect gear, lots of
 MP) is time lost to the other players. A maxed-out combo being huge is **not**
@@ -38,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1138 tests (with the old prototype's), all
+**Status (2026-12-24):** 1139 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are

@@ -1445,13 +1445,19 @@ def healing_spells(healing_level=1):
                   and sk.level <= healing_level)
 
 
+_CENTERED = {}
+
+
 def centered_area_tiles(skill, center):
     """Tiles a centered AOE (Gale) hits around the chosen center tile.
     Off-board tiles are dropped."""
     if skill.centered_area is None:
         raise ValueError("{} isn't centered on a chosen tile.".format(skill.name))
-    tiles = [(center[0] + r, center[1] + c) for r, c in skill.centered_area]
-    return [t for t in tiles if 0 <= t[0] < ROWS and 0 <= t[1] < COLUMNS]
+    key = (tuple(skill.centered_area), center)
+    if key not in _CENTERED:                  # the board never changes
+        tiles = [(center[0] + r, center[1] + c) for r, c in key[0]]
+        _CENTERED[key] = tuple(t for t in tiles if 0 <= t[0] < ROWS and 0 <= t[1] < COLUMNS)
+    return _CENTERED[key]
 
 
 def is_innate(skill, weapon):
