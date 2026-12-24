@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1125 tests (with the old prototype's), all
+**Status (2026-12-24):** 1126 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2349,7 +2349,8 @@ specializes in:
   - **Appears on the free tile nearest to the caster** (the front one first) and
     acts from the next Cycle; next to the caster at the start of later battles.
   - **Once per floor.** One golem per caster; no recast while it lives.
-  - **An ally in every way:** it can be targeted, buffed and guarded. No exp.
+  - **An ally in every way:** it can be targeted and buffed, but Guardians
+    don't guard it. No exp.
   - **+1 Stagger** only on earth spells that already Stagger, its own only
     (Rock Barrage: once it Staggers; aftershocks halve the total).
   - **It fights as a Guardian and guards its caster first.** The mage summons it
@@ -2360,8 +2361,9 @@ specializes in:
   (213 -> 75 at 800 MP, 232 -> 171 at 2000), and **not because of MP** (a free
   Golem: 76 and 144). Cause: a Guardian guards the lowest-HP ally, and a Golem
   that can't be healed ends up being that one, instead of someone who needs it.
-  With Guardians ignoring the Golem: 229 and 250. **OPEN (ask):** should they?
-  (Now they guard it like any ally, as confirmed.)
+  With Guardians ignoring the Golem: 229 and 250. **So Guardians don't guard it**
+  (confirmed 2026-12-24), nor spend a Spear Dance to save it (assumed). The
+  Golem still guards its caster.
 - **Bolt** - **the staff's Basic Attack, not a Spell** (changed
   2026-12-16), though it works like one. **No MP cost, magical damage:
   110% MATK** (MATK before the staff + the staff's ATK), **exactly the

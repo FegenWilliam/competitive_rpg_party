@@ -643,6 +643,16 @@ class GolemTest(unittest.TestCase):
         g.stat_mods["hp_regen"] = 50
         self.assertEqual(m.character.golem.stats().get("hp_regen", 0), 0)
 
+    def test_guardians_dont_guard_it(self):
+        b, m, bo, ogre = self.setup(1, "guardian")
+        g = self.summon(b, m)
+        g.hp = 1
+        wards = []
+        b.guardian_wall = lambda unit, ward, block: wards.append((unit.uid, ward.uid))
+        b.decide(m)
+        b.decide(g)
+        self.assertEqual(wards, [("Mia", "Bo"), (g.uid, "Mia")])
+
     def test_next_battle(self):
         b, m, bo, ogre = self.setup()
         g = self.summon(b, m)

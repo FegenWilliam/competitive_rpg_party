@@ -3245,7 +3245,7 @@ class Battle(object):
     def lethal_to_allies(self, unit):
         """Enemies a Guardian saves allies from with a Spear Dance: a boss
         while an ally is at Low HP, or any that kills one in one hit."""
-        low = [u for u in self.friends(unit) if u is not unit and u.alive
+        low = [u for u in self.friends(unit) if u is not unit and u.alive and not u.is_golem
                and is_low_hp(u.hp, u.max_hp)]
         return [o for o in self.opponents(unit) if low
                 and ((o.enemy is not None and o.enemy.boss)
@@ -3481,7 +3481,7 @@ class Battle(object):
         storm = self.storm_plan(unit)       # Acva's Primordial Stormwinds
         if storm is not None:
             return storm
-        if strategy != "guardian" or len(self.friends(unit)) == 1:
+        if strategy != "guardian" or all(u is unit or u.is_golem for u in self.friends(unit)):
             ocean = self.ocean_plan(unit)     # Guardian: from its blocking tile
             if ocean is not None:
                 return ocean
@@ -3982,7 +3982,9 @@ class Battle(object):
         return min(pick, key=lambda p: (p.moves, -p.tile[1]))
 
     def _guardian(self, unit, opponents):
-        friends = [u for u in self.friends(unit) if u is not unit]
+        # Nobody guards a golem: it can't be healed, so it would stay the
+        # lowest HP for good (designer, 2026-12-24).
+        friends = [u for u in self.friends(unit) if u is not unit and not u.is_golem]
         if not friends:
             return self.dance_plan(unit) or self._aggressive(unit, opponents)
         dance = self.dance_plan(unit, targets=self.lethal_to_allies(unit))
