@@ -1212,6 +1212,9 @@ class Battle(object):
                 # Sunder's own Armor Break lands before the hit: count it.
                 dstats = dict(dstats, physical_defense=max(
                     0, dstats.get("physical_defense", 0) - skill.armor_break))
+            if skill.before_shatter and getattr(self, "estimating", False):
+                dstats = dict(dstats, magical_defense=
+                              dstats.get("magical_defense", 0) - skill.before_shatter)
             if skill.defense_ignore_percent and not skill.strikes:
                 d = dstats.get("physical_defense", 0)       # after Armor Break
                 dstats = dict(dstats, physical_defense=d - d * skill.defense_ignore_percent // 100)
@@ -4783,7 +4786,8 @@ class Battle(object):
             dodgeable = False                 # Optika's Divine Barrage, level 10
         if amount is None:
             crit_pct = self.roll_crit(attacker, target, skill)
-            if (skill is not None and (skill.armor_break or skill.waterlogged_before)
+            if (skill is not None and (skill.armor_break or skill.before_shatter
+                                          or skill.waterlogged_before)
                     and attacker is not None):
                 # Sunder: the Armor Break goes on first (if the hit lands),
                 # so this hit benefits from it.
@@ -4796,6 +4800,8 @@ class Battle(object):
                 dodgeable = False
                 if skill.armor_break:
                     self.apply_break(target, "physical_defense", skill.armor_break, attacker)
+                if skill.before_shatter:      # Boulder Crush
+                    self.apply_break(target, "magical_defense", skill.before_shatter, attacker)
                 if skill.waterlogged_before:
                     target.waterlogged = True     # Push at 20
             amount = self.hit_ticks(attacker, target, skill, crit_pct, weapon)
@@ -5273,6 +5279,8 @@ class Battle(object):
                         victim.barrierless = True
                     if skill.landed_disorient:
                         victim.disoriented = True
+                    if skill.landed_slow:
+                        victim.slowed = True
                     if skill.landed_sluggish:
                         victim.sluggish = True
                 for mod in (unit.weapon.skill_mods("innate_spell")

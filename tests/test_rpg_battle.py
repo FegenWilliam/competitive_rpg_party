@@ -1122,9 +1122,6 @@ class StaffSpellTest(unittest.TestCase):
         c = hero("Mage", "aggressive", base.create(1, "normal"), INT=300, STR=100, DEX=100)
         return fight([(c, (PARTY_ROW, 3), None, None)], foes)
 
-    def test_boulder_crush(self):
-        self.assertEqual(SKILLS["Boulder Crush"].stagger, 3)
-
     def test_rainbow_staff_casts_every_element(self):
         from rpg.base_items import BASE_ITEMS
         base = [b for b in BASE_ITEMS if b.name == "Rainbow Staff"][0]

@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1204 tests (with the old prototype's), all
+**Status (2026-12-24):** 1206 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3932,8 +3932,18 @@ specializes in:
           average wall damage, never as a sure kill; Guardian uses it as
           knockback CC, from 5 as Disoriented. (`Battle.tidal_wave`,
           `count_random_walls`.)
-        - **Boulder Crush** (Earth, 60 MP): 300% MATK to one target, **Stagger
-          3**.
+        - **Boulder Crush** (Earth, 35 MP; redone 2026-12-24, was 60 MP, 300%,
+          Stagger 3): **350% MATK to one target, then Concussion, then Stagger
+          2.** **Skill Gains:** +2 MP per level; **5: Slowness; 10: Stagger 3 and
+          Armor Break 50 after the hit; 15: Shatter 30 before the hit and 30
+          more after it; 20: Stagger 4 and +150% MATK** (500%). Level 20: 73 MP.
+          So it Stuns what has 2 Movement or less, 3 from level 10, 4 at 20
+          (a CRIT adds 1). **Assumed:** an evaded hit does nothing else, the
+          first Shatter included; Slowness comes after the hit; strategies as
+          Shake: Guardian first when it would Stun. **Balance check (one boss,
+          3 Movement, same mage):** at level 1 the damage of Water Jet (Mastery
+          10, 45 MP) and a Stun every 2-3 Cycles; at 20 under half of Water
+          Jet's. (`Skill(before_shatter=)`.)
       - Axes (2026-12-21):
         | Axe | PATK | Implicit | Requires | Lv |
         |---|---|---|---|---|

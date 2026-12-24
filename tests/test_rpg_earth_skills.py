@@ -693,5 +693,48 @@ class GolemTest(unittest.TestCase):
             self.assertFalse(self.used(b.decide(m)), strategy)
 
 
+class BoulderCrushTest(unittest.TestCase):
+    def cast(self, level=1, movement=4, mdef=100, evaded=False):
+        c = Character("Mia", attributes={"INT": 50})
+        c.equip(Weapon("Staff", "staff", attack=100, element="earth",
+                       innate_spell="Boulder Crush"))
+        c.skill_uses["Boulder Crush"] = SKILLS["Boulder Crush"].uses_needed(level)
+        b = Battle([(c, (2, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "movement": movement, "physical_defense": 80,
+                                    "magical_defense": mdef}), (0, 3))], random.Random(1))
+        b.evades = lambda *a, **k: evaded
+        b.roll_crit = lambda *a, **k: None
+        b.cycles = 1
+        m, ogre = b.units
+        m.mp = 500
+        self.matk = m.stats()["magical_damage"]
+        plan = [p for p in b.plans(m, tiles={m.tile}) if p.skill is not None
+                and p.skill.name == "Boulder Crush"][0]
+        b.execute(m, plan)
+        self.mp, self.expected = 500 - m.mp, plan.hits[0][1]
+        return b, ogre, 10 ** 6 - ogre.hp
+
+    def test_skill_gains(self):
+        # (level, MP, % of MATK, Stagger, Slowness, Armor Break, Shatter before it)
+        for level, mp, pct, stagger, slow, broken, shatter in (
+                (1, 35, 350, 2, False, 0, 0), (5, 43, 350, 2, True, 0, 0),
+                (10, 53, 350, 3, True, 50, 0), (15, 63, 350, 3, True, 50, 30),
+                (20, 73, 500, 4, True, 50, 30)):
+            _, ogre, dealt = self.cast(level, movement=9)
+            self.assertEqual(dealt, self.matk * pct // 100 - (100 - shatter))
+            self.assertEqual(self.expected, dealt)
+            self.assertEqual((self.mp, ogre.movement.staggered, ogre.slowed, ogre.armor_broken,
+                              ogre.shattered, ogre.concussed),
+                             (mp, stagger, slow, broken, 2 * shatter, True))
+
+    def test_stuns_what_it_can_stop(self):
+        for level, movement, stunned in ((1, 2, 1), (1, 3, 0), (10, 3, 1), (10, 4, 0), (20, 4, 1)):
+            self.assertEqual(self.cast(level, movement)[1].stunned, stunned, (level, movement))
+
+    def test_an_evaded_hit_does_nothing_else(self):
+        b, ogre, dealt = self.cast(20, evaded=True)
+        self.assertEqual((dealt, b.debuffs(ogre), ogre.stunned), (0, [], 0))
+
+
 if __name__ == "__main__":
     unittest.main()

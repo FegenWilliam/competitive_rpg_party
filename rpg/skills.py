@@ -105,7 +105,7 @@ class Skill(object):
                  barrier_cycles=0, barrier_percent=0, barrier_reduction=0,
                  barrier_breaks=(0, 0), barrier_movement=0,
                  typhoon_hits=0, windswept_stagger=0, landed_slow=False,
-                 landed_sluggish=False, random_push=False,
+                 landed_sluggish=False, random_push=False, before_shatter=0,
                  storm_percent=0, storm_stagger=0, storm_buff=None,
                  waterlogged=False, waterlogged_before=False, waterlogged_damage=0,
                  scatter=False, center_percent=0, center_stun=0,
@@ -392,6 +392,7 @@ class Skill(object):
         self.bow_defense_ignore = bow_defense_ignore  # % of PDEF / MDEF ignored
         self.barrage_power = barrage_power   # Aimed Shot: with_barrage_power()
         self.after_shatter = after_shatter            # Shatter after the hit
+        self.before_shatter = before_shatter          # and before it, if it lands
         self.burn_percent = burn_percent              # its magical damage Burns
         self.magic_defense_ignore_percent = magic_defense_ignore_percent
         # Rapid Thrust: one hit per Extra Attack the user has (at least 1, up
@@ -1317,11 +1318,19 @@ SKILLS = {
         per_level={"mp_cost": 3, "damage_percent": 8},
         at_levels={5: {"landed_disorient": True}, 10: {"after_shatter": 30},
                    15: {"landed_sluggish": True}, 20: {"knockback": 1}}),
-    # Boulder Crush Staff's innate spell.
+    # Boulder Crush Staff's innate spell (redone 2026-12-24).
     "Boulder Crush": Skill(
-        "Boulder Crush", SPELL, mp_cost=60, element="earth", innate=True,
-        description="Deal 300% of MATK to a single target and Stagger 3.",
-        damage_type="magical", damage_percent=300, stagger=3),
+        "Boulder Crush", SPELL, mp_cost=35, element="earth", innate=True,
+        description="Deal 350% of MATK as damage to a target in range, then inflict "
+                    "Concussion and Stagger 2.",
+        damage_type="magical", damage_percent=350, landed_stagger=2, concussion=True,
+        # Skill Gains: +2 MP per level; 5: Slowness; 10: Stagger +1 and Armor
+        # Break 50 after the hit; 15: Shatter 30 before the hit and again after
+        # it; 20: Stagger +1 and +150% of MATK.
+        per_level={"mp_cost": 2},
+        at_levels={5: {"landed_slow": True}, 10: {"landed_stagger": 1, "after_break": 50},
+                   15: {"before_shatter": 30, "after_shatter": 30},
+                   20: {"landed_stagger": 1, "damage_percent": 150}}),
     # The Fire Mastery 15 spell, and the Tome of Volcano's innate spell (the
     # same skill: the tome gives it without the Mastery).
     "Volcano": Skill(
