@@ -2476,10 +2476,9 @@ specializes in:
     caster too, if it's in the area). **Skill Gains:** +1 MP and +5 flat
     healing per level; **5:** +50% more for the ally on the middle tile; **10:**
     removes 1 random debuff from each ally healed; **15:** +20% Healing for this
-    spell; **20:** the caster's own healing bonus counts **double** for it. Level
-    20: 110 flat, 49 MP. **Assumed:** "healing mastery" = % Healing (gear, Heal's
-    buff) and Powerful Heals, not Healing Efficiency nor this spell's own +20%;
-    the middle tile's x 1.5 comes last; each ally rolls its own debuff, evenly
+    spell; **20:** the caster's **Healing Efficiency counts double** for it (designer:
+    only that, not % Healing or Powerful Heals). Level
+    20: 110 flat, 49 MP. **Assumed:** the middle tile's x 1.5 comes last; each ally rolls its own debuff, evenly
     among what Purify could remove, and all of that debuff goes (every Poison);
     the area may be centered on an empty tile, not on an Earth Wall; golems get
     nothing. **Strategies (assumed):** Support and Guardian, when someone is at

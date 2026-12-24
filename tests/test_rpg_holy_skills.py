@@ -87,10 +87,12 @@ class HealTest(unittest.TestCase):
 class MassHealTest(unittest.TestCase):
     """MATK 1000 + 100 (staff), allies with 1000 Max HP."""
 
-    def setup(self, level, healing=0, strategy="support", tiles=((3, 4), (3, 5), (4, 4))):
+    def setup(self, level, healing=0, efficiency=0, strategy="support",
+              tiles=((3, 4), (3, 5), (4, 4))):
         c = Character("Mia", strategy=strategy, arts_levels={"holy magic": 5})
         c.equip(Weapon("Staff", "staff", attack=100, stat_bonuses={
-            "magical_damage": 1000, "healing_percent": healing}))
+            "magical_damage": 1000, "healing_percent": healing,
+            "healing_efficiency": efficiency}))
         c.skill_uses["Mass Heal"] = SKILLS["Mass Heal"].uses_needed(level)
         party = [(c, (3, 3), None, None)] + [
             (Character("A%d" % i), t, None, None) for i, t in enumerate(tiles)]
@@ -113,14 +115,16 @@ class MassHealTest(unittest.TestCase):
 
     def test_amounts(self):
         # own = 3% of 1000 + flat + 5% of 1100
-        for level, healing, middle, side in (
-                (1, 0, 100, 100),
-                (5, 0, 180, 120),                     # own 120; x 1.5
-                (14, 10, 272, 181),                   # own 165; + 10%
-                (15, 10, 331, 221),                   # own 170; + 10% + 20%
-                (20, 10, 409, 273)):                  # own 195; + 2 x 10% + 20%
-            self.assertEqual(self.amounts(level, healing), [middle, side, side],
-                             (level, healing))
+        for level, healing, efficiency, middle, side in (
+                (1, 0, 0, 100, 100),
+                (5, 0, 0, 180, 120),                     # own 120; x 1.5
+                (14, 10, 0, 272, 181),                   # own 165; + 10%
+                (15, 10, 0, 331, 221),                   # own 170; + 10% + 20%
+                (19, 0, 20, 361, 241),                # own 201: MATK part 55 x 120%
+                (20, 0, 20, 390, 260),                # own 217: x 140%
+                (20, 10, 0, 380, 253)):               # own 195; + 10% + 20%
+            self.assertEqual(self.amounts(level, healing, efficiency),
+                             [middle, side, side], (level, healing, efficiency))
 
     def test_only_the_area_and_the_caster_too(self):
         b, mia, allies, skill = self.setup(1, tiles=((3, 4), (3, 7)))

@@ -323,20 +323,20 @@ class Character(object):
         max HP + its % of MATK (staff ATK included) boosted by Healing
         Efficiency (8% with +100% = 16%) + Bonus Healing (the spell's own %
         of all that, and a perk's % of MATK: not boosted), then x (100 +
-        Powerful Heals + % Healing). Mass Heal: the caster's own % counts
-        double at level 20, then its own +20%; the middle tile x 1.5 last."""
+        Powerful Heals + % Healing). Mass Heal: Healing Efficiency counts
+        double at level 20; the middle tile x 1.5 comes last."""
         if not skill.heal:
             raise ValueError("{} doesn't heal.".format(skill.name))
         from .damage import total_attack
         weapon = self.equipment.get("weapon")
         matk = total_attack(stats, "magical", weapon)
-        efficiency = stats.get("healing_efficiency", 0)
+        efficiency = stats.get("healing_efficiency", 0) * skill.heal_efficiency_times
         own = (skill.heal + target_max_hp * skill.heal_max_hp // 100
                + matk * skill.heal_percent * (100 + efficiency) // 10000)
         healed = (own + own * skill.heal_bonus // 100
                   + matk * self.perk_total("heal_bonus_percent") // 100)
         more = self.perk_total("heal_more_percent") + stats.get("healing_percent", 0)
-        more = more * skill.heal_mastery_times + skill.heal_more
+        more += skill.heal_more
         return healed * (100 + more) * (100 + (skill.heal_center if middle else 0)) // 10000
 
     def top_masteries(self):

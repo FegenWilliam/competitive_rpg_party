@@ -62,7 +62,7 @@ class Skill(object):
                  all_enemies=False, innate=False, heal=0, heal_percent=0,
                  heal_max_hp=0, heal_bonus=0, heal_buff=0, stagger_cure=0,
                  stagger_cure_all=False, heal_more=0, heal_center=0, heal_cures=0,
-                 heal_mastery_times=1,
+                 heal_efficiency_times=1,
                  stun=0, aggro=False, defensive=False, dual_wield=False,
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
                  defense_ignore_percent=0, fills_meter_once=False,
@@ -169,7 +169,7 @@ class Skill(object):
         self.heal_more = heal_more            # +% Healing for this spell
         self.heal_center = heal_center        # +% more for the ally on the middle tile
         self.heal_cures = heal_cures          # random debuffs taken off each ally
-        self.heal_mastery_times = heal_mastery_times   # x the caster's own +% Healing
+        self.heal_efficiency_times = heal_efficiency_times   # x the caster's Healing Efficiency
         self.stun = stun                      # turns the target's turn is skipped
         self.aggro = aggro                    # makes enemies focus on the user
         self.defensive = defensive            # a defensive skill (none exist yet)
@@ -1314,10 +1314,10 @@ SKILLS = {
         centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)],
         # Skill Gains (2026-12-24): +1 MP and +5 flat healing per level; 5: +50%
         # on the middle tile; 10: takes 1 random debuff off each ally; 15: +20%
-        # Healing; 20: the caster's own +% Healing counts double.
+        # Healing; 20: the caster's Healing Efficiency counts double.
         per_level={"mp_cost": 1, "heal": 5},
         at_levels={5: {"heal_center": 50}, 10: {"heal_cures": 1}, 15: {"heal_more": 20},
-                   20: {"heal_mastery_times": 1}}),
+                   20: {"heal_efficiency_times": 1}}),
     "Push": Skill(
         "Push", SPELL, mp_cost=15, element="water",
         description="Deal 120% of MATK to a target in range and push it 1 tile away.",
