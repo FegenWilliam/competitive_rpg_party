@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-23):** 1106 tests (with the old prototype's), all
+**Status (2026-12-24):** 1113 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2313,6 +2313,22 @@ specializes in:
     attacks without a target, unless it saves someone at Low HP.
   (Code: `Wall`, `Battle.walls`, `walled`, `raise_wall`, `guardian_wall`,
   `turtle_wall`, `saving_wall`, `Unit.wall_cover`, `Skill(wave=True)`.)
+- **Earthquake** - Earth Spell, **Earth Mastery 15, MP 50** (2026-12-24): "Deal
+  200% of MATK to all enemies on the battlefield. Inflict Stagger 2 and
+  Concussion on hit." **Skill Gains:** +4 MP per level (no damage per level);
+  **level 5: Disoriented; 10: Stagger +1 and 1 aftershock (50% of the damage, half
+  the Stagger, Concussion) 1 Cycle after the cast; 15: a 2nd aftershock, 2 Cycles
+  after; 20: Stagger +1, aftershocks at full damage and Stagger.** Level 20: 3 x
+  200%, Stagger 4 each, 126 MP. **Assumed:** aftershocks come at Cycle Start,
+  like Typhoon's hits (own evasion and CRIT, stats as at the cast, go on if the
+  caster dies, end with the battle); half of Stagger 3 is 1 (rounded down); they
+  don't Disorient; **every cast has its own**, so recasts add up. **Strategies
+  assumed:** Aggressive and Focus count aftershocks as damage (never kills),
+  Kiting and Support to kill, Guardian first when it Stuns (the most enemies
+  wins), else as CC, Turtle never. (Code: `Aftershocks`, `Battle.quake_ticks`,
+  `Skill(aftershocks=, aftershock_percent=)`.)
+  **Fixed with it:** a Guardian that moves to its blocking tile can now cast
+  whole-battlefield skills there (Typhoon and Volcano too); it never could.
 - **Bolt** - **the staff's Basic Attack, not a Spell** (changed
   2026-12-16), though it works like one. **No MP cost, magical damage:
   110% MATK** (MATK before the staff + the staff's ATK), **exactly the

@@ -428,5 +428,97 @@ class EarthWallTest(unittest.TestCase):
         self.assertIsNotNone(b.best_wall(m, SKILLS["Earth Wall"].at_level(20), [((1,), option)]))
 
 
+class EarthquakeTest(unittest.TestCase):
+    def setup(self, level=1, strategy="aggressive", movement=4, hp=10 ** 6):
+        c = Character("Mia", attributes={"INT": 50}, strategy=strategy,
+                      arts_levels={"earth magic": 15})
+        c.equip(Weapon("Staff", "staff", attack=100, element="earth"))
+        c.skill_uses["Earthquake"] = SKILLS["Earthquake"].uses_needed(level)
+        b = Battle([(c, (4, 3), None, None), (Character("Bo"), (4, 5), None, None)],
+                   [(Enemy("Ogre", {"hp": hp, "magical_defense": 0, "movement": movement}), t)
+                    for t in ((0, 0), (0, 3), (0, 7))], random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.cycles = 1
+        b.units[0].mp = b.units[0].max_mp = 5000
+        self.matk = b.units[0].stats()["magical_damage"]
+        return b, b.units[0], b.units[2:]
+
+    def cast(self, b, m, foes):
+        b.execute(m, Plan(m.character.leveled_skill("Earthquake"), m.tile, [], foes[0],
+                          hits=[(o, 1) for o in foes]))
+
+    def test_numbers(self):
+        for level, mp, stagger, shocks, pct in ((1, 50, 2, 0, 50), (10, 86, 3, 1, 50),
+                                                (15, 106, 3, 2, 50), (20, 126, 4, 2, 100)):
+            q = SKILLS["Earthquake"].at_level(level)
+            self.assertEqual((q.mp_cost, q.damage_percent, q.landed_stagger, q.aftershocks,
+                              q.aftershock_percent), (mp, 200, stagger, shocks, pct))
+
+    def test_cast(self):
+        for level, movement, stagger, stunned, disoriented in (
+                (1, 2, 2, 1, False), (4, 4, 2, 0, False), (5, 4, 2, 0, True), (20, 4, 4, 1, True)):
+            b, m, foes = self.setup(level, movement=movement)
+            self.cast(b, m, foes)
+            for o in foes:
+                self.assertEqual(o.max_hp - o.hp, self.matk * 2)
+                self.assertEqual((o.movement.staggered, o.stunned, o.disoriented, o.concussed),
+                                 (stagger, stunned, disoriented, True))
+            self.assertFalse(b.units[1].concussed)
+
+    def test_aftershocks(self):
+        # level: % of MATK and Stagger of each one, how many
+        for level, pct, stagger, count in ((9, 0, 0, 0), (10, 100, 1, 1), (15, 100, 1, 2),
+                                           (20, 200, 4, 2)):
+            b, m, foes = self.setup(level)
+            self.cast(b, m, foes)
+            m.hp = 0                                         # they come anyway
+            for i in range(3):
+                b.cycle_end_debuffs()
+                for o in foes:
+                    o.movement.staggered = 0
+                before = foes[2].hp
+                b.quake_ticks()
+                hit = i < count
+                self.assertEqual(before - foes[2].hp, self.matk * pct // 100 if hit else 0)
+                self.assertEqual((foes[2].movement.staggered, foes[2].concussed),
+                                 (stagger if hit else 0, hit))
+                self.assertFalse(foes[2].disoriented)
+
+    def test_every_cast_has_its_own(self):
+        b, m, foes = self.setup(15)
+        self.cast(b, m, foes)
+        b.quake_ticks()
+        self.cast(b, m, foes)
+        before = foes[0].hp
+        b.quake_ticks()
+        self.assertEqual(before - foes[0].hp, 2 * self.matk)
+
+    def test_guardian_casts_from_its_blocking_tile(self):
+        b, m, foes = self.setup(10, "guardian", movement=3)
+        for tile in ((4, 3), (3, 3)):                        # where it stands, or not
+            m.movement.left = 2
+            plans = b.plans(m, tiles={tile})
+            quakes = [p for p in plans if p.skill is not None and p.skill.name == "Earthquake"]
+            self.assertEqual([(p.tile, len(p.hits)) for p in quakes], [(tile, 3)])
+
+    def test_evaded(self):
+        b, m, foes = self.setup(10)
+        b.evades = lambda *a, **k: True
+        self.cast(b, m, foes)
+        b.quake_ticks()
+        self.assertEqual((foes[0].movement.staggered, foes[0].concussed), (0, False))
+
+    def test_strategies(self):
+        for strategy, hp, uses in (("aggressive", 10 ** 6, True), ("focus", 10 ** 6, True),
+                                   ("kiting", 10 ** 6, False), ("kiting", 100, True),
+                                   ("support", 10 ** 6, False), ("support", 100, True),
+                                   ("guardian", 10 ** 6, True), ("turtle", 100, False)):
+            b, m, foes = self.setup(10, strategy, hp=hp, movement=3)     # it Stuns them
+            plan = b.decide(m)
+            self.assertEqual(plan is not None and plan.skill is not None
+                             and plan.skill.name == "Earthquake", uses, (strategy, hp))
+
+
 if __name__ == "__main__":
     unittest.main()

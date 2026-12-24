@@ -110,7 +110,7 @@ class Skill(object):
                  no_movement_damage=0, stunned_damage=0,
                  movement_hits=False, hit_step=0, stagger_every_hits=0, damage_boost=0,
                  wall_cycles=0, wall_pdef=0, wall_mdef=0, wall_stagger=0, wall_pass=False,
-                 wave=False):
+                 wave=False, aftershocks=0, aftershock_percent=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -317,6 +317,10 @@ class Skill(object):
         # near it: Concussion, then Stagger wall_stagger, at the cast and every
         # Cycle Start. wall_pass: allies' ranged attacks go through.
         self.wall_cycles = wall_cycles
+        # Earthquake: 1 aftershock per Cycle Start after the cast, with
+        # aftershock_percent of its damage and Stagger, and its Concussion.
+        self.aftershocks = aftershocks
+        self.aftershock_percent = aftershock_percent
         self.wall_pdef = wall_pdef
         self.wall_mdef = wall_mdef
         self.wall_stagger = wall_stagger
@@ -1136,6 +1140,18 @@ SKILLS = {
         per_level={"mp_cost": 2, "damage_min": 3, "damage_max": 3},
         at_levels={5: {"stagger_every_hits": 2}, 10: {"concussion": True},
                    15: {"hit_step": 20}, 20: {"damage_boost": 30}}),
+    "Earthquake": Skill(
+        "Earthquake", SPELL, mp_cost=50, element="earth",
+        description="Deal 200% of MATK to every enemy, Stagger 2 and Concussion.",
+        level=15, damage_type="magical", damage_percent=200, all_enemies=True,
+        landed_stagger=2, concussion=True, aftershock_percent=50,
+        # Skill Gains (2026-12-24): +4 MP per level; 5: Disoriented; 10:
+        # Stagger +1 and 1 aftershock (half the damage and Stagger); 15: 2
+        # aftershocks; 20: Stagger +1, aftershocks at full damage and Stagger.
+        per_level={"mp_cost": 4},
+        at_levels={5: {"landed_disorient": True}, 10: {"landed_stagger": 1, "aftershocks": 1},
+                   15: {"aftershocks": 1},
+                   20: {"landed_stagger": 1, "aftershock_percent": 50}}),
     "Earth Wall": Skill(
         "Earth Wall", SPELL, mp_cost=25, element="earth",
         description="Raise a wall on 3 free tiles in a row for 3 Cycles (this one included). "

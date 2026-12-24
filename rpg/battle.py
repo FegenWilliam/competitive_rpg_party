@@ -693,6 +693,18 @@ class Typhoon(object):
         self.stats = dict(caster.stats())
 
 
+class Aftershocks(object):
+    """What's left of an Earthquake: stats and Skill Level as at the cast."""
+
+    def __init__(self, caster, skill):
+        self.caster = caster
+        self.left = skill.aftershocks
+        self.stats = dict(caster.stats())
+        self.skill = skill.at_percent(skill.damage_percent * skill.aftershock_percent // 100)
+        self.skill.landed_stagger = skill.landed_stagger * skill.aftershock_percent // 100
+        self.skill.landed_disorient = False
+
+
 class Ocean(object):
     """Summon Ocean: Skill Level as at the cast."""
 
@@ -826,6 +838,7 @@ class Battle(object):
         self.real_hits = 0            # damage events, stall damage excluded
         self.storms = []              # Acva's Primordial Stormwinds
         self.oceans = {}              # caster uid -> Ocean (Summon Ocean)
+        self.quakes = []              # Aftershocks still to come (Earthquake)
         self.walls = {}               # caster uid -> Wall (Earth Wall)
         self.wall_tiles = frozenset() # every wall's tiles
         self.area_center = None       # center tile of the area being cast or planned
@@ -1675,6 +1688,20 @@ class Battle(object):
             return None
         return Plan(skill, unit.tile, [])
 
+    def quake_ticks(self):
+        """Cycle Start: 1 aftershock of every Earthquake hits every enemy (own
+        evasion and crit)."""
+        for quake in self.quakes:
+            quake.left -= 1
+            victims = [u for u in self.units if u.alive and u.side != quake.caster.side]
+            self.aoe_targets = len(victims)
+            try:
+                for victim in victims:
+                    self.ground_hit(quake, victim, dodgeable=True)
+            finally:
+                self.aoe_targets = 1
+        self.quakes = [q for q in self.quakes if q.left > 0]
+
     def typhoon_ticks(self):
         """Cycle Start: every typhoon hits every enemy (own evasion and crit),
         each hit its first one's % stronger than the last."""
@@ -1732,6 +1759,11 @@ class Battle(object):
             self.typhoon_debuffs(victim, skill, was)
         if skill.landed_stun:
             self.stun(victim, skill.landed_stun)
+        if skill.landed_stagger:              # an aftershock
+            victim.movement.stagger(skill.landed_stagger)
+            self.earth_affinity(caster, victim, skill)
+        if skill.concussion:
+            self.concuss(victim)
 
     def typhoon_debuffs(self, victim, skill, was_windswept):
         """What each Typhoon hit that lands puts on."""
@@ -1776,10 +1808,13 @@ class Battle(object):
         return sum(stays ** i for i in range(1, 6))
 
     def typhoon_estimate(self, victim, skill, first):
-        """Damage a Typhoon's later hits are expected to do to this enemy,
-        for ranking (never for kills)."""
-        if skill is None or not skill.typhoon_hits:
+        """Damage a Typhoon's later hits or an Earthquake's aftershocks are
+        expected to do to this enemy, for ranking (never for kills)."""
+        if skill is None or not (skill.typhoon_hits or skill.aftershocks):
             return 0
+        if skill.aftershocks:
+            later = first * skill.aftershocks * skill.aftershock_percent // 100
+            return max(0, min(later, victim.hp - first))
         later = sum(range(2, skill.typhoon_hits + 1)) * first
         return max(0, min(later, victim.hp - first))
 
@@ -2593,10 +2628,15 @@ class Battle(object):
         return left // 2 if unit.sluggish else left
 
     def would_concuss(self, plan):
-        """Would this plan's Concussion Stun its target (CRITs not counted)?"""
-        skill, target = plan.skill, plan.target
-        if not skill.concussion or target is None:
-            return False
+        """How many enemies this plan's Concussion would Stun (CRITs not
+        counted)."""
+        if not plan.skill.concussion or plan.target is None:
+            return 0
+        if plan.skill.all_enemies:            # Earthquake
+            return sum(1 for v, _ in plan.hits if self.would_concuss_one(plan.skill, v))
+        return int(self.would_concuss_one(plan.skill, plan.target))
+
+    def would_concuss_one(self, skill, target):
         skill = self.with_hits(skill, target)
         lost = skill.stagger + skill.landed_stagger
         if skill.stagger_every_hits:
@@ -2979,10 +3019,14 @@ class Battle(object):
                 return []
         plans = []
         home = unit.tile
+        # Whole-battlefield skills: once, from where it stands (or the tile
+        # it has to act from: a Guardian's blocking tile).
+        cast_from = home if home in reach or not reach else min(reach)
         for tile, path in reach.items():
             unit.tile = tile                  # damage depends on where it stands (Backstab)
             try:
-                plans.extend(self._plans_from(unit, tile, path, opponents, basic, skills, home))
+                plans.extend(self._plans_from(unit, tile, path, opponents, basic, skills,
+                                              cast_from))
             finally:
                 unit.tile = home
         for p in plans:
@@ -3504,7 +3548,8 @@ class Battle(object):
         if dance is not None:
             return dance
         plans = [p for p in self.plans(unit) if (allow is None or allow(p))
-                 and (p.skill is None or not p.skill.typhoon_hits or p.kills)]   # Typhoon: to kill
+                 and (p.skill is None or p.kills
+                      or not (p.skill.typhoon_hits or p.skill.aftershock_percent))]
         if not plans:
             return self.move_closer(unit, min(opponents, key=lambda o: (o.hp, -o.tile[1])))
         target = min(self.in_order(p.target for p in plans), key=lambda o: (o.hp, -o.tile[1]))
@@ -3939,8 +3984,9 @@ class Battle(object):
             if (p.skill.crit_stun and p.target is not None
                     and self.crit_rate(unit, p.target, p.skill) >= 100):
                 return 0
-            if self.would_concuss(p):
-                return 0                      # Shake from 10, when it Stuns
+            stuns = self.would_concuss(p)
+            if stuns:                         # Shake from 10, Earthquake: the most Stuns
+                return -stuns
             if (p.skill.stagger_every_hits and self.with_hits(p.skill, p.target).hit_count
                     >= p.skill.stagger_every_hits):
                 return 1                      # Rock Barrage: a Stagger skill then
@@ -3957,7 +4003,7 @@ class Battle(object):
             return rank
         cc = [p for p in plans if not p.is_basic and priority(p) < 4
               and not self.pushes_closer(unit, p)]
-        if not any(priority(p) == 0 for p in cc):       # Earth Wall: right after Stun
+        if not any(priority(p) <= 0 for p in cc):       # Earth Wall: right after Stun
             wall = self.guardian_wall(unit, ward, block)
             if wall is not None:
                 return wall
@@ -4481,6 +4527,8 @@ class Battle(object):
                 self.area_center = None
             if skill.ground_cycles or skill.primordial:
                 self.set_ground(unit, skill, burning)
+            if skill.aftershocks:
+                self.quakes.append(Aftershocks(unit, skill))
             if skill.typhoon_hits:            # a new one replaces its caster's old one
                 self.typhoons[unit.uid] = Typhoon(unit, skill, self.cycles)
             if skill.ground_returns:          # the floor's next battles start with it
@@ -4752,6 +4800,11 @@ class Battle(object):
                     break
             if self.storms:
                 self.storm_ticks()
+                winner = self.winner()
+                if winner:
+                    break
+            if self.quakes:
+                self.quake_ticks()
                 winner = self.winner()
                 if winner:
                     break
