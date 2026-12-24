@@ -1,5 +1,6 @@
 """A character: level, exp, attributes, ability points, equipment slots."""
 
+import copy
 import functools
 from .attributes import (AXE_ATTACKS_PER_TURN_CAP, EVASION_HARD_CAP, EXTRA_ATTACK_METER_SIZE,
                          derive_stats, heavy_hitter_damage)
@@ -109,6 +110,7 @@ class Character(object):
         self.primordial_fire = None
         # Acva's Primordial Stormwinds: (skill, stats at the cast, floor).
         self.primordial_storm = None
+        self.golem = None              # its Golem while that lives (Keo's Golem Summoning)
         self.irene_favour = 0          # kept for the whole run (Spear Dance)
 
     def skill_level(self, name):
@@ -908,3 +910,67 @@ class Character(object):
         c.blood_sacrifice = d.get("blood_sacrifice", 0)
         c.conduit_booster = tuple(d.get("conduit_booster", (0, 0)))
         return c
+
+
+class Golem(Character):
+    """Keo's Golem: skill.golem_percent of the caster's stats (gear, class and
+    attributes; no battle buffs) and attributes, fixed at the cast, and the
+    caster's earth spells at the Skill Levels it had then. No gear effects or
+    class perks. hp and mp are kept between battles; it can't be healed."""
+
+    FULL = ("movement", "attacks_per_turn", "evasion_cap", "block_reduction")
+    NEVER = ("hp_regen", "challenger", "lucky_roll", "exp_gain", "gold_gain", "exp_gold_gain",
+             "suppressed")
+
+    def __init__(self, caster, skill):
+        from .equipment import Weapon
+        percent = skill.golem_percent
+        attributes = dict((a, n * percent // 100) for a, n in caster.total_attributes().items())
+        Character.__init__(self, caster.name + "'s Golem", level=caster.level,
+                           attributes=attributes, strategy="guardian",
+                           arts_levels={"earth magic": caster.arts_level("earth magic")})
+        self.equipment["weapon"] = Weapon("Keo's Golem", "staff", element="earth")
+        self.skill_uses = dict(caster.skill_uses)
+        self.caster = caster
+        self.stagger = skill.golem_stagger
+        self.fixed = {}
+        for stat, value in caster.sheet().items():
+            if stat not in self.NEVER:
+                self.fixed[stat] = value if stat in self.FULL else value * percent // 100
+        self.fixed["evasion"] = min(self.fixed["evasion"], self.fixed["evasion_cap"])
+        self.hp, self.mp = self.fixed["hp"], self.fixed["mp"]
+        self.immortality_ready = False
+        self.in_dungeon = True               # its sheet is made once, here
+        self.open_sheet()
+
+    def stats(self, mark_stacks=0, extra_attributes=None, attack_weapon=EQUIPPED,
+              extra_percent=None):
+        stats = dict(self.fixed)
+        if extra_attributes:                 # a battle buff to attributes
+            plain = self.total_attributes()
+            more = dict((a, plain.get(a, 0) + extra_attributes.get(a, 0))
+                        for a in set(plain) | set(extra_attributes))
+            before, after = derive_stats(plain, "staff"), derive_stats(more, "staff")
+            for stat in after:
+                if stat not in self.FULL and after[stat] != before[stat]:
+                    stats[stat] = stats.get(stat, 0) + after[stat] - before[stat]
+        for stat, pct in (extra_percent or {}).items():
+            stats[stat] = max(0, stats.get(stat, 0) * (100 + pct) // 100)
+        return stats
+
+    def skills(self):
+        return [n for n in spells("earth", self.arts_level("earth magic"))
+                if not SKILLS[n].golem_percent]
+
+    def _apply_skill_level(self, name):
+        skill = Character._apply_skill_level(self, name)
+        if self.stagger and skill.element == "earth":
+            skill = copy.copy(skill)
+            for field in ("stagger", "landed_stagger", "wall_stagger"):
+                if getattr(skill, field):
+                    setattr(skill, field, getattr(skill, field) + self.stagger)
+            skill.extra_stagger = self.stagger       # Rock Barrage, once it Staggers
+        return skill
+
+    def record_skill_use(self, name):
+        """Its casts aren't uses: Skill Levels are the caster's."""

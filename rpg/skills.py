@@ -110,7 +110,8 @@ class Skill(object):
                  no_movement_damage=0, stunned_damage=0,
                  movement_hits=False, hit_step=0, stagger_every_hits=0, damage_boost=0,
                  wall_cycles=0, wall_pdef=0, wall_mdef=0, wall_stagger=0, wall_pass=False,
-                 wave=False, aftershocks=0, aftershock_percent=0):
+                 wave=False, aftershocks=0, aftershock_percent=0,
+                 golem_percent=0, golem_stagger=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
         if (category in (WEAPON_ART, BASIC_ATTACK) and weapon_type is None
@@ -316,6 +317,12 @@ class Skill(object):
         # Cycles. Allies near it: +wall_pdef% / +wall_mdef% (Global). Enemies
         # near it: Concussion, then Stagger wall_stagger, at the cast and every
         # Cycle Start. wall_pass: allies' ranged attacks go through.
+        # Keo's Primordial Golem Summoning: the golem gets golem_percent of the
+        # caster's stats and attributes; its earth spells that Stagger do
+        # golem_stagger more (extra_stagger, on the golem's own spells).
+        self.golem_percent = golem_percent
+        self.golem_stagger = golem_stagger
+        self.extra_stagger = 0
         self.wall_cycles = wall_cycles
         # Earthquake: 1 aftershock per Cycle Start after the cast, with
         # aftershock_percent of its damage and Stagger, and its Concussion.
@@ -1140,6 +1147,17 @@ SKILLS = {
         per_level={"mp_cost": 2, "damage_min": 3, "damage_max": 3},
         at_levels={5: {"stagger_every_hits": 2}, 10: {"concussion": True},
                    15: {"hit_step": 20}, 20: {"damage_boost": 30}}),
+    "Keo's Primordial Golem Summoning": Skill(
+        "Keo's Primordial Golem Summoning", SPELL, mp_cost=200, element="earth",
+        description="Primordial. Summon a golem with 70% of the caster's stats and attributes "
+                    "that casts its earth spells. It stays until it or the caster dies and "
+                    "can never be healed. One golem at a time.",
+        level=20, divine=True, golem_percent=70,
+        # Skill Gains (2026-12-24): +25 MP per level (+50 from 19 to 20); 5:
+        # its earth spells Stagger 1 more; 10: 85%; 15: 95%; 20: 110%.
+        per_level={"mp_cost": 25},
+        at_levels={5: {"golem_stagger": 1}, 10: {"golem_percent": 15},
+                   15: {"golem_percent": 10}, 20: {"golem_percent": 15, "mp_cost": 25}}),
     "Earthquake": Skill(
         "Earthquake", SPELL, mp_cost=50, element="earth",
         description="Deal 200% of MATK to every enemy, Stagger 2 and Concussion.",

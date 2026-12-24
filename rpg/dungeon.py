@@ -225,6 +225,7 @@ class DungeonRun(object):
             c.divine_barrage = None
             c.primordial_fire = None
             c.primordial_storm = None
+            c.golem = None
             c.irene_favour = 0                # Irene's Favour: lasts the run
             c.open_sheet()                    # stats: worked out once, here
         self.dungeon = dungeon
@@ -351,6 +352,8 @@ class DungeonRun(object):
                 self.hp[c.name] = heal_between_floors(hp, stats["hp"])
             if mp is not None:
                 self.mp[c.name] = heal_between_floors(mp, stats["mp"])
+            if c.golem is not None:           # only MP: a golem can't be healed
+                c.golem.mp = heal_between_floors(c.golem.mp, c.golem.stats()["mp"])
 
     def run(self):
         """Fight until the party wipes or clears the last floor.
@@ -383,5 +386,6 @@ class DungeonRun(object):
         self.finished = True
         for c in self.party:
             c.in_dungeon = False
+            c.golem = None
             c.close_sheet()
         return dict(self.levels)

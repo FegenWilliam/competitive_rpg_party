@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1113 tests (with the old prototype's), all
+**Status (2026-12-24):** 1125 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2329,6 +2329,35 @@ specializes in:
   `Skill(aftershocks=, aftershock_percent=)`.)
   **Fixed with it:** a Guardian that moves to its blocking tile can now cast
   whole-battlefield skills there (Typhoon and Volcano too); it never could.
+- **Keo's Primordial Golem Summoning** - Earth Spell, **Earth Mastery 20 -
+  Primordial, MP 200** (2026-12-24), the game's first summon: "Summon the Golem of
+  Keo, the Goddess of the earth. It inherits 70% of the caster's stats and
+  attributes and uses earth magic. It lasts until it is killed. There can only be
+  one golem." **Skill Gains:** +25 MP per level, +50 from 19 to 20; **level 5: +1
+  Stagger on its earth spells; 10: 85%; 15: 95%; 20: 110%.** Level 20: 700 MP.
+  Confirmed rules:
+  - **It lasts the whole run,** later battles and floors too; its HP and MP carry
+    over. **It can never be healed:** no spells, HP Regen or 10% between floors
+    (assumed: it does get the 10% MP). **It dies if its caster dies.**
+  - **Stats:** % of the caster's final numbers, fixed at the cast; Movement and
+    actions per turn in full (assumed: so are the EVA cap and Block's base
+    reduction; battle buffs and debuffs aren't copied). Numbers only: no gear
+    effects, no class perks.
+  - **Spells:** the caster's earth spells but this one, at its Skill Levels
+    (assumed: as at the cast), and Bolt; the staff's range. It pays from its own
+    MP, which starts full. Its casts aren't uses for the caster's Skill Levels.
+  - **Appears on the free tile nearest to the caster** (the front one first) and
+    acts from the next Cycle; next to the caster at the start of later battles.
+  - **Once per floor.** One golem per caster; no recast while it lives.
+  - **An ally in every way:** it can be targeted, buffed and guarded. No exp.
+  - **+1 Stagger** only on earth spells that already Stagger, its own only
+    (Rock Barrage: once it Staggers; aftershocks halve the total).
+  - **It fights as a Guardian and guards its caster first.** The mage summons it
+    as soon as it can, unless one action ends the battle; Turtle never.
+  (Code: `character.Golem`, `Character.golem`, `Battle.place_golem`, `golem_plan`.)
+  **Watch (balance):** in 30-floor test runs it adds a lot (level 20 Aggressive:
+  73 -> 150 battles, all cleared), but a level 20 **Guardian** mage got worse (137
+  -> 70): probably the 700 MP it no longer has for Earthquake.
 - **Bolt** - **the staff's Basic Attack, not a Spell** (changed
   2026-12-16), though it works like one. **No MP cost, magical damage:
   110% MATK** (MATK before the staff + the staff's ATK), **exactly the

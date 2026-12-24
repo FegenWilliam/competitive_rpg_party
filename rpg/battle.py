@@ -27,6 +27,7 @@ from .battlefield import (COLUMNS, ENEMY_FACING, PARTY_FACING, ROWS, WEAPON_RANG
                           weapon_attack_tiles)
 from .combat import (CRIT_STAGGER, Movement, evaded_damage, evades, first_side,
                      is_crit, knockback, push_side)
+from .character import Golem
 from .constants import ATTRIBUTES
 from .damage import (MIN_DAMAGE, bonus_tick, defense_of, elven_bonus_damage, hit_ticks,
                      suppress, total_attack, true_damage)
@@ -332,6 +333,10 @@ class Unit(object):
         return self.hp > 0
 
     @property
+    def is_golem(self):
+        return isinstance(self.character, Golem)
+
+    @property
     def is_character(self):
         return self.character is not None
 
@@ -597,6 +602,8 @@ class Unit(object):
             skill = skill.with_chain(count + 1 if last == name else 1)
             if skill.requires_holy and self.holy_state() is None:
                 continue                  # only in Holy Sword State
+            if skill.golem_percent and self.character.golem is not None:
+                continue                  # one golem at a time
             if skill.requires_buff and not self.has_buff(skill.requires_buff):
                 continue                  # only in Arrow of Optika State
             battle = getattr(self, "battle", None)
@@ -871,6 +878,31 @@ class Battle(object):
         self.presence_last = {}     # Lord's Presence: wearer uid -> last enemy stunned
         for c in storms:              # still up from an earlier battle of the floor
             self.start_storm(Storm(self.floor_caster(c), *c.primordial_storm[:2]))
+        for u in list(self.units):    # golems summoned in earlier battles
+            if u.alive and u.character is not None and u.character.golem is not None:
+                self.place_golem(u)
+
+    def place_golem(self, caster):
+        """Put the caster's golem on the free tile nearest to it (the front one
+        first). It acts after everyone already there, from the next Cycle."""
+        taken = self.occupied()
+        tile = min((t for t in _BESIDE if t not in taken),
+                   key=lambda t: (abs(t[0] - caster.tile[0]) + abs(t[1] - caster.tile[1]), t))
+        golem = caster.character.golem
+        unit = Unit(golem.name, ALLY, tile, character=golem, hp=golem.hp, mp=golem.mp)
+        unit.battle = self
+        self.units.append(unit)
+        return unit
+
+    def golem_plan(self, unit):
+        """Keo's Primordial Golem Summoning as soon as it can, unless one
+        action can end this battle. Turtle never."""
+        if unit.character is None or unit.on_extra_attack or unit.strategy == "turtle":
+            return None
+        skill = next((s for s in unit.usable_skills() if s.golem_percent), None)
+        if skill is None or any(p.kills >= len(self.opponents(unit)) for p in self.plans(unit)):
+            return None
+        return Plan(skill, unit.tile, [])
 
     def floor_caster(self, character):
         """The caster of something that lasts the floor, dead or alive."""
@@ -2075,7 +2107,7 @@ class Battle(object):
         if skill.stagger_every_hits and landed and target.alive:   # Rock Barrage
             more = skill.hit_count // skill.stagger_every_hits
             if more:
-                target.movement.stagger(more)
+                target.movement.stagger(more + skill.extra_stagger)
                 self.earth_affinity(unit, target, skill)
         if skill.concussion and landed and target.alive:
             self.concuss(target)
@@ -2640,7 +2672,8 @@ class Battle(object):
         skill = self.with_hits(skill, target)
         lost = skill.stagger + skill.landed_stagger
         if skill.stagger_every_hits:
-            lost += skill.hit_count // skill.stagger_every_hits
+            more = skill.hit_count // skill.stagger_every_hits
+            lost += more + skill.extra_stagger if more else 0
         return (skill.concussion and self.can_stun(target)
                 and (lost or target.movement.staggered) > 0
                 and target.stats().get("movement", 0) > 0
@@ -3421,7 +3454,8 @@ class Battle(object):
             if wall is not None and not any(p.kills for p in self.plans(unit)):
                 return wall
         if strategy in HEALERS:
-            patient_id = low_hp_target([(u.uid, u.hp, u.max_hp) for u in self.friends(unit)])
+            patient_id = low_hp_target([(u.uid, u.hp, u.max_hp) for u in self.friends(unit)
+                                        if not u.is_golem])      # it can't be healed
             if patient_id is not None:
                 patient = [u for u in self.friends(unit) if u.uid == patient_id][0]
                 heals = self.heal_plans(unit, patient)
@@ -3438,6 +3472,9 @@ class Battle(object):
             return soar
         if strategy in RETREATING and is_low_hp(unit.hp, unit.max_hp):
             return self.retreat(unit)
+        golem = self.golem_plan(unit)       # Keo's Primordial Golem Summoning
+        if golem is not None:
+            return golem
         launcher = self.launch_plan(unit)   # Rana's Aquatic Primordial Launcher
         if launcher is not None:
             return launcher
@@ -3952,7 +3989,10 @@ class Battle(object):
         if dance is not None:
             return dance
         # Whoever charges a Primordial Launcher first, else the lowest HP.
-        ward = min(friends, key=lambda u: (u.charge is None, u.hp, -u.tile[1]))
+        # A golem protects its caster first.
+        master = unit.character.caster if unit.is_golem else None
+        ward = min(friends, key=lambda u: (u.charge is None, u.character is not master,
+                                           u.hp, -u.tile[1]))
         goals = set(_neighbours(ward.tile))
         best = None
         for tile, path in self.reachable(unit).items():
@@ -4090,6 +4130,14 @@ class Battle(object):
                 self.bloodthirst(attacker)        # Thorns kills don't count
             if attacker is not None and is_near(attacker.tile, target.tile):
                 attacker.killed_next_to = True
+            if target.is_golem:
+                target.character.caster.golem = None
+            elif target.character is not None and target.character.golem is not None:
+                for u in self.units:          # a golem dies with its caster
+                    if u.character is target.character.golem and u.alive:
+                        u.hp = 0
+                        self.summary.death(u.uid, killer, "Caster died")
+                target.character.golem = None
             for u in self.units:              # its Wind Barriers go with it
                 if u.wind_barrier is not None and u.wind_barrier.caster is target:
                     u.wind_barrier = None
@@ -4391,6 +4439,10 @@ class Battle(object):
         if skill is not None and skill.ocean_cycles:
             self.start_ocean(unit, skill)
             return 0
+        if skill is not None and skill.golem_percent:
+            unit.character.golem = Golem(unit.character, skill)
+            self.place_golem(unit)
+            return 0
         if skill is not None and skill.wall_cycles:
             self.raise_wall(unit, skill, plan.wall)
             return 0
@@ -4415,6 +4467,8 @@ class Battle(object):
             return 0
         if plan.heal_target is not None:
             patient = plan.heal_target
+            if patient.is_golem:
+                return 0
             healed = unit.character.heal_amount(skill, unit.stats())
             patient.hp = min(patient.max_hp, patient.hp + healed)
             return 0
@@ -4822,7 +4876,7 @@ class Battle(object):
                 self.wall_stagger(wall)
             for side in order:
                 if side == ALLY:
-                    queue = [u for u in allies if u.alive]
+                    queue = [u for u in self.units if u.side == ALLY and u.alive]
                 else:
                     queue = sorted((u for u in enemies if u.alive), key=lambda u: u.tile[1])
                 for unit in queue:
@@ -4851,8 +4905,13 @@ class Battle(object):
             if quiet >= STALL_CYCLES:
                 self.stall_damage()
                 winner = self.winner()
+        for u in self.units:
+            if u.is_golem and u.alive:        # goes on in the run's next battle
+                u.character.hp, u.character.mp = u.hp, u.mp
+        allies = [u for u in allies if not u.is_golem]
         for u in allies:
             if not u.character.in_dungeon:
+                u.character.golem = None
                 u.character.close_sheet()     # a battle outside a run
         return BattleResult(winner or "stalemate", self.cycles, self.summary,
                             dict((u.uid, (u.hp, u.mp)) for u in allies),

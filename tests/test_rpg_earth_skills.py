@@ -520,5 +520,168 @@ class EarthquakeTest(unittest.TestCase):
                              and plan.skill.name == "Earthquake", uses, (strategy, hp))
 
 
+GOLEM = "Keo's Primordial Golem Summoning"
+
+
+class GolemTest(unittest.TestCase):
+    def setup(self, level=1, strategy="aggressive", hp=10 ** 6, run=True, bo_strategy=None):
+        c = Character("Mia", attributes={"INT": 50, "VIT": 50, "AGI": 20}, strategy=strategy,
+                      character_class="Mage Adept", arts_levels={"earth magic": 20})
+        c.equip(Weapon("Staff", "staff", attack=100, element="earth"))
+        c.skill_uses[GOLEM] = SKILLS[GOLEM].uses_needed(level)
+        c.skill_uses["Shake"] = SKILLS["Shake"].uses_needed(10)
+        bo = Character("Bo", strategy=bo_strategy)
+        if bo_strategy == "support":
+            bo.equip(Weapon("Staff", "staff", attack=10))
+        if run:
+            for x in (c, bo):
+                x.open_sheet()
+                x.in_dungeon = True
+        self.party = (c, bo)
+        return self.battle(hp)
+
+    def battle(self, hp=10 ** 6):
+        c, bo = self.party
+        b = Battle([(c, (4, 3), None, None), (bo, (4, 5), None, None)],
+                   [(Enemy("Ogre", {"hp": hp, "magical_defense": 0, "movement": 4,
+                                    "physical_damage": 1}), (0, 3))], random.Random(1))
+        b.evades = lambda *a, **k: False
+        b.roll_crit = lambda *a, **k: None
+        b.cycles = 1
+        b.units[0].mp = b.units[0].max_mp = 5000
+        return b, b.units[0], b.units[1], b.units[2]
+
+    def summon(self, b, m):
+        b.execute(m, Plan(m.character.leveled_skill(GOLEM), m.tile, []))
+        return b.units[-1]
+
+    def used(self, plan):
+        return plan is not None and plan.skill is not None and plan.skill.name == GOLEM
+
+    def test_numbers(self):
+        for level, mp, percent, stagger in ((1, 200, 70, 0), (5, 300, 70, 1), (10, 425, 85, 1),
+                                            (15, 550, 95, 1), (19, 650, 95, 1), (20, 700, 110, 1)):
+            g = SKILLS[GOLEM].at_level(level)
+            self.assertEqual((g.mp_cost, g.golem_percent, g.golem_stagger),
+                             (mp, percent, stagger))
+
+    def test_stats(self):
+        for level, percent in ((1, 70), (20, 110)):
+            b, m, bo, ogre = self.setup(level)
+            g = self.summon(b, m)
+            caster, golem = m.character.sheet(), g.stats()
+            for stat in ("hp", "mp", "magical_damage", "physical_defense", "magical_defense"):
+                self.assertEqual(golem[stat], caster[stat] * percent // 100, stat)
+            for stat in ("movement", "attacks_per_turn"):
+                self.assertEqual(golem[stat], caster[stat])
+            self.assertEqual((g.hp, g.mp), (golem["hp"], golem["mp"]))
+            self.assertEqual(g.total_attribute("INT"), 50 * percent // 100)
+            self.assertFalse(g.character.active_perks())
+
+    def test_skills(self):
+        b, m, bo, ogre = self.setup()
+        g = self.summon(b, m)
+        self.assertEqual(set(s.name for s in g.character.ready_skills()),
+                         {"Shake", "Rock Barrage", "Earth Wall", "Earthquake"})
+        self.assertEqual(g.basic_skill().name, "Bolt")
+        self.assertTrue(g.character.leveled_skill("Shake").concussion)   # the caster's level 10
+        uses, mp = dict(m.character.skill_uses), g.mp
+        b.execute(g, Plan(g.character.leveled_skill("Shake"), g.tile, [], ogre, hits=[(ogre, 1)]))
+        self.assertEqual(m.character.skill_uses, uses)
+        self.assertEqual(g.mp, mp - SKILLS["Shake"].at_level(10).mp_cost)
+
+    def test_extra_stagger(self):
+        for level, shake, quake, wall in ((4, 2, 2, 0), (5, 3, 3, 0)):
+            b, m, bo, ogre = self.setup(level)
+            g = self.summon(b, m)
+            self.assertEqual(g.character.leveled_skill("Shake").landed_stagger, shake)
+            self.assertEqual(g.character.leveled_skill("Earthquake").landed_stagger, quake)
+            self.assertEqual(g.character.leveled_skill("Earth Wall").wall_stagger, wall)
+            self.assertEqual(m.character.leveled_skill("Shake").landed_stagger, 2)
+        m.character.skill_uses["Rock Barrage"] = SKILLS["Rock Barrage"].uses_needed(5)
+        m.character.golem = None
+        g = self.summon(b, m)
+        for lost, more in ((4, 3), (0, 0)):                  # 5 hits: 2 + 1; 1 hit: none
+            ogre.movement.staggered = lost
+            b.execute(g, Plan(g.character.leveled_skill("Rock Barrage"), g.tile, [], ogre,
+                              hits=[(ogre, 1)]))
+            self.assertEqual(ogre.movement.staggered, lost + more)
+
+    def test_appears_next_to_its_caster(self):
+        b, m, bo, ogre = self.setup()
+        self.assertEqual(self.summon(b, m).tile, (3, 3))
+        self.assertIs(b.friends(m)[-1], b.units[-1])
+
+    def test_one_at_a_time_and_once_per_floor(self):
+        b, m, bo, ogre = self.setup()
+        g = self.summon(b, m)
+        b.floor = 2
+        self.assertNotIn(GOLEM, [s.name for s in m.usable_skills()])
+        b.damage(ogre, g, g.hp, "Basic Attack")
+        self.assertIsNone(m.character.golem)
+        self.assertIn(GOLEM, [s.name for s in m.usable_skills()])
+        b.floor = 1
+        self.assertNotIn(GOLEM, [s.name for s in m.usable_skills()])
+
+    def test_dies_with_its_caster(self):
+        b, m, bo, ogre = self.setup()
+        g = self.summon(b, m)
+        b.damage(ogre, bo, bo.hp, "Basic Attack")
+        self.assertTrue(g.alive)
+        b.damage(ogre, m, m.hp, "Basic Attack")
+        self.assertFalse(g.alive)
+        self.assertEqual(b.winner(), "enemy")
+
+    def test_never_healed(self):
+        b, m, bo, ogre = self.setup(bo_strategy="support")
+        g = self.summon(b, m)
+        g.hp = 1
+        plan = b.decide(bo)
+        self.assertFalse(plan is not None and plan.heal_target is g)
+        b.execute(bo, Plan(SKILLS["Mini-Heal"], bo.tile, [], heal_target=g))
+        self.assertEqual(g.hp, 1)
+        g.stat_mods["hp_regen"] = 50
+        self.assertEqual(m.character.golem.stats().get("hp_regen", 0), 0)
+
+    def test_next_battle(self):
+        b, m, bo, ogre = self.setup()
+        g = self.summon(b, m)
+        g.hp, g.mp = 40, 30
+        ogre.hp = 0
+        b.run()
+        b, m, bo, ogre = self.battle()
+        self.assertEqual((b.units[-1].hp, b.units[-1].mp, b.units[-1].tile), (40, 30, (3, 3)))
+        result = b.run()
+        self.assertEqual(set(result.allies), {"Mia", "Bo"})
+
+    def test_outside_a_run_it_ends_with_the_battle(self):
+        b, m, bo, ogre = self.setup(run=False)
+        self.summon(b, m)
+        ogre.hp = 0
+        b.run()
+        self.assertIsNone(m.character.golem)
+
+    def test_between_floors(self):
+        from rpg.dungeon import Dungeon, DungeonRun
+        b, m, bo, ogre = self.setup()
+        run = DungeonRun(list(self.party), Dungeon("Test", 1, [Enemy("Ogre", {"hp": 1})],
+                                                       floors=2), rng=random.Random(1))
+        self.assertIsNone(m.character.golem)
+        g = self.summon(b, m).character
+        g.hp, g.mp = 5, 10
+        run.heal_floor()
+        self.assertEqual((g.hp, g.mp), (5, 10 + g.stats()["mp"] // 10))
+        run.finish()
+        self.assertIsNone(m.character.golem)
+
+    def test_strategies(self):
+        for strategy, uses in (("aggressive", True), ("focus", True), ("kiting", True),
+                               ("support", True), ("guardian", True), ("turtle", False)):
+            b, m, bo, ogre = self.setup(1, strategy)
+            self.assertEqual(self.used(b.decide(m)), uses, strategy)
+            b, m, bo, ogre = self.setup(1, strategy, hp=1)   # one action ends it
+            self.assertFalse(self.used(b.decide(m)), strategy)
+
+
 if __name__ == "__main__":
     unittest.main()
