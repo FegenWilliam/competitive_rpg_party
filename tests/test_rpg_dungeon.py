@@ -264,5 +264,14 @@ class DungeonRunTest(unittest.TestCase):
         self.assertEqual(seen[0], (1, 3))
 
 
+
+class GoblinBenchmarkTest(unittest.TestCase):
+    def test_goblin_numbers_at_area_level_1(self):
+        from rpg.enemies import TEMPLATES
+        stats = TEMPLATES["Goblin"].create().stats
+        self.assertEqual([stats[k] for k in ("hp", "physical_damage", "physical_defense",
+                                             "magical_defense")], [100, 35, 15, 15])
+
+
 if __name__ == "__main__":
     unittest.main()

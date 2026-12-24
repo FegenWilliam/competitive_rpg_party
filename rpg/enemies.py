@@ -12,8 +12,8 @@ Templates spawn in a dungeon by chance, inside a floor range (Goblins on
 floors 1-20 of the first dungeon, say). Bosses are picked the same way
 from a boss pool; only the floor-100 boss is truly unique.
 
-Numbers per floor (how strong a template is on floor N) come from Floor
-Trials - not designed yet; templates have their base numbers only.
+Templates have their Area Level 1 numbers only: how they grow with Area
+Level isn't designed yet. The Goblin is the benchmark for the others.
 """
 
 from .battlefield import WEAPON_RANGE
@@ -108,8 +108,9 @@ def enemy_count(floor, rng, extra_min=0, extra_max=0):
 
 
 TEMPLATES = {
-    # PLACEHOLDER numbers (HP, ATK, defenses) until Floor Trials.
-    "Goblin": EnemyTemplate("Goblin", "physical", attack=10, hp=60, physical_defense=2,
-                            magical_defense=2, speed="normal", evasion="normal",
+    # The benchmark enemy (designer, 2026-12-24): its numbers at Area Level 1.
+    # How they grow with Area Level isn't decided yet.
+    "Goblin": EnemyTemplate("Goblin", "physical", attack=35, hp=100, physical_defense=15,
+                            magical_defense=15, speed="normal", evasion="normal",
                             attack_range="melee", skill="Hard Stab"),
 }

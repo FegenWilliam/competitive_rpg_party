@@ -14,7 +14,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 
 **Starting a new chat:** read this whole file first, then run the tests.
 **Before building any new mechanic:** check the "Locked on dungeon enter" table.
-Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
+Work on the branch the session gives you (last: `claude/elegant-mayer-w0vcin`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
 **Stat rechecks (designer, 2026-12-22):** a character's stat sheet (gear,
@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1230 tests (with the old prototype's), all
+**Status (2026-12-24):** 1231 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -102,8 +102,9 @@ wins (temporary).
 
 **NEXT (designer, 2026-12-24): ENEMIES. Then the economy** - enemies come first
 because they also dictate EXP, gold and loot.
-- **Now:** only the **Goblin** exists, with placeholder numbers
-  (`rpg/enemies.py`). Its rules are done: see "Enemies and spawns" and "Area
+- **Now:** only the **Goblin** exists: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
+  Level 1** (confirmed 2026-12-24; `rpg/enemies.py`). **It's the benchmark for
+  every other enemy.** Next: how it grows per Area Level. Its rules are done: see "Enemies and spawns" and "Area
   Level" (monster numbers will scale with it).
 - **Needed from the designer:** more enemies per floor range (name, PATK or MATK,
   speed, evasion, range, element, a skill), a boss pool, the unique floor-100
@@ -2772,6 +2773,19 @@ specializes in:
 - An enemy's element applies to all its attacks (a fire enemy burns).
 - **Enemy skills** are their own kind (no weapon, MP or element rules).
   **Hard Stab** (Goblin): deal 120% ATK - a slightly stronger basic attack.
+- **The Goblin is the benchmark enemy** (designer, 2026-12-24): **100 HP, 35 ATK,
+  15 PDEF, 15 MDEF at Area Level 1** (was 60 / 10 / 2 / 2, placeholders). Goal: not too
+  much of a challenge to a starting party, but challenging in numbers.
+  - **Tested with 4 starting parties** (level 1, rank 1, 100 points, a Normal main
+    weapon with average rolls, nothing else): Classic (Tank, Swordsman, Mage, Cleric),
+    Front line (Tank, Axeman, Spearman, Cleric), Back line (Tank, Archer, Mage,
+    Cleric), No tank (Axeman, All-Rounder, Archer, Cleric).
+  - 20 battles of 3 Goblins in a row, no healing between: all 4 always clear, with
+    0-1 deaths. At 40 ATK Back line never clears; at 30 nobody ever dies.
+  - **Seen, not decided:** 35 ATK does 1 damage to melee (60-75 PDEF; back line
+    25-35), so a minimum damage of 20% of the attack was suggested before enemies
+    scale up. A rank 1 Blocker does 1 damage to it (12 PATK). STR / DEX builds
+    start with 0 MP. No boss tested (none exists).
 - **Spawning:** each template has a **chance to spawn in a dungeon inside a
   floor range** (e.g. the easiest dungeon: Goblins on floors 1-20; from
   21 something else). The chance is a weight against the other spawns open
@@ -4140,8 +4154,9 @@ specializes in:
   gets one even when a party takes everything, with spare choice: each
   20-floor pool has 40-75 grade slots for 20 picks. Designer's aim: real
   choice, not "just take everything".
-- **Enemy numbers:** HP, ATK/MATK, PDEF, MDEF per template (the Goblin's
-  are placeholders: 60 HP, 10 ATK, 2 PDEF, 2 MDEF). Probably Floor Trials.
+- **Enemy numbers:** HP, ATK/MATK, PDEF, MDEF per template, and how they grow
+  per Area Level (the Goblin's Area Level 1 numbers are done: see "Enemies and
+  spawns").
 - **Dungeon run placeholders** (built in `rpg/dungeon.py`): rewards are 0
   until the rewards session. Default formation: columns 1, 3, 5, 7.
 - **Dungeon clear reward (Dungeon Reward Chest):** how it picks from its
