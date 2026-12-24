@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1207 tests (with the old prototype's), all
+**Status (2026-12-24):** 1208 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -283,7 +283,7 @@ can it change something in this table while in a dungeon?**
 | Class and active perks | class, rank, weapon, staff element | ranking up, or changing weapon or element mid-run | `class_info`, `active_perks` |
 | Usable skill list | Weapon Mastery, class, gear | anything that grants or blocks a skill | `ready_skills` |
 | Bow type (P / M / both) and Barrage Gain inside bow skills | the bow, Barrage gear | a skill that changes the bow's damage type or Barrage Gain mid-run | `leveled_skill` (`Skill.for_bow`) |
-| Enhancement Levels inside Double Strike | both weapons' +N | enhancing or swapping a weapon mid-run | `leveled_skill` (`Skill.for_weapons`) |
+| Enhancement Levels inside Double Strike | both weapons' +N, read **once, on dungeon enter** | **no enhancing inside a dungeon** (confirmed 2026-12-24): the town / shop screens must refuse it when they're built | `weapon_enhancements` (`Character._enhanced`) |
 | Skill Levels | uses | nothing: a level up already refreshes that skill | `leveled_skill` |
 | Skill MP costs | skill, level, MP cost stats | a buff that lowers MP costs | `skill_mp_cost` |
 

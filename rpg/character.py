@@ -98,6 +98,7 @@ class Character(object):
         # Varusa's Divine Form: the floor it lasts. Reset when a run starts.
         self.divine_used = {}
         self._sheets = None            # stat sheets kept for a run (open_sheet)
+        self._enhanced = None          # weapons' Enhancement Levels, on dungeon enter
         self._leveled = {}             # and its skills at their Skill Levels,
         self._ready = None             # the ones it can use, their MP costs
         self._costs = {}
@@ -137,7 +138,8 @@ class Character(object):
         if skill.weapon_type == "bow" and getattr(weapon, "acts_as", None) == "bow":
             skill = skill.for_bow(weapon.attack_tag)   # P or M
         if skill.strikes and self.dual_wielding():
-            skill = skill.for_weapons(weapon, self.equipment.get("subweapon"))
+            # In a dungeon: the levels it entered with (no enhancing inside).
+            skill = skill.for_weapons(*(self._enhanced or self.weapon_enhancements()))
         return skill
 
     def record_skill_use(self, name):
@@ -549,10 +551,18 @@ class Character(object):
         """Dungeon enter: forget old stat sheets and keep new ones."""
         self._sheets, self._leveled, self._ready, self._costs = {}, {}, None, {}
         self._class, self._perks, self._facts = None, None, {}
+        if not (self.in_dungeon and self._enhanced):     # read once per run
+            self._enhanced = self.weapon_enhancements()
+
+    def weapon_enhancements(self):
+        """The Enhancement Levels (+N) of the main weapon and the subweapon."""
+        return tuple(getattr(self.equipment.get(slot), "enhancement", 0)
+                     for slot in ("weapon", "subweapon"))
 
     def close_sheet(self):
         """Out of the dungeon: every stats() is worked out fresh."""
         self._sheets, self._leveled, self._ready, self._costs = None, {}, None, {}
+        self._enhanced = None
         self._class, self._perks, self._facts = None, None, {}
 
     def sheet(self, mark_stacks=0, extra_attributes=None, attack_weapon=EQUIPPED,

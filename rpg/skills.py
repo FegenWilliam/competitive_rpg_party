@@ -587,10 +587,9 @@ class Skill(object):
         return mine
 
     def for_weapons(self, main, sub):
-        """With what the Enhancement Levels of a dual wielder's two weapons add
-        (Double Strike)."""
-        more = [self.main_enhancement_percent * getattr(main, "enhancement", 0),
-                self.sub_enhancement_percent * getattr(sub, "enhancement", 0)]
+        """With what a dual wielder's two weapons add (Double Strike). main,
+        sub: their Enhancement Levels."""
+        more = [self.main_enhancement_percent * main, self.sub_enhancement_percent * sub]
         return self.with_strikes(more) if any(more) else self
 
     def for_user(self, extra_attack, dex):

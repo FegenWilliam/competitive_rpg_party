@@ -379,6 +379,29 @@ class DualWieldSkillTest(unittest.TestCase):
             self.assertEqual(10 ** 6 - e.hp, expected)
             self.assertEqual((e.armor_broken, bool(e.bleed)), (broken, bleeds))
 
+    def test_enhancement_levels_are_read_only_on_dungeon_enter(self):
+        from rpg.dungeon import Dungeon, DungeonRun
+        from rpg.enemies import EnemyTemplate
+        from rpg.skills import SKILLS
+        d = self.duelist("sword")
+        main = d.equipment["weapon"]
+        main.enhancement = 20
+        d.skill_uses["Double Strike"] = SKILLS["Double Strike"].uses_needed(20)
+        reads, real = [], d.weapon_enhancements
+        d.weapon_enhancements = lambda: reads.append(1) or real()
+        foe = EnemyTemplate("Slime", "physical", attack=1, hp=50)
+        run = DungeonRun([d], Dungeon("Cave", 1, [foe], boss=foe))
+        self.assertEqual(len(reads), 1)
+        main.enhancement = 50                         # can't happen inside
+        for _ in range(3):
+            d.record_skill_use("Double Strike")
+            d.mastery_level_up("sword")               # works every skill out again
+            self.assertEqual(d.leveled_skill("Double Strike").strikes[0], 177 + 40)
+        run.fight_next()
+        self.assertEqual(len(reads), 1)
+        run.finish()
+        self.assertEqual(d.leveled_skill("Double Strike").strikes[0], 177 + 100)
+
     def test_each_strike_triggers_on_hit_effects(self):
         from rpg.battlefield import ENEMY_ROW
         from rpg.equipment import Weapon
