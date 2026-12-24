@@ -3943,7 +3943,8 @@ specializes in:
           Shake: Guardian first when it would Stun. **Balance check (one boss,
           3 Movement, same mage):** at level 1 the damage of Water Jet (Mastery
           10, 45 MP) and a Stun every 2-3 Cycles; at 20 under half of Water
-          Jet's. (`Skill(before_shatter=)`.)
+          Jet's. **Stays at 35 MP (confirmed): being tied to the staff already
+          balances it.** (`Skill(before_shatter=)`.)
       - Axes (2026-12-21):
         | Axe | PATK | Implicit | Requires | Lv |
         |---|---|---|---|---|
