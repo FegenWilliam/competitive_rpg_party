@@ -851,11 +851,11 @@ SKILLS = {
         weapon_effects={"sword": {"extra_target_per_cleave": 3, "max_extra_targets": 2},
                         "spear": {"skill_extra_attack": 5},
                         "axe": {"strike_break_before": 10}},
-        # Skill Gains (2026-12-24): +2 MP and +5% on both hits per level; 5:
+        # Skill Gains (2026-12-24): +3 MP and +5% on both hits per level; 5:
         # Bleed; 10: in each pair, the second hit can't be evaded if the first
         # wasn't; 15: ignores (both weapons' Enhancement Levels) / 4 % PDEF,
         # rounded down; 20: 3 pairs.
-        per_level={"mp_cost": 2, "strike_percent": 5},
+        per_level={"mp_cost": 3, "strike_percent": 5},
         at_levels={5: {"bleed_percent": 20}, 10: {"pair_undodgeable": True},
                    15: {"enhancement_ignore_divisor": 4}, 20: {"strike_pairs": 1}}),
     "Puncture": Skill(

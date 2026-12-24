@@ -3021,10 +3021,11 @@ specializes in:
     3-5: 1, 6+: 2), picked like Cleave's (same row, nearest first).
   - **Spear:** **Skill Extra Attack 5** (once per use, like the others).
   - **Axe:** **Armor Break 10 before every hit.**
-  - **Skill Gains:** +2 MP and +5% PATK on both hits per level; **5: Bleed; 10:
+  - **Skill Gains:** +3 MP (was +2; "for now", may be too much) and +5% PATK on
+    both hits per level; **5: Bleed; 10:
     in each pair, the second hit can't be evaded if the first wasn't** (each pair
     checks again)**; 15: ignores (main + sub Enhancement Level) / 4 % PDEF, rounded
-    down** (a percent, confirmed; two +20 weapons: 10%; at most 100%)**; 20: 3 pairs.** Level 20: (220% + 195%) x 3, 73 MP.
+    down** (a percent, confirmed; two +20 weapons: 10%; at most 100%)**; 20: 3 pairs.** Level 20: (220% + 195%) x 3, 92 MP.
   - **Assumed:** the level 10 check is per enemy; extra enemies take every hit in full and can
     evade; no Armor Break from an evaded hit. (`Skill.for_weapon_type`,
     `strike_pairs`, `Battle.multi_strike`.)

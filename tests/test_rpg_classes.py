@@ -440,9 +440,9 @@ class DualWieldSkillTest(unittest.TestCase):
     def test_cross_combo_skill_gains(self):
         # level, main+, sub+: MP, % of both hits, pairs, % PDEF ignored, Bleed
         for level, main, sub, mp, strikes, pairs, ignored, bleeds in (
-                (1, 20, 20, 35, (125, 100), 2, 0, False), (5, 20, 20, 43, (145, 120), 2, 0, True),
-                (15, 20, 19, 63, (195, 170), 2, 9, True), (20, 20, 20, 73, (220, 195), 3, 10, True),
-                (20, 200, 220, 73, (220, 195), 3, 100, True)):
+                (1, 20, 20, 35, (125, 100), 2, 0, False), (5, 20, 20, 47, (145, 120), 2, 0, True),
+                (15, 20, 19, 77, (195, 170), 2, 9, True), (20, 20, 20, 92, (220, 195), 3, 10, True),
+                (20, 200, 220, 92, (220, 195), 3, 100, True)):
             b, u, (e,), s = self.combo("sword", level, main, sub)
             self.assertEqual((s.mp_cost, s.strikes, s.strike_pairs, s.defense_ignore_percent),
                              (mp, strikes, pairs, ignored))
