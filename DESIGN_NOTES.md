@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1231 tests (with the old prototype's), all
+**Status (2026-12-25):** 1232 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -541,7 +541,8 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   INT = equipment complexity, DEX = weapon handling.
 - Healing is based on magical damage (MATK; e.g. Heal: 5% of the target's Max HP + 20 + 8% MATK).
 - **Base stats:** 100 HP, 0 MP, 5 phys defense, 5 mag defense,
-  1 attack per turn, movement 4, evasion cap 50%. Everything else 0.
+  1 attack per turn, movement 4, evasion cap 50%, **1 Initiative** (2026-12-25, was
+  0; characters only, an enemy's comes from its speed). Everything else 0.
 - **Evasion cap:** base 50%, going higher is a premium. **Hard cap 95%,
   can never be bypassed by any means.** Battle EVA (Stealth, Quickening) is
   capped by MAX EVA too (a bug let Stealth pass it; fixed 2026-12-22).

@@ -28,9 +28,14 @@ class InitiativeTest(unittest.TestCase):
 
     def test_from_agi(self):
         fast = Character("Fast")
-        fast.allocate("AGI", 40)        # 2 initiative
-        goblins = [Enemy("Goblin", {"initiative": 1})] * 3
-        self.assertEqual(first_side([fast.stats()], [g.stats for g in goblins]), "enemy")
+        fast.allocate("AGI", 40)        # 1 base + 2 initiative
+        goblins = [Enemy("Goblin", {"initiative": 1}).stats] * 4
+        self.assertEqual(first_side([fast.stats()], goblins), "enemy")
+        self.assertEqual(first_side([fast.stats()], goblins[:3]), "party")   # a tie
+
+    def test_characters_have_1_base_initiative_and_enemies_none(self):
+        self.assertEqual(Character("Ann").stats()["initiative"], 1)
+        self.assertEqual(Enemy("Goblin").stats["initiative"], 0)
 
 
 class HitRollTest(unittest.TestCase):
