@@ -1,6 +1,7 @@
 import unittest
 
 from tests.example_items import ITEMS, create_item
+from rpg.attributes import heavy_hitter_damage
 from rpg.character import Character
 from rpg.damage import hit_damage, hit_ticks
 from rpg.equipment import RARITIES, Equipment, Subweapon, Weapon, can_be_starting_gear, mod_slots_for
@@ -103,7 +104,7 @@ class ModifierTest(unittest.TestCase):
         c = Character("A", ability_points=100)
         c.allocate("STR", 40)
         c.equip(Weapon("Hatchet", "axe", mods=[Modifier("extra_attack", 2)]))
-        self.assertEqual(c.stats()["heavy_hitter_damage"], 40)   # 2 x 0.5 x 40
+        self.assertEqual(c.stats()["heavy_hitter_damage"], heavy_hitter_damage(2, 40))
 
     def test_mods_saved(self):
         c = Character("A")
@@ -182,12 +183,13 @@ class ButchersAxeTest(unittest.TestCase):
         c.allocate("STR", 100)
         c.equip(create_item("Butcher's Axe+3"))
         stats = c.stats()
-        # 1 extra attack from the mod, 120 STR -> 1 x 0.5 x 120 = 60
-        self.assertEqual(stats["heavy_hitter_damage"], 60)
+        # 1 extra attack from the mod, 120 STR
+        heavy = heavy_hitter_damage(1, 120)
+        self.assertEqual(stats["heavy_hitter_damage"], heavy)
         self.assertEqual(stats["attacks_per_turn"], 1)
-        # 90 ATK + 120 phys damage + 60 heavy hitter - 0 defense
+        # 90 ATK + 120 phys damage + Heavy Hitter - 0 defense
         self.assertEqual(hit_damage(stats, {"physical_defense": 0},
-                                    "physical", c.equipment["weapon"]), 270)
+                                    "physical", c.equipment["weapon"]), 210 + heavy)
 
 
 class EnhancementTest(unittest.TestCase):
@@ -445,7 +447,7 @@ class TomeMimicTest(unittest.TestCase):
         c.allocate("STR", 40)
         c.attributes["AGI"] = 100
         c.equip(Weapon("Brute Codex", "tome", mimics="axe"))
-        self.assertEqual(c.stats()["heavy_hitter_damage"], 40)   # 2 x 0.5 x 40
+        self.assertEqual(c.stats()["heavy_hitter_damage"], heavy_hitter_damage(2, 40))
 
     def test_still_a_tome(self):
         tome = Weapon("Codex", "tome", mimics="spear", attack_range=(3, 2), damage_type="magical")

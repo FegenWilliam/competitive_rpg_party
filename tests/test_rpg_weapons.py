@@ -1,7 +1,8 @@
 import unittest
 
 from rpg import attributes
-from rpg.attributes import derive_stats, heavy_hitter_damage, uses_extra_attack_meter
+from rpg.attributes import (HEAVY_HITTER_STR_RATIO, derive_stats, heavy_hitter_damage,
+                            uses_extra_attack_meter)
 from rpg.battlefield import (ENEMY_FACING, ENEMY_ROW, FRONT_ROW, PARTY_ROW,
                              attack_tiles)
 from rpg.character import Character
@@ -128,18 +129,17 @@ class BarrageTest(unittest.TestCase):
 
 class HeavyHitterTest(unittest.TestCase):
     def test_extra_attack_becomes_damage(self):
-        # 100 AGI = 2 extra attack; 2 x 0.5 x 40 STR = 40 bonus damage
+        # 100 AGI = 2 extra attack; 2 x the lever x 40 STR
         stats = derive_stats({"STR": 40, "AGI": 100}, "axe")
         self.assertEqual(stats["extra_attack"], 2)
-        self.assertEqual(stats["heavy_hitter_damage"], 40)
+        self.assertEqual(stats["heavy_hitter_damage"], int(80 * HEAVY_HITTER_STR_RATIO))
 
-    def test_one_extra_attack_is_half_str(self):
+    def test_one_extra_attack_is_str_times_the_lever(self):
         stats = derive_stats({"STR": 30, "AGI": 50}, "axe")     # 1 extra attack
-        self.assertEqual(stats["heavy_hitter_damage"], 15)
+        self.assertEqual(stats["heavy_hitter_damage"], int(30 * HEAVY_HITTER_STR_RATIO))
 
     def test_rounds_down(self):
-        stats = derive_stats({"STR": 31, "AGI": 50}, "axe")
-        self.assertEqual(stats["heavy_hitter_damage"], 15)
+        self.assertEqual(heavy_hitter_damage(1, 31, 0.5 / HEAVY_HITTER_STR_RATIO), 15)
 
     def test_only_axes(self):
         self.assertEqual(derive_stats({"STR": 40, "AGI": 100}, "sword")["heavy_hitter_damage"], 0)
@@ -162,12 +162,12 @@ class HeavyHitterTest(unittest.TestCase):
             attributes.BASE_STATS.update(old)
         self.assertEqual(stats["attacks_per_turn"], 1)
         self.assertEqual(stats["extra_attack"], 10)
-        self.assertEqual(stats["heavy_hitter_damage"], 50)
+        self.assertEqual(stats["heavy_hitter_damage"], int(100 * HEAVY_HITTER_STR_RATIO))
 
     def test_skill_multiplier(self):
-        self.assertEqual(heavy_hitter_damage(2, 40), 40)
-        self.assertEqual(heavy_hitter_damage(2, 40, skill_multiplier=1.5), 60)
-        self.assertEqual(heavy_hitter_damage(2, 40, skill_multiplier=0.25), 10)
+        for multiplier in (1, 1.5, 0.25):
+            self.assertEqual(heavy_hitter_damage(2, 40, skill_multiplier=multiplier),
+                             int(80 * HEAVY_HITTER_STR_RATIO * multiplier))
 
 
 class InnateSpellTest(unittest.TestCase):

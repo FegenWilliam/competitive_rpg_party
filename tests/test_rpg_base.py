@@ -101,8 +101,8 @@ class AttributeTest(unittest.TestCase):
             "physical_damage": 20, "magical_damage": 20, "crit_damage": 4})
         self.assertEqual(self.gain("DEX", 10, "sword"), {
             "physical_damage": 2, "magical_damage": 2, "crit_damage": 4})
-        self.assertNotIn("extra_attack", self.gain("DEX", 99))
-        self.assertEqual(self.gain("DEX", 100)["extra_attack"], 1)
+        self.assertNotIn("extra_attack", self.gain("DEX", 49))
+        self.assertEqual(self.gain("DEX", 50)["extra_attack"], 1)
 
     def test_vit(self):
         self.assertEqual(self.gain("VIT", 8), {"hp": 16, "physical_defense": 8, "magical_defense": 2})

@@ -516,13 +516,13 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 |---|---|
 | STR | 1 phys damage per 1 · 1 phys defense per 2 · 5 HP per 5 |
 | INT | 1 mag damage per 1 · 1 mag defense per 2 · 4 MP per 1 |
-| DEX | bows: 2 phys & 2 mag damage per 1 · other weapons: 1 & 1 per 5 · **1 extra attack per 100** · 2% crit damage per 5 |
+| DEX | bows: 2 phys & 2 mag damage per 1 · other weapons: 1 & 1 per 5 · **1 extra attack per 50** · 2% crit damage per 5 |
 | VIT | 2 HP per 1 · 1 phys defense per 1 · 1 mag defense per 4 |
 | AGI | 1% evasion per 10 · **1 extra attack per 50** · 1 Initiative per 20 · 1% evasion cap per 50 |
 | LUK | 1% crit rate per 20 · 1% exp & gold gain per 10 (one combined stat) · 1% lucky roll (equipment) per 100 |
 
-- **Extra Attack from attributes was cut 10x** (designer, 2026-12-24; it was 1 per
-  10 DEX and 1 per 5 AGI). Skills are built for about **30 Extra Attack max late
+- **Extra Attack from attributes was cut to about a tenth** (designer, 2026-12-24, **locked
+  in: 1 per 50 for both AGI and DEX**; it was 1 per 5 AGI and 1 per 10 DEX). Skills are built for about **30 Extra Attack max late
   game, maybe 40 on spears** - gear and mods give most of it.
 - **Main attribute for requirements:** STR = equipment weight,
   INT = equipment complexity, DEX = weapon handling.
@@ -621,8 +621,10 @@ any of the 4 directions.
   Extra Attack Extra Attack mod still exists and adds on top.
 - **Axe - Heavy Hitter.** The "unga bunga" big-hit weapon. Attacks per turn
   hard-capped at 1; **no Extra Attack Meter**. Every extra attack point
-  becomes bonus damage: **extra attack x 0.5 x STR** (rounded down). Expect
-  balance passes - it could be broken. Applies to skills too, each skill
+  becomes bonus damage: **extra attack x STR** (rounded down; it was x 0.5 until
+  2026-12-24, when attributes stopped giving much Extra Attack). **The 1x is a
+  balance lever** the designer will keep changing: `HEAVY_HITTER_STR_RATIO`
+  (`rpg/attributes.py`; the tests follow it). Applies to skills too, each skill
   with its own multiplier. Always physical, added before defense.
 - **Bow - Barrage.** "The true bossing weapon." Single target basic attack.
   - Stacks = hits per basic attack. First attack on a target = 1.
@@ -2920,7 +2922,7 @@ specializes in:
 - **Axe Adept** (from Axe Trainee):
   - **Axe User:** 2x Axe Weapon Mastery EXP, +40% CRIT DMG.
   - **Complex Hits:** Heavy Hitter also counts **25% of DEX** (extra attack
-    x 0.5 x (STR + 25% DEX)).
+    x (STR + 25% DEX)).
   - Rank 3: **Complex Hits has double effect** (50% of DEX).
   - Rank 5: **See Weakpoint:** +10% CRIT.
   - Heavy Hitter is recounted after class perks, so Axe Graduate's +1

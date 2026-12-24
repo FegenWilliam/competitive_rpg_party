@@ -99,7 +99,7 @@ ATTRIBUTE_EFFECTS = {
     "DEX": {
         "physical_damage": (1, 5),   # non-bow; bows override below
         "magical_damage": (1, 5),
-        "extra_attack": (1, 100),  # 10x (designer, 2026-12-24)
+        "extra_attack": (1, 50),   # same as AGI (designer, 2026-12-24)
         "crit_damage": (2, 5),
     },
     "VIT": {
@@ -150,7 +150,7 @@ def effects_for(weapon_type=None):
 # EXTRA_ATTACK_METER_SIZE points). Heavy Hitter also applies to skills, each
 # skill with its own multiplier (the basic attack is 1.0).
 EXTRA_ATTACK_METER_SIZE = 10
-HEAVY_HITTER_STR_RATIO = 0.5
+HEAVY_HITTER_STR_RATIO = 1.0    # balance lever (designer, 2026-12-24; was 0.5)
 NO_METER_ATTACKS_PER_TURN_CAP = 1     # axes and bows; more = 10 Extra Attack each
 WEAPONS_WITHOUT_EXTRA_ATTACK_METER = ("axe", "bow")
 
