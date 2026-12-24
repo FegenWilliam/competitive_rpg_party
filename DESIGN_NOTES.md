@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1215 tests (with the old prototype's), all
+**Status (2026-12-24):** 1219 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3231,6 +3231,15 @@ specializes in:
   fire), Bleed, Stagger, Armor Break and Shatter** (the defense comes back),
   **Unarmored, Barrierless, Disoriented, Slowness**, Earth affinity's mark.
   `Battle.debuffs`, `Battle.purify`.
+  - **Skill Gains** (2026-12-24): +3 MP per level; **5: Blessed; 10: +5% of the
+    target's Max HP and MP; 15: the whole effect again at the next Cycle's end, for
+    no MP or action; 20: at the next 2 Cycles' ends.** Level 20: 107 MP.
+    **Assumed:** "a 2 / 3 Cycle spell" = the Cycle it's cast in, then the **end of
+    the Cycle after it** (and of the one after that); **asked the designer.** The
+    5% is flat (no healing bonus, like Blessed); it follows the target anywhere,
+    goes on if the caster dies, ends if the target dies; a recast by the same
+    caster on the same ally starts over; a golem only loses debuffs.
+    (`Battle.cast_purify`, `purify_repeats`.)
   - Confirmed: target one ally (or itself) within healing reach. It
     isn't a healing spell (Efficient Healing and Powerful Heals don't
     touch it). **Support and Guardian** use it after healing Low HP

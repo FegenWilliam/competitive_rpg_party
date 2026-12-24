@@ -292,6 +292,77 @@ class HealingPoolTest(unittest.TestCase):
         self.assertNotEqual(b.decide(mia).skill.name, "Healing Pool")
 
 
+class PurifyTest(unittest.TestCase):
+    def setup(self, level):
+        c = Character("Mia", attributes={"INT": 50}, strategy="support",
+                      character_class="Cleric Adept")
+        c.class_ranks = {"Cleric Adept": 5}
+        c.equip(Weapon("Staff", "staff", attack=100, stat_bonuses={"mp": 1000}))
+        c.skill_uses["Purify"] = SKILLS["Purify"].uses_needed(level)
+        bo = Character("Bo", attributes={"VIT": 500, "INT": 200})
+        b = Battle([(c, (3, 3), None, None), (bo, (3, 4), None, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6}), (0, 0))], random.Random(1))
+        mia, bo = b.units[:2]
+        b.cycles, bo.hp, bo.mp = 1, 1, 0
+        skill = [s for s in mia.usable_skills() if s.name == "Purify"][0]
+        bo.poison = [(5, "Ogre")]
+        b.execute(mia, Plan(skill, mia.tile, [], heal_target=bo))
+        return b, mia, bo, skill
+
+    def test_skill_gains(self):
+        # level: MP, Blessed, % back, repeats
+        for level, mp, blessed, percent, repeats in (
+                (1, 50, False, 0, 0), (5, 62, True, 0, 0), (10, 77, True, 5, 0),
+                (15, 92, True, 5, 1), (20, 107, True, 5, 2)):
+            b, mia, bo, skill = self.setup(level)
+            self.assertEqual(mia.max_mp - mia.mp, mp)      # Efficient Healing doesn't count
+            self.assertEqual((bo.poison, bo.blessed), ([], blessed))
+            self.assertEqual((bo.hp, bo.mp), (1 + bo.max_hp * percent // 100,
+                                              bo.max_mp * percent // 100))
+            spent, restored = mia.mp, 0
+            for cycle in range(1, 6):
+                b.cycles = cycle
+                bo.hp, bo.mp, bo.blessed, bo.poison = 1, 0, False, [(5, "Ogre")]
+                b.purify_repeats()
+                again = 2 <= cycle <= 1 + repeats          # cast in Cycle 1
+                self.assertEqual((bo.poison == [], bo.blessed), (again, again))
+                self.assertEqual(bo.hp > 1, again)
+                self.assertEqual(bo.mp > 0, again)
+            self.assertEqual(mia.mp, spent)
+            self.assertEqual(b.purifies, {})
+
+    def test_goes_on_without_the_caster_but_not_on_the_dead(self):
+        b, mia, bo, _ = self.setup(20)
+        mia.hp, b.cycles, bo.hp = 0, 2, 1
+        b.purify_repeats()
+        self.assertGreater(bo.hp, 1)
+        bo.hp, b.cycles = 0, 3
+        b.purify_repeats()
+        self.assertEqual((bo.hp, b.purifies), (0, {}))
+
+    def test_a_recast_starts_over(self):
+        b, mia, bo, skill = self.setup(15)
+        b.cycles = 2
+        b.execute(mia, Plan(skill, mia.tile, [], heal_target=bo))
+        bo.hp = 1
+        b.purify_repeats()
+        self.assertEqual(bo.hp, 1)
+        b.cycles = 3
+        b.purify_repeats()
+        self.assertGreater(bo.hp, 1)
+
+    def test_golem_only_loses_debuffs(self):
+        b, mia, bo, skill = self.setup(10)
+        bo.hp, bo.mp, bo.blessed, bo.poison = 1, 0, False, [(5, "Ogre")]
+        real = type(bo).is_golem
+        try:
+            type(bo).is_golem = property(lambda u: u is bo)
+            b.apply_purify(bo, skill)
+        finally:
+            type(bo).is_golem = real
+        self.assertEqual((bo.hp, bo.mp, bo.blessed, bo.poison), (1, 0, False, []))
+
+
 class RevivalTest(unittest.TestCase):
     """MATK 1000 + 100 (staff), a dead ally with 1000 Max HP."""
 

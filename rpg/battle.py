@@ -947,6 +947,9 @@ class Battle(object):
         self.aoe_targets = 1          # targets of the AOE spell being worked out
         self.burn = BurnTracker()
         self.typhoons = {}            # caster uid -> Typhoon
+        # Purify's repeats: (caster uid, target uid) -> [target, skill, first
+        # Cycle, last Cycle] at whose ends it happens again
+        self.purifies = {}
         self.grounds = {}             # Burning Ground: tile -> Ground
         self.sanctified = []          # units with Sanctified
         self.sanctuaries = {}         # caster uid -> Sanctuary (Clementis's Sanctuary)
@@ -2955,6 +2958,34 @@ class Battle(object):
         """The allies a Mass Heal on this center heals (no golems)."""
         area = centered_area_tiles(skill, center)
         return [u for u in self.friends(unit) if u.alive and u.tile in area and not u.is_golem]
+
+    def cast_purify(self, caster, target, skill):
+        """The spell: now, and again at the ends of the next cleanse_repeats
+        Cycles (a new cast on the same ally starts over)."""
+        self.apply_purify(target, skill)
+        if skill.cleanse_repeats:
+            self.purifies[caster.uid, target.uid] = [
+                target, skill, self.cycles + 1, self.cycles + skill.cleanse_repeats]
+
+    def apply_purify(self, target, skill):
+        """Debuffs off, then HP and MP back and Blessed (a golem can't be
+        healed: debuffs only)."""
+        self.purify(target)
+        if target.is_golem:
+            return
+        percent = skill.cleanse_restore
+        target.hp = min(target.max_hp, target.hp + target.max_hp * percent // 100)
+        target.mp = min(target.max_mp, target.mp + target.max_mp * percent // 100)
+        if skill.heal_blesses:
+            target.blessed = True
+
+    def purify_repeats(self):
+        """Cycle End: Purify's later times."""
+        for target, skill, start, last in self.purifies.values():
+            if target.alive and start <= self.cycles <= last:
+                self.apply_purify(target, skill)
+        self.purifies = dict((k, p) for k, p in self.purifies.items()
+                             if p[0].alive and self.cycles < p[3])
 
     def purify_plans(self, unit):
         """Purify on the ally who needs it most: stunned first, then
@@ -5128,7 +5159,7 @@ class Battle(object):
             unit.movement.left += max(0, unit.stats().get("movement", 0) - before)
             return 0
         if plan.heal_target is not None and skill.cleanse:
-            self.purify(plan.heal_target)
+            self.cast_purify(unit, plan.heal_target, skill)
             return 0
         if skill is not None and skill.sanctuary_cycles:
             self.sanctuaries[unit.uid] = Sanctuary(skill, self.cycles + skill.sanctuary_cycles)
@@ -5611,6 +5642,8 @@ class Battle(object):
             # Cycle End: every Armor Break / Shatter stack comes off (so they
             # help whoever attacks after them in the same Cycle).
             self.cycle_end_debuffs()
+            if self.purifies:
+                self.purify_repeats()
             quiet = quiet + 1 if self.real_hits == hits_before else 0
             if quiet >= STALL_CYCLES:
                 self.stall_damage()

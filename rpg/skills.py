@@ -62,6 +62,7 @@ class Skill(object):
                  heal_max_hp=0, heal_bonus=0, heal_buff=0, stagger_cure=0,
                  stagger_cure_all=False, heal_more=0, heal_center=0, heal_cures=0,
                  heal_efficiency_times=1, pool_cycles=0, pool_extra=False,
+                 cleanse_restore=0, cleanse_repeats=0,
                  heal_blesses=False, revives=False, heal_sanctifies=False, revive_damage=0,
                  title=None, sanctuary_cycles=0, sanctuary_saves=0, sanctuary_life=0,
                  sanctuary_heal=0, sanctuary_cleanse=False, sanctuary_mp=False,
@@ -250,7 +251,11 @@ class Skill(object):
         self.backstab_percent = backstab_percent
         # Stealth: (turns, +EVA)
         self.stealth = stealth
-        self.cleanse = cleanse                # Purify: removes all debuffs
+        # Purify: removes all debuffs; % of Max HP and MP it gives back; at
+        # how many later Cycle Ends it all happens again.
+        self.cleanse = cleanse
+        self.cleanse_restore = cleanse_restore
+        self.cleanse_repeats = cleanse_repeats
         # Sunder: Armor Break applied to the target BEFORE the hit (so this
         # hit benefits, unlike gear Armor Break). Lasts until Cycle End.
         self.armor_break = armor_break
@@ -1411,7 +1416,13 @@ SKILLS = {
                    20: {"scorched_damage": 50, "scorch": 2}}),
     "Purify": Skill(
         "Purify", SPELL, mp_cost=50, class_skill=True, cleanse=True,
-        description="Removes all debuffs from the target."),
+        description="Removes all debuffs from an ally in range or the caster.",
+        # Skill Gains (2026-12-24): +3 MP per level; 5: Blessed; 10: +5% of
+        # Max HP and MP; 15: all of it again at the next Cycle's end; 20: at
+        # the next 2 Cycles' ends.
+        per_level={"mp_cost": 3},
+        at_levels={5: {"heal_blesses": True}, 10: {"cleanse_restore": 5},
+                   15: {"cleanse_repeats": 1}, 20: {"cleanse_repeats": 1}}),
     "Heal": Skill(
         "Heal", SPELL, mp_cost=20, level=1, heal=20, heal_percent=8, heal_max_hp=5,
         description="Heal an ally in range or the caster for 5% of the target's Max HP "
