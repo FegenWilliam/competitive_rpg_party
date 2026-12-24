@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1187 tests (with the old prototype's), all
+**Status (2026-12-24):** 1190 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3947,10 +3947,8 @@ specializes in:
           MP: spends what's left; at 0 MP it's skipped. Damage estimates
           (strategy picks) spend nothing. (`Character.conduit_booster`,
           `Battle.conduit_booster`)
-      - **Soar** (Soaring Staff's innate, 15 MP): the user can pass over
-        enemies for the turn; costs the turn; good for running - an exception
-        to the movement rule. "Expect exceptions." When strategies cast it:
-        see Soar below.
+      - **Soar** (Soaring Staff's innate): an exception to the movement rule.
+        "Expect exceptions." See Soar below.
 - **Crafting** ("Crystals and Mod Modification", own section later):
   Enhancement Crystals **drop normally**, and **unused gear can be
   converted into them** (extra source). Also there: the planned crystal
@@ -3967,12 +3965,23 @@ specializes in:
   the Inherent roll. **A slot with nothing in the window -> another slot.
   Genuinely nothing in any slot -> the base with the nearest Level,
   outside the window** (designer: "my bad" case).
-- **Soar** (battle loop, `Battle.soar_plan`): **Kiting** is the main user
-  (with the staff): casts it when **boxed in**, at **Low HP**, or **on an
-  Extra Attack while an enemy is next to it**. **Support: at Low HP
-  only.** Only when Soaring gets it farther from enemies than walking.
-  Soar costs the turn: the rest of it is movement (passing over enemies,
-  never stopping on one).
+- **Soar** (redone 2026-12-24; was 15 MP, the caster only, for the turn) -
+  Soaring Staff's innate, **MP 25**: "choose a target, including yourself, to
+  soar to the skies." **For 3 Cycles, the cast's included** (ends at that Cycle
+  End), **no tile blocks the target's movement**: it passes over enemies and
+  Earth Walls. **Skill Gains:** +2 MP per level; **5: +1 Movement; 10: +2 Extra
+  Attack; 15: +2 Movement instead; 20: +3 Movement instead.** Level 20: 63 MP.
+  **Assumed:** allies within the staff's range; it takes the whole action; it
+  still can't stop on an enemy, ally or wall; attacks are still blocked by walls;
+  on yourself the Movement counts right away; recasting refreshes it, no
+  stacking; a buff, so Purify doesn't matter; ends with the battle.
+  **Strategies:** Kiting on itself when **boxed in**, at **Low HP**, or **on an
+  Extra Attack while an enemy is next to it**; Support on itself **at Low HP**
+  (both as before, only if walking doesn't do as well). New, **assumed:** Kiting
+  and Support on a Kiting / Support / Focus ally boxed in at Low HP; anyone but
+  Guardian and Turtle on an Aggressive / Focus / Kiting ally (or itself) that
+  can't walk to any enemy but could attack one within 2 turns of Soaring. Nobody
+  casts it just for the Extra Attack. (`Unit.soaring`, `Battle.soar_plan`.)
 - **Inventory** (2026-12-18, `loot.Inventory`): **a fixed 60 slots the
   party shares** (simplicity). An item or a Bundle takes a whole slot.
   **Crystals stack per slot**; the stack size isn't decided (it sets the

@@ -65,7 +65,8 @@ FLAG_DEBUFFS = {
 CURABLE = tuple(sorted(FLAG_DEBUFFS)) + ("poison", "burn", "stagger", "armor break", "shatter")
 HEALERS = ("support", "guardian")   # strategies that cast healing spells
 RETREATING = ("kiting", "support", "focus")   # retreat at Low HP
-SOAR_STRATEGIES = ("kiting", "support")       # cast Soar (Kiting mainly)
+SOAR_STRATEGIES = ("kiting", "support")       # Soar to get away, or for a hurt ally
+SOAR_CYCLES = 3           # the cast's included
 BUFFING = ("aggressive", "focus", "kiting")   # cast Quickening
 RESERVE_FROM_HPS = 0      # HPS from which Aggressive / Focus save MP for Pierce the Heavens
 STANCE_OVERKILL = 3       # DRAFT: over this x the target's HP = majorly overkill
@@ -338,7 +339,6 @@ class Unit(object):
         self.stealth_attacks = 0    # attacks left before Stealth is lost
         self.stealth_eva = 0
         self.stealth_cast = False   # cast this turn (that turn doesn't count)
-        self.soaring = False        # Soar this turn: movement passes over enemies
         self.on_extra_attack = False
         self.wary = True            # notices burning ground this turn
         self.blessed = False        # healed at the next Cycle Start
@@ -588,6 +588,11 @@ class Unit(object):
         if up is None or battle is None or up[1] <= 0 or up[2] != battle.floor:
             return {}
         return up[0].blessing
+
+    @property
+    def soaring(self):
+        """Soar: enemies and walls don't block its movement."""
+        return bool(self.buffs) and self.has_buff("Soar")
 
     def has_buff(self, name):
         return (name in self.buffs and self._battle is not None
@@ -1067,11 +1072,13 @@ class Battle(object):
         shut = friends | opponents | self.wall_tiles
         return dict((t, path) for t, path in routes.items() if t not in shut)
 
-    def walk_distances(self, goals, mover_side):
+    def walk_distances(self, goals, mover_side, soaring=False):
         """{tile: steps to the nearest goal tile} for units of mover_side
-        (the other side's units block). A tile that can't get there is
+        (the other side's units block, unless Soaring). A tile that can't get there is
         missing."""
         goals = [g for g in goals if g not in self.wall_tiles]
+        if soaring:
+            return _steps_to(goals, ())
         return _steps_to(goals, self.wall_tiles | set(
             u.tile for u in self.units if u.alive and u.side != mover_side
             and u.tile not in goals))
@@ -1860,7 +1867,8 @@ class Battle(object):
                 continue
             left = 0 if u.strategy == "turtle" else self.movement_left(u)
             opponents = self.opponents(u)
-            stops = _bfs(u.tile, set(o.tile for o in opponents) | self.wall_tiles, left)
+            stops = _bfs(u.tile, () if u.soaring else set(o.tile for o in opponents)
+                         | self.wall_tiles, left)
             if any(o.tile in reach and not self.walled(u, t, o.tile)
                    for t in stops for reach in (u.range_tiles(t),) for o in opponents):
                 found.add(u.uid)
@@ -3880,7 +3888,7 @@ class Battle(object):
         # step aside: theirs count when no other is free.)
         goals -= set(u.tile for u in self.opponents(unit))
         goals = goals - self.occupied(unit) or goals
-        steps = self.walk_distances(goals, unit.side)
+        steps = self.walk_distances(goals, unit.side, unit.soaring)
         burning = self.burning_for(unit) if self.grounds else ()
         if burning and any(t not in burning for t in reach):
             reach = dict((t, p) for t, p in reach.items() if t not in burning)
@@ -3901,7 +3909,7 @@ class Battle(object):
         goals = [t for t in unit.range_tiles(target.tile)       # (range works both ways)
                  if not self.walled(unit, t, target.tile)]
         free = set(goals) - self.occupied(exclude=unit)
-        return unit.tile not in self.walk_distances(free, unit.side)
+        return unit.tile not in self.walk_distances(free, unit.side, unit.soaring)
 
     def approach(self, unit, targets):
         """Move closer to the first of `targets` (best first) it can get to;
@@ -4619,32 +4627,73 @@ class Battle(object):
         path = self.reachable(unit).get(block, [])
         return Plan(None, block, path) if path else None
 
+    def soar_escape(self, unit, left):
+        """(walking, Soaring): how far from the enemies it can get with this
+        much movement."""
+        was, unit.movement.left = unit.movement.left, left
+        try:
+            return tuple(max([self.nearest_enemy_distance(unit, t)
+                              for t in list(self.reachable(unit, soaring=fly)) + [unit.tile]])
+                         for fly in (False, True))
+        finally:
+            unit.movement.left = was
+
+    def soar_strands(self, unit, more):
+        """True if no enemy can be walked to, but one could be attacked within
+        2 turns of Soaring (`more`: the skill's Movement)."""
+        if unit.strategy not in BUFFING:
+            return False
+        opponents = self.opponents(unit)
+        if any(unit.tile in unit.range_tiles(o.tile) and not self.walled(unit, unit.tile, o.tile)
+               for o in opponents) or not all(self.cut_off(unit, o) for o in opponents):
+            return False
+        goals = set(t for o in opponents for t in unit.range_tiles(o.tile)
+                    if not self.walled(unit, t, o.tile)) - self.occupied(exclude=unit)
+        steps = self.walk_distances(goals, unit.side, soaring=True).get(unit.tile)
+        return steps is not None and steps <= 2 * (self.movement_left(unit) + more)
+
     def soar_plan(self, unit):
-        """Soar (pass over enemies for the turn; costs the turn), or None.
-        Kiting (the main user): when boxed in, at Low HP, or with an Extra
-        Attack to spend while an enemy is next to it. Support: at Low HP
-        only. Only if Soaring gets it farther from enemies than walking."""
-        if unit.character is None or unit.soaring or unit.strategy not in SOAR_STRATEGIES:
+        """Soar, or None. On itself to get away (Kiting: boxed in, at Low HP,
+        or with an Extra Attack to spend while an enemy is next to it;
+        Support: at Low HP), only if walking doesn't do as well. Then on an
+        ally that's boxed in at Low HP, and on whoever (itself too) can't walk
+        to any enemy."""
+        if unit.character is None or unit.is_golem or unit.strategy not in SOAR_STRATEGIES + BUFFING:
             return None
-        soar = [s for s in unit.usable_skills() if s.pass_over_enemies]
-        if not soar or unit.movement.left <= 0:
+        skill = next((s for s in unit.usable_skills() if s.pass_over_enemies), None)
+        if skill is None:
             return None
-        low = is_low_hp(unit.hp, unit.max_hp)
-        here = self.nearest_enemy_distance(unit, unit.tile)
-        walk = self.reachable(unit, soaring=False)
-        fly = self.reachable(unit, soaring=True)
-        best_walk = max([self.nearest_enemy_distance(unit, t) for t in walk] + [here])
-        best_fly = max([self.nearest_enemy_distance(unit, t) for t in fly] + [here])
-        if best_fly <= best_walk:
-            return None                      # walking does as well
-        if unit.strategy == "kiting":
-            boxed_in = best_walk <= 1
-            extra = unit.on_extra_attack and here <= 1
-            if not (boxed_in or low or extra):
-                return None
-        elif not low:
+        if (unit.strategy in SOAR_STRATEGIES and not unit.soaring
+                and unit.movement.left + skill.soar_movement > 0):
+            low = is_low_hp(unit.hp, unit.max_hp)
+            walk = self.soar_escape(unit, unit.movement.left)[0]
+            fly = self.soar_escape(unit, unit.movement.left + skill.soar_movement)[1]
+            extra = unit.on_extra_attack and self.nearest_enemy_distance(unit, unit.tile) <= 1
+            if fly > walk and (low or unit.strategy == "kiting" and (walk <= 1 or extra)):
+                return Plan(skill, unit.tile, [], heal_target=unit)
+        needy = []
+        for u in self.friends(unit):
+            if u.is_golem or u.soaring:
+                continue
+            boxed = False
+            if u is not unit and unit.strategy in SOAR_STRATEGIES and u.strategy in RETREATING \
+                    and is_low_hp(u.hp, u.max_hp):
+                left = self.movement_left(u)
+                walk = self.soar_escape(u, left)[0]
+                boxed = walk <= 1 < self.soar_escape(u, left + skill.soar_movement)[1]
+            if boxed or self.soar_strands(u, skill.soar_movement):
+                needy.append((not boxed, u is not unit, u))
+        if not needy or any(p.kills for p in self.plans(unit)):
             return None
-        return Plan(soar[0], unit.tile, [])
+        for _, _, ally in sorted(needy, key=lambda n: n[:2]):
+            if ally is unit:
+                return Plan(skill, unit.tile, [], heal_target=unit)
+            spots = [(len(path), -tile[1], tile, path) for tile, path in self.reachable(unit).items()
+                     if ally.tile in unit.heal_tiles(tile)]
+            if spots:
+                _, _, tile, path = min(spots, key=lambda s: s[:3])
+                return Plan(skill, tile, path, heal_target=ally)
+        return None
 
     def retreat(self, unit):
         """Low HP: get behind or next to an ally, as far from enemies as
@@ -4985,7 +5034,13 @@ class Battle(object):
                     victim.aggro_turns = AGGRO_TURNS
             return 0
         if skill is not None and skill.pass_over_enemies:
-            unit.soaring = True                # Soar: the rest of the turn is moving
+            soarer = plan.heal_target if plan.heal_target is not None else unit
+            before = soarer.stats().get("movement", 0)
+            gains = {"movement": skill.soar_movement, "extra_attack": skill.soar_extra_attack}
+            soarer.buffs[skill.name] = (dict((k, v) for k, v in gains.items() if v),
+                                        self.cycles + SOAR_CYCLES - 1)
+            if soarer is unit:                 # its Movement counts right away
+                unit.movement.left += max(0, unit.stats().get("movement", 0) - before)
             return 0
         if skill is not None and skill.stealth:
             self.start_stealth(unit, skill)
@@ -5389,7 +5444,6 @@ class Battle(object):
         unit.relentless_used = 0
         unit.moved_by_choice = False
         unit.killed_next_to = False
-        unit.soaring = False
         if unit.enemy is not None:
             unit.skill_turn = unit.skill_timer.next_turn_uses_skill()
         actions = unit.stats().get("attacks_per_turn", 1)
@@ -5419,8 +5473,8 @@ class Battle(object):
             extra += self.execute(unit, plan, extra_attack=is_extra)
             if not unit.alive:
                 return
-            if unit.soaring or unit.charge is not None:
-                break                         # Soar costs the turn: just move
+            if unit.charge is not None:
+                break
         if self.winner() is None and unit.charge is None:
             self.pool_detour(unit)
             self.leftover(unit)

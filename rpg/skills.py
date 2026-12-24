@@ -72,6 +72,7 @@ class Skill(object):
                  crit_damage_bonus=0, class_skill=False, parry=None,
                  aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
                  cleanse=False, black_flame_percent=0, pass_over_enemies=False,
+                 soar_movement=0, soar_extra_attack=0,
                  per_level=None, at_levels=None, level_uses=None, every_levels=None,
                  consecutive=None, armor_break=0, crit_rate_bonus=0, front_bonus_percent=0,
                  undodgeable=False, crit_rate_multiplier=1, crit_unarmored=False,
@@ -143,9 +144,11 @@ class Skill(object):
         self.element = element                # Spells: None = any staff (Bolt)
         self.level = level                    # weapon experience needed
         self.damage_type = damage_type        # None = deals no damage
-        # Soar: the caster's movement this turn can pass over enemies (an
-        # exception to the movement rule; costs the turn).
+        # Soar: enemies and walls don't block the target's movement (an
+        # exception to the movement rule).
         self.pass_over_enemies = pass_over_enemies
+        self.soar_movement = soar_movement           # while Soaring
+        self.soar_extra_attack = soar_extra_attack
         self.damage_percent = damage_percent  # % of PATK / MATK added to weapon ATK
         self.heavy_hitter_multiplier = heavy_hitter_multiplier
         self.fills_extra_attack_meter = fills_extra_attack_meter     # only Bolt so far
@@ -1277,12 +1280,17 @@ SKILLS = {
                     "caster picks within the staff's range.",
         damage_type="magical", damage_percent=90,
         centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)]),
-    # Soaring Staff's innate spell. Costs the turn; good for running.
-    # When strategies use it: not decided yet.
+    # Soaring Staff's innate spell (redone 2026-12-24).
     "Soar": Skill(
-        "Soar", SPELL, mp_cost=15, element="wind", innate=True,
-        description="Allows the user to pass over enemies for the turn.",
-        pass_over_enemies=True),
+        "Soar", SPELL, mp_cost=25, element="wind", innate=True,
+        description="An ally in range or yourself soars for 3 Cycles, this one included: "
+                    "enemies and walls don't block their movement.",
+        pass_over_enemies=True,
+        # Skill Gains: +2 MP per level; 5: +1 Movement; 10: +2 Extra Attack;
+        # 15: +2 Movement instead; 20: +3 Movement instead.
+        per_level={"mp_cost": 2},
+        at_levels={5: {"soar_movement": 1}, 10: {"soar_extra_attack": 2},
+                   15: {"soar_movement": 1}, 20: {"soar_movement": 1}}),
     # Black Flame Staff's innate spell (2026-12-21). Staff range, no AOE.
     "Black Flame": Skill(
         "Black Flame", SPELL, mp_cost=50, element="fire", innate=True,

@@ -8,7 +8,7 @@ from tests.example_items import create_item
 from rpg.character import Character
 from rpg.combat import Enemy
 from rpg.equipment import Subweapon, Weapon
-from rpg.skills import SKILLS
+from rpg.skills import SKILLS, get_skill
 
 
 class Dice(object):
@@ -864,7 +864,7 @@ class SoarTest(unittest.TestCase):
         self.assertEqual(plan.skill.name, "Soar")
         mp = kit.mp
         b.take_turn(kit)
-        self.assertEqual(kit.mp, mp - 15)
+        self.assertEqual(kit.mp, mp - 25)
         self.assertGreater(b.nearest_enemy_distance(kit, kit.tile), 1)
         self.assertNotIn(kit.tile, [u.tile for u in b.units if u is not kit])
 
@@ -882,9 +882,55 @@ class SoarTest(unittest.TestCase):
         b, kit = self.boxed("support", hp=1)
         self.assertIsNotNone(b.soar_plan(kit))
 
-    def test_aggressive_never(self):
+    def test_aggressive_not_to_get_away(self):
         b, kit = self.boxed("aggressive", hp=1)
         self.assertIsNone(b.soar_plan(kit))
+
+    def test_skill_gains(self):
+        for level, mp, move, extra in ((1, 25, 0, 0), (5, 33, 1, 0), (10, 43, 1, 2),
+                                       (15, 53, 2, 2), (20, 63, 3, 2)):
+            s = get_skill("Soar").at_level(level)
+            self.assertEqual((s.mp_cost, s.soar_movement, s.soar_extra_attack), (mp, move, extra))
+
+    def test_lasts_3_cycles_with_its_stats(self):
+        b, kit = self.boxed()
+        base, left = kit.stats(), kit.movement.left
+        b.cycles = 1
+        b.execute(kit, Plan(get_skill("Soar").at_level(20), kit.tile, [], heal_target=kit))
+        for b.cycles in (1, 2, 3):
+            self.assertTrue(kit.soaring)
+            self.assertEqual(kit.stats()["movement"], base["movement"] + 3)
+            self.assertEqual(kit.stats()["extra_attack"], base.get("extra_attack", 0) + 2)
+        self.assertEqual(kit.movement.left, left + 3)       # counts right away
+        b.cycles = 4
+        self.assertFalse(kit.soaring)
+        self.assertEqual(kit.stats()["movement"], base["movement"])
+
+    def walled_in(self, strategy):
+        """Kit and Bo (a sword) behind walls, the only enemy outside."""
+        kit = hero("Kit", strategy, self.staff(), INT=100)
+        bo = hero("Bo", "aggressive", Weapon("Sword", "sword", attack=10))
+        b = fight([(kit, (4, 2), None, None), (bo, (4, 0), None, None)],
+                  [(goblin(hp=5000, dmg=1), (0, 0))])
+        b.cycles = 1
+        b.wall_tiles = frozenset({(3, 0), (3, 1), (4, 1), (3, 2), (3, 3), (4, 3)})
+        for u in b.units:
+            u.movement.start_turn(u.stats()["movement"])
+        return b, b.units[0], b.units[1]
+
+    def test_on_an_ally_who_cannot_walk_to_any_enemy(self):
+        b, kit, bo = self.walled_in("support")
+        plan = b.soar_plan(kit)
+        self.assertIs(plan.heal_target, bo)
+        self.assertNotIn((2, 0), b.reachable(bo))
+        b.execute(kit, plan)
+        self.assertTrue(bo.soaring)
+        self.assertFalse(kit.soaring)
+        self.assertIn((2, 0), b.reachable(bo))
+        self.assertNotIn((3, 0), b.reachable(bo))           # not onto a wall
+        self.assertIsNone(b.soar_plan(kit))
+        bo.movement.left = 3
+        self.assertLess(b.move_closer(bo, b.units[2]).tile[0], 3)
 
 
 class QuiverElementTest(unittest.TestCase):
