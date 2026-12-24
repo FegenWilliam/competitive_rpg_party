@@ -24,7 +24,8 @@ class SkillLevelTest(unittest.TestCase):
     def test_level_one_is_the_skill_itself(self):
         s = strike(per_level={"damage_percent": 5})
         self.assertIs(s.at_level(1), s)
-        self.assertIs(get_skill("Taunt").at_level(20), get_skill("Taunt"))
+        plain = strike()
+        self.assertIs(plain.at_level(20), plain)
 
     def test_per_level_bonus_adds_up(self):
         s = strike(per_level={"damage_percent": 5, "mp_cost": -1})

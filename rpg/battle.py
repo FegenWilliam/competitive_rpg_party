@@ -76,12 +76,9 @@ AGGRO_TURNS = 1                  # Aggro lasts the enemy's next turn
 
 
 def in_aggro_reach(skill, user_tile, tile):
-    """Taunt: same row or column, within reach (no diagonals). Provoking
-    Cry: the ring around the user, diagonals included."""
+    """In the square around the user, diagonals included."""
     dr, dc = abs(user_tile[0] - tile[0]), abs(user_tile[1] - tile[1])
-    if skill.aggro_ring:
-        return 0 < max(dr, dc) <= skill.aggro_reach
-    return (dr == 0 or dc == 0) and 0 < dr + dc <= skill.aggro_reach
+    return 0 < max(dr, dc) <= skill.aggro_reach
 
 
 # Vengeance Parry (Caera's Ring): Parry Stance that's always up, for no MP.
@@ -452,6 +449,10 @@ class Unit(object):
             for stat, value in zip(("physical_defense", "magical_defense"), self.wall_cover()):
                 if value:                     # Earth Wall: Global
                     extra[stat] = value
+            pct = sum(b.get("global_defense_percent", 0) for b in self.active_buffs())
+            if pct:                           # Taunt: Global
+                for stat in ("physical_defense", "magical_defense"):
+                    extra[stat] = extra.get(stat, 0) + pct
             pct = sum(b.get("bow_attack_percent", 0) for b in self.active_buffs())
             if pct:                           # Sharpshooter: the bow's own attack
                 tag = getattr(self.weapon, "attack_tag", None) or ""
@@ -4892,6 +4893,8 @@ class Battle(object):
         barrier = target.barrier() if attacker is not None else None
         if barrier is not None and barrier.skill.barrier_reduction:
             reductions.append(barrier.skill.barrier_reduction)
+        if attacker is not None and target.buffs and target.stats().get("damage_reduction"):
+            reductions.append(target.stats()["damage_reduction"])     # Taunt
         if attacker is not None and getattr(attacker, "disoriented", False):
             reductions.append(DISORIENTED_REDUCTION)    # deals 50% damage
         blocked = self.block(target)
@@ -5108,6 +5111,10 @@ class Battle(object):
                 if victim.alive:
                     victim.aggro_on = unit.uid     # a new Taunt replaces an old one
                     victim.aggro_turns = AGGRO_TURNS
+                    if skill.aggro_disorient:
+                        victim.disoriented = True
+            if skill.aggro_buff:              # Taunt: until this Cycle's end
+                unit.buffs[skill.name] = (dict(skill.aggro_buff), self.cycles)
             return 0
         if skill is not None and skill.pass_over_enemies:
             soarer = plan.heal_target if plan.heal_target is not None else unit

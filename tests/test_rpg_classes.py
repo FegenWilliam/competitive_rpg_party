@@ -818,14 +818,49 @@ class AggroTest(unittest.TestCase):
                    type("D", (), {"random": lambda self: 0.99})())
         return b, b.units[0], b.units[1], b.units[2:]
 
-    def test_taunt_reach_no_diagonals(self):
+    def test_taunt_skill_gains(self):
+        from rpg.battle import Plan
+        from rpg.skills import SKILLS
+        # level: MP, % less damage, EVA, % DEF, Disoriented
+        for level, mp, less, eva, defense, dizzy in (
+                (1, 18, 0, 0, 0, False), (5, 22, 20, 0, 0, False), (10, 27, 20, 10, 0, False),
+                (15, 32, 20, 10, 10, False), (20, 37, 20, 10, 10, True)):
+            b, tank, weak, (g,) = self.battle([(1, 4)])
+            b.cycles = 1
+            g.stat_mods["physical_damage"] = 1000
+            tank.stat_mods["evasion_cap"] = 95
+            tank.character.skill_uses["Taunt"] = SKILLS["Taunt"].uses_needed(level)
+            tank.character.open_sheet()
+            tank.stats_changed()
+            before = dict(tank.stats())
+            skill = tank.character.leveled_skill("Taunt")
+            b.execute(tank, Plan(skill, tank.tile, [], target=g, aggro_targets=[g]))
+            after = tank.stats()
+            self.assertEqual(tank.max_mp - tank.mp, mp)
+            self.assertEqual(after["evasion"] - before["evasion"], eva)
+            for stat in ("physical_defense", "magical_defense"):
+                if defense:
+                    self.assertGreater(after[stat], before[stat])
+                else:
+                    self.assertEqual(after[stat], before[stat])
+            self.assertEqual(g.disoriented, dizzy)
+            hp = tank.hp = tank.max_hp = 10 ** 6
+            full = b.hit_amount(g, tank, None)
+            b.strike(g, tank, None, "Basic Attack")
+            want = full * (100 - less) // 100
+            self.assertEqual(hp - tank.hp, want * 50 // 100 if dizzy else want)
+            b.cycles = 2                                   # over at Cycle End
+            self.assertEqual(dict(tank.stats()), before)
+
+    def test_taunt_reach_with_diagonals(self):
         from rpg.battle import in_aggro_reach
         from rpg.skills import get_skill
         t = get_skill("Taunt")
         self.assertTrue(in_aggro_reach(t, (2, 3), (0, 3)))
-        self.assertTrue(in_aggro_reach(t, (2, 3), (2, 5)))
-        self.assertFalse(in_aggro_reach(t, (2, 3), (1, 4)))    # diagonal
-        self.assertFalse(in_aggro_reach(t, (2, 3), (2, 6)))    # 3 tiles
+        self.assertTrue(in_aggro_reach(t, (2, 3), (2, 6)))     # 3 tiles
+        self.assertTrue(in_aggro_reach(t, (3, 3), (0, 0)))     # diagonal
+        self.assertFalse(in_aggro_reach(t, (2, 3), (2, 7)))
+        self.assertFalse(in_aggro_reach(t, (2, 3), (2, 3)))
         cry = get_skill("Provoking Cry")
         self.assertTrue(in_aggro_reach(cry, (2, 3), (0, 1)))   # ring: corners too
         self.assertFalse(in_aggro_reach(cry, (2, 3), (2, 6)))
@@ -836,7 +871,7 @@ class AggroTest(unittest.TestCase):
         plan = b.decide(tank)
         self.assertEqual(plan.skill.name, "Taunt")
         b.execute(tank, plan)
-        self.assertEqual(tank.mp, tank.max_mp - 20)
+        self.assertEqual(tank.mp, tank.max_mp - 18)
         self.assertEqual((g.aggro_on, g.aggro_turns), (tank.uid, 1))
         weak_hp, tank_hp = weak.hp, tank.hp
         b.take_turn(g)

@@ -73,7 +73,8 @@ class Skill(object):
                  pair_undodgeable=False, enhancement_ignore_divisor=0,
                  weapon_effects=None, class_skill=False, parry=0, parry_counter=0,
                  parry_ranged=0, parry_break=0, parry_sanctifies=False,
-                 aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
+                 aggro_reach=0, aggro_ring=False,
+                 aggro_buff=None, aggro_disorient=False, backstab_percent=0, stealth=None,
                  cleanse=False, pass_over_enemies=False,
                  soar_movement=0, soar_extra_attack=0,
                  per_level=None, at_levels=None, level_uses=None, every_levels=None,
@@ -242,11 +243,14 @@ class Skill(object):
         self.parry_ranged = parry_ranged
         self.parry_break = parry_break
         self.parry_sanctifies = parry_sanctifies
-        # Aggro skills: how far it reaches (tiles). aggro_ring False = one
-        # enemy in a straight line (Taunt); True = every enemy in the ring
-        # around the user (Provoking Cry).
+        # Aggro skills: how far it reaches (tiles, diagonals included).
+        # aggro_ring False = one enemy (Taunt); True = every enemy in the ring
+        # around the user (Provoking Cry). aggro_buff: buff stats for the user
+        # until Cycle End; aggro_disorient: the enemies are Disoriented.
         self.aggro_reach = aggro_reach
         self.aggro_ring = aggro_ring
+        self.aggro_buff = dict(aggro_buff or {})
+        self.aggro_disorient = aggro_disorient
         # Assassinate: % of PATK instead of damage_percent on a Backstab.
         self.backstab_percent = backstab_percent
         # Stealth: (turns, +EVA)
@@ -1196,9 +1200,18 @@ SKILLS = {
         per_level={"mp_cost": 2, "damage_percent": 10},
         consecutive=((10, 2, 60), (20, 3, 100))),
     "Taunt": Skill(
-        "Taunt", WEAPON_ART, mp_cost=20, class_skill=True, aggro=True, aggro_reach=2,
-        description="Target an enemy within 2 tiles of you (no diagonals) and force "
-                    "them to move and attack you (Aggro)."),
+        "Taunt", WEAPON_ART, mp_cost=18, class_skill=True, aggro=True, aggro_reach=3,
+        description="Target an enemy within 3 tiles of you (diagonals included) and "
+                    "force them to move and attack you (Aggro).",
+        # Skill Gains (2026-12-24): +1 MP per level; for the user until Cycle
+        # End: 5: 20% less damage from attacks, 10: +10 EVA, 15: +10% PDEF
+        # and MDEF (Global); 20: Disoriented on the target.
+        per_level={"mp_cost": 1},
+        at_levels={5: {"aggro_buff": {"damage_reduction": 20}},
+                   10: {"aggro_buff": {"damage_reduction": 20, "evasion": 10}},
+                   15: {"aggro_buff": {"damage_reduction": 20, "evasion": 10,
+                                       "global_defense_percent": 10}},
+                   20: {"aggro_disorient": True}}),
     "Provoking Cry": Skill(
         "Provoking Cry", WEAPON_ART, mp_cost=50, class_skill=True, aggro=True,
         aggro_reach=2, aggro_ring=True,

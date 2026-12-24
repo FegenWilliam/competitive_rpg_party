@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1219 tests (with the old prototype's), all
+**Status (2026-12-24):** 1220 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3061,8 +3061,17 @@ specializes in:
   toward and attack** the user (skill on its skill turns, else a Basic
   Attack). If it can't reach, it moves as close as it can. **Always 1
   turn**, unless anything else adds to it.
-- **Taunt** - MP 20: target an enemy **within 2 tiles** of you, **no
-  diagonals** (same row or column), and apply Aggro.
+- **Taunt** (redone 2026-12-24; was 20 MP, 2 tiles, no diagonals) - MP 18:
+  target an enemy **within 3 tiles** of you, **diagonals included** (the 7x7
+  square, as Provoking Cry's ring), and apply Aggro.
+  - **Skill Gains:** +1 MP per level; **5: the user takes 20% less damage until
+    Cycle End; 10: +10 EVA; 15: +10% PDEF and MDEF (Global) until Cycle End; 20:
+    Disoriented on the target.** Level 20: 37 MP. (Level 20 on purpose: earlier it
+    would make Guardians far too strong.) **Assumed:** the EVA ends at Cycle End
+    too (MAX EVA still counts); the 20% is every attack from anyone, multiplied
+    with Block and Parry like Wind Barrier's; another Taunt doesn't stack. If
+    the enemies act first in a Cycle, "until Cycle End" is over before their
+    next attack. (`Skill(aggro_buff=, aggro_disorient=)`.)
 - **Provoking Cry** - MP 50: apply Aggro to **all enemies in a 2 tile ring
   radius** around you.
 - **Turtle** uses Aggro skills first (on enemies not already under its
@@ -3071,7 +3080,7 @@ specializes in:
   blocking tile, Taunt aimed at the enemy closest to its ward); once it
   holds Aggro it uses Parry first.
 - Confirmed: the ring is the 5x5 square around you, **diagonals
-  included** (unlike Taunt). A stunned turn uses the Aggro up. A new Aggro
+  included**. A stunned turn uses the Aggro up. A new Aggro
   replaces an old one; it ends early if the taunter dies. Strategies use
   Provoking Cry when it catches 2+ enemies not already under their Aggro,
   else Taunt (Turtle: on the hardest hitter).
