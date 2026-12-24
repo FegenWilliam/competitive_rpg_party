@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1220 tests (with the old prototype's), all
+**Status (2026-12-24):** 1224 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3074,14 +3074,25 @@ specializes in:
     limits the EVA; the 20% is every attack from anyone, multiplied
     with Block and Parry like Wind Barrier's; another Taunt doesn't stack.
     (`Skill(aggro_buff=, aggro_disorient=)`.)
-- **Provoking Cry** - MP 50: apply Aggro to **all enemies in a 2 tile ring
-  radius** around you.
+- **Provoking Cry** (redone 2026-12-24; was a 5x5 area) - MP 50: apply Aggro to
+  **all enemies in a 7x7 area** around you.
+  - **Skill Gains:** +2 MP per level; **5: Disoriented on every enemy it puts
+    under Aggro; 10: Provoking Stance; 15: the stance answers ranged attacks too;
+    20: Sluggish on them.** Level 20: 88 MP.
+  - **Provoking Stance:** the user **counterattacks every melee attack with 150% of
+    PATK** - like a Parry with no damage reduction, without moving, until its next
+    Turn Start. The debuffs come after the Aggro and last like Taunt's (to the
+    Cycle End after the taunted turn).
+  - **Assumed:** the user can still evade (an evaded attack isn't answered);
+    once per attack; the counterattack works like Parry's (can crit and be
+    evaded, adds Skill Extra Attack). Enemies already held are hit too.
+    (`Skill(aggro_sluggish=, provoke_counter=, provoke_ranged=)`, `Unit.provoking`.)
 - **Turtle** uses Aggro skills first (on enemies not already under its
   Aggro, from where it stands), then Parry Stance, then attacks.
   **Guardian**: Stun -> Stagger -> Knockback -> Aggro skills (from its
   blocking tile, Taunt aimed at the enemy closest to its ward); once it
   holds Aggro it uses Parry first.
-- Confirmed: the ring is the 5x5 square around you, **diagonals
+- Confirmed: the ring is the square around you, **diagonals
   included**. A stunned turn uses the Aggro up. A new Aggro
   replaces an old one; it ends early if the taunter dies. Strategies use
   Provoking Cry when it catches 2+ enemies not already under their Aggro,

@@ -860,6 +860,68 @@ class AggroTest(unittest.TestCase):
             b.take_turn(tank)
             self.assertEqual(dict(tank.stats()), before)
 
+    def cry(self, level, tiles, enemies_range=None):
+        from rpg.battle import Plan
+        from rpg.enemies import RANGES
+        from rpg.skills import SKILLS
+        b, tank, weak, gs = self.battle(tiles, skills=("Provoking Cry",))
+        for g in gs:
+            if enemies_range:
+                g.enemy.attack_range = RANGES[enemies_range]
+        b.cycles = 1
+        tank.character.skill_uses["Provoking Cry"] = \
+            SKILLS["Provoking Cry"].uses_needed(level)
+        tank.character.open_sheet()
+        skill = tank.character.leveled_skill("Provoking Cry")
+        b.execute(tank, Plan(skill, tank.tile, [], aggro_targets=gs[:1]))
+        return b, tank, gs, skill
+
+    def test_provoking_cry_skill_gains(self):
+        # level: MP, Disoriented, melee countered, ranged countered, Sluggish
+        for level, mp, dizzy, melee, ranged, slow in (
+                (1, 50, False, False, False, False), (5, 58, True, False, False, False),
+                (10, 68, True, True, False, False), (15, 78, True, True, True, False),
+                (20, 88, True, True, True, True)):
+            for reach, counters in (("melee", melee), ("ranged", ranged)):
+                b, tank, (g, far), skill = self.cry(level, [(1, 4), (2, 7)], reach)
+                self.assertEqual(tank.max_mp - tank.mp, mp)
+                self.assertEqual((g.disoriented, g.sluggish), (dizzy, slow))
+                self.assertEqual((g.aggro_on, far.aggro_on), (tank.uid, None))
+                self.assertFalse(far.disoriented)
+                patk = tank.stats()["physical_damage"]
+                counter = patk * 150 // 100 - g.stats().get("physical_defense", 0)
+                for _ in range(2):                         # every attack, not just one
+                    b.attack_serial += 1
+                    before, hp = g.hp, tank.hp
+                    b.strike(g, tank, None, "Basic Attack")
+                    b.strike(g, tank, None, "Basic Attack")     # same attack: 1 counter
+                    self.assertLess(tank.hp, hp)
+                    self.assertEqual(before - g.hp, counter if counters else 0)
+
+    def test_provoking_cry_lasts_like_taunt(self):
+        b, tank, (g,), _ = self.cry(20, [(1, 4)])
+        b.cycle_end_debuffs()                              # enemies act first
+        self.assertTrue(g.disoriented and g.sluggish)
+        self.assertIsNotNone(tank.provoking)
+        b.take_turn(g)
+        b.cycle_end_debuffs()
+        self.assertFalse(g.disoriented or g.sluggish)
+        tank.stunned = 1
+        b.take_turn(tank)
+        self.assertIsNone(tank.provoking)
+
+    def test_provoking_cry_hits_the_ones_already_held(self):
+        b, tank, (g, other), skill = self.cry(5, [(1, 4), (1, 2)])
+        self.assertTrue(other.disoriented)                 # the plan only named the first
+        self.assertEqual(other.aggro_turns, 1)
+
+    def test_provoking_stance_can_evade_and_then_doesnt_counter(self):
+        b, tank, (g,), _ = self.cry(10, [(1, 4)])
+        b.evades = lambda target: target is tank
+        b.attack_serial += 1
+        b.strike(g, tank, None, "Basic Attack")
+        self.assertEqual((tank.hp, g.hp), (tank.max_hp, g.max_hp))
+
     def test_taunt_reach_with_diagonals(self):
         from rpg.battle import in_aggro_reach
         from rpg.skills import get_skill
@@ -870,8 +932,8 @@ class AggroTest(unittest.TestCase):
         self.assertFalse(in_aggro_reach(t, (2, 3), (2, 7)))
         self.assertFalse(in_aggro_reach(t, (2, 3), (2, 3)))
         cry = get_skill("Provoking Cry")
-        self.assertTrue(in_aggro_reach(cry, (2, 3), (0, 1)))   # ring: corners too
-        self.assertFalse(in_aggro_reach(cry, (2, 3), (2, 6)))
+        self.assertTrue(in_aggro_reach(cry, (3, 3), (0, 0)))   # 7x7: corners too
+        self.assertFalse(in_aggro_reach(cry, (2, 3), (2, 7)))
 
     def test_taunted_enemy_moves_and_attacks_the_taunter(self):
         b, tank, weak, (g,) = self.battle([(0, 3)])

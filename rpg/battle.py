@@ -323,7 +323,8 @@ class Unit(object):
         self.skill_chain = (None, 0)   # (skill name, uses in a row) - Spinning Strike
         self.unarmored = False         # Unarmored: PDEF 0 until Cycle End
         self.disoriented = False       # Disoriented: deals 50% damage until Cycle End
-        self.taunt_disoriented = False    # by Taunt: at least until its taunted turn is over
+        # By an Aggro skill: at least until its taunted turn is over.
+        self.taunt_disoriented = self.taunt_sluggish = False
         self.slowed = False            # Slowness: -50 EVA until Cycle End
         self.barrierless = False       # Barrierless: MDEF 0 until Cycle End
         self.bleed = 0                 # Bleed pool (damage x %), ticks at Turn Start
@@ -339,6 +340,7 @@ class Unit(object):
         self.aggro_turns = 0
         self.forced = None          # this turn's Aggro target
         self.parry = None           # Parry Stance: the Parry skill used
+        self.provoking = None       # Provoking Stance: the Provoking Cry used
         self.stealth_turns = 0      # Stealth: turns left (0 = not in Stealth)
         self.stealth_attacks = 0    # attacks left before Stealth is lost
         self.stealth_eva = 0
@@ -955,6 +957,7 @@ class Battle(object):
         # Purify's repeats: (caster uid, target uid) -> [target, skill, first
         # Cycle, last Cycle] at whose ends it happens again
         self.purifies = {}
+        self.provoked = None          # the last attack Provoking Stance answered
         self.grounds = {}             # Burning Ground: tile -> Ground
         self.sanctified = []          # units with Sanctified
         self.sanctuaries = {}         # caster uid -> Sanctuary (Clementis's Sanctuary)
@@ -1489,6 +1492,7 @@ class Battle(object):
         for name in CURABLE:
             self.cure(unit, name)
         unit.buffs, unit.holy, unit.parry, unit.charge = {}, None, None, None
+        unit.provoking = None
         unit.wind_barrier, unit.lock, unit.blessed = None, None, False
         unit.stealth_turns = unit.stealth_attacks = unit.stealth_eva = 0
         for o in self.units:                  # Aggro on it is over
@@ -1666,12 +1670,14 @@ class Battle(object):
         self.expire_breaks(lambda e: True)
         for u in self.units:
             u.unarmored = False
-            # Taunt's stays while the enemy's taunted turn is still to come.
+            # An Aggro skill's stays while the enemy's taunted turn is still to come.
             u.taunt_disoriented = u.taunt_disoriented and u.aggro_turns > 0
             u.disoriented = u.disoriented and u.taunt_disoriented
             u.slowed = False
             u.barrierless = False
-            u.waterlogged = u.sluggish = u.concussed = False
+            u.taunt_sluggish = u.taunt_sluggish and u.aggro_turns > 0
+            u.sluggish = u.sluggish and u.taunt_sluggish
+            u.waterlogged = u.concussed = False
             u.movement.on_stagger = None
             if not any(s.cast.windswept and s.caster.side != u.side and self.cycles < s.until
                        for s in self.typhoons.values()):
@@ -4949,6 +4955,14 @@ class Battle(object):
                 self.parry_extra_attack(target)
         elif vengeance and source not in ("Parry", "Vengeance Parry"):
             self.vengeance_parry(target, attacker)
+        stance = target.provoking
+        if (stance is not None and attacker is not None and target.alive and attacker.alive
+                and (melee or stance.provoke_ranged)):
+            key = (self.attack_serial, attacker.uid, target.uid)
+            if key != self.provoked:          # once per attack
+                self.provoked = key
+                self.counterattack(target, attacker, stance.provoke_counter)
+                self.parry_extra_attack(target)
         if melee and target.alive and attacker.alive and target.barrier() is not None:
             self.barrier_hit(target.barrier(), attacker)
         if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):
@@ -5113,12 +5127,20 @@ class Battle(object):
         elif plan.is_basic:
             unit.skill_chain = (None, 0)              # a Basic Attack breaks the chain
         if skill is not None and skill.aggro and plan.aggro_targets:
-            for victim in plan.aggro_targets:
+            victims = plan.aggro_targets
+            if skill.aggro_ring:              # everyone in it, already held or not
+                victims = [o for o in self.opponents(unit)
+                           if in_aggro_reach(skill, unit.tile, o.tile)]
+            for victim in victims:
                 if victim.alive:
                     victim.aggro_on = unit.uid     # a new Taunt replaces an old one
                     victim.aggro_turns = AGGRO_TURNS
                     if skill.aggro_disorient:
                         victim.disoriented = victim.taunt_disoriented = True
+                    if skill.aggro_sluggish:
+                        victim.sluggish = victim.taunt_sluggish = True
+            if skill.provoke_counter:
+                unit.provoking = skill        # until its next Turn Start
             if skill.aggro_buff:              # Taunt: until its next Turn Start
                 unit.buffs[skill.name] = (dict(skill.aggro_buff), TURN_BUFF)
             return 0
@@ -5476,7 +5498,7 @@ class Battle(object):
 
     def take_turn(self, unit):  # noqa: C901 - one turn, in order
         # Turn Start
-        unit.parry = None                     # Parry Stance lasts until now
+        unit.parry = unit.provoking = None    # the stances last until now
         for name in [n for n, (_, until) in unit.buffs.items() if until == TURN_BUFF]:
             del unit.buffs[name]              # Taunt's too
         if unit.poison:

@@ -74,7 +74,8 @@ class Skill(object):
                  weapon_effects=None, class_skill=False, parry=0, parry_counter=0,
                  parry_ranged=0, parry_break=0, parry_sanctifies=False,
                  aggro_reach=0, aggro_ring=False,
-                 aggro_buff=None, aggro_disorient=False, backstab_percent=0, stealth=None,
+                 aggro_buff=None, aggro_disorient=False,
+                 aggro_sluggish=False, provoke_counter=0, provoke_ranged=False, backstab_percent=0, stealth=None,
                  cleanse=False, pass_over_enemies=False,
                  soar_movement=0, soar_extra_attack=0,
                  per_level=None, at_levels=None, level_uses=None, every_levels=None,
@@ -246,12 +247,16 @@ class Skill(object):
         # Aggro skills: how far it reaches (tiles, diagonals included).
         # aggro_ring False = one enemy (Taunt); True = every enemy in the ring
         # around the user (Provoking Cry). aggro_buff: buff stats for the user
-        # until its next Turn Start; aggro_disorient: the enemies are
-        # Disoriented, at least until their taunted turn is over.
+        # until its next Turn Start; aggro_disorient, aggro_sluggish: on the
+        # enemies, at least until their taunted turn is over. provoke_counter:
+        # Provoking Stance, % of PATK (provoke_ranged: ranged attacks too).
         self.aggro_reach = aggro_reach
         self.aggro_ring = aggro_ring
         self.aggro_buff = dict(aggro_buff or {})
         self.aggro_disorient = aggro_disorient
+        self.aggro_sluggish = aggro_sluggish
+        self.provoke_counter = provoke_counter
+        self.provoke_ranged = provoke_ranged
         # Assassinate: % of PATK instead of damage_percent on a Backstab.
         self.backstab_percent = backstab_percent
         # Stealth: (turns, +EVA)
@@ -1216,8 +1221,15 @@ SKILLS = {
                    20: {"aggro_disorient": True}}),
     "Provoking Cry": Skill(
         "Provoking Cry", WEAPON_ART, mp_cost=50, class_skill=True, aggro=True,
-        aggro_reach=2, aggro_ring=True,
-        description="Applies Aggro to all enemies in a 2 tile ring radius around you."),
+        aggro_reach=3, aggro_ring=True,
+        description="Applies Aggro to all enemies in a 7x7 area around you.",
+        # Skill Gains (2026-12-24): +2 MP per level; 5: Disoriented on them;
+        # 10: Provoking Stance: until its next Turn Start the user
+        # counterattacks every melee attack with 150% of PATK (15: ranged
+        # too); 20: Sluggish on them.
+        per_level={"mp_cost": 2},
+        at_levels={5: {"aggro_disorient": True}, 10: {"provoke_counter": 150},
+                   15: {"provoke_ranged": True}, 20: {"aggro_sluggish": True}}),
     "Assassinate": Skill(
         "Assassinate", WEAPON_ART, mp_cost=30, weapon_type="dagger", class_skill=True,
         description="Dagger only. Deal 250% of PATK as damage to the target. If it is "
