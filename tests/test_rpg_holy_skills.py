@@ -411,5 +411,89 @@ class RevivalTest(unittest.TestCase):
         self.assertIsNone(b.revive_plan(mia))
 
 
+class SanctuaryTest(unittest.TestCase):
+    def setup(self, level, strategy="support", boss=True, attack=1):
+        c = Character("Mia", strategy=strategy, arts_levels={"holy magic": 20})
+        c.equip(Weapon("Staff", "staff", attack=100, stat_bonuses={"mp": 2000}))
+        c.skill_uses["Clementis's Sanctuary"] = SKILLS["Clementis's Sanctuary"].uses_needed(level)
+        b = Battle([(c, (4, 3), None, None), (Character("Bo", strategy="focus"), (4, 5), None, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "physical_damage": attack}, boss=boss), (0, 0))],
+                   random.Random(1))
+        mia, bo, ogre = b.units
+        b.cycles = 1
+        bo.max_hp = bo.hp = 1000
+        return b, mia, bo, ogre
+
+    def cast(self, *args, **kw):
+        b, mia, bo, ogre = self.setup(*args, **kw)
+        skill = [s for s in mia.usable_skills() if s.sanctuary_cycles][0]
+        b.execute(mia, Plan(skill, mia.tile, []))
+        return b, mia, bo, ogre
+
+    def test_numbers(self):
+        for level, mp, heal, life, saves in (
+                (1, 200, 50, 80, 1), (4, 320, 60, 80, 1), (10, 560, 70, 100, 1),
+                (15, 760, 80, 100, 2), (20, 960, 100, 100, 3)):
+            skill = self.setup(level)[1].character.leveled_skill("Clementis's Sanctuary")
+            self.assertEqual((skill.mp_cost, skill.sanctuary_heal, skill.sanctuary_life,
+                              skill.sanctuary_saves), (mp, heal, life, saves))
+
+    def test_heals_at_five_cycle_starts(self):
+        b, mia, bo, _ = self.cast(1)
+        for healed in (500, 500, 500, 500, 500, 0):
+            bo.hp = 100
+            b.cycles += 1
+            b.sanctuary_ticks()
+            self.assertEqual(bo.hp, 100 + healed)
+
+    def test_saves(self):
+        for level, saves, hp, mp in ((1, 1, 800, False), (10, 1, 1000, True), (15, 2, 1000, True),
+                                     (20, 3, 1000, True)):
+            b, mia, bo, ogre = self.cast(level)
+            for _ in range(saves):
+                bo.max_mp, bo.mp = 50, 0
+                b.damage(ogre, bo, 10 ** 6, "Club")
+                self.assertEqual((bo.hp, bo.mp), (hp, 50 if mp else 0))
+            b.damage(ogre, bo, 10 ** 6, "Club")
+            self.assertFalse(bo.alive)
+            b.damage(ogre, mia, 10 ** 6, "Club")
+            self.assertTrue(mia.alive)                # counted for each ally
+
+    def test_debuffs_from_5(self):
+        for level, left in ((4, ["stun", "poison"]), (5, [])):
+            b, mia, bo, _ = self.cast(level)
+            bo.stunned, bo.poison = 1, [(5, "Ogre 1")]
+            b.cycles += 1
+            b.sanctuary_ticks()
+            self.assertEqual(b.debuffs(bo), left)
+
+    def test_not_for_enemies_and_goes_on_without_the_caster(self):
+        b, mia, bo, ogre = self.cast(1)
+        b.damage(bo, ogre, 10 ** 7, "Sword")
+        self.assertFalse(ogre.alive)
+        for _ in range(2):
+            b.damage(ogre, mia, 10 ** 6, "Club")
+        self.assertFalse(mia.alive)
+        bo.hp, b.cycles = 1, 2
+        b.sanctuary_ticks()
+        self.assertEqual(bo.hp, 501)
+
+    def test_once_per_floor(self):
+        b, mia, _, _ = self.cast(1)
+        self.assertFalse([s for s in mia.usable_skills() if s.sanctuary_cycles])
+
+    def test_when(self):
+        for strategy, boss, hurt, uses in (
+                ("support", True, 1, True), ("guardian", True, 1, True),
+                ("support", True, 0, False), ("support", False, 1, False),
+                ("support", False, 2, True), ("aggressive", True, 2, False)):
+            b, mia, bo, _ = self.setup(1, strategy, boss)
+            for u in (bo, mia)[:hurt]:
+                u.hp = u.max_hp // 10
+            plan = b.decide(mia)
+            name = plan.skill.name if plan is not None and plan.skill is not None else None
+            self.assertEqual(name == "Clementis's Sanctuary", uses, (strategy, boss, hurt))
+
+
 if __name__ == "__main__":
     unittest.main()

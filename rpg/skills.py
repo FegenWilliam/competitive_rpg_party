@@ -64,6 +64,8 @@ class Skill(object):
                  stagger_cure_all=False, heal_more=0, heal_center=0, heal_cures=0,
                  heal_efficiency_times=1, pool_cycles=0, pool_extra=False,
                  heal_blesses=False, revives=False, heal_sanctifies=False, revive_damage=0,
+                 title=None, sanctuary_cycles=0, sanctuary_saves=0, sanctuary_life=0,
+                 sanctuary_heal=0, sanctuary_cleanse=False, sanctuary_mp=False,
                  stun=0, aggro=False, defensive=False, dual_wield=False,
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
                  defense_ignore_percent=0, fills_meter_once=False,
@@ -182,6 +184,17 @@ class Skill(object):
         self.revives = revives
         self.heal_sanctifies = heal_sanctifies
         self.revive_damage = revive_damage
+        self.title = title                    # the Title it needs (NOT CHECKED YET: no Titles)
+        # Clementis's Sanctuary, whole battlefield, this many Cycles: at Cycle
+        # Start every ally heals sanctuary_heal% of Max HP (and is cleansed);
+        # an ally that would die gets sanctuary_life% of Max HP instead (and
+        # all its MP), sanctuary_saves times each.
+        self.sanctuary_cycles = sanctuary_cycles
+        self.sanctuary_saves = sanctuary_saves
+        self.sanctuary_life = sanctuary_life
+        self.sanctuary_heal = sanctuary_heal
+        self.sanctuary_cleanse = sanctuary_cleanse
+        self.sanctuary_mp = sanctuary_mp
         self.stun = stun                      # turns the target's turn is skipped
         self.aggro = aggro                    # makes enemies focus on the user
         self.defensive = defensive            # a defensive skill (none exist yet)
@@ -670,7 +683,7 @@ class Skill(object):
             return self.weapon_type
         if self.innate:
             return None
-        if self.heal or self.cleanse or self.revives:
+        if self.heal or self.cleanse or self.revives or self.sanctuary_cycles:
             return HOLY_MAGIC
         return magic_type(self.element) if self.element else None
 
@@ -1351,6 +1364,20 @@ SKILLS = {
         per_level={"mp_cost": 3, "heal_max_hp": 1},
         at_levels={5: {"heal_blesses": True}, 10: {"heal_sanctifies": True},
                    15: {"heal_percent": 10}, 20: {"revive_damage": 100}}),
+    "Clementis's Sanctuary": Skill(
+        "Clementis's Sanctuary", SPELL, mp_cost=200, level=20, divine=True,
+        title="Clementis's Children",
+        description="Divine. For 5 Cycles, all allies heal 50% of their Max HP at each Cycle "
+                    "Start, and an ally that would die heals 80% of its Max HP instead (once "
+                    "per ally).",
+        sanctuary_cycles=5, sanctuary_saves=1, sanctuary_life=80, sanctuary_heal=50,
+        # Skill Gains (2026-12-24): +40 MP per level; every 4 levels: +10% Max HP
+        # per Cycle Start; 5: removes all debuffs then; 10: a save gives 100%
+        # HP and all MP; 15 and 20: 1 more save per ally.
+        per_level={"mp_cost": 40}, every_levels={4: {"sanctuary_heal": 10}},
+        at_levels={5: {"sanctuary_cleanse": True},
+                   10: {"sanctuary_life": 20, "sanctuary_mp": True},
+                   15: {"sanctuary_saves": 1}, 20: {"sanctuary_saves": 1}}),
     "Push": Skill(
         "Push", SPELL, mp_cost=15, element="water",
         description="Deal 120% of MATK to a target in range and push it 1 tile away.",

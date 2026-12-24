@@ -422,7 +422,7 @@ class Character(object):
         if c is not None:
             cost = cost * c.skill_mp_percent(skill.name, self.class_rank(),
                                              self.weapon_type()) // 100
-            if skill.heal or skill.revives:    # Efficient Healing: all healing spells
+            if skill.heal or skill.revives or skill.sanctuary_cycles:   # Efficient Healing: all healing spells
                 cost = cost * c.skill_mp_percent(HOLY_MAGIC, self.class_rank(),
                                                  self.weapon_type()) // 100
         # Gear: flat -MP Cost first, then -% MP Cost (the cost left rounds

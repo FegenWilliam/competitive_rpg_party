@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1177 tests (with the old prototype's), all
+**Status (2026-12-24):** 1184 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2523,6 +2523,24 @@ specializes in:
     **Strategies (assumed):** Support and Guardian, before anything else (no Basic
     Attack first: a kill could end the battle): the first dead ally in party
     order, on the tile farthest from the enemies. (`Battle.revive`, `revive_plan`.)
+  - **Clementis's Sanctuary** (2026-12-24) - **Holy Mastery 20 - Divine, MP
+    200**, whole battlefield, **5 Cycles**: at each **Cycle Start** every ally
+    heals **50% of Max HP**; an ally that **would die heals 80% of Max HP
+    instead**, once per ally. **Needs the Title "Clementis's Children"**: Titles
+    don't exist yet, so **it isn't checked** (`Skill.title`; TODO with Titles).
+    **Skill Gains:** +40 MP per level; **every 4 levels** +10% to the Cycle Start
+    heal; **5:** it also removes all debuffs from allies at Cycle Start; **10:**
+    a save gives 100% HP and all MP; **15:** 2 saves per ally; **20:** 3. Level
+    20: 100% per Cycle Start, 960 MP. **Assumed:** once per floor (Divine), but it
+    ends with the battle; 5 Cycle Starts after the cast, saves in the cast's
+    Cycle too; goes on if the caster dies; its %s are fixed (no healing bonus),
+    but Efficient Healing lowers its cost; it saves before Immortality does; it
+    doesn't bring back who is already dead, nor stop The World's Time; golems get
+    nothing. **Strategies (assumed, DRAFT):** Support and Guardian, before
+    Revival and heals, if allies are in danger (Low HP, or an enemy can kill them
+    in one hit: 1 in the boss room, 2 elsewhere) and the battle will last. They
+    don't save MP for it. (`Battle.sanctuary_plan`, `sanctuary_ticks`,
+    `sanctuary_save`.)
   - **Sanctified** (2026-12-24, a buff): the next debuff the ally takes is removed
     at once, and Sanctified with it. Assumed: lasts until then or the battle's
     end; if one hit gives several, only one goes (the Stun first); Black Flame

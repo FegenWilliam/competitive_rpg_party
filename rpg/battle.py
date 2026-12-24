@@ -734,12 +734,22 @@ class Pool(object):
 
 
 REVIVE_DAMAGE_CYCLES = 3
+SANCTUARY_IN_DANGER = 2       # DRAFT: allies in danger to cast Clementis's Sanctuary
 BLESSED_PERCENT = 5           # % of Max HP a Blessed ally heals at the next Cycle Start
 # DRAFT, when to cast a Healing Pool: heals to expect from it for the ally on
 # it, and for a hurt ally up to POOL_NEAR steps away.
 POOL_HEALS = 3
 POOL_HEALS_NEAR = 2
 POOL_NEAR = 2
+
+
+class Sanctuary(object):
+    """Clementis's Sanctuary, with the Skill Level as at the cast."""
+
+    def __init__(self, skill, until):
+        self.skill = skill
+        self.until = until            # its last Cycle
+        self.saved = {}               # {uid: times it kept that ally alive}
 
 
 class Storm(object):
@@ -932,6 +942,7 @@ class Battle(object):
         self.typhoons = {}            # caster uid -> Typhoon
         self.grounds = {}             # Burning Ground: tile -> Ground
         self.sanctified = []          # units with Sanctified
+        self.sanctuaries = {}         # caster uid -> Sanctuary (Clementis's Sanctuary)
         self.pools = {}               # Healing Pool: tile -> Pool
         self.pool_used = {}           # {(caster, ally): the Cycle its pools last healed them}
         for c in fires:               # Husna's Primordial Flame, level 20
@@ -1369,6 +1380,52 @@ class Battle(object):
             total += (average + self.burn_estimate(unit, v, plan.skill, int(average))
                       + self.typhoon_estimate(v, plan.skill, average))
         return total + self.ground_estimate(unit, plan)
+
+    # --- Clementis's Sanctuary (party only) -------------------------------
+    def sanctuary_ticks(self):
+        """Cycle Start: removes debuffs, then heals every ally (no golems)."""
+        self.sanctuaries = dict((uid, s) for uid, s in self.sanctuaries.items()
+                                if self.cycles <= s.until)
+        for sanctuary in self.sanctuaries.values():
+            for u in self.side(ALLY):
+                if u.is_golem:
+                    continue
+                if sanctuary.skill.sanctuary_cleanse:
+                    self.purify(u)
+                u.hp = min(u.max_hp, u.hp + u.max_hp * sanctuary.skill.sanctuary_heal // 100)
+
+    def sanctuary_save(self, unit):
+        """An ally at 0 HP heals instead of dying. True if it did."""
+        if unit.side != ALLY or unit.is_golem or unit.max_hp <= 0:
+            return False
+        for sanctuary in self.sanctuaries.values():
+            skill = sanctuary.skill
+            used = sanctuary.saved.get(unit.uid, 0)
+            if self.cycles <= sanctuary.until and used < skill.sanctuary_saves:
+                sanctuary.saved[unit.uid] = used + 1
+                unit.hp = max(1, unit.max_hp * skill.sanctuary_life // 100)
+                if skill.sanctuary_mp:
+                    unit.mp = unit.max_mp
+                return True
+        return False
+
+    def sanctuary_plan(self, unit):
+        """Support and Guardian, once per floor: when allies are in danger (at
+        Low HP, or an enemy can kill them in one hit) - 1 in the boss room,
+        SANCTUARY_IN_DANGER elsewhere - and the battle will last."""
+        skill = next((s for s in unit.usable_skills() if s.sanctuary_cycles), None)
+        if skill is None or self.sanctuaries:
+            return None
+        opponents = self.opponents(unit)
+        danger = [u for u in self.friends(unit) if not u.is_golem and (
+            is_low_hp(u.hp, u.max_hp)
+            or any(self.hit_amount(o, u, None) >= u.hp for o in opponents))]
+        if len(danger) < (1 if self.boss_battle else SANCTUARY_IN_DANGER):
+            return None
+        best = max([sum(min(d, v.hp) for v, d in p.hits) for p in self.plans(unit)] or [0])
+        if sum(o.hp for o in opponents) <= OCEAN_MIN_ACTIONS * best:
+            return None
+        return Plan(skill, unit.tile, [])
 
     # --- Revival ----------------------------------------------------------
     def give_sanctified(self, unit):
@@ -3900,6 +3957,9 @@ class Battle(object):
             pick = [p for p in plans if not p.is_basic] or plans
             return min(pick, key=lambda p: (p.moves, -p.tile[1]))
         if strategy in HEALERS:             # Revival first: the dead miss the next battles
+            sanctuary = self.sanctuary_plan(unit)     # (keeps the others alive)
+            if sanctuary is not None:
+                return sanctuary
             revival = self.revive_plan(unit)
             if revival is not None:
                 return revival
@@ -4599,6 +4659,8 @@ class Battle(object):
         if target.charge is not None and amount > 0:     # Primordial Launcher
             amount = max(1, amount * (100 + target.charge[0].charge_taken) // 100)
         target.hp = max(0, target.hp - amount)
+        if target.hp == 0 and target.immortal_cycle != self.cycles and self.sanctuaries:
+            self.sanctuary_save(target)       # before Immortality spends its own save
         if target.hp == 0:
             self.immortality(target)
         if source != STALL_SOURCE:
@@ -4947,6 +5009,9 @@ class Battle(object):
         if plan.heal_target is not None and skill.cleanse:
             self.purify(plan.heal_target)
             return 0
+        if skill is not None and skill.sanctuary_cycles:
+            self.sanctuaries[unit.uid] = Sanctuary(skill, self.cycles + skill.sanctuary_cycles)
+            return 0
         if skill is not None and skill.revives:
             self.revive(unit, plan.heal_target, skill, plan.center)
             return 0
@@ -5226,7 +5291,7 @@ class Battle(object):
         skill = plan.skill
         if (skill is None or plan.is_basic or unit.character is None
                 or skill.fills_meter_once
-                or skill.revives              # a kill could end the battle first
+                or skill.revives or skill.sanctuary_cycles    # a kill could end the battle first
                 or not uses_extra_attack_meter(unit.weapon_type)
                 or unit.stats().get("extra_attack", 0) < EXTRA_ATTACK_METER_SIZE):
             return None
@@ -5377,6 +5442,8 @@ class Battle(object):
             self.conduit()
             self.heros_power()
             hits_before = self.real_hits
+            if self.sanctuaries:
+                self.sanctuary_ticks()        # Clementis's Sanctuary
             self.pool_ticks()                 # Blessed, Healing Pool
             if self.grounds:
                 self.ground_ticks()               # Burning Ground

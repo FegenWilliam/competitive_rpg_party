@@ -162,7 +162,7 @@ SUPPORT_MP_FLOOR_PERCENT = 25   # at or below: no MP on anything but healing
 def support_may_spend_mp(skill, mp, max_mp, would_kill=False):
     """Support saves MP for healing. Healing spells: yes. Anything else
     only to finish off an enemy, and never at 25% MP or less."""
-    if skill.heal or skill.revives:
+    if skill.heal or skill.revives or skill.sanctuary_cycles:
         return True
     if mp <= max_mp * SUPPORT_MP_FLOOR_PERCENT // 100:
         return False
