@@ -1330,7 +1330,8 @@ class ThiefTest(unittest.TestCase):
     def test_the_attack_uses_stealth_up(self):
         from rpg.battle import Plan
         for level, bonus, rank, attacks in ((19, False, 1, 1), (20, False, 1, 2),
-                                            (20, True, 1, 1), (1, True, 5, 2), (20, False, 5, 2)):
+                                            (20, True, 1, 1), (1, True, 5, 2), (1, False, 5, 2),
+                                            (20, True, 5, 2), (20, False, 5, 3)):
             b, u, e, before, _ = self.stealth(level, bonus, rank)
             for _ in range(attacks):
                 self.assertTrue(u.stealthed)

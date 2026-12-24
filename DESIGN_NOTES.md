@@ -3173,9 +3173,10 @@ specializes in:
     attacks instead of 1 (not the bonus action).** Level 20: 97 MP.
   - **Assumed:** the 3 Cycles include this one (like Soar; it was 3 turns after the
     cast); the bonus action costs the **same MP** (bow buffs' cost 2x) and keeps the
-    Movement and Sanctified; the Movement counts at once; **Extra Stealthy (rank
-    5) and level 20 don't add up: 2 attacks** (asked the designer); Extra Stealthy
-    works on the bonus action too.
+    Movement and Sanctified; the Movement counts at once; Extra Stealthy
+    works on the bonus action too (2 attacks).
+  - Confirmed: **Extra Stealthy (rank 5) and level 20 add up: 3 attacks.** The 3
+    Cycles leave 2 turns after the cast, so the 3rd needs an Extra Attack.
   - **Strategies (assumed):** Aggressive, Focus and Kiting use the bonus action
     when it makes this turn's attack stronger (so not when already behind the
     enemy); the whole turn if nobody is in reach, or if that gives 2 attacks and

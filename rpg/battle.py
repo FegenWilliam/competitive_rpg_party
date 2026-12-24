@@ -2286,11 +2286,11 @@ class Battle(object):
             self.give_sanctified(unit)
 
     def stealth_attacks(self, unit, skill, bonus=False):
-        """Attacks before this Stealth is lost: the most of Extra Stealthy's
-        and the skill's own (level 20, not as a bonus action)."""
+        """Attacks before this Stealth is lost: 1, +1 from Extra Stealthy, +1
+        at level 20 (not as a bonus action)."""
         c = unit.character.class_info()
         perk = c.stealth_attacks(unit.character.class_rank()) if c else 1
-        return max(perk, 1 if bonus else skill.stealth_attacks)
+        return perk + (0 if bonus else skill.stealth_attacks - 1)
 
     def end_stealth(self, unit):
         unit.stealth_attacks = 0
