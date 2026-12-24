@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1233 tests (with the old prototype's), all
+**Status (2026-12-25):** 1234 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2796,7 +2796,11 @@ specializes in:
     was suggested by an outside review and **rejected**; don't bring it up again.
     35 ATK doing 1 damage to melee (60-75 PDEF; back line 25-35) is fine.
   - **Seen, not decided:** a rank 1 Blocker does 1 damage to it (12 PATK). STR / DEX builds
-    start with 0 MP. No boss tested (none exists).
+    start with 0 MP.
+- **Goblin General** (designer, 2026-12-25): the **boss of floors 1-20**. **500 HP, 50
+  ATK, 25 PDEF, 25 MDEF** at Area Level 1, Normal speed, no evasion. *Assumed:* PATK,
+  Melee, no element, +5% per Area Level like the Goblin. **No skill yet.** The spawn
+  lists are `DIFFICULTY_1_ENEMIES` / `DIFFICULTY_1_BOSSES` (`rpg/enemies.py`).
 - **Spawning:** each template has a **chance to spawn in a dungeon inside a
   floor range** (e.g. the easiest dungeon: Goblins on floors 1-20; from
   21 something else). The chance is a weight against the other spawns open

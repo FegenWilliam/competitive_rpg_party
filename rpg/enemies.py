@@ -117,4 +117,14 @@ TEMPLATES = {
     "Goblin": EnemyTemplate("Goblin", "physical", attack=35, hp=100, physical_defense=15,
                             magical_defense=15, speed="normal", evasion="normal",
                             attack_range="melee", skill="Hard Stab", growth=5),
+    # --- bosses ---
+    # (designer, 2026-12-25.) No skill given yet; growth 5 assumed, as the Goblin's.
+    "Goblin General": EnemyTemplate("Goblin General", "physical", attack=50, hp=500,
+                                    physical_defense=25, magical_defense=25, speed="normal",
+                                    evasion="normal", attack_range="melee", boss=True,
+                                    growth=5),
 }
+
+# What spawns in the difficulty 1 dungeon.
+DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20)]
+DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20)]

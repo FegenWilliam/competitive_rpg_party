@@ -266,6 +266,20 @@ class DungeonRunTest(unittest.TestCase):
 
 
 class GoblinBenchmarkTest(unittest.TestCase):
+    def test_goblin_general_is_the_boss_of_floors_1_to_20(self):
+        from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES
+        d = Dungeon("Cave", 1, DIFFICULTY_1_ENEMIES, boss=DIFFICULTY_1_BOSSES)
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        for floor, numbers in ((1, [500, 50, 25, 25, 4, 2, 0]),
+                               (20, [725, 72, 36, 36, 4, 2, 0])):
+            boss, = d.lineup(floor, True, random.Random(1))
+            self.assertTrue(boss.boss)
+            self.assertEqual((boss.name, boss.skill), ("Goblin General", None))
+            self.assertEqual([boss.stats[k] for k in keys], numbers)
+        with self.assertRaises(ValueError):
+            d.lineup(21, True, random.Random(1))
+
     def test_goblin_grows_5_percent_per_area_level(self):
         from rpg.enemies import TEMPLATES
         d = Dungeon("Cave", 1, [TEMPLATES["Goblin"]])
