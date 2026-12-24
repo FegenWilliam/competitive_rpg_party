@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1224 tests (with the old prototype's), all
+**Status (2026-12-24):** 1226 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3155,8 +3155,15 @@ specializes in:
     also deals **10% of its damage as Bonus True Damage**.
   - Rank 5 - **Extra Stealthy:** Stealth is only lost after **2 attacks**
     instead of 1.
-- **Assassinate** - MP 30, dagger only: deal **250% of PATK**; if it's a
-  Backstab, **1000% of PATK** instead.
+- **Assassinate** (redone 2026-12-24; was 30 MP, 1000% *instead*) - MP 35, a dagger
+  as the main weapon: deal **250% of PATK**; if it counts as a Backstab, **1000%
+  of PATK as Bonus Damage too** (its own tick).
+  - **Skill Gains:** +2 MP and +10% PATK per level; **5: Armor Break 40 before the
+    attack; 10: ignores 25% PDEF; 15: Slowness before the attack; 20: a Backstab
+    always CRITs.** Level 20: 440% (+1000%), 73 MP. **Assumed:** the +10% is the
+    main hit's; the 1000% can't CRIT, like all Bonus Damage; Slowness goes on
+    before the evasion roll, so even if it's evaded, Armor Break only if it lands;
+    **Deep Wounds counts the 1000% too.** (`Skill(backstab_crits=, before_slow=)`.)
 - **Stealth** - MP 40, dagger only: for the next **3 turns**, **+50% EVA**,
   and your **next attack always counts as a Backstab**, whatever your
   position. The next attack loses the status.
@@ -3180,8 +3187,8 @@ specializes in:
   5. **Backstab is Basic Attack only.** The main attack can crit as usual;
      the **300% Bonus Damage is flat and can't crit** (a Special Attack
      in that sense), added before defense. **Assassinate doesn't get the
-     300%**: it only checks for Backstab position (1000% instead of
-     250%).
+     300%**: it only checks for Backstab position (its own 1000%
+     Bonus Damage on top of the 250%).
   6. Gold Finder: each Thief / Assassin alive adds +25% to the party's
      gold (added to the Trial gold bonus).
   7. Deep Wounds: 10% of the damage dealt (after defense) is added to the

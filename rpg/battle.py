@@ -1218,8 +1218,11 @@ class Battle(object):
         if blessing.get("ignore_def"):        # Optika's Divine Barrage, level 5
             dstats = dict(dstats, physical_defense=min(0, dstats.get("physical_defense", 0)),
                           magical_defense=min(0, dstats.get("magical_defense", 0)))
-        # Backstab: Basic Attacks only (Assassinate checks it itself).
+        # Backstab: Basic Attacks only (Assassinate has its own Bonus Damage).
         backstab = self.backstab_bonus(attacker, defender, stats) if skill is None else 0
+        if (skill is not None and skill.backstab_percent
+                and self.is_backstab(attacker, defender)):
+            backstab = stats.get("physical_damage", 0) * skill.backstab_percent // 100
         if skill is not None and skill.true_conversion:
             dstats = dict(dstats, physical_defense=0, magical_defense=0)   # True Damage
         if skill is not None:
@@ -1241,8 +1244,7 @@ class Battle(object):
             if holy is not None and holy.holy_ignore_pdef and skill.category != BASIC_ATTACK:
                 d = dstats.get("physical_defense", 0)       # Holy Sword: skills ignore 50%
                 dstats = dict(dstats, physical_defense=d - d * holy.holy_ignore_pdef // 100)
-            backstab_hit = bool(skill.backstab_percent) and self.is_backstab(attacker, defender)
-            percent = skill.backstab_percent if backstab_hit else None
+            percent = None
             if (skill.front_bonus_percent and skill.damage_percent is not None
                     and abs(attacker.tile[0] - defender.tile[0])
                     + abs(attacker.tile[1] - defender.tile[1]) == 1):
@@ -1330,6 +1332,8 @@ class Battle(object):
         backstab_attack = skill is None or bool(skill.backstab_percent)
         if (attacker.character is not None and backstab_attack
                 and self.is_backstab(attacker, target)):
+            if skill is not None and skill.backstab_crits:
+                return 100
             c = attacker.character.class_info()
             rate += c.backstab_crit(attacker.character.class_rank())
         return rate * (getattr(skill, "crit_rate_multiplier", 1) if skill else 1)
@@ -4871,6 +4875,8 @@ class Battle(object):
         if not target.alive:
             return 0
         crit_pct = None
+        if skill is not None and skill.before_slow:
+            target.slowed = True              # Assassinate: before the evasion roll
         if skill is not None and skill.undodgeable:
             dodgeable = False                 # Meteor Strike
         if attacker is not None and attacker.blessing().get("undodgeable"):
@@ -4940,7 +4946,7 @@ class Battle(object):
                     "deep_wounds", attacker.character.class_rank())
                 and self.is_backstab(attacker, target)):
             from .classes import DEEP_WOUNDS_PERCENT     # its own true damage tick
-            ticks.append(true_damage(ticks[0] * DEEP_WOUNDS_PERCENT // 100))
+            ticks.append(true_damage(sum(ticks) * DEEP_WOUNDS_PERCENT // 100))
         holy_true = self.holy_true_damage(attacker)
         if holy_true and not immune:
             ticks.append(holy_true)           # Holy Sword (level 20)

@@ -75,7 +75,8 @@ class Skill(object):
                  parry_ranged=0, parry_break=0, parry_sanctifies=False,
                  aggro_reach=0, aggro_ring=False,
                  aggro_buff=None, aggro_disorient=False,
-                 aggro_sluggish=False, provoke_counter=0, provoke_ranged=False, backstab_percent=0, stealth=None,
+                 aggro_sluggish=False, provoke_counter=0, provoke_ranged=False, backstab_percent=0,
+                 backstab_crits=False, before_slow=False, stealth=None,
                  cleanse=False, pass_over_enemies=False,
                  soar_movement=0, soar_extra_attack=0,
                  per_level=None, at_levels=None, level_uses=None, every_levels=None,
@@ -257,7 +258,10 @@ class Skill(object):
         self.aggro_sluggish = aggro_sluggish
         self.provoke_counter = provoke_counter
         self.provoke_ranged = provoke_ranged
-        # Assassinate: % of PATK instead of damage_percent on a Backstab.
+        # Assassinate, on a Backstab: % of PATK as Bonus Damage, and it always
+        # crits. before_slow: Slowness on the target before it can evade.
+        self.backstab_crits = backstab_crits
+        self.before_slow = before_slow
         self.backstab_percent = backstab_percent
         # Stealth: (turns, +EVA)
         self.stealth = stealth
@@ -1231,10 +1235,17 @@ SKILLS = {
         at_levels={5: {"aggro_disorient": True}, 10: {"provoke_counter": 150},
                    15: {"provoke_ranged": True}, 20: {"aggro_sluggish": True}}),
     "Assassinate": Skill(
-        "Assassinate", WEAPON_ART, mp_cost=30, weapon_type="dagger", class_skill=True,
-        description="Dagger only. Deal 250% of PATK as damage to the target. If it is "
-                    "a Backstab, deal 1000% of PATK instead.",
-        damage_type="physical", damage_percent=250, backstab_percent=1000),
+        "Assassinate", WEAPON_ART, mp_cost=35, weapon_type="dagger", class_skill=True,
+        description="Dagger only. Deal 250% of PATK as damage to the target. If it "
+                    "counts as a Backstab, deal 1000% of PATK as Bonus Damage too.",
+        damage_type="physical", damage_percent=250, backstab_percent=1000,
+        # Skill Gains (2026-12-24): +2 MP and +10% (the main hit) per level;
+        # 5: Armor Break 40 before the hit; 10: ignores 25% PDEF; 15: Slowness
+        # before the attack (before its evasion roll); 20: a Backstab always
+        # crits.
+        per_level={"mp_cost": 2, "damage_percent": 10},
+        at_levels={5: {"armor_break": 40}, 10: {"defense_ignore_percent": 25},
+                   15: {"before_slow": True}, 20: {"backstab_crits": True}}),
     "Stealth": Skill(
         "Stealth", WEAPON_ART, mp_cost=40, weapon_type="dagger", class_skill=True,
         defensive=True,

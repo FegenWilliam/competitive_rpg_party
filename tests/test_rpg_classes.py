@@ -1174,8 +1174,9 @@ class ThiefTest(unittest.TestCase):
                          hit_damage(st, e.stats(), "physical", u.weapon,
                                     crit_damage_percent=100) + bonus)
         self.assertEqual(b.backstab_bonus(u, e, st), bonus)
-        self.assertEqual(b.hit_amount(u, e, get_skill("Assassinate")),
-                         hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=1000))
+        self.assertEqual(b.hit_amount(u, e, get_skill("Assassinate")),     # its own bonus
+                         hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=250,
+                                    bonus_damage=st["physical_damage"] * 10))
 
     def test_no_follow_up(self):
         from rpg.equipment import Weapon, Subweapon
@@ -1217,7 +1218,7 @@ class ThiefTest(unittest.TestCase):
         self.assertEqual(self.thief(rank=1).gold_bonus(), 0)
 
     def test_assassinate(self):
-        from rpg.damage import hit_damage, total_attack
+        from rpg.damage import hit_damage, hit_ticks
         from rpg.skills import get_skill
         a = self.thief("Assassin")
         self.assertIn("Assassinate", a.skills())
@@ -1227,9 +1228,48 @@ class ThiefTest(unittest.TestCase):
         st = u.stats()
         self.assertEqual(b.hit_amount(u, e, s),
                          hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=250))
-        u.tile = (0, 3)                         # Backstab position: 1000%, no +300%
-        self.assertEqual(b.hit_amount(u, e, s),
-                         hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=1000))
+        u.tile = (0, 3)                         # Backstab position: +1000%, no +300%
+        self.assertEqual(b.hit_ticks(u, e, s),
+                         hit_ticks(st, e.stats(), "physical", u.weapon, stat_percent=250)
+                         + [st["physical_damage"] * 10 - e.stats()["physical_defense"]])
+
+    def test_assassinate_skill_gains(self):
+        from rpg.battle import Plan
+        from rpg.skills import SKILLS
+        # level: MP, main %, Armor Break, % PDEF ignored, Slowness, sure CRIT
+        for level, mp, main, broken, ignored, slow, crits in (
+                (1, 35, 250, 0, 0, False, False), (5, 43, 290, 40, 0, False, False),
+                (10, 53, 340, 40, 25, False, False), (15, 63, 390, 40, 25, True, False),
+                (20, 73, 440, 40, 25, True, True)):
+            for tile, backstab in (((2, 3), False), ((0, 3), True)):
+                a = self.thief("Assassin", rank=1)
+                a.skill_uses["Assassinate"] = SKILLS["Assassinate"].uses_needed(level)
+                b, u, e = self.battle(a, tile=tile)       # dice: no luck
+                e.stat_mods["physical_defense"] = 100
+                s = u.character.leveled_skill("Assassinate")
+                self.assertEqual((s.mp_cost, s.damage_percent), (mp, main))
+                st, pdef = u.stats(), e.stats()["physical_defense"] - broken
+                pdef -= pdef * ignored // 100
+                hit = st["physical_damage"] * main // 100
+                if crits and backstab:                    # the Bonus Damage doesn't crit
+                    hit = hit * (100 + st["crit_damage"]) // 100
+                want = hit - pdef + (st["physical_damage"] * 10 - pdef if backstab else 0)
+                hp = e.hp
+                b.execute(u, Plan(s, u.tile, [], e, hits=[(e, 0)]))
+                self.assertEqual((hp - e.hp, e.armor_broken, e.slowed), (want, broken, slow))
+
+    def test_assassinate_slowness_comes_before_the_evasion_roll(self):
+        from rpg.battle import Plan
+        from rpg.skills import SKILLS
+        a = self.thief("Assassin")
+        a.skill_uses["Assassinate"] = SKILLS["Assassinate"].uses_needed(15)
+        b, u, e = self.battle(a, tile=(2, 3))
+        e.stat_mods["evasion"] = 50
+        b.rng = type("D", (), {"random": lambda self: 0.0})()     # evades with any EVA
+        b.roll_crit = lambda *args: None
+        b.execute(u, Plan(u.character.leveled_skill("Assassinate"), u.tile, [], e,
+                          hits=[(e, 0)]))
+        self.assertLess(e.hp, 10 ** 6)
 
     def test_deep_wounds(self):
         from rpg.battle import Plan
