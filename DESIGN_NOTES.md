@@ -2355,9 +2355,13 @@ specializes in:
   - **It fights as a Guardian and guards its caster first.** The mage summons it
     as soon as it can, unless one action ends the battle; Turtle never.
   (Code: `character.Golem`, `Character.golem`, `Battle.place_golem`, `golem_plan`.)
-  **Watch (balance):** in 30-floor test runs it adds a lot (level 20 Aggressive:
-  73 -> 150 battles, all cleared), but a level 20 **Guardian** mage got worse (137
-  -> 70): probably the 700 MP it no longer has for Earthquake.
+  **Tested (50 floors, level 20, 12 runs each; battles won of 250):** Aggressive
+  mage 70 -> 226 at 800 MP, 111 -> 250 at 2000. **Guardian mage: worse with it**
+  (213 -> 75 at 800 MP, 232 -> 171 at 2000), and **not because of MP** (a free
+  Golem: 76 and 144). Cause: a Guardian guards the lowest-HP ally, and a Golem
+  that can't be healed ends up being that one, instead of someone who needs it.
+  With Guardians ignoring the Golem: 229 and 250. **OPEN (ask):** should they?
+  (Now they guard it like any ally, as confirmed.)
 - **Bolt** - **the staff's Basic Attack, not a Spell** (changed
   2026-12-16), though it works like one. **No MP cost, magical damage:
   110% MATK** (MATK before the staff + the staff's ATK), **exactly the
