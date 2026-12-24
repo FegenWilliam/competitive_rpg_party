@@ -266,6 +266,16 @@ class DungeonRunTest(unittest.TestCase):
 
 
 class GoblinBenchmarkTest(unittest.TestCase):
+    def test_goblin_grows_5_percent_per_area_level(self):
+        from rpg.enemies import TEMPLATES
+        d = Dungeon("Cave", 1, [TEMPLATES["Goblin"]])
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative")
+        for floor, numbers in ((1, [100, 35, 15, 15, 4, 2]), (2, [100, 35, 15, 15, 4, 2]),
+                               (3, [105, 36, 15, 15, 4, 2]), (20, [145, 50, 21, 21, 4, 2])):
+            stats = d.lineup(floor, False, random.Random(1))[0].stats
+            self.assertEqual([stats[k] for k in keys], numbers)
+
     def test_goblin_numbers_at_area_level_1(self):
         from rpg.enemies import TEMPLATES
         stats = TEMPLATES["Goblin"].create().stats

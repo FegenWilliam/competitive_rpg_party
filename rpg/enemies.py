@@ -12,8 +12,9 @@ Templates spawn in a dungeon by chance, inside a floor range (Goblins on
 floors 1-20 of the first dungeon, say). Bosses are picked the same way
 from a boss pool; only the floor-100 boss is truly unique.
 
-Templates have their Area Level 1 numbers only: how they grow with Area
-Level isn't designed yet. The Goblin is the benchmark for the others.
+A template has its Area Level 1 numbers and a growth: + that % of them (HP,
+ATK, PDEF, MDEF) for every Area Level above 1, rounded down, not compounding.
+Speed, evasion and range never grow. The Goblin is the benchmark for the others.
 """
 
 from .battlefield import WEAPON_RANGE
@@ -34,7 +35,8 @@ ENEMY_HARD_CAP = 8
 class EnemyTemplate(object):
     def __init__(self, name, damage_type, attack, hp, physical_defense=0,
                  magical_defense=0, speed="normal", evasion="normal", attack_range="melee",
-                 element=None, skill=None, boss=False):
+                 element=None, skill=None, boss=False, growth=0):
+        """growth: + this % of HP, ATK, PDEF and MDEF per Area Level above 1."""
         if damage_type not in DAMAGE_STATS:
             raise ValueError("An enemy deals physical (PATK) or magical (MATK) damage.")
         for value, table, what in ((speed, SPEEDS, "speed"), (evasion, EVASIONS, "evasion"),
@@ -53,21 +55,23 @@ class EnemyTemplate(object):
         self.element = element
         self.skill = skill
         self.boss = boss
+        self.growth = growth
 
-    def stats(self):
+    def stats(self, area_level=1):
+        percent = 100 + self.growth * (area_level - 1)
         movement, initiative = SPEEDS[self.speed]
         eva = EVASIONS[self.evasion]
         return {
-            "hp": self.hp, "mp": 0,
-            DAMAGE_STATS[self.damage_type]: self.attack,
-            "physical_defense": self.physical_defense,
-            "magical_defense": self.magical_defense,
+            "hp": self.hp * percent // 100, "mp": 0,
+            DAMAGE_STATS[self.damage_type]: self.attack * percent // 100,
+            "physical_defense": self.physical_defense * percent // 100,
+            "magical_defense": self.magical_defense * percent // 100,
             "movement": movement, "initiative": initiative,
             "evasion": eva, "evasion_cap": max(50, eva),
         }
 
-    def create(self, final_boss=False):
-        return Enemy(self.name, self.stats(), RANGES[self.attack_range], self.damage_type,
+    def create(self, final_boss=False, area_level=1):
+        return Enemy(self.name, self.stats(area_level), RANGES[self.attack_range], self.damage_type,
                      boss=self.boss or final_boss, skill=self.skill, element=self.element,
                      final_boss=final_boss)
 
@@ -109,8 +113,8 @@ def enemy_count(floor, rng, extra_min=0, extra_max=0):
 
 TEMPLATES = {
     # The benchmark enemy (designer, 2026-12-24): its numbers at Area Level 1.
-    # How they grow with Area Level isn't decided yet.
+    # +5% per Area Level (designer, 2026-12-25).
     "Goblin": EnemyTemplate("Goblin", "physical", attack=35, hp=100, physical_defense=15,
                             magical_defense=15, speed="normal", evasion="normal",
-                            attack_range="melee", skill="Hard Stab"),
+                            attack_range="melee", skill="Hard Stab", growth=5),
 }

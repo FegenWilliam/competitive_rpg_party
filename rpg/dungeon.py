@@ -136,11 +136,11 @@ class Dungeon(object):
             return self.lineup_rule(self, floor, boss_room, rng)
         if boss_room:
             if floor >= self.floors and self.final_boss is not None:
-                return [_create(self.final_boss, final_boss=True)]
+                return [_create(self.final_boss, floor, final_boss=True)]
             if not self.bosses:
                 raise ValueError("{} has no boss.".format(self.name))
-            return [_create(pick(self.bosses, floor, rng))]
-        return [_create(pick(self.enemies, floor, rng))
+            return [_create(pick(self.bosses, floor, rng), floor)]
+        return [_create(pick(self.enemies, floor, rng), floor)
                 for _ in range(enemy_count(floor, rng, extra_min, extra_max))]
 
     def rewards(self, enemies, floor, boss_room):
@@ -151,10 +151,11 @@ def _spawn(entry):
     return entry if isinstance(entry, Spawn) else Spawn(entry)
 
 
-def _create(entry, final_boss=False):
-    """A fresh Enemy from a template; a plain Enemy is used as is."""
+def _create(entry, floor, final_boss=False):
+    """A fresh Enemy from a template, at the floor's Area Level; a plain
+    Enemy is used as is."""
     if isinstance(entry, EnemyTemplate):
-        return entry.create(final_boss=final_boss)
+        return entry.create(final_boss=final_boss, area_level=area_level(floor))
     if final_boss:
         entry.final_boss = True
     return entry

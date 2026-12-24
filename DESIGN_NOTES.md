@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1232 tests (with the old prototype's), all
+**Status (2026-12-25):** 1233 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -103,8 +103,8 @@ wins (temporary).
 **NEXT (designer, 2026-12-24): ENEMIES. Then the economy** - enemies come first
 because they also dictate EXP, gold and loot.
 - **Now:** only the **Goblin** exists: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
-  Level 1** (confirmed 2026-12-24; `rpg/enemies.py`). **It's the benchmark for
-  every other enemy.** Next: how it grows per Area Level. Its rules are done: see "Enemies and spawns" and "Area
+  Level 1, +5% per Area Level** (confirmed 2026-12-25; `rpg/enemies.py`). **It's the
+  benchmark for every other enemy.** Its rules are done: see "Enemies and spawns" and "Area
   Level" (monster numbers will scale with it).
 - **Needed from the designer:** more enemies per floor range (name, PATK or MATK,
   speed, evasion, range, element, a skill), a boss pool, the unique floor-100
@@ -2777,6 +2777,15 @@ specializes in:
 - **The Goblin is the benchmark enemy** (designer, 2026-12-24): **100 HP, 35 ATK,
   15 PDEF, 15 MDEF at Area Level 1** (was 60 / 10 / 2 / 2, placeholders). Goal: not too
   much of a challenge to a starting party, but challenging in numbers.
+  - **Grows +5% of its Area Level 1 HP, ATK, PDEF and MDEF per Area Level**
+    (2026-12-25; not compounding, rounded down): 145 / 50 / 21 / 21 at Area Level 10.
+    Speed doesn't grow. 10% was rejected: Goblins aren't meant to be much of a threat,
+    it adds up over 50 Area Levels, and Floor Trials stack on top. Each template
+    has its own growth (`EnemyTemplate(growth=)`).
+  - **Floors 1-20 with a Trial taken every floor** (4 battles of 4 Goblins, no boss,
+    level 1 characters in full Level 1 Normal gear with 1-2 random mods, 50 runs):
+    Front line and No tank always clear, Back line 82%, Classic 78% (wipes on floors
+    17-20); without Trials all 4 always clear.
   - **Tested with 4 starting parties** (level 1, rank 1, 100 points, a Normal main
     weapon with average rolls, nothing else): Classic (Tank, Swordsman, Mage, Cleric),
     Front line (Tank, Axeman, Spearman, Cleric), Back line (Tank, Archer, Mage,
@@ -4157,8 +4166,7 @@ specializes in:
   20-floor pool has 40-75 grade slots for 20 picks. Designer's aim: real
   choice, not "just take everything".
 - **Enemy numbers:** HP, ATK/MATK, PDEF, MDEF per template, and how they grow
-  per Area Level (the Goblin's Area Level 1 numbers are done: see "Enemies and
-  spawns").
+  per Area Level (the Goblin is done: see "Enemies and spawns").
 - **Dungeon run placeholders** (built in `rpg/dungeon.py`): rewards are 0
   until the rewards session. Default formation: columns 1, 3, 5, 7.
 - **Dungeon clear reward (Dungeon Reward Chest):** how it picks from its
