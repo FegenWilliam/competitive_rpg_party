@@ -564,6 +564,14 @@ class NoIdlingTest(unittest.TestCase):
         b.units[0].lock = b.units[1]
         self.assertIs(b.decide(b.units[0]).target, b.units[3])       # the next highest HP
 
+    def test_aggro_never_switches(self):
+        b = self.battle([("Ann", "turtle", None, (4, 0)), ("Bo", "aggressive", None, (3, 0)),
+                         ("Cy", "aggressive", None, (4, 1))], [({"hp": 100}, (3, 1))])
+        foe = b.units[3]
+        foe.forced = b.units[0]                          # cut off from the taunter
+        plan = b.decide(foe)
+        self.assertTrue(plan is None or plan.target is None)
+
     def test_a_basic_attack_takes_the_kills_it_can(self):
         for strategy in ("aggressive", "focus", "kiting", "support"):
             for hp, basic in ((20, True), (100, strategy in ("kiting", "support") and None)):

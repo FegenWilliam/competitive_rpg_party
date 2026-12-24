@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1137 tests (with the old prototype's), all
+**Status (2026-12-24):** 1138 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1798,8 +1798,8 @@ specializes in:
      target from is taken or cut off (or it can't move), it attacks **someone
      else in reach** instead: Focus the highest HP, enemies the lowest HP. The
      old target stays its target and it goes back once there's a way. If it can
-     still walk toward the target, it walks. Assumed: an enemy under **Aggro**
-     never switches. (`Battle.stuck`, `cut_off`, `approach`)
+     still walk toward the target, it walks. **An enemy under Aggro never
+     switches** (designer): cut off from the taunter, it attacks nobody that turn. (`Battle.stuck`, `cut_off`, `approach`)
   4. **Kills go to Basic Attacks:** a skill is only used for a kill if no Basic
      Attack gets the same kill (Aggressive: as many kills), and its MP rules
      allow it. Also breaks a Spinning Strike chain. A Guardian's Stun / Stagger
