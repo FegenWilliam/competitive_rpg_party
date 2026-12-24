@@ -6,6 +6,8 @@ import unittest
 from rpg.battle import Battle, Plan
 from rpg.character import Character
 from rpg.combat import Enemy
+from rpg.dungeon import Dungeon, DungeonRun
+from rpg.enemies import EnemyTemplate
 from rpg.equipment import Weapon
 from rpg.skills import SKILLS
 
@@ -377,6 +379,31 @@ class RevivalTest(unittest.TestCase):
                 b.execute(mia, plan)
                 self.assertTrue(bo.alive)
                 self.assertNotEqual(bo.tile, mia.tile)
+
+    def run_with_a_dead_ally(self):
+        mia = self.setup(1)[1].character
+        bo = Character("Bo", attributes={"VIT": 100}, strategy="aggressive")
+        foe = EnemyTemplate("Slime", "physical", attack=1, hp=5000)
+        run = DungeonRun([bo, mia], Dungeon("Cave", 1, [foe], boss=foe), rng=random.Random(1))
+        run.hp["Bo"] = 0                              # died in an earlier battle
+        return run, bo, mia
+
+    def test_dead_from_an_earlier_battle(self):
+        run, bo, mia = self.run_with_a_dead_ally()
+        run.mp["Mia"] = 1000
+        run.fight_next()
+        self.assertGreater(run.hp["Bo"], 0)
+        self.assertEqual(mia.skill_uses["Revival"], 1)
+
+    def test_stays_dead_without_it(self):
+        run, bo, mia = self.run_with_a_dead_ally()
+        run.mp["Mia"] = 0
+        run.fight_next()
+        self.assertEqual(run.hp["Bo"], 0)
+        run, bo, mia = self.run_with_a_dead_ally()
+        run.mp["Mia"], bo.no_revive = 1000, True      # The World's Time, earlier
+        run.fight_next()
+        self.assertEqual(run.hp["Bo"], 0)
 
     def test_who_cannot(self):
         b, mia, bo, _ = self.setup(1)

@@ -309,7 +309,8 @@ class Unit(object):
                      if mark_type in ("aggression", "turtle") else None)
         self.lock = None            # target kept until it dies (focus, heat-seeking)
         self.immortal_cycle = None  # Immortality: can't die during this Cycle
-        self.no_revive = False      # The World's Time: can't be revived
+        # The World's Time: can't be revived, for the rest of the run.
+        self.no_revive = getattr(character, "no_revive", False)
         cut = getattr(enemy, "skill_every_cut", 0) if enemy is not None else 0
         self.skill_timer = EnemySkillTimer(every=ENEMY_SKILL_EVERY - cut)
         self.skill_turn = False     # enemies: this turn uses the skill
@@ -902,7 +903,8 @@ class Battle(object):
 
     def __init__(self, allies, enemies, rng, floor=1, difficulty=1, fires=(), storms=()):
         """allies: [(Character, tile, hp, mp)] in turn order (hp/mp None =
-        full). enemies: [(Enemy, tile)]. rng: random.Random. floor and
+        full; hp 0 = already dead: only Revival brings them in).
+        enemies: [(Enemy, tile)]. rng: random.Random. floor and
         difficulty scale the stall damage."""
         self.rng = rng
         self.blocks = {}                      # uid: times it Blocked
@@ -3068,7 +3070,7 @@ class Battle(object):
         that dies this way can't be revived (no_revive)."""
         if (unit.alive and self.cycles >= WORLDS_TIME_CYCLES
                 and self.has_gear_effect(unit, "worlds_time")):
-            unit.no_revive = True
+            unit.no_revive = unit.character.no_revive = True
             unit.immortal_cycle = None        # nothing saves it
             unit.hp = 0
             self.summary.death(unit.uid, "The World's Time", "The World's Time")
@@ -5365,7 +5367,7 @@ class Battle(object):
         """Fight until one side is wiped. Returns a BattleResult."""
         allies = [u for u in self.units if u.side == ALLY]
         enemies = [u for u in self.units if u.side == ENEMY]
-        first = first_side([u.stats() for u in allies], [u.stats() for u in enemies])
+        first = first_side([u.stats() for u in allies if u.alive], [u.stats() for u in enemies])
         order = (ALLY, ENEMY) if first == "party" else (ENEMY, ALLY)
         winner = self.winner()
         quiet = 0

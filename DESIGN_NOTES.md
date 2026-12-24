@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1175 tests (with the old prototype's), all
+**Status (2026-12-24):** 1177 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2517,7 +2517,9 @@ specializes in:
     Cleric perks count); the ally keeps their MP, loses the buffs and debuffs they
     died with, and acts from the next Cycle; the 3 Cycles are full ones after
     this one; the +100% adds up with % Damage from gear; not for golems, nor who
-    died to The World's Time; only allies who died in this battle (open question).
+    died to The World's Time.
+    **Allies who died in an earlier battle of the run can be revived too**
+    (designer): the dead go into every battle marked as dead (0 HP, no tile).
     **Strategies (assumed):** Support and Guardian, before anything else (no Basic
     Attack first: a kill could end the battle): the first dead ally in party
     order, on the tile farthest from the enemies. (`Battle.revive`, `revive_plan`.)
@@ -2593,7 +2595,8 @@ specializes in:
   HP and MP**, and what says it lasts longer: Divine Form and used Divine
   skills (the floor), Immortality's cooldown (the floor), Bloodthirst (the
   run). The party goes back to its
-  prep formation; dead members stay dead and aren't placed.
+  prep formation; dead members stay dead and aren't placed, until
+  someone uses Revival on them.
 - **Evasion and crits roll per hit** (each barrage hit, the Follow Up...).
   **Exception: enemies hit by cleave (the side targets) can't evade it.**
   **That's unique to cleave** (so it isn't underwhelming): AOE spells

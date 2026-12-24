@@ -226,6 +226,7 @@ class DungeonRun(object):
             c.primordial_fire = None
             c.primordial_storm = None
             c.golem = None
+            c.no_revive = False
             c.irene_favour = 0                # Irene's Favour: lasts the run
             c.open_sheet()                    # stats: worked out once, here
         self.dungeon = dungeon
@@ -279,7 +280,7 @@ class DungeonRun(object):
             apply_to_enemy(e, effects)
         self.start_battle(enemies)
         allies = [(c, self.tiles[c.name], self.hp.get(c.name), self.mp.get(c.name))
-                  for c in self.alive()]
+                  for c in self.party]        # the dead too, at 0 HP: for Revival
         placed = list(zip(enemies, place_enemies(enemies, self.rng)))
         fires = [c for c in self.party if c.primordial_fire is not None
                  and c.primordial_fire[2] == floor]      # dead casters' too
