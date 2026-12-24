@@ -136,6 +136,8 @@ class Character(object):
         weapon = self.equipment.get("weapon")
         if skill.weapon_type == "bow" and getattr(weapon, "acts_as", None) == "bow":
             skill = skill.for_bow(weapon.attack_tag)   # P or M
+        if skill.strikes and self.dual_wielding():
+            skill = skill.for_weapons(weapon, self.equipment.get("subweapon"))
         return skill
 
     def record_skill_use(self, name):

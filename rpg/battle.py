@@ -1368,8 +1368,7 @@ class Battle(object):
                 crit = self.cyclone_estimate(unit, victim, skill, 2, cd)
             elif skill is not None and skill.strikes:
                 base = self.multi_strike_estimate(unit, victim, skill)
-                crit = sum(sum(self.strike_amount(unit, victim, skill, p, crit_pct=cd))
-                           + self.holy_true_damage(unit) for p in skill.strikes)
+                crit = self._multi_strike_estimate(unit, victim, skill, cd)
             else:
                 base = self.hit_amount(unit, victim, skill)
                 crit = self.hit_amount(unit, victim, skill, crit_pct=cd)
@@ -2307,12 +2306,14 @@ class Battle(object):
         self.strike(unit, target, None, "Relentless Stabbing", amount=amount, crit=crit)
 
     # --- Dual Wield skills ----------------------------------------------
-    def strike_amount(self, unit, target, skill, percent, crit_pct=None):
+    def strike_amount(self, unit, target, skill, percent, crit_pct=None, broken=0):
         """One strike of a multi-strike skill: percent% of PATK (weapon ATK
         included), the skill's Heavy Hitter multiplier, +CRIT DMG bonus on a
-        crit, and its defense ignore."""
+        crit, and its defense ignore. broken: Armor Break counted on top."""
         stats = unit.stats()
         dstats = dict(target.stats())
+        if broken:
+            dstats["physical_defense"] = dstats.get("physical_defense", 0) - broken
         if skill.defense_ignore_percent:
             d = dstats.get("physical_defense", 0)
             dstats["physical_defense"] = d - d * skill.defense_ignore_percent // 100
@@ -2763,9 +2764,10 @@ class Battle(object):
         return self.remember("multi_strike", unit, target, skill, None,
                              lambda: self._multi_strike_estimate(unit, target, skill))
 
-    def _multi_strike_estimate(self, unit, target, skill):
-        return sum(sum(self.strike_amount(unit, target, skill, p))
-                   + self.holy_true_damage(unit) for p in skill.strikes)
+    def _multi_strike_estimate(self, unit, target, skill, crit_pct=None):
+        return sum(sum(self.strike_amount(unit, target, skill, p, crit_pct,
+                                          broken=skill.after_break * i))
+                   + self.holy_true_damage(unit) for i, p in enumerate(skill.strikes))
 
     def cross_extra_targets(self, unit, target, skill):
         """Cross Slash: an extra enemy for every 2 Cleave (up to 2), picked
@@ -2795,8 +2797,10 @@ class Battle(object):
                 crit_pct = self.roll_crit(unit, victim, skill)
                 amount = self.strike_amount(unit, victim, skill, percent, crit_pct)
                 weapon = off if (i == 1 and off is not None) else None
-                self.strike(unit, victim, skill, name, weapon=weapon, amount=amount,
-                            crit=crit_pct is not None)
+                if self.strike(unit, victim, skill, name, weapon=weapon, amount=amount,
+                               crit=crit_pct is not None) > 0 and skill.after_break \
+                        and victim.alive:
+                    self.apply_break(victim, "physical_defense", skill.after_break, unit)
 
     # --- Debuffs ----------------------------------------------------------
     def on_hit_items(self, attacker, weapon=None):

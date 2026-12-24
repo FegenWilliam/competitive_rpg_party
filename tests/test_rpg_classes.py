@@ -346,12 +346,38 @@ class DualWieldSkillTest(unittest.TestCase):
         s = get_skill("Double Strike")
         total = u.stats()["physical_damage"]          # holds 40 + 15 weapon ATK
         self.assertEqual(self.strikes(b, u, e, s),
-                         [total * 110 // 100 - 10, total * 40 // 100 - 10])  # defense on each
+                         [total * 120 // 100 - 10, total * 60 // 100 - 10])  # defense on each
         from rpg.battle import Plan
         b.execute(u, Plan(s, u.tile, [], e, hits=[(e, 0)]))
         follow_up = u.stats(u.subweapon)["physical_damage"] - 10   # off-hand Follow Up after it
         self.assertEqual(10 ** 6 - e.hp, sum(self.strikes(b, u, e, s)) + follow_up)
-        self.assertEqual(u.mp, u.max_mp - 15)
+        self.assertEqual(u.mp, u.max_mp - 24)
+
+    def test_double_strike_skill_gains(self):
+        from rpg.battlefield import ENEMY_ROW
+        from rpg.battle import Plan
+        from rpg.skills import SKILLS
+        # (level, main+, sub+): MP, % of each strike, Armor Break, Bleed
+        for level, main, sub, mp, strikes, broken, bleeds in (
+                (1, 20, 20, 24, (120, 60), 0, False), (5, 20, 20, 28, (132, 72), 30, False),
+                (10, 20, 20, 33, (147, 87), 30, True), (15, 7, 20, 38, (162, 122), 30, True),
+                (20, 20, 20, 43, (217, 137), 30, True), (20, 0, 50, 43, (177, 167), 30, True)):
+            d = self.duelist("sword")
+            d.equipment["weapon"].enhancement = main
+            d.equipment["subweapon"].enhancement = sub
+            d.skill_uses["Double Strike"] = SKILLS["Double Strike"].uses_needed(level)
+            b = self.battle(d, [({"hp": 10 ** 6, "physical_defense": 30}, (ENEMY_ROW, 3))])
+            u, e = b.units
+            b.follow_up = lambda *a, **k: None
+            s = u.character.leveled_skill("Double Strike")
+            self.assertEqual((s.mp_cost, s.strikes), (mp, strikes))
+            patk = u.stats()["physical_damage"]
+            first, second = [patk * p // 100 for p in strikes]
+            expected = first - 30 + second - 30 + broken // 2
+            self.assertEqual(b.multi_strike_estimate(u, e, s), expected)
+            b.multi_strike(u, [e], s, s.name)
+            self.assertEqual(10 ** 6 - e.hp, expected)
+            self.assertEqual((e.armor_broken, bool(e.bleed)), (broken, bleeds))
 
     def test_each_strike_triggers_on_hit_effects(self):
         from rpg.battlefield import ENEMY_ROW

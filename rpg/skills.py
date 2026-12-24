@@ -66,6 +66,7 @@ class Skill(object):
                  title=None, sanctuary_cycles=0, sanctuary_saves=0, sanctuary_life=0,
                  sanctuary_heal=0, sanctuary_cleanse=False, sanctuary_mp=False,
                  stun=0, aggro=False, defensive=False, dual_wield=False,
+                 strike_percent=0, main_enhancement_percent=0, sub_enhancement_percent=0,
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
                  defense_ignore_percent=0, fills_meter_once=False,
                  crit_damage_bonus=0, class_skill=False, parry=None,
@@ -210,6 +211,11 @@ class Skill(object):
         self.strikes = tuple(strikes) if strikes else None
         if self.strikes:
             self.damage_percent = sum(self.strikes)
+        # Added to every strike (Skill Gains); to the first / second one for
+        # each Enhancement Level of the main weapon / subweapon (for_weapons).
+        self.strike_percent = strike_percent
+        self.main_enhancement_percent = main_enhancement_percent
+        self.sub_enhancement_percent = sub_enhancement_percent
         self.extra_target_per_cleave = extra_target_per_cleave   # Cross Slash
         self.max_extra_targets = max_extra_targets
         self.defense_ignore_percent = defense_ignore_percent       # Cross Strike
@@ -568,7 +574,24 @@ class Skill(object):
         leveled.mp_cost = max(0, leveled.mp_cost)
         if leveled.hit_count:
             leveled.damage_percent = (leveled.damage_min + leveled.damage_max) // 2
+        if leveled.strikes and leveled.strike_percent:
+            leveled = leveled.with_strikes([leveled.strike_percent] * len(leveled.strikes))
         return leveled
+
+    def with_strikes(self, more):
+        """A copy with this much % added to each strike."""
+        import copy
+        mine = copy.copy(self)
+        mine.strikes = tuple(p + m for p, m in zip(self.strikes, more))
+        mine.damage_percent = sum(mine.strikes)
+        return mine
+
+    def for_weapons(self, main, sub):
+        """With what the Enhancement Levels of a dual wielder's two weapons add
+        (Double Strike)."""
+        more = [self.main_enhancement_percent * getattr(main, "enhancement", 0),
+                self.sub_enhancement_percent * getattr(sub, "enhancement", 0)]
+        return self.with_strikes(more) if any(more) else self
 
     def for_user(self, extra_attack, dex):
         """Rapid Thrust with this user's hits, CRIT and DEX damage worked
@@ -785,9 +808,16 @@ SKILLS = {
         at_levels={20: {"stagger": -4, "stun": 1}}),
     # --- Dual Wield skills: two strikes, each its own attack ----------
     "Double Strike": Skill(
-        "Double Strike", WEAPON_ART, mp_cost=15, dual_wield=True,
-        description="Dual Wield only. Deal 110%+40% of PATK as damage.",
-        damage_type="physical", strikes=(110, 40)),
+        "Double Strike", WEAPON_ART, mp_cost=24, dual_wield=True,
+        description="Dual Wield only. Deal 120% and 60% of PATK as 2 separate hits.",
+        damage_type="physical", strikes=(120, 60),
+        # Skill Gains (2026-12-24): +1 MP and +3% on both hits per level; 5:
+        # Armor Break 15 after each hit; 10: Bleed; 15: the second hit +1% per
+        # Enhancement Level of the subweapon; 20: the first +2% per the main
+        # weapon's.
+        per_level={"mp_cost": 1, "strike_percent": 3},
+        at_levels={5: {"after_break": 15}, 10: {"bleed_percent": 20},
+                   15: {"sub_enhancement_percent": 1}, 20: {"main_enhancement_percent": 2}}),
     "Cross Slash": Skill(
         "Cross Slash", WEAPON_ART, mp_cost=35, weapon_type="sword", dual_wield=True,
         description="Dual Wield only. Deal 125%+125% of PATK as damage. Targets "

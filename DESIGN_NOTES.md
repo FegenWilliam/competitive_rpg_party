@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1206 tests (with the old prototype's), all
+**Status (2026-12-24):** 1207 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -283,6 +283,7 @@ can it change something in this table while in a dungeon?**
 | Class and active perks | class, rank, weapon, staff element | ranking up, or changing weapon or element mid-run | `class_info`, `active_perks` |
 | Usable skill list | Weapon Mastery, class, gear | anything that grants or blocks a skill | `ready_skills` |
 | Bow type (P / M / both) and Barrage Gain inside bow skills | the bow, Barrage gear | a skill that changes the bow's damage type or Barrage Gain mid-run | `leveled_skill` (`Skill.for_bow`) |
+| Enhancement Levels inside Double Strike | both weapons' +N | enhancing or swapping a weapon mid-run | `leveled_skill` (`Skill.for_weapons`) |
 | Skill Levels | uses | nothing: a level up already refreshes that skill | `leveled_skill` |
 | Skill MP costs | skill, level, MP cost stats | a buff that lowers MP costs | `skill_mp_cost` |
 
@@ -3004,8 +3005,15 @@ specializes in:
   off-hand's); **strike 1 triggers the main weapon's on-hit effects,
   strike 2 the off-hand's**. They don't fill the meter by their own hits,
   and Follow Up can still trigger after. No Weapon Mastery level needed.
-- **Double Strike** - MP 15. **Novice Duelist** (and Duelist): deal
-  **110% + 40% of PATK** as damage.
+- **Double Strike** (redone 2026-12-24; was 15 MP, 110% + 40%) - MP 24.
+  **Novice Duelist** (and Duelist): deal **120% and 60% of PATK as 2 separate
+  hits**. **Skill Gains:** +1 MP and +3% PATK on both hits per level; **5: Armor
+  Break 15; 10: Bleed; 15: the second hit +1% PATK per Enhancement Level of the
+  subweapon; 20: the first hit +2% per Enhancement Level of the main weapon.**
+  Level 20: 177% + 117%, 43 MP; with two +20 weapons 217% + 137%. **Assumed:**
+  Armor Break and Bleed (the usual 20%) on each hit that lands, after it, so the
+  second hit has the first one's Armor Break; the 1% / 2% have no cap.
+  (`Skill.for_weapons`, `strike_percent`.)
 - **The Cross trio** - MP 35, **Duelist only**: deal **125% + 125% of
   PATK**. By weapon:
   - **Sword - Cross Slash:** targets **an extra enemy for every 2 Cleave,
