@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1212 tests (with the old prototype's), all
+**Status (2026-12-24):** 1215 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2990,7 +2990,7 @@ specializes in:
 - **Second-Weapon:** same as Novice Duelist.
 - **Duelling:** +15% PATK.
 - Rank 3 - **Parry:** unlocks the skill Parry.
-- Rank 5 - **Parry Enthusiast:** halves Parry's MP cost (30 -> 15).
+- Rank 5 - **Parry Enthusiast:** halves Parry's MP cost (30 -> 15, level 20: 68 -> 34).
 
 ### Class skills (`rpg/skills.py`, `rpg/classes.py`)
 - Skills a class perk unlocks (`Perk(skills=...)`); a perk can also cut a
@@ -3030,14 +3030,20 @@ specializes in:
     evade; no Armor Break from an evaded hit. (`Skill.for_weapon_type`,
     `strike_pairs`, `Battle.multi_strike`.)
 - **Parry** - MP 30 (Duelist rank 3), **Dual Wield only** (sword, axe,
-  spear): enter **Parry Stance for the turn**. The **next melee attack you
-  take** has its damage **reduced by 80%**, and you **counterattack with
-  200% of your PATK**.
+  spear): enter **Parry Stance until your next Turn Start**. The **next melee
+  attack you take** has its damage **reduced by 80%**, and you **counterattack
+  with 250% of your PATK** (200% before 2026-12-24).
+  - **Skill Gains** (2026-12-24): +2 MP and +10% PATK on the counterattack per
+    level; **5: Armor Break 30 before the counterattack; 10: Sanctified; 15:
+    ranged attacks -75%; 20: melee -95%.** Level 20: 440%, 68 MP. **Assumed:**
+    no Armor Break if the counterattack is evaded; Sanctified comes when the
+    stance starts and stays after it ends (doesn't stack); **Vengeance Parry
+    keeps its own 80% / 50% / 200%.**
   - The stance lasts until your **next Turn Start**; the first melee
     attack that lands uses it up.
   - **No evading while the stance is up:** you want to get hit (more so
     once the advanced class comes in).
-  - **Melee only:** while it's up, **ranged attacks are reduced by 50%**
+  - **Melee only:** while it's up, **ranged attacks are reduced by 50%** (75% at 15)
     but **don't trigger it** (the stance stays). "Ranged" = anything not
     melee: enemies with mage or ranged range, bow/staff characters.
     Melee = an enemy with melee range, a sword/axe/spear character.

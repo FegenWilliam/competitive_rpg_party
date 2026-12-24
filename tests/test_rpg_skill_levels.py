@@ -1953,11 +1953,11 @@ class ParryExtraAttackTest(unittest.TestCase):
         ann.stat_mods["skill_extra_attack"] = 4
         b.strike(ogre, ann, None, "Basic Attack", dodgeable=False, amount=1)
         self.assertEqual(ann.meter.fill, 0)                   # no stance: nothing
-        ann.parry = get_skill("Parry").parry
+        ann.parry = get_skill("Parry")
         b.strike(ogre, ann, None, "Basic Attack", dodgeable=False, amount=1)
         self.assertLess(ogre.hp, ogre.max_hp)
         self.assertEqual(ann.meter.fill, 4)
         ann.meter.fill = 8                                    # pays out at the next gain
-        ann.parry = get_skill("Parry").parry
+        ann.parry = get_skill("Parry")
         b.strike(ogre, ann, None, "Basic Attack", dodgeable=False, amount=1)
         self.assertEqual((ann.meter.fill, ann.fill_meter(0), ann.meter.fill), (12, 1, 2))

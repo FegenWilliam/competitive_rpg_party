@@ -84,8 +84,11 @@ def in_aggro_reach(skill, user_tile, tile):
     return (dr == 0 or dc == 0) and 0 < dr + dc <= skill.aggro_reach
 
 
-PARRY_RANGED_REDUCTION = 50      # % off ranged attacks while in Parry Stance
 # Vengeance Parry (Caera's Ring): Parry Stance that's always up, for no MP.
+# Its own numbers: Parry's Skill Gains and changes don't touch it.
+VENGEANCE_REDUCTION = 80         # % off melee attacks
+VENGEANCE_RANGED_REDUCTION = 50  # % off ranged attacks
+VENGEANCE_COUNTER_PERCENT = 200  # the counterattack's % of PATK
 # Each trigger (once per attack) costs this % of max HP from current HP
 # (HP can't go below 1 this way), then this much max HP for the battle
 # (max HP can reach 0, which kills).
@@ -334,7 +337,7 @@ class Unit(object):
         self.aggro_on = None        # uid of the unit whose Aggro it's under
         self.aggro_turns = 0
         self.forced = None          # this turn's Aggro target
-        self.parry = None           # Parry Stance: (% off, counter %)
+        self.parry = None           # Parry Stance: the Parry skill used
         self.stealth_turns = 0      # Stealth: turns left (0 = not in Stealth)
         self.stealth_attacks = 0    # attacks left before Stealth is lost
         self.stealth_eva = 0
@@ -3138,8 +3141,7 @@ class Battle(object):
             if spots:
                 here = target.tile
                 target.tile = min(spots, key=lambda t: (abs(t[0] - here[0]) + abs(t[1] - here[1]), t))
-        from .skills import SKILLS as _SKILLS
-        self.counterattack(target, attacker, _SKILLS["Parry"].parry[1])
+        self.counterattack(target, attacker, VENGEANCE_COUNTER_PERCENT)
 
     def bloodthirst(self, unit):
         """A kill by a Bloodthirst wearer: +1 stack (to 250), -2 max HP now."""
@@ -3459,19 +3461,30 @@ class Battle(object):
         return min(friends, key=lambda u: (not self.holds_aggro(u), -after[u.uid][0],
                                            -after[u.uid][1], u.hp))
 
-    def counterattack(self, unit, attacker, percent):
+    def counterattack(self, unit, attacker, percent, armor_break=0):
         """Parry's counterattack: percent% of PATK (weapon ATK included) on
         the attacker, whatever its range. A Special Attack: it can crit and
         be evaded, and doesn't add the Extra Attack stat to the meter (Parry
-        adds Skill Extra Attack: parry_extra_attack)."""
+        adds Skill Extra Attack: parry_extra_attack). armor_break: goes on
+        first, if the counterattack isn't evaded."""
         if not unit.alive or not attacker.alive:
             return
         stats = unit.stats()
         crit = is_crit(stats.get("crit_rate", 0), self.rng)
-        amount = hit_ticks(stats, attacker.stats(), "physical", unit.weapon,
-                           stat_percent=percent,
-                           crit_damage_percent=stats.get("crit_damage", 0) if crit else None)
-        self.strike(unit, attacker, None, "Parry", amount=amount, crit=crit)
+
+        def ticks():
+            return hit_ticks(stats, attacker.stats(), "physical", unit.weapon,
+                             stat_percent=percent,
+                             crit_damage_percent=stats.get("crit_damage", 0) if crit else None)
+        if armor_break:
+            if self.evades(attacker):
+                lost = evaded_damage(sum(ticks()))
+                if lost:
+                    self.damage(unit, attacker, lost, "Parry")
+                return
+            self.apply_break(attacker, "physical_defense", armor_break, unit)
+        self.strike(unit, attacker, None, "Parry", dodgeable=not armor_break,
+                    amount=ticks(), crit=crit)
 
     def parry_extra_attack(self, unit):
         """Parry's counterattack adds the Skill Extra Attack stat to the
@@ -4836,17 +4849,15 @@ class Battle(object):
         if parry and attacker is not None and target.character is not None:
             if melee:
                 target.parry = None           # only the next melee attack taken
-                reductions.append(parry[0])
-            else:                             # ranged: -50%, the stance stays
-                reductions.append(PARRY_RANGED_REDUCTION)
+                reductions.append(parry.parry)
+            else:                             # ranged: less, and the stance stays
+                reductions.append(parry.parry_ranged)
                 parry = None
         vengeance = (attacker is not None and target.character is not None
                      and not parry and target.charge is None
                      and self.has_gear_effect(target, "vengeance_parry"))
         if vengeance:                         # always-up Parry Stance, every attack
-            from .skills import SKILLS as _SKILLS
-            reductions.append(_SKILLS["Parry"].parry[0] if melee
-                              else PARRY_RANGED_REDUCTION)
+            reductions.append(VENGEANCE_REDUCTION if melee else VENGEANCE_RANGED_REDUCTION)
         barrier = target.barrier() if attacker is not None else None
         if barrier is not None and barrier.skill.barrier_reduction:
             reductions.append(barrier.skill.barrier_reduction)
@@ -4894,7 +4905,7 @@ class Battle(object):
         self.finisher(attacker, target)
         if parry and attacker is not None and target.character is not None:
             if target.alive and attacker.alive:
-                self.counterattack(target, attacker, parry[1])
+                self.counterattack(target, attacker, parry.parry_counter, parry.parry_break)
                 self.parry_extra_attack(target)
         elif vengeance and source not in ("Parry", "Vengeance Parry"):
             self.vengeance_parry(target, attacker)
@@ -5080,7 +5091,9 @@ class Battle(object):
             self.start_stealth(unit, skill)
             return 0
         if skill is not None and skill.parry:
-            unit.parry = skill.parry          # Parry Stance until its next Turn Start
+            unit.parry = skill                # Parry Stance until its next Turn Start
+            if skill.parry_sanctifies:
+                self.give_sanctified(unit)
             return 0
         if skill is not None and skill.storm_percent:
             storm = Storm(unit, skill, dict(unit.stats()))

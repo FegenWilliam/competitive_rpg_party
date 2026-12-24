@@ -70,7 +70,8 @@ class Skill(object):
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
                  defense_ignore_percent=0, strike_pairs=1, strike_break_before=0,
                  pair_undodgeable=False, enhancement_ignore_divisor=0,
-                 weapon_effects=None, class_skill=False, parry=None,
+                 weapon_effects=None, class_skill=False, parry=0, parry_counter=0,
+                 parry_ranged=0, parry_break=0, parry_sanctifies=False,
                  aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
                  cleanse=False, pass_over_enemies=False,
                  soar_movement=0, soar_extra_attack=0,
@@ -232,8 +233,14 @@ class Skill(object):
         # Class skills: only from a class perk (Double Strike, Cross Combo,
         # Parry); weapon_type None = any weapon.
         self.class_skill = class_skill or dual_wield
-        # Parry: (% damage taken off, counterattack % of PATK)
+        # Parry: % off the next melee attack (0 = no Parry Stance), the
+        # counterattack's % of PATK and Armor Break before it, % off ranged
+        # attacks, and Sanctified when the stance starts.
         self.parry = parry
+        self.parry_counter = parry_counter
+        self.parry_ranged = parry_ranged
+        self.parry_break = parry_break
+        self.parry_sanctifies = parry_sanctifies
         # Aggro skills: how far it reaches (tiles). aggro_ring False = one
         # enemy in a straight line (Taunt); True = every enemy in the ring
         # around the user (Provoking Cry).
@@ -1205,12 +1212,18 @@ SKILLS = {
         stealth=(3, 50)),
     "Parry": Skill(
         "Parry", WEAPON_ART, mp_cost=30, dual_wield=True, defensive=True,
-        description="Dual Wield only. Enter Parry Stance for the turn: the next melee "
-                    "attack you take has its damage reduced by 80%, and you "
-                    "counterattack with 200% of your PATK as damage. While it's up "
+        description="Dual Wield only. Enter Parry Stance until your next Turn Start: the "
+                    "next melee attack you take has its damage reduced by 80%, and you "
+                    "counterattack with 250% of your PATK as damage. While it's up "
                     "you can't evade, and ranged attacks are reduced by 50% (they "
                     "don't trigger it).",
-        parry=(80, 200)),
+        parry=80, parry_counter=250, parry_ranged=50,
+        # Skill Gains (2026-12-24): +2 MP and +10% on the counterattack per
+        # level; 5: Armor Break 30 before the counterattack; 10: Sanctified;
+        # 15: ranged -75%; 20: melee -95%.
+        per_level={"mp_cost": 2, "parry_counter": 10},
+        at_levels={5: {"parry_break": 30}, 10: {"parry_sanctifies": True},
+                   15: {"parry_ranged": 25}, 20: {"parry": 15}}),
     "Gust": Skill(
         "Gust", SPELL, mp_cost=15, element="wind",
         description="Deal 90% of MATK as damage to 3 tiles in front of the caster.",

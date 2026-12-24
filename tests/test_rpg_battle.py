@@ -713,7 +713,10 @@ class VengeanceParryTest(unittest.TestCase):
         b, a, f = self.setup()
         max_hp = a.max_hp
         b.attack_serial += 1
+        counters, real = [], b.counterattack
+        b.counterattack = lambda *args: counters.append(args[2:]) or real(*args)
         b.strike(f, a, None, "attack")
+        self.assertEqual(counters, [(200,)])                # its own, not Parry's
         self.assertEqual(a.max_hp, max_hp - 50)
         self.assertLess(f.hp, 5000)                         # countered
         b.strike(f, a, None, "attack")                      # same attack: no second cost

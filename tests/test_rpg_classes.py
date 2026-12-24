@@ -577,7 +577,7 @@ class DuelistClassTest(unittest.TestCase):
         from rpg.damage import hit_damage
         b, u, e = self.setup()
         b.take_turn(u)                          # Turtle: Parry Stance first
-        self.assertEqual(u.parry, (80, 200))
+        self.assertEqual((u.parry.parry, u.parry.parry_counter), (80, 250))
         self.assertEqual(u.mp, u.max_mp - 30)
         self.assertEqual(e.hp, 10 ** 6)          # Parry deals no damage itself
         full = b.hit_amount(e, u, None)
@@ -585,12 +585,55 @@ class DuelistClassTest(unittest.TestCase):
         b.strike(e, u, None, "Basic Attack")
         self.assertEqual(hp - u.hp, full * 20 // 100)
         counter = hit_damage(u.stats(), e.stats(), "physical", u.weapon,
-                             attack_bonus=15, stat_percent=200)
+                             attack_bonus=15, stat_percent=250)
         self.assertEqual(10 ** 6 - e.hp, counter)
         self.assertIsNone(u.parry)               # only the next attack
         hp = u.hp
         b.strike(e, u, None, "Basic Attack")
         self.assertEqual(hp - u.hp, full)
+
+    def parry_at(self, b, u, level):
+        from rpg.battle import Plan
+        from rpg.skills import SKILLS
+        u.character.skill_uses["Parry"] = SKILLS["Parry"].uses_needed(level)
+        u.character.open_sheet()
+        skill = u.character.leveled_skill("Parry")
+        b.execute(u, Plan(skill, u.tile, []))
+        return skill
+
+    def test_parry_skill_gains(self):
+        # level: MP, melee %, counter %, ranged %, Armor Break, Sanctified
+        for level, mp, melee, counter, ranged, broken, blessed in (
+                (1, 30, 80, 250, 50, 0, False), (5, 38, 80, 290, 50, 30, False),
+                (10, 48, 80, 340, 50, 30, True), (15, 58, 80, 390, 75, 30, True),
+                (20, 68, 95, 440, 75, 30, True)):
+            b, u, e = self.setup()
+            e.stat_mods["physical_defense"] = 100
+            s = self.parry_at(b, u, level)
+            self.assertEqual((s.mp_cost, s.parry_ranged), (mp, ranged))
+            self.assertEqual(u in b.sanctified, blessed)
+            full, hp = b.hit_amount(e, u, None), u.hp
+            b.strike(e, u, None, "Basic Attack")
+            self.assertEqual(hp - u.hp, max(1, full * (100 - melee) // 100))
+            self.assertEqual(e.armor_broken, broken)
+            patk = u.stats()["physical_damage"]          # the counter gets the Armor Break
+            self.assertEqual(10 ** 6 - e.hp, patk * counter // 100 - (100 - broken))
+
+    def test_parry_sanctified_removes_the_next_debuff(self):
+        b, u, e = self.setup()
+        self.parry_at(b, u, 10)
+        b.stun(u, 1)
+        b.sanctify()
+        self.assertEqual(b.debuffs(u), [])
+        self.assertNotIn(u, b.sanctified)
+
+    def test_no_armor_break_from_an_evaded_counterattack(self):
+        b, u, e = self.setup()
+        self.parry_at(b, u, 5)
+        real = b.evades
+        b.evades = lambda target: target is e or real(target)
+        b.strike(e, u, None, "Basic Attack")
+        self.assertEqual((e.hp, e.armor_broken, u.parry), (10 ** 6, 0, None))
 
     def test_parry_needs_dual_wielding(self):
         d = self.duelist(3)
@@ -601,7 +644,7 @@ class DuelistClassTest(unittest.TestCase):
         b, u, e = self.setup()
         u.stat_mods["evasion"] = 95
         u.stat_mods["evasion_cap"] = 95
-        u.parry = (80, 200)
+        u.parry = u.character.leveled_skill("Parry")
         b.rng = type("D", (), {"random": lambda self: 0.0})()   # would always evade
         hp = u.hp
         b.strike(e, u, None, "Basic Attack")
@@ -621,13 +664,13 @@ class DuelistClassTest(unittest.TestCase):
         b = Battle([(self.duelist(3), (FRONT_ROW, 3), None, None)],
                    [(archer, (ENEMY_ROW, 3))], Dice())
         u, e = b.units
-        u.parry = (80, 200)
+        u.parry = u.character.leveled_skill("Parry")
         full = b.hit_amount(e, u, None)
         hp = u.hp
         b.strike(e, u, None, "Basic Attack")
         self.assertEqual(hp - u.hp, full * 50 // 100)
         self.assertEqual(e.hp, 1000)             # no counter
-        self.assertEqual(u.parry, (80, 200))     # still up
+        self.assertEqual(u.parry.name, "Parry")  # still up
 
     def test_guardian_parries_once_it_holds_aggro(self):
         from rpg.battle import Battle
@@ -646,7 +689,7 @@ class DuelistClassTest(unittest.TestCase):
 
     def test_parry_stance_ends_at_turn_start(self):
         b, u, e = self.setup()
-        u.parry = (80, 200)
+        u.parry = u.character.leveled_skill("Parry")
         u.mp = 0
         b.take_turn(u)
         self.assertIsNone(u.parry)
