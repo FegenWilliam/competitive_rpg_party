@@ -54,6 +54,15 @@ STALL_CYCLES = 3
 STALL_DAMAGE = 10
 STALL_SOURCE = "Stall damage"
 MAX_CYCLES = 100000      # absolute backstop only
+# Debuffs a unit can be rid of (not Black Flame, nor what a skill keeps up):
+# the simple ones as {name: (attribute, its value without it)}.
+FLAG_DEBUFFS = {
+    "stun": ("stunned", 0), "bleed": ("bleed", 0), "unarmored": ("unarmored", False),
+    "disoriented": ("disoriented", False), "slowness": ("slowed", False),
+    "barrierless": ("barrierless", False), "earth mark": ("earth_marked", 0),
+    "scorch": ("scorched", 0), "windswept": ("windswept", 0), "sluggish": ("sluggish", False),
+    "waterlogged": ("waterlogged", False), "concussion": ("concussed", False)}
+CURABLE = tuple(sorted(FLAG_DEBUFFS)) + ("poison", "burn", "stagger", "armor break", "shatter")
 HEALERS = ("support", "guardian")   # strategies that cast healing spells
 RETREATING = ("kiting", "support", "focus")   # retreat at Low HP
 SOAR_STRATEGIES = ("kiting", "support")       # cast Soar (Kiting mainly)
@@ -2593,31 +2602,48 @@ class Battle(object):
 
     def purify(self, unit):
         """Remove every debuff from the unit."""
-        unit.stunned = 0
-        unit.unarmored = False
-        unit.disoriented = False
-        unit.slowed = False
-        unit.barrierless = False
-        unit.bleed = 0
-        unit.poison = []
-        self.burn.pooled.pop(unit.uid, None)
-        self.burn.boosted.pop(unit.uid, None)
-        unit.movement.staggered = 0
-        if unit.armor_broken:
-            unit.stat_mods["physical_defense"] = (
-                unit.stat_mods.get("physical_defense", 0) + unit.armor_broken)
-            unit.armor_broken = 0
-        if unit.shattered:
-            unit.stat_mods["magical_defense"] = (
-                unit.stat_mods.get("magical_defense", 0) + unit.shattered)
-            unit.shattered = 0
-        unit.breaks = []
-        unit.earth_marked = 0
-        unit.scorched = 0
-        unit.windswept = 0
-        unit.sluggish = False
-        unit.waterlogged = unit.concussed = False
-        unit.movement.on_stagger = None
+        for name in CURABLE:
+            self.cure(unit, name)
+
+    def cure(self, unit, name):
+        """Remove one debuff (a name from CURABLE), all of it."""
+        if name in FLAG_DEBUFFS:
+            attr, off = FLAG_DEBUFFS[name]
+            setattr(unit, attr, off)
+        elif name == "poison":
+            unit.poison = []
+        elif name == "burn":
+            self.burn.pooled.pop(unit.uid, None)
+            self.burn.boosted.pop(unit.uid, None)
+        elif name == "stagger":
+            unit.movement.staggered = 0
+        else:                                 # Armor Break / Shatter: the defense is back
+            attr, stat = (("armor_broken", "physical_defense") if name == "armor break"
+                          else ("shattered", "magical_defense"))
+            if getattr(unit, attr):
+                unit.stat_mods[stat] = unit.stat_mods.get(stat, 0) + getattr(unit, attr)
+                setattr(unit, attr, 0)
+            unit.breaks = [b for b in unit.breaks if b[0] != stat]
+        if name == "concussion":
+            unit.movement.on_stagger = None
+
+    def heal_unit(self, unit, patient, skill, middle=False):
+        """`unit`'s healing spell lands on an ally."""
+        healed = unit.character.heal_amount(skill, unit.stats(), patient.max_hp, middle)
+        patient.hp = min(patient.max_hp, patient.hp + healed)
+        if skill.stagger_cure_all:
+            patient.movement.staggered = 0
+        elif skill.stagger_cure:
+            patient.movement.staggered = max(0, patient.movement.staggered - skill.stagger_cure)
+        for _ in range(skill.heal_cures):
+            found = [name for name in self.debuffs(patient) if name in CURABLE]
+            if found:
+                self.cure(patient, self.rng.choice(found))
+
+    def heal_area(self, unit, skill, center):
+        """The allies a Mass Heal on this center heals (no golems)."""
+        area = centered_area_tiles(skill, center)
+        return [u for u in self.friends(unit) if u.alive and u.tile in area and not u.is_golem]
 
     def purify_plans(self, unit):
         """Purify on the ally who needs it most: stunned first, then
@@ -3508,13 +3534,48 @@ class Battle(object):
         return plans
 
     def heal_plans(self, unit, patient):
+        """Single-target heals on the patient, plus Mass Heals that reach it
+        when they do more: 2+ hurt allies and more HP restored in total (or
+        no other heal can reach the patient)."""
         skills = [s for s in unit.usable_skills() if s.heal]
-        plans = []
+        plans, areas = [], []
+        restored = {}                         # {(skill, ally, on the middle tile): HP}
+
+        def restores(s, ally, middle=False):
+            key = (s.name, ally.uid, middle)
+            if key not in restored:
+                restored[key] = min(ally.max_hp - ally.hp, unit.character.heal_amount(
+                    s, unit.stats(), ally.max_hp, middle))
+            return restored[key]
+
+        home = unit.tile
         for tile, path in self.reachable(unit).items():
-            if patient.tile in unit.heal_tiles(tile) or patient is unit:
-                for s in skills:
-                    plans.append(Plan(s, tile, path, heal_target=patient))
-        return plans
+            reach = unit.heal_tiles(tile)
+            for s in skills:
+                if not s.centered_area:
+                    if patient.tile in reach or patient is unit:
+                        plans.append(Plan(s, tile, path, heal_target=patient))
+                    continue
+                unit.tile = tile              # the caster moves first
+                try:
+                    for center in reach:
+                        if center in self.wall_tiles:
+                            continue
+                        allies = self.heal_area(unit, s, center)
+                        if patient not in allies:
+                            continue
+                        gains = [restores(s, u, u.tile == center) for u in allies]
+                        areas.append((sum(gains), sum(1 for g in gains if g > 0),
+                                      Plan(s, tile, path, heal_target=patient, center=center)))
+                finally:
+                    unit.tile = home
+        single = max([restores(p.skill, patient) for p in plans] or [0])
+        if plans:
+            areas = [a for a in areas if a[1] >= 2 and a[0] > single]
+        if not areas:
+            return plans
+        most = max(a[0] for a in areas)
+        return [p for total, _, p in areas if total == most]
 
     def move_closer(self, unit, target):
         """A move-only plan toward target (when it can't be reached)."""
@@ -3632,7 +3693,7 @@ class Battle(object):
                 patient = [u for u in self.friends(unit) if u.uid == patient_id][0]
                 heals = self.heal_plans(unit, patient)
                 if heals:
-                    return min(heals, key=lambda p: (p.moves, -p.tile[1]))
+                    return min(heals, key=lambda p: (p.moves, -p.tile[1], p.tile, p.center or p.tile))
             cleanses = self.purify_plans(unit)      # then Purify
             if cleanses:
                 return min(cleanses, key=lambda p: (p.moves, -p.tile[1]))
@@ -4659,15 +4720,13 @@ class Battle(object):
             return 0
         if plan.heal_target is not None:
             patient = plan.heal_target
-            if patient.is_golem:
+            if patient.is_golem and not skill.centered_area:
                 return 0
-            healed = unit.character.heal_amount(skill, unit.stats(), patient.max_hp)
-            patient.hp = min(patient.max_hp, patient.hp + healed)
-            if skill.stagger_cure_all:
-                patient.movement.staggered = 0
-            elif skill.stagger_cure:
-                patient.movement.staggered = max(
-                    0, patient.movement.staggered - skill.stagger_cure)
+            if skill.centered_area:           # Mass Heal
+                for ally in self.heal_area(unit, skill, plan.center):
+                    self.heal_unit(unit, ally, skill, ally.tile == plan.center)
+            else:
+                self.heal_unit(unit, patient, skill)
             if skill.heal_buff:               # after its own healing
                 unit.buffs[skill.name] = ({"healing_percent": skill.heal_buff}, self.cycles + 1)
             return 0

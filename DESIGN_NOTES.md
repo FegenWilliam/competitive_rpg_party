@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1151 tests (with the old prototype's), all
+**Status (2026-12-24):** 1157 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -1221,7 +1221,8 @@ any of the 4 directions.
 
   - **Heal formula now:** flat + target's Max HP x spell % + MATK x spell % x
     (100 + Efficiency)% (+ the spell's own Bonus Healing, a % of all that) +
-    MATK x Bonus Healing %, then x (100 + Powerful Heals + % Healing)%
+    MATK x Bonus Healing %, then x (100 + Powerful Heals + % Healing)%, then
+    Mass Heal's middle tile
     (% Healing and Powerful Heals: the same effect, additive - confirmed).
 - **Debuff mods (2026-12-18):** **Armor Break** (PDEF), **Shatter** (new:
   Armor Break for MDEF) and **Poison** - the same table, Normal minimum,
@@ -2470,6 +2471,20 @@ specializes in:
     Healing is of the spell's own healing, before those; removing Staggers doesn't
     remove a Stun; who gets healed is unchanged (Low HP only, a Stagger alone
     isn't worth a cast). (`Character.heal_amount`, `tests/test_rpg_holy_skills.py`.)
+  - **Mass Heal** (2026-12-24) - **Holy Mastery 5, MP 30**: heals **every ally
+    in a 3x3 area in range for 3% of their Max HP + 15 + 5% of MATK** (the
+    caster too, if it's in the area). **Skill Gains:** +1 MP and +5 flat
+    healing per level; **5:** +50% more for the ally on the middle tile; **10:**
+    removes 1 random debuff from each ally healed; **15:** +20% Healing for this
+    spell; **20:** the caster's own healing bonus counts **double** for it. Level
+    20: 110 flat, 49 MP. **Assumed:** "healing mastery" = % Healing (gear, Heal's
+    buff) and Powerful Heals, not Healing Efficiency nor this spell's own +20%;
+    the middle tile's x 1.5 comes last; each ally rolls its own debuff, evenly
+    among what Purify could remove, and all of that debuff goes (every Poison);
+    the area may be centered on an empty tile, not on an Earth Wall; golems get
+    nothing. **Strategies (assumed):** Support and Guardian, when someone is at
+    Low HP: Mass Heal if it restores more HP in total than Heal and helps 2+ hurt
+    allies, else Heal. (`Battle.heal_plans`, `heal_unit`, `cure`.)
   - **Revival:** a super high level healing spell - later.
 - **Buffs and debuffs last the whole battle unless they say otherwise** (see
   the glossary's Debuffs).

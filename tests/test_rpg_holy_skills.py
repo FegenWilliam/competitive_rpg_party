@@ -84,5 +84,89 @@ class HealTest(unittest.TestCase):
         self.assertEqual((c.skill_uses, c.seen_skills), ({"Heal": 12}, {"Heal"}))
 
 
+class MassHealTest(unittest.TestCase):
+    """MATK 1000 + 100 (staff), allies with 1000 Max HP."""
+
+    def setup(self, level, healing=0, strategy="support", tiles=((3, 4), (3, 5), (4, 4))):
+        c = Character("Mia", strategy=strategy, arts_levels={"holy magic": 5})
+        c.equip(Weapon("Staff", "staff", attack=100, stat_bonuses={
+            "magical_damage": 1000, "healing_percent": healing}))
+        c.skill_uses["Mass Heal"] = SKILLS["Mass Heal"].uses_needed(level)
+        party = [(c, (3, 3), None, None)] + [
+            (Character("A%d" % i), t, None, None) for i, t in enumerate(tiles)]
+        b = Battle(party, [(Enemy("Ogre", {"hp": 10 ** 6}), (0, 0))], random.Random(1))
+        mia, allies = b.units[0], b.units[1:-1]
+        mia.mp = 1000
+        for u in allies:
+            u.max_hp, u.hp = 1000, 100
+        return b, mia, allies, [s for s in mia.usable_skills() if s.name == "Mass Heal"][0]
+
+    def amounts(self, *args, **kw):
+        b, mia, allies, skill = self.setup(*args, **kw)
+        b.execute(mia, Plan(skill, mia.tile, [], heal_target=allies[0], center=(3, 4)))
+        return [u.hp - 100 for u in allies]
+
+    def test_numbers(self):
+        for level, mp, flat in ((1, 30, 15), (10, 39, 60), (20, 49, 110)):
+            skill = self.setup(level)[3]
+            self.assertEqual((skill.mp_cost, skill.heal, skill.level), (mp, flat, 5))
+
+    def test_amounts(self):
+        # own = 3% of 1000 + flat + 5% of 1100
+        for level, healing, middle, side in (
+                (1, 0, 100, 100),
+                (5, 0, 180, 120),                     # own 120; x 1.5
+                (14, 10, 272, 181),                   # own 165; + 10%
+                (15, 10, 331, 221),                   # own 170; + 10% + 20%
+                (20, 10, 409, 273)):                  # own 195; + 2 x 10% + 20%
+            self.assertEqual(self.amounts(level, healing), [middle, side, side],
+                             (level, healing))
+
+    def test_only_the_area_and_the_caster_too(self):
+        b, mia, allies, skill = self.setup(1, tiles=((3, 4), (3, 7)))
+        mia.hp = 1
+        b.execute(mia, Plan(skill, mia.tile, [], heal_target=allies[0], center=(3, 4)))
+        self.assertGreater(mia.hp, 1)
+        self.assertEqual(allies[1].hp, 100)
+
+    def test_one_random_debuff_each_from_level_10(self):
+        lost = set()
+        for level, left in ((9, 3), (10, 2)):
+            for seed in range(12):
+                b, mia, allies, skill = self.setup(level)
+                b.rng = random.Random(seed)
+                for u in allies[:2]:
+                    u.poison, u.disoriented, u.stunned = [(5, "E 1")], True, 1
+                b.execute(mia, Plan(skill, mia.tile, [], heal_target=allies[0], center=(3, 4)))
+                for u in allies[:2]:
+                    self.assertEqual(len(b.debuffs(u)), left)
+                    lost |= {"poison", "stun", "disoriented"} - set(b.debuffs(u))
+        self.assertEqual(lost, {"poison", "stun", "disoriented"})
+
+    def test_curing_armor_break_gives_the_defense_back(self):
+        b, _, allies, _ = self.setup(1)
+        u = allies[0]
+        u.stat_mods["physical_defense"] = 50
+        before = u.stats()["physical_defense"]
+        u.stat_mods["physical_defense"] -= 20
+        u.armor_broken, u.breaks = 20, [("physical_defense", 20, "x", 1),
+                                        ("magical_defense", 5, "x", 1)]
+        b.cure(u, "armor break")
+        self.assertEqual(u.stats()["physical_defense"], before)
+        self.assertEqual([x[0] for x in u.breaks], ["magical_defense"])
+
+    def test_support_and_guardian_use_it_for_2_or_more(self):
+        for strategy in ("support", "guardian"):
+            b, mia, allies, _ = self.setup(1, strategy=strategy)
+            plan = b.decide(mia)
+            self.assertEqual(plan.skill.name, "Mass Heal", strategy)
+            b.execute(mia, plan)
+            self.assertTrue(all(u.hp > 100 for u in allies))
+            for u in allies[1:]:
+                u.hp = u.max_hp
+            mia.hp = mia.max_hp
+            self.assertEqual(b.decide(mia).skill.name, "Heal", strategy)
+
+
 if __name__ == "__main__":
     unittest.main()

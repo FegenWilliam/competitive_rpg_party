@@ -318,12 +318,13 @@ class Character(object):
     def perk_total(self, attr):
         return sum(getattr(p, attr, 0) for p in self.active_perks())
 
-    def heal_amount(self, skill, stats, target_max_hp=0):
+    def heal_amount(self, skill, stats, target_max_hp=0, middle=False):
         """HP a healing spell restores: the flat heal + its % of the target's
         max HP + its % of MATK (staff ATK included) boosted by Healing
         Efficiency (8% with +100% = 16%) + Bonus Healing (the spell's own %
         of all that, and a perk's % of MATK: not boosted), then x (100 +
-        Powerful Heals + % Healing)."""
+        Powerful Heals + % Healing). Mass Heal: the caster's own % counts
+        double at level 20, then its own +20%; the middle tile x 1.5 last."""
         if not skill.heal:
             raise ValueError("{} doesn't heal.".format(skill.name))
         from .damage import total_attack
@@ -335,7 +336,8 @@ class Character(object):
         healed = (own + own * skill.heal_bonus // 100
                   + matk * self.perk_total("heal_bonus_percent") // 100)
         more = self.perk_total("heal_more_percent") + stats.get("healing_percent", 0)
-        return healed * (100 + more) // 100
+        more = more * skill.heal_mastery_times + skill.heal_more
+        return healed * (100 + more) * (100 + (skill.heal_center if middle else 0)) // 10000
 
     def top_masteries(self):
         """The Weapon Masteries tied at the highest level (level 2+), as a
