@@ -2782,9 +2782,10 @@ specializes in:
     Cleric), No tank (Axeman, All-Rounder, Archer, Cleric).
   - 20 battles of 3 Goblins in a row, no healing between: all 4 always clear, with
     0-1 deaths. At 40 ATK Back line never clears; at 30 nobody ever dies.
-  - **Seen, not decided:** 35 ATK does 1 damage to melee (60-75 PDEF; back line
-    25-35), so a minimum damage of 20% of the attack was suggested before enemies
-    scale up. A rank 1 Blocker does 1 damage to it (12 PATK). STR / DEX builds
+  - **Minimum damage stays 1** (designer, 2026-12-24): a minimum of 20% of the attack
+    was suggested by an outside review and **rejected**; don't bring it up again.
+    35 ATK doing 1 damage to melee (60-75 PDEF; back line 25-35) is fine.
+  - **Seen, not decided:** a rank 1 Blocker does 1 damage to it (12 PATK). STR / DEX builds
     start with 0 MP. No boss tested (none exists).
 - **Spawning:** each template has a **chance to spawn in a dungeon inside a
   floor range** (e.g. the easiest dungeon: Goblins on floors 1-20; from
