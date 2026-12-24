@@ -4,6 +4,7 @@ import random
 import unittest
 
 from rpg.attributes import uses_extra_attack_meter
+from rpg.base_items import BASE_ITEMS
 from rpg.battle import Battle, Plan
 from rpg.character import Character
 from rpg.combat import Enemy
@@ -44,6 +45,14 @@ class ExtraAttackIsBarrageTest(unittest.TestCase):
         ann.stats = lambda: stats
         self.assertEqual(ann.barrage_stats(), (2, 4, 0))
 
+    def test_number_1_belt_is_10_extra_attack(self):
+        _, ann, _ = self.setup(0)
+        belt = next(b for b in BASE_ITEMS if b.name == "Number 1 Belt")
+        ann.character.equip(belt.create(65, "rare", rng=random.Random(1)))
+        ann.character.open_sheet()
+        stats = ann.character.stats()
+        self.assertEqual((stats["attacks_per_turn"], stats["extra_attack"]), (1, 10))
+
     def test_max_barrage_gain_still_limits(self):
         _, ann, _ = self.setup(60, mods=[{"effect": "max_barrage_gain", "value": 1}])
         self.assertEqual(ann.barrage_stats()[0], 1)
@@ -83,10 +92,10 @@ class AimedShotTest(unittest.TestCase):
         self.assertEqual((skill.mp_cost, skill.damage_percent), (33, 226))
 
     def test_barrage_multiplies_it(self):
-        # x (1 + stacks / 4 x Save x Gain / 4)
+        # x (1 + stacks / 4 x Save / 2 x Gain / 4)
         for level, stacks, cap, save, gain, want in (
-                (1, 2, 2, 0, 1, 150), (1, 0, 2, 1, 1, 150), (1, 2, 2, 1, 1, 168),
-                (1, 8, 8, 2, 3, 600), (20, 8, 8, 2, 3, 904), (1, 8, 4, 2, 2, 300)):
+                (1, 2, 2, 0, 1, 150), (1, 0, 2, 1, 1, 150), (1, 2, 2, 1, 1, 159),
+                (1, 8, 8, 2, 3, 375), (20, 8, 8, 2, 3, 565), (1, 8, 4, 2, 2, 225)):
             b, ann, ogre, _ = self.setup(level, gain=gain)
             ann.weapon.barrage_cap, ann.weapon.barrage_save = cap, save
             ann.character.open_sheet()
@@ -237,9 +246,9 @@ class FocusTest(unittest.TestCase):
         ann.weapon.barrage_save = 1
         ann.character.open_sheet()
         ann.barrage.last_target, ann.barrage.stacks = ogre.uid, 8
-        self.assertEqual(percent(ann), 225)            # 150 x (1 + 2 x 1 x 1/4)
+        self.assertEqual(percent(ann), 187)            # 150 x (1 + 2 x 1 x 1/4)
         self.cast(b, ann)
-        self.assertEqual(percent(ann), 300)            # Gain 2
+        self.assertEqual(percent(ann), 225)            # Gain 2
 
     def test_max_barrage_gain_still_limits(self):
         b, ann, _ = self.setup(20)

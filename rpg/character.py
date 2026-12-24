@@ -2,7 +2,7 @@
 
 import copy
 import functools
-from .attributes import (AXE_ATTACKS_PER_TURN_CAP, EVASION_HARD_CAP, EXTRA_ATTACK_METER_SIZE,
+from .attributes import (EVASION_HARD_CAP, cap_attacks_per_turn,
                          derive_stats, heavy_hitter_damage)
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
@@ -816,14 +816,11 @@ class Character(object):
             from .attributes import SPEAR_EXTRA_ATTACK_EXTRA_ATTACK
             stats["extra_attack_extra_attack"] = (stats.get("extra_attack_extra_attack", 0)
                                                   + SPEAR_EXTRA_ATTACK_EXTRA_ATTACK)
+        # Last: attacks over the cap become Extra Attack (axes and bows).
+        cap_attacks_per_turn(stats, wtype)
         if wtype == "axe":
-            # Axe rules last: attacks over the cap become Extra Attack, then
             # Heavy Hitter from the final Extra Attack (Complex Hits: a % of
             # DEX on top of STR).
-            overcap = stats["attacks_per_turn"] - AXE_ATTACKS_PER_TURN_CAP
-            if overcap > 0:
-                stats["attacks_per_turn"] = AXE_ATTACKS_PER_TURN_CAP
-                stats["extra_attack"] += overcap * EXTRA_ATTACK_METER_SIZE
             strength = int(attributes.get("STR", 0))
             if c is not None:
                 strength += int(attributes.get("DEX", 0)) * c.heavy_hitter_dex(

@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1144 tests (with the old prototype's), all
+**Status (2026-12-24):** 1145 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -631,7 +631,8 @@ any of the 4 directions.
     stacks but never adds (except Skill Barrage).
   - ~~The Extra Attack Meter multiplies~~ **Bows have no Extra Attack Meter**
     (designer, 2026-12-24), like axes: one action per turn, never an Extra
-    Attack. Extra Attack raises the Barrage instead: **+1 Cap per 5, +1 Gain
+    Attack; +1 Attacks per turn (Number 1 Belt) counts as 10 Extra Attack, as
+    for axes. Extra Attack raises the Barrage instead: **+1 Cap per 5, +1 Gain
     per 10, +1 Save per 15**. Buffed Extra Attack counts. "Max Barrage Gain"
     still limits it. Optika's Divine Barrage triples the bow's own Cap only;
     this is added after. (`weapon_mechanics.extra_attack_barrage`,
@@ -1840,7 +1841,8 @@ specializes in:
   Vengeance Parry (a gear effect, not a skill) adds nothing.
 - **Aimed Shot** - Bow Weapon Art, **Mastery 1, MP 14** (reworked 2026-12-22):
   "Deal X Bow Attack to the target", **X = 150% x (1 + (Barrage stacks / 4) x
-  Barrage Save x (Barrage Gain / 4))**. (The 1 + was added because base bows
+  (Barrage Save / 2) x (Barrage Gain / 4))** (Save / 2 since 2026-12-24, when
+  Extra Attack began to raise all three; only the total is rounded). (The 1 + was added because base bows
   have 0 Save: it would deal 0%.) Stacks as they are when it's used, Save and
   Gain with buffs. **Skill Gains:** +1 MP and +4% per level (on the 150%,
   before the multiplier); **level 5: Armor Break 30 (P bow) / Shatter 30 (M)**
@@ -1851,8 +1853,8 @@ specializes in:
   stack with it; a P bow gets Burn and Bleed. (Code: `Skill.for_bow`,
   `Skill.with_barrage_power`, `tests/test_rpg_bow_skills.py`.)
   **It uses none of Optika's Divine Barrage's 3 Basic Attacks: abusable on
-  purpose** (designer: it takes a lot of MP). Level 20 with every buff: Cap 2
-  about 22,600%, Cap 8 about 47,800% per shot.
+  purpose** (designer: it takes a lot of MP). Level 20 with every buff, before
+  Extra Attack: Cap 2 about 11,400%, Cap 8 about 24,000% per shot.
   **Strategies:** Aggressive, Focus when it beats the Barrage attack it
   delays; in Divine Barrage they build stacks first, then only shoot, never
   spending the last Basic Attack while shooting does more

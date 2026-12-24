@@ -592,11 +592,12 @@ class Skill(object):
         return mine
 
     def with_barrage_power(self, stacks, save, gain):
-        """Aimed Shot: scaling x (1 + (stacks / 4) x Save x (Gain / 4))."""
+        """Aimed Shot: scaling x (1 + (stacks / 4) x (Save / 2) x (Gain / 4)).
+        Only the total is rounded (down)."""
         import copy
         mine = copy.copy(self)
         mine.damage_percent = (self.damage_percent
-                               * (16 + max(0, stacks) * max(0, save) * max(0, gain)) // 16)
+                               * (32 + max(0, stacks) * max(0, save) * max(0, gain)) // 32)
         return mine
 
     def with_rain(self, stacks):
@@ -765,7 +766,7 @@ SKILLS = {
     "Aimed Shot": Skill(
         "Aimed Shot", WEAPON_ART, mp_cost=14, weapon_type="bow",
         description="Deal 150% Bow Attack to the target, multiplied by 1 + (Barrage stacks "
-                    "/ 4) x Barrage Save x (Barrage Gain / 4).",
+                    "/ 4) x (Barrage Save / 2) x (Barrage Gain / 4).",
         level=1, damage_type="physical", damage_percent=150,   # the bow's type
         barrage_power=True,
         # Skill Gains (2026-12-22): +1 MP and +4% per level; 5: Armor Break

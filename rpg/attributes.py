@@ -151,12 +151,21 @@ def effects_for(weapon_type=None):
 # skill with its own multiplier (the basic attack is 1.0).
 EXTRA_ATTACK_METER_SIZE = 10
 HEAVY_HITTER_STR_RATIO = 0.5
-AXE_ATTACKS_PER_TURN_CAP = 1
+NO_METER_ATTACKS_PER_TURN_CAP = 1     # axes and bows; more = 10 Extra Attack each
 WEAPONS_WITHOUT_EXTRA_ATTACK_METER = ("axe", "bow")
 
 
 def uses_extra_attack_meter(weapon_type):
     return weapon_type not in WEAPONS_WITHOUT_EXTRA_ATTACK_METER
+
+
+def cap_attacks_per_turn(stats, weapon_type):
+    """Axes and bows act once per turn: each attack per turn over that
+    becomes 10 Extra Attack (Number 1 Belt)."""
+    overcap = stats["attacks_per_turn"] - NO_METER_ATTACKS_PER_TURN_CAP
+    if overcap > 0 and not uses_extra_attack_meter(weapon_type):
+        stats["attacks_per_turn"] = NO_METER_ATTACKS_PER_TURN_CAP
+        stats["extra_attack"] += overcap * EXTRA_ATTACK_METER_SIZE
 
 
 def heavy_hitter_damage(extra_attack, strength, skill_multiplier=1.0):
@@ -176,11 +185,8 @@ def derive_stats(attributes, weapon_type=None, flat_bonuses=None):
         points = int(attributes.get(attr, 0))
         for stat, (amount, per) in effects.items():
             stats[stat] += (points // per) * amount
+    cap_attacks_per_turn(stats, weapon_type)
     if weapon_type == "axe":
-        overcap = stats["attacks_per_turn"] - AXE_ATTACKS_PER_TURN_CAP
-        if overcap > 0:
-            stats["attacks_per_turn"] = AXE_ATTACKS_PER_TURN_CAP
-            stats["extra_attack"] += overcap * EXTRA_ATTACK_METER_SIZE
         stats["heavy_hitter_damage"] = heavy_hitter_damage(
             stats["extra_attack"], int(attributes.get("STR", 0)))
     stats["evasion_cap"] = min(stats["evasion_cap"], EVASION_HARD_CAP)
