@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1194 tests (with the old prototype's), all
+**Status (2026-12-24):** 1204 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2042,7 +2042,7 @@ specializes in:
 - **Aggressive and Focus count expected Burn as damage** (any fire attack, not
   as a kill; 2026-12-22). (Code: `Battle.burn_estimate`.)
 - **Scorch** (debuff, 2026-12-22) - **+25% damage taken from fire hits (anyone's)
-  and from Burn / Black Flame ticks**, before MDEF. Applied after the hit.
+  and from Burn ticks**, before MDEF. Applied after the hit.
   Doesn't stack. Unlike other debuffs it ends at **the end of the target's own
   turn** (not Cycle End), so its next Burn tick is boosted. A stunned turn
   counts; the one that lasts longer stays; Purify removes it. Adds to Earth's
@@ -2546,8 +2546,7 @@ specializes in:
     `sanctuary_save`.)
   - **Sanctified** (2026-12-24, a buff): the next debuff the ally takes is removed
     at once, and Sanctified with it. Assumed: lasts until then or the battle's
-    end; if one hit gives several, only one goes (the Stun first); Black Flame
-    doesn't trigger it, as Purify can't remove it. (`Battle.sanctify`.)
+    end; if one hit gives several, only one goes (the Stun first). (`Battle.sanctify`.)
 - **Buffs and debuffs last the whole battle unless they say otherwise** (see
   the glossary's Debuffs).
 - **Elven bonus is separate from skill damage** - always 100% of PATK,
@@ -2654,7 +2653,7 @@ specializes in:
   **at Low HP (40% or less), get behind an ally or close to one**, so
   the ally can engage the enemy when it follows.
 - **Every turn, for every strategy** (`rpg/strategies.py`):
-  1. **Turn Start:** Poison, Burn, Bleed and Black Flame tick; a Stunned unit skips its turn;
+  1. **Turn Start:** Poison, Burn and Bleed tick; a Stunned unit skips its turn;
      movement = Movement - Stagger.
   2. **Low HP check:** at Low HP, Kiting, Support and Focus retreat
      (behind or next to an ally) instead of pushing forward.
@@ -3214,7 +3213,7 @@ specializes in:
   Weapon Mastery). Debuffs it removes: **Stun, Poison, Burn (the pooled
   fire), Bleed, Stagger, Armor Break and Shatter** (the defense comes back),
   **Unarmored, Barrierless, Disoriented, Slowness**, Earth affinity's mark.
-  **Not Black Flame** ("never goes out" - confirmed). `Battle.debuffs`, `Battle.purify`.
+  `Battle.debuffs`, `Battle.purify`.
   - Confirmed: target one ally (or itself) within healing reach. It
     isn't a healing spell (Efficient Healing and Powerful Heals don't
     touch it). **Support and Guardian** use it after healing Low HP
@@ -3907,15 +3906,17 @@ specializes in:
         | Boulder Crush Staff | 60-80 | +20-50 VIT | Earth | Boulder Crush | 100 INT, 70 STR | 51 |
         | Mana Conduit | 120-130 | +300-400 MP, -10% HP | Random | - | 200 INT | 78 (Chest) |
         | Rainbow Staff | 100-110 | +30-40 ALL Attributes | **All** | - | 250 INT | 85 (Chest) |
-        - **Black Flame** (Fire, 50 MP): 140% MATK, staff range, no AOE.
-          Then the target takes **20% of that hit's damage every one of its
-          turns, for the battle** (never goes out). Its own burn: **not
-          pooled with Burn** (the hit doesn't feed the Burn pool). A
-          **stronger Black Flame replaces it** (a weaker one is ignored).
-          The tick is magical: MDEF reduces it, at least 1 (like Burn).
-          Confirmed: "a unique burn", no duration, burns every Cycle; it
-          burns for 100, the next one hits for 140 -> 140 is the new
-          benchmark.
+        - **Black Flame** (Fire, 50 MP; redone 2026-12-24, was 140% and its own
+          20% burn every turn, now gone): **Burning Ground that lasts until the
+          battle ends**: **230% MATK** and the tile burns for the same damage at
+          every Cycle Start. **Skill Gains:** +4 MP and +5% per level, the rest
+          is Burning Ground's: **5: +30% against Scorched; 10: Shatter 20 after
+          each hit; 15: 1 tile more; 20: 50% of its damage Burns.** Level 20:
+          325%, 126 MP. Everything else as Burning Ground, strategies too (no
+          recast on a tile that already burns unless it kills). **Assumed:** a
+          Burning Ground doesn't replace it on its tile (a new Black Flame or
+          primordial fire does); its hits feed the normal Burn; Magic User's +30%
+          counts on the ground hits too. (`ALL_BATTLE`.)
         - **Tidal Wave** (Water, 40 MP; redone 2026-12-24, was the 3 rows in
           front and a push of 10): **250% MATK to every enemy, then Waterlogged,
           then each is pushed 2-3 tiles in a random direction.** **Skill

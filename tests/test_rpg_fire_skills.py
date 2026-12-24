@@ -223,6 +223,52 @@ class BurningGroundTest(unittest.TestCase):
         self.assertFalse(ogre.alive)
 
 
+class BlackFlameTest(BurningGroundTest):
+    """Burning Ground's rules (all its tests), but it lasts all battle."""
+    NAME = "Black Flame"
+
+    def setup(self, *args, **kw):
+        b, m, foes = super(BlackFlameTest, self).setup(*args, **kw)
+        m.character.equip(Weapon("Staff", "staff", attack=100, element="fire",
+                                 innate_spell="Black Flame"))
+        m.stats_changed()
+        return b, m, foes
+
+    def test_numbers(self):
+        for level, mp, pct in ((1, 50, 230), (10, 86, 275), (20, 126, 325)):
+            skill = SKILLS[self.NAME].at_level(level)
+            self.assertEqual((skill.mp_cost, skill.damage_percent), (mp, pct))
+
+    def test_five_more_hits_and_never_evaded(self):
+        b, m, (ogre,) = self.setup()
+        first = self.cast(b, m, ogre)
+        b.evades = lambda *a, **k: True
+        for _ in range(30):                           # never goes out
+            b.ground_ticks()
+        self.assertEqual(10 ** 6 - ogre.hp, 31 * first)
+
+    def test_recast_replaces(self):
+        b, m, (ogre,) = self.setup()
+        self.cast(b, m, ogre)
+        old = b.grounds[(2, 3)]
+        b.set_ground(m, SKILLS["Burning Ground"], [(2, 3)])   # not a weaker fire
+        self.assertIs(b.grounds[(2, 3)], old)
+        self.cast(b, m, ogre)
+        self.assertIsNot(b.grounds[(2, 3)], old)
+
+    def test_used_on_a_target_that_cannot_leave(self):
+        for movement in (0, 3):                       # 230% is worth it either way
+            b, m, (ogre,) = self.setup(movement=movement)
+            b.execute(m, b.decide(m))
+            self.assertIn((2, 3), b.grounds)
+            self.assertNotEqual(b.decide(m).skill.name, self.NAME)   # still burning
+
+    def test_only_until_the_battle_ends(self):
+        b, m, (ogre,) = self.setup()
+        self.cast(b, m, ogre)
+        self.assertFalse(self.setup()[0].grounds)
+
+
 class FireMeteorTest(unittest.TestCase):
     NAME = "Meteor"
 

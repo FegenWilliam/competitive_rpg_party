@@ -29,7 +29,7 @@ ELEMENTS = BASE_ELEMENTS + UNIQUE_ELEMENTS
 BURN_PERCENT = 20
 
 # Scorch (debuff, 2026-12-22): the target takes this % more from fire hits
-# and Burn / Black Flame ticks (before MDEF). Doesn't stack. It ends at the
+# and Burn ticks (before MDEF). Doesn't stack. It ends at the
 # END of the target's own turn, so its next Burn tick is boosted.
 SCORCH_PERCENT = 25
 

@@ -70,7 +70,7 @@ class Skill(object):
                  defense_ignore_percent=0, fills_meter_once=False,
                  crit_damage_bonus=0, class_skill=False, parry=None,
                  aggro_reach=0, aggro_ring=False, backstab_percent=0, stealth=None,
-                 cleanse=False, black_flame_percent=0, pass_over_enemies=False,
+                 cleanse=False, pass_over_enemies=False,
                  soar_movement=0, soar_extra_attack=0,
                  per_level=None, at_levels=None, level_uses=None, every_levels=None,
                  consecutive=None, armor_break=0, crit_rate_bonus=0, front_bonus_percent=0,
@@ -230,9 +230,6 @@ class Skill(object):
         # Stealth: (turns, +EVA)
         self.stealth = stealth
         self.cleanse = cleanse                # Purify: removes all debuffs
-        # Black Flame: the target burns for this % of the hit, every one of its
-        # turns, for the battle (not pooled with Burn; a bigger one replaces it).
-        self.black_flame_percent = black_flame_percent
         # Sunder: Armor Break applied to the target BEFORE the hit (so this
         # hit benefits, unlike gear Armor Break). Lasts until Cycle End.
         self.armor_break = armor_break
@@ -277,6 +274,7 @@ class Skill(object):
         self.scorch = scorch
         self.scorched_damage = scorched_damage
         # Burning Ground: the target's tile burns for this many Cycles
+        # (Black Flame: ALL_BATTLE)
         # (Battle.ground_ticks); ground_extra: and 1 tile next to it.
         self.ground_cycles = ground_cycles
         self.ground_extra = ground_extra
@@ -740,6 +738,7 @@ def can_target(skill, caster, target):
     return True
 
 
+ALL_BATTLE = float("inf")     # Cycles: until the battle ends (Black Flame)
 WATERLOGGED_PERCENT = 80      # of the pusher's MATK, per tile the push is short
 # What Waterlogged deals (.at_percent), as a hit of its own.
 WATERLOGGED_HIT = Skill("Waterlogged", SPELL, 0, "", element="water",
@@ -1294,13 +1293,18 @@ SKILLS = {
         per_level={"mp_cost": 2},
         at_levels={5: {"soar_movement": 1}, 10: {"soar_extra_attack": 2},
                    15: {"soar_movement": 1}, 20: {"soar_movement": 1}}),
-    # Black Flame Staff's innate spell (2026-12-21). Staff range, no AOE.
+    # Black Flame Staff's innate spell (redone 2026-12-24): a Burning Ground
+    # that lasts until the battle ends.
     "Black Flame": Skill(
         "Black Flame", SPELL, mp_cost=50, element="fire", innate=True,
-        description="Deal 140% of MATK; the target then takes 20% of that damage "
-                    "every turn for the battle (its own burn, not pooled; a "
-                    "stronger Black Flame replaces it).",
-        damage_type="magical", damage_percent=140, black_flame_percent=20),
+        description="Deal 230% of MATK as damage to a target in range and set its tile on "
+                    "fire until the battle ends: at each Cycle Start it deals the same damage "
+                    "to an enemy standing on it.",
+        damage_type="magical", damage_percent=230, ground_cycles=ALL_BATTLE,
+        # Skill Gains: +4 MP and +5% per level; the rest as Burning Ground's.
+        per_level={"mp_cost": 4, "damage_percent": 5},
+        at_levels={5: {"scorched_damage": 30}, 10: {"after_shatter": 20},
+                   15: {"ground_extra": True}, 20: {"burn_rate": 50}}),
     # Tidal Wave Staff's innate spell (redone 2026-12-24).
     "Tidal Wave": Skill(
         "Tidal Wave", SPELL, mp_cost=40, element="water", innate=True,

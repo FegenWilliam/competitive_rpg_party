@@ -1122,21 +1122,6 @@ class StaffSpellTest(unittest.TestCase):
         c = hero("Mage", "aggressive", base.create(1, "normal"), INT=300, STR=100, DEX=100)
         return fight([(c, (PARTY_ROW, 3), None, None)], foes)
 
-    def test_black_flame_burns_every_turn_and_a_bigger_one_replaces(self):
-        from rpg.skills import SKILLS
-        b = self.mage("Black Flame Staff", [(goblin(hp=100000), (ENEMY_ROW, 3))])
-        a, g = b.units
-        dealt = b.strike(a, g, SKILLS["Black Flame"], "Black Flame")
-        self.assertEqual(g.black_flame[0], dealt)
-        self.assertEqual(b.burn.pool.get(g.uid, 0) if hasattr(b.burn, "pool") else 0, 0)
-        for _ in range(3):                           # never goes out
-            hp = g.hp
-            b.take_turn(g)
-            self.assertLessEqual(hp - g.hp, max(1, dealt * 20 // 100) + 1000)
-            self.assertGreaterEqual(hp - g.hp, max(1, dealt * 20 // 100))
-        b.strike(a, g, SKILLS["Black Flame"], "Black Flame", amount=1)
-        self.assertEqual(g.black_flame[0], dealt)    # weaker: kept the bigger one
-
     def test_boulder_crush(self):
         self.assertEqual(SKILLS["Boulder Crush"].stagger, 3)
 

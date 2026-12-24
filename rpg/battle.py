@@ -33,7 +33,7 @@ from .constants import ATTRIBUTES
 from .damage import (MIN_DAMAGE, bonus_tick, defense_of, elven_bonus_damage, hit_ticks,
                      suppress, total_attack, true_damage)
 from .elements import BURN_PERCENT, SCORCH_PERCENT, BurnTracker
-from .skills import (BASIC_ATTACK, SKILLS, SPELL, WATERLOGGED_HIT, WATERLOGGED_PERCENT,
+from .skills import (ALL_BATTLE, BASIC_ATTACK, SKILLS, SPELL, WATERLOGGED_HIT, WATERLOGGED_PERCENT,
                      area_tiles, can_target, gear_skill_boost,
                      centered_area_tiles, get_skill, is_innate, skill_ticks,
                      skill_mp_cost)
@@ -54,7 +54,7 @@ STALL_CYCLES = 3
 STALL_DAMAGE = 10
 STALL_SOURCE = "Stall damage"
 MAX_CYCLES = 100000      # absolute backstop only
-# Debuffs a unit can be rid of (not Black Flame, nor what a skill keeps up):
+# Debuffs a unit can be rid of (not what a skill keeps up):
 # the simple ones as {name: (attribute, its value without it)}.
 FLAG_DEBUFFS = {
     "stun": ("stunned", 0), "bleed": ("bleed", 0), "unarmored": ("unarmored", False),
@@ -355,7 +355,6 @@ class Unit(object):
         self.shattered = 0          # MDEF lost to Shatter (a debuff)
         self.breaks = []            # [(stat, amount, source uid, cycle)] - off at Cycle End
         self.moved_by_choice = False
-        self.black_flame = (0, 0, None)  # (damage of the hit, %, caster uid)
         self.conduit_stacks = []     # Conduit: [(PATK, last Cycle)] - stack, no refresh
         self.killed_next_to = False
 
@@ -1168,7 +1167,6 @@ class Battle(object):
         """Burn this hit would add to the victim's next tick, for ranking
         plans (never for kills). 0 if the hit kills or isn't fire."""
         if (unit.character is None or dealt <= 0 or dealt >= victim.hp
-                or (skill is not None and skill.black_flame_percent)
                 or not self.is_fire(unit, skill)):
             return 0
         mdef = victim.stats().get("magical_defense", 0)
@@ -1477,7 +1475,6 @@ class Battle(object):
         with; the caller sets its HP. It acts from the next Cycle on."""
         for name in CURABLE:
             self.cure(unit, name)
-        unit.black_flame = (0, 0, None)
         unit.buffs, unit.holy, unit.parry, unit.charge = {}, None, None, None
         unit.wind_barrier, unit.lock, unit.blessed = None, None, False
         unit.stealth_turns = unit.stealth_attacks = unit.stealth_eva = 0
@@ -1641,12 +1638,14 @@ class Battle(object):
 
     # --- Burning Ground ---------------------------------------------------
     def set_ground(self, unit, skill, tiles):
-        """Set tiles on fire; a new fire replaces the old one on its tile."""
+        """Set tiles on fire; a new fire replaces the old one on its
+        tile (a Black Flame only by another one, or primordial fire)."""
         for tile in tiles:
             if tile in self.wall_tiles:
                 continue
             old = self.grounds.get(tile)
-            if old is None or skill.primordial or not old.primordial:
+            if (old is None or skill.primordial or not old.primordial
+                    and (old.left != ALL_BATTLE or skill.ground_cycles == ALL_BATTLE)):
                 self.grounds[tile] = Ground(unit, skill, skill.ground_cycles)
 
     def cycle_end_debuffs(self):
@@ -4907,11 +4906,7 @@ class Battle(object):
                 and element != "fire"):       # a fire quiver Burns already
             self.burn.fire_hit(target.uid, amount - (ticks[0] if skill.bleed_percent else 0))
             self.burner[target.uid] = attacker.uid
-        if skill is not None and skill.black_flame_percent and amount > 0:
-            # Black Flame: its own burn, not pooled; a stronger one replaces it.
-            if amount > target.black_flame[0]:
-                target.black_flame = (amount, skill.black_flame_percent, attacker.uid)
-        elif element == "fire" and amount > 0:
+        if element == "fire" and amount > 0:
             self.burn.fire_hit(target.uid, amount, self.burn_percent(attacker, skill))
             self.burner[target.uid] = attacker.uid
         if self.sanctified:
@@ -5418,11 +5413,6 @@ class Battle(object):
             pooled, unit.bleed = unit.bleed // 100, 0
             tick = max(MIN_DAMAGE, pooled - max(0, unit.stats().get("physical_defense", 0)))
             self.damage(self._unit(unit.bleeder), unit, tick, "Bleed")
-        flame, pct, source = unit.black_flame
-        if flame and unit.alive:              # Black Flame: every turn, never goes out
-            tick = max(MIN_DAMAGE, flame * pct // 100 * (100 + scorch) // 100
-                       - max(0, unit.stats().get("magical_defense", 0)))
-            self.damage(self._unit(source), unit, tick, "Black Flame")
         if not unit.alive:
             return
         stats = unit.stats()                  # HP / MP Regen (after Poison and Burn)
