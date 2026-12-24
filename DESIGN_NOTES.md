@@ -93,18 +93,28 @@ classes (all beginner classes with rank perks, Blocker and Thief included;
 intermediate: Axe, Sword, Spear, Bow, Mage, Cleric Adept, Duelist,
 Defender, Assassin, Generalist - **every intermediate class**), Dual
 Wield skills, Parry, Aggro (Taunt, Provoking Cry), Block, Backstab,
-Stealth, Assassinate.
+Stealth, Assassinate. **Skills are done (2026-12-24): all 64**. The 55 mods,
+enhancement and the 282 base items too.
 
 **Scope for now: the game is one difficulty 1 dungeon of 100 floors.**
 First playtest goal: the first party to collect 10 Demon Lord's Tokens
 wins (temporary).
 
-**Right now (2026-12-21): the skills chat.** Classes, enhancement, the 55
-mods and the base items are done. Weapon Arts lines so far: **axe and sword
-done** (Mastery 1-20), **spear in progress** (Puncture, Spear Throw,
-Quickening, Rapid Thrust, Pierce the Heavens, Irene's Divine
-Spear Dance - **line complete**); skill-code review done
-(2026-12-22); then bow, staff elements, healing. The economy comes after skills.
+**NEXT (designer, 2026-12-24): ENEMIES. Then the economy** - enemies come first
+because they also dictate EXP, gold and loot.
+- **Now:** only the **Goblin** exists, with placeholder numbers
+  (`rpg/enemies.py`). Its rules are done: see "Enemies and spawns" and "Area
+  Level" (monster numbers will scale with it).
+- **Needed from the designer:** more enemies per floor range (name, PATK or MATK,
+  speed, evasion, range, element, a skill), a boss pool, the unique floor-100
+  boss (immune to Rana's Aquatic Primordial Launcher), HP / ATK / PDEF / MDEF per
+  floor, then what each gives (EXP, gold, loot).
+- Suggested, not confirmed: start with 5-8 enemies and 2-3 bosses for floors 1-20.
+- **Simulations: use real values.** Item Level is only 1-5 on difficulty 1 (it is
+  **not** the Level needed to equip); 395 Attribute Points at level 60. The MP
+  test and the 2 squishy + 2 Guardian party test (2026-12-24) used wrong ones
+  and the old Extra Attack: redo them before balancing from them.
+
 The designer makes the PR; don't open one yourself.
 **Playtest plan:** once every system is in, Claude runs a few full runs
 (simulated). Expect a big balance patch after it (mod numbers, % Damage
@@ -189,28 +199,25 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   them): `Character.conduit_settings`, `blood_sacrifice`,
   `conduit_booster`, `save_launcher_mp` (keep MP for Rana's Aquatic Primordial
   Launcher).
-- **NEXT (designer, 2026-12-21): more skills** (in progress), **then back to
-  the economy** in another chat: character / weapon / element mastery
+- **Economy list (after enemies):** character / weapon / element mastery
   EXP and curves (rename Weapon / Element Mastery in code), gold, crystal
   drops and stack size, selling, the loot bonus, Crafting (the implicit
-  crystal), Dungeon Reward Chest picking rules. There's no plain Fire
-  spell yet (only innates), so a Random staff that rolls Fire has Bolt
-  and healing only until one is designed.
+  crystal), Dungeon Reward Chest picking rules.
 - **REMIND the designer (due ~2026-12-28):** is Fukuta's Holy Light Burst
   too broken? First lever: it ends Holy Sword State after use.
 
 **Economy chat (2026-12-18) built:** Bundles and slot weights
 (`rpg/loot.py`), the party's 60-slot Inventory and loot filter, the
 Inherent / Implicit rework, Area Level and Bundle level, Soar in battle,
-token thresholds 600 / 700. **Still open in the economy:** see NEXT above.
+token thresholds 600 / 700. **Still open in the economy:** see the
+Economy list above.
 
-**Designer's priority list (updated 2026-12-17):**
-1. **Enchantment and modifiers** (**one system**): **DONE for now**
-   (enhancement + 55 mods)
-2. Economy (rewards, gold, rank-up cost and test, Block choice swap cost,
-   exp curve, using the loot bonus)
-3. Advanced classes (later)
-(Classes: done. Base items: done. **Skills: in progress**, before the economy.)
+**Designer's priority list (updated 2026-12-24):**
+1. **Enemies and bosses**
+2. Economy (EXP, gold and loot rewards, rank-up cost and test, Block choice swap
+   cost, EXP curve, using the loot bonus)
+3. Later: the main game loop, menus, Advanced classes, Titles, Crafting,
+   Consumables, Floor Trials for difficulty 3+
 **Save/load for a whole game comes LAST**, once every system is in place -
 don't keep bringing it up.
 
@@ -1445,7 +1452,7 @@ specializes in:
 - **Elven does nothing by itself** - it's only a check that the item's
   own effects look for (Elf Queen's Bow's bonus damage).
 
-### Skills (`rpg/skills.py`) - in progress
+### Skills (`rpg/skills.py`) - done 2026-12-24
 - **Two categories: Spells and Weapon Arts.** Every skill has an **MP
   cost**.
 - **A unit either basic attacks or uses a skill** - a skill replaces the
@@ -4141,8 +4148,7 @@ specializes in:
   pool (playtest 1: the 23 Level 70+ bases).
 - **Progression** (rabbit hole): character exp curve, and the arts exp
   bars (one per arts type: how exp is gained, what levels 21-50 give).
-- **Skills**: the extras line (how it unlocks), tome unique skills, a plain
-  Fire spell.
+- **Skills**: the extras line (how it unlocks), tome unique skills.
 - **Save/load for a whole game: LAST**, once every system is in place
   (designer: don't keep coming back to it).
 - **Gear that changes Trial odds:** done as the **Challenger** mod
