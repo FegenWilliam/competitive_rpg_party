@@ -23,8 +23,8 @@ from collections import deque
 from .attributes import (EVASION_HARD_CAP, EXTRA_ATTACK_METER_SIZE, ExtraAttackMeter,
                          uses_extra_attack_meter)
 from .battle_summary import BattleSummary
-from .battlefield import (COLUMNS, ENEMY_FACING, PARTY_FACING, ROWS, WEAPON_RANGE, attack_tiles,
-                          weapon_attack_tiles)
+from .battlefield import (COLUMNS, ENEMY_FACING, PARTY_FACING, ROWS, UNARMED_RANGE,
+                          WEAPON_RANGE, tiles_around)
 from .combat import (CRIT_STAGGER, Movement, evaded_damage, evades, first_side,
                      is_crit, knockback, push_side)
 from .character import Golem
@@ -566,20 +566,18 @@ class Unit(object):
 
     # --- range ----------------------------------------------------------
     def range_tiles(self, tile):
-        """Tiles it can attack from `tile`: the weapon's range ahead, plus
-        the 4 tiles right beside it (melee range counts sides and back)."""
-        if self.character is not None:
-            tiles = weapon_attack_tiles(self.weapon, tile, self.facing)
+        """Tiles it can attack from `tile`: the weapon's range in every
+        direction (it turns around)."""
+        if self.character is None:
+            reach = self.enemy.attack_range
         else:
-            tiles = attack_tiles(None, tile, self.facing, self.enemy.attack_range)
-        return set(tiles) | set(_neighbours(tile))
+            reach = UNARMED_RANGE if self.weapon is None else self.weapon.attack_range
+        return tiles_around(reach or UNARMED_RANGE, tile)
 
     def heal_tiles(self, tile):
-        """Healing reaches allies within the weapon's range in any direction
-        (ahead or behind), plus itself and the tiles beside it."""
-        ahead = weapon_attack_tiles(self.weapon, tile, PARTY_FACING)
-        behind = weapon_attack_tiles(self.weapon, tile, ENEMY_FACING)
-        return set(ahead) | set(behind) | set(_neighbours(tile)) | {tile}
+        """Healing reaches allies within the weapon's range in any
+        direction, plus itself."""
+        return self.range_tiles(tile) | {tile}
 
     # --- actions --------------------------------------------------------
     def basic_skill(self):
@@ -3276,7 +3274,7 @@ class Battle(object):
         for s in skills:
             if not s.attack_range:
                 continue                      # Spear Throw: its own (bow) range
-            reach = set(attack_tiles(None, tile, unit.facing, s.attack_range)) | set(_neighbours(tile))
+            reach = tiles_around(s.attack_range, tile)
             for t in [o for o in opponents if o.tile in reach
                       and not self.walled(unit, tile, o.tile)]:
                 plans.append(Plan(s, tile, path, t,
@@ -3440,9 +3438,57 @@ class Battle(object):
             return None
         return Plan(None, best[1], best[2])
 
+    def cut_off(self, unit, target):
+        """True if no free tile it could attack target from can be walked to."""
+        goals = [t for t in unit.range_tiles(target.tile)       # (range works both ways)
+                 if not self.walled(unit, t, target.tile)]
+        free = set(goals) - self.occupied(exclude=unit)
+        return unit.tile not in self.walk_distances(free, unit.side)
+
+    def approach(self, unit, targets):
+        """Move closer to the first of `targets` (best first) it can get to;
+        if it can't get to any, to the first."""
+        for target in targets:
+            if not self.cut_off(unit, target):
+                plan = self.move_closer(unit, target)
+                if plan is not None:
+                    return plan
+        return self.move_closer(unit, targets[0])
+
+    def stuck(self, unit, target):
+        """True if it can't attack its target and can't walk toward it
+        either: then it attacks someone else this turn instead of idling
+        (designer, 2026-12-24). The target stays its target."""
+        return self.cut_off(unit, target) or self.move_closer(unit, target) is None
+
+    def basic_kill(self, unit, plan):
+        """A skill's kill that a Basic Attack gets too is a Basic Attack's
+        (designer, 2026-12-24): the skill's MP is only for kills it doesn't."""
+        if (plan is None or plan.skill is None or plan.is_basic or unit.character is None
+                or plan.skill.damage_type is None or not plan.kills):
+            return plan
+        dead = lambda p: set(u.uid for u, d in p.hits if d >= u.hp)
+        killed, strategy = dead(plan), unit.strategy
+        if strategy == "guardian" and len(killed) < len(plan.hits):
+            return plan                       # it Stuns / Staggers the others
+        tiles = {plan.tile} if strategy in ("guardian", "turtle") else None
+        basics = [p for p in self.plans(unit, tiles=tiles) if p.is_basic
+                  and (p.kills >= plan.kills if strategy == "aggressive" else killed <= dead(p))]
+        if unit.forced is not None and unit.forced.alive:
+            basics = [p for p in basics if p.target is unit.forced]
+        if not basics:
+            return plan
+        if strategy in ("kiting", "support"):
+            return max(basics, key=lambda p: (self.nearest_enemy_distance(unit, p.tile),
+                                              -p.moves, p.tile[1]))
+        return max(basics, key=lambda p: (p.kills, p.total_damage, -p.moves, p.tile[1]))
+
     # --- strategies ------------------------------------------------------
     def decide(self, unit):
         """The next Plan for unit, or None (nothing to do)."""
+        return self.basic_kill(unit, self.strategy_plan(unit))
+
+    def strategy_plan(self, unit):
         strategy = unit.strategy
         opponents = self.opponents(unit)
         if not opponents:
@@ -3510,7 +3556,7 @@ class Battle(object):
             return fire
         plans = self.plans(unit)
         if not plans:
-            return self.move_closer(unit, min(opponents, key=lambda o: (o.hp, -o.tile[1])))
+            return self.approach(unit, sorted(opponents, key=lambda o: (o.hp, -o.tile[1])))
         plans = self.keep_chain(unit, plans)
         # Most kills, then most damage (a chain skill on a boss: at its full
         # spin), then the lowest-HP main target, then the rightmost.
@@ -3593,7 +3639,7 @@ class Battle(object):
                  and (p.skill is None or p.kills
                       or not (p.skill.typhoon_hits or p.skill.aftershock_percent))]
         if not plans:
-            return self.move_closer(unit, min(opponents, key=lambda o: (o.hp, -o.tile[1])))
+            return self.approach(unit, sorted(opponents, key=lambda o: (o.hp, -o.tile[1])))
         target = min(self.in_order(p.target for p in plans), key=lambda o: (o.hp, -o.tile[1]))
         on_target = [p for p in plans if p.target is target]
         basics = [p for p in on_target if p.is_basic]
@@ -3961,25 +4007,36 @@ class Battle(object):
             plans = self.plans(unit)
             pool = self.in_order(p.target for p in plans) or opponents
             unit.lock = max(pool, key=lambda o: (o.hp, o.tile[1]))
-        plans = [p for p in self.plans(unit) if p.target is unit.lock
-                 and not (p.skill is not None and p.skill.repeat_divisor
-                          and not (p.skill.single_double and len(p.hits) == 1))]
         # Cyclone: only on its target alone, once each hit is 2 (level 10).
+        every = [p for p in self.plans(unit)
+                 if not (p.skill is not None and p.skill.repeat_divisor
+                         and not (p.skill.single_double and len(p.hits) == 1))]
+        target = unit.lock
+        plans = [p for p in every if p.target is target]
+        if not plans and every and self.stuck(unit, target):
+            target = max(self.in_order(p.target for p in every),
+                         key=lambda o: (o.hp, o.tile[1]))
+            plans = [p for p in every if p.target is target]
         if not plans:
             return self.move_closer(unit, unit.lock)
         def on_lock(p):                       # average with crits
-            d = dict((u.uid, d) for u, d in p.hits).get(unit.lock.uid, 0)
-            wall = p.walls.get(unit.lock.uid, 0)
-            d = (d - wall) * self.crit_ratio(unit, unit.lock, p.skill, p.tile) + wall
-            return (d + self.burn_estimate(unit, unit.lock, p.skill, int(d))
+            d = dict((u.uid, d) for u, d in p.hits).get(target.uid, 0)
+            wall = p.walls.get(target.uid, 0)
+            d = (d - wall) * self.crit_ratio(unit, target, p.skill, p.tile) + wall
+            return (d + self.burn_estimate(unit, target, p.skill, int(d))
                     + self.ground_estimate(unit, p)
-                    + self.typhoon_estimate(unit.lock, p.skill, d))
+                    + self.typhoon_estimate(target, p.skill, d))
         return max(plans, key=lambda p: (on_lock(p), -p.moves, p.tile[1]))
 
     def _heat_seeking(self, unit, opponents):
         if unit.lock is None or not unit.lock.alive:
             unit.lock = min(opponents, key=lambda o: (o.hp, -o.tile[1]))
-        plans = [p for p in self.plans(unit) if p.target is unit.lock]
+        every = self.plans(unit)
+        plans = [p for p in every if p.target is unit.lock]
+        if not plans and every and self.stuck(unit, unit.lock):
+            target = min(self.in_order(p.target for p in every),
+                         key=lambda o: (o.hp, -o.tile[1]))
+            plans = [p for p in every if p.target is target]
         if not plans:
             return self.move_closer(unit, unit.lock)
         skills = [p for p in plans if not p.is_basic]
@@ -4009,7 +4066,10 @@ class Battle(object):
             unit.tile = saved
             worst = min(steps.get(o.tile, 999) for o in opponents)
             closeness = abs(tile[0] - ward.tile[0]) + abs(tile[1] - ward.tile[1])
-            key = (worst, -closeness, -len(path), tile[1])
+            # Of the tiles that block as well, one it can attack from.
+            hits = any(o.tile in unit.range_tiles(tile) and not self.walled(unit, tile, o.tile)
+                       for o in opponents)
+            key = (worst, hits, -closeness, -len(path), tile[1])
             if best is None or key > best[0]:
                 best = (key, tile)
         block = best[1] if best else unit.tile

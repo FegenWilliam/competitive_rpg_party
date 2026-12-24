@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1133 tests (with the old prototype's), all
+**Status (2026-12-24):** 1137 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -578,6 +578,9 @@ feeds Heavy Hitter.
 - **Range is relative to the attacker.** You usually move up to attack,
   unless an enemy got initiative and moved to you first.
 - Enemies move like characters (Movement by speed, see Enemies).
+
+**In every direction since 2026-12-24** (units turn around): read "ahead" as
+any of the 4 directions.
 
 | Weapon | Columns to each side | Rows ahead |
 |---|---|---|
@@ -1462,7 +1465,7 @@ specializes in:
   use to get there; kills still go by this use's real damage), so it
   starts the chain even when another skill hits harder now; and **it
   never breaks a chain** unless another option kills and the chain skill
-  wouldn't (`keep_chain`, `aggressive_damage`). **Focus:** unchanged (the
+  wouldn't, or a Basic Attack gets the kill (`keep_chain`, `aggressive_damage`). **Focus:** unchanged (the
   biggest hit on its target). **Turtle, Guardian: never** (Guardian would
   rather Heavy Strike once it Staggers). **Kiting, Support:** unchanged
   (skills only to kill).
@@ -1784,11 +1787,23 @@ specializes in:
   Stealth (the guaranteed Backstab is kept for the skill), skills that fill the
   meter themselves (Cross Strike), and the last Basic Attack of Optika's Divine
   Barrage. (`Battle.opener`)
-- **Open, found 2026-12-24 (not changed):** (1) a Guardian picks its blocking
-  tile without looking at whether it can attack from there, so it often stands
-  idle; (2) staff / bow range only points at the other side's rows, so an enemy
-  that got behind can only be hit from the 4 tiles beside it; (3) Kiting and
-  Support use a skill for a kill a Basic Attack would get too.
+- **No idling (designer, 2026-12-24):**
+  1. **Guardian:** of the tiles that block equally well, it takes one it can
+     **attack from**.
+  2. **Units turn around:** weapon range reaches **ahead, behind and to both
+     sides**, for the party, enemies, skills and heals (`battlefield.tiles_around`).
+     Walls still block. Assumed: turning doesn't change Backstab, which still
+     goes by the side the target faces.
+  3. **A target that can't be reached:** if every tile it could attack its
+     target from is taken or cut off (or it can't move), it attacks **someone
+     else in reach** instead: Focus the highest HP, enemies the lowest HP. The
+     old target stays its target and it goes back once there's a way. If it can
+     still walk toward the target, it walks. Assumed: an enemy under **Aggro**
+     never switches. (`Battle.stuck`, `cut_off`, `approach`)
+  4. **Kills go to Basic Attacks:** a skill is only used for a kill if no Basic
+     Attack gets the same kill (Aggressive: as many kills), and its MP rules
+     allow it. Also breaks a Spinning Strike chain. A Guardian's Stun / Stagger
+     skill that also hits enemies who survive stays a skill. (`Battle.basic_kill`)
 - **Skill audit (2026-12-24)**, every skill built so far: numbers and effects
   checked against the designer's own messages at levels 1, 5, 10, 15 and 20, then
   cast live. Fixed: (1) **Heavy Strike and Boulder Crush Staggered / Stunned a
@@ -2574,7 +2589,8 @@ specializes in:
     Retreats at Low HP.
   - **Focus** - the **highest-HP enemy it can reach** (usually the boss),
     kept until it dies: if it can't reach it, it **moves closer**; it
-    **switches only when the target dies.** Best damage skill on it.
+    **switches only when the target dies** (cut off from it: it attacks someone
+    else meanwhile, see No idling). Best damage skill on it.
     Retreats at Low HP.
   - **Heat-seeking (enemies)** - **lowest HP** target, the enemies'
     Aggressive, kept until it dies. **Enemies have no MP: they use their

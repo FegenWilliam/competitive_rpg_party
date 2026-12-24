@@ -461,7 +461,7 @@ class StandingInTheWayTest(unittest.TestCase):
         # Two ways to the ward in the corner; the enemy is on the row.
         b = Battle([(ward, (4, 0), 10, 0), (guard, (3, 1), None, 0)],
                    [(Enemy("Ogre", {"hp": 10 ** 6, "movement": 4}), (4, 4))], random.Random(1))
-        b.units[1].movement.start_turn(4)
+        b.units[1].movement.start_turn(2)     # too few steps to reach the Ogre
         plan = b.decide(b.units[1])
         self.assertEqual(plan.tile, (4, 1))
 
@@ -506,6 +506,72 @@ class BasicAttackFirstTest(unittest.TestCase):
 
     def test_stealth_is_kept_for_the_skill(self):
         self.assertNotEqual(self.used(20, stealth=True)[0][0], "Basic")
+
+
+class NoIdlingTest(unittest.TestCase):
+    """The designer's 4 fixes of 2026-12-24."""
+
+    def battle(self, party, foes, **weapon):
+        import random
+        from rpg.combat import Enemy
+        units = []
+        for name, strategy, kind, tile in party:
+            c = Character(name, strategy=strategy, arts_levels={"wind magic": 5})
+            if kind:
+                c.equip(Weapon("W", kind, attack=50, element="wind" if kind == "staff" else None))
+            units.append((c, tile, None, 500))
+        b = Battle(units, [(Enemy("E%d" % i, dict({"movement": 4}, **stats)), tile)
+                           for i, (stats, tile) in enumerate(foes)], random.Random(1))
+        b.cycles = 1
+        for u in b.units:
+            u.movement.start_turn(4)
+        return b
+
+    def test_range_turns_around(self):
+        b = self.battle([("Ann", "aggressive", "bow", (2, 3)), ("Bo", "aggressive", "staff", (2, 6)),
+                         ("Cy", "aggressive", "sword", (4, 7)), ("Di", "aggressive", "spear", (4, 0))],
+                        [({"hp": 100}, (0, 0))])
+        bow, staff, sword, spear = b.units[:4]
+        self.assertEqual(bow.range_tiles((2, 3)), set(
+            (r, c) for r in range(5) for c in range(1, 6)) - {(2, 3)})
+        tiles = staff.range_tiles((2, 3))
+        self.assertTrue({(0, 3), (4, 3), (4, 2), (2, 1), (2, 5), (3, 5)} <= set(tiles))
+        self.assertTrue({(0, 1), (4, 5)}.isdisjoint(tiles))
+        self.assertEqual(sword.range_tiles((2, 3)), {(1, 3), (3, 3), (2, 2), (2, 4)})
+        self.assertEqual(len(spear.range_tiles((2, 3))), 8)
+
+    def test_guardian_blocks_where_it_can_attack(self):
+        b = self.battle([("Mia", "aggressive", None, (4, 0)), ("Gus", "guardian", "sword", (4, 2))],
+                        [({"hp": 10 ** 6}, (4, 4))])
+        plan = b.decide(b.units[1])
+        self.assertTrue(plan.is_basic and plan.target is b.units[2])
+
+    def test_someone_else_when_the_target_is_cut_off(self):
+        # The enemy's target is in the corner, behind the other two.
+        party = [("Ann", "aggressive", None, (4, 0)), ("Bo", "aggressive", None, (3, 0)),
+                 ("Cy", "aggressive", None, (4, 1))]
+        b = self.battle(party, [({"hp": 100}, (3, 1))])
+        foe = b.units[3]
+        foe.lock = b.units[0]
+        plan = b.decide(foe)
+        self.assertIn(plan.target, b.units[1:3])
+        self.assertIs(foe.lock, b.units[0])              # still its target
+        b.units[2].tile = (0, 7)                         # a free way to it again
+        self.assertIs(b.decide(foe).target, b.units[0])
+        # Focus too: its target can't be reached past the others.
+        b = self.battle([("Ann", "focus", "sword", (1, 1))],
+                        [({"hp": 900}, (0, 0)), ({"hp": 100}, (1, 0)), ({"hp": 200}, (0, 1))])
+        b.units[0].lock = b.units[1]
+        self.assertIs(b.decide(b.units[0]).target, b.units[3])       # the next highest HP
+
+    def test_a_basic_attack_takes_the_kills_it_can(self):
+        for strategy in ("aggressive", "focus", "kiting", "support"):
+            for hp, basic in ((20, True), (100, strategy in ("kiting", "support") and None)):
+                b = self.battle([("Ann", strategy, "staff", (3, 3))], [({"hp": hp}, (1, 3))])
+                plan = b.decide(b.units[0])
+                if basic is None:
+                    self.assertGreater(plan.kills, 0, strategy)      # the skill's kill
+                self.assertEqual(plan.is_basic, bool(basic), (strategy, hp))
 
 
 class EvadedStaggerTest(unittest.TestCase):
