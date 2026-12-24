@@ -98,16 +98,19 @@ class AttributeTest(unittest.TestCase):
 
     def test_dex(self):
         self.assertEqual(self.gain("DEX", 10, "bow"), {
-            "physical_damage": 20, "magical_damage": 20, "extra_attack": 1, "crit_damage": 4})
+            "physical_damage": 20, "magical_damage": 20, "crit_damage": 4})
         self.assertEqual(self.gain("DEX", 10, "sword"), {
-            "physical_damage": 2, "magical_damage": 2, "extra_attack": 1, "crit_damage": 4})
+            "physical_damage": 2, "magical_damage": 2, "crit_damage": 4})
+        self.assertNotIn("extra_attack", self.gain("DEX", 99))
+        self.assertEqual(self.gain("DEX", 100)["extra_attack"], 1)
 
     def test_vit(self):
         self.assertEqual(self.gain("VIT", 8), {"hp": 16, "physical_defense": 8, "magical_defense": 2})
 
     def test_agi(self):
         g = self.gain("AGI", 100)
-        self.assertEqual(g["extra_attack"], 20)
+        self.assertEqual(g["extra_attack"], 2)
+        self.assertNotIn("extra_attack", self.gain("AGI", 49))
         self.assertEqual(g["initiative"], 5)
         self.assertEqual(g["evasion_cap"], 2)
         self.assertEqual(g["evasion"], 10)
@@ -124,7 +127,7 @@ class AttributeTest(unittest.TestCase):
         self.assertEqual(self.gain("LUK", 100), {"crit_rate": 5, "exp_gold_gain": 10, "lucky_roll": 1})
 
     def test_extra_attack_meter(self):
-        extra = derive_stats({"AGI": 10})["extra_attack"]
+        extra = derive_stats({"AGI": 100})["extra_attack"]
         self.assertEqual(extra, 2)
         bar = ExtraAttackMeter()
         hits = [bar.attack(extra) for _ in range(12)]

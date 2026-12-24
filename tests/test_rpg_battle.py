@@ -212,7 +212,7 @@ class AttackTest(unittest.TestCase):
 
     def test_extra_attacks_without_the_mod_add_nothing(self):
         spear = Weapon("Spear", "spear", attack=1)
-        ann = hero("Ann", "aggressive", spear, AGI=50)       # 10 Extra Attack
+        ann = hero("Ann", "aggressive", spear, AGI=500)      # 10 Extra Attack
         b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=10 ** 7), (ENEMY_ROW, 3))])
         a = b.units[0]
         hits = []
@@ -226,7 +226,7 @@ class AttackTest(unittest.TestCase):
 
     def test_extra_attack_meter_gives_a_bonus_action(self):
         sword = Weapon("Sword", "sword", attack=10)
-        quick = hero("Quick", "aggressive", sword, AGI=25)   # 5 Extra Attack per attack
+        quick = hero("Quick", "aggressive", sword, AGI=250)  # 5 Extra Attack per attack
         b = fight([(quick, (FRONT_ROW, 3), None, None)], [(goblin(hp=1000), (ENEMY_ROW, 3))])
         q, g = b.units
         q.meter.fill = 5

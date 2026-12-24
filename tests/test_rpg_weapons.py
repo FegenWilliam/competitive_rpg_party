@@ -128,21 +128,21 @@ class BarrageTest(unittest.TestCase):
 
 class HeavyHitterTest(unittest.TestCase):
     def test_extra_attack_becomes_damage(self):
-        # 10 AGI = 2 extra attack; 2 x 0.5 x 40 STR = 40 bonus damage
-        stats = derive_stats({"STR": 40, "AGI": 10}, "axe")
+        # 100 AGI = 2 extra attack; 2 x 0.5 x 40 STR = 40 bonus damage
+        stats = derive_stats({"STR": 40, "AGI": 100}, "axe")
         self.assertEqual(stats["extra_attack"], 2)
         self.assertEqual(stats["heavy_hitter_damage"], 40)
 
     def test_one_extra_attack_is_half_str(self):
-        stats = derive_stats({"STR": 30, "AGI": 5}, "axe")     # 1 extra attack
+        stats = derive_stats({"STR": 30, "AGI": 50}, "axe")     # 1 extra attack
         self.assertEqual(stats["heavy_hitter_damage"], 15)
 
     def test_rounds_down(self):
-        stats = derive_stats({"STR": 31, "AGI": 5}, "axe")
+        stats = derive_stats({"STR": 31, "AGI": 50}, "axe")
         self.assertEqual(stats["heavy_hitter_damage"], 15)
 
     def test_only_axes(self):
-        self.assertEqual(derive_stats({"STR": 40, "AGI": 10}, "sword")["heavy_hitter_damage"], 0)
+        self.assertEqual(derive_stats({"STR": 40, "AGI": 100}, "sword")["heavy_hitter_damage"], 0)
 
     def test_no_bar_for_axes(self):
         self.assertFalse(uses_extra_attack_meter("axe"))

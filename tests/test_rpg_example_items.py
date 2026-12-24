@@ -443,7 +443,7 @@ class TomeMimicTest(unittest.TestCase):
     def test_axe_tome_is_an_axe(self):
         c = Character("Brute")
         c.allocate("STR", 40)
-        c.allocate("AGI", 10)
+        c.attributes["AGI"] = 100
         c.equip(Weapon("Brute Codex", "tome", mimics="axe"))
         self.assertEqual(c.stats()["heavy_hitter_damage"], 40)   # 2 x 0.5 x 40
 

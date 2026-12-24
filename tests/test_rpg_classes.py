@@ -745,21 +745,21 @@ class SpearAdeptTest(unittest.TestCase):
 
     def test_twice_per_turn_then_five_at_rank_5(self):
         for rank, cap in ((1, 2), (5, 5)):
-            b = self.battle(self.adept(rank, agi=50))    # fills the meter every attack
+            b = self.battle(self.adept(rank, agi=500))   # fills the meter every attack
             u = b.units[0]
             u.stat_mods["attacks_per_turn"] = 6          # e.g. from gear
             b.take_turn(u)
             self.assertEqual(u.relentless_used, cap)
 
     def test_one_stab_per_fill(self):
-        for agi, rank, stabs in ((100, 1, 2), (100, 5, 2), (300, 5, 5)):
+        for agi, rank, stabs in ((1000, 1, 2), (1000, 5, 2), (3000, 5, 5)):
             b = self.battle(self.adept(rank, agi=agi))   # 22 / 62 Extra Attack per attack
             u = b.units[0]
             b.take_turn(u)
             self.assertEqual(u.relentless_used, stabs, (agi, rank))
 
     def test_extra_attacks_only_add_the_spears_built_in_1(self):
-        b = self.battle(self.adept(1, agi=50))           # 13 Extra Attack per attack
+        b = self.battle(self.adept(1, agi=500))          # 13 Extra Attack per attack
         u, e = b.units
         b.take_turn(u)
         hit = b.hit_amount(u, e, None)

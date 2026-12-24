@@ -516,11 +516,14 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 |---|---|
 | STR | 1 phys damage per 1 · 1 phys defense per 2 · 5 HP per 5 |
 | INT | 1 mag damage per 1 · 1 mag defense per 2 · 4 MP per 1 |
-| DEX | bows: 2 phys & 2 mag damage per 1 · other weapons: 1 & 1 per 5 · 1 extra attack per 10 · 2% crit damage per 5 |
+| DEX | bows: 2 phys & 2 mag damage per 1 · other weapons: 1 & 1 per 5 · **1 extra attack per 100** · 2% crit damage per 5 |
 | VIT | 2 HP per 1 · 1 phys defense per 1 · 1 mag defense per 4 |
-| AGI | 1% evasion per 10 · 1 extra attack per 5 · 1 Initiative per 20 · 1% evasion cap per 50 |
+| AGI | 1% evasion per 10 · **1 extra attack per 50** · 1 Initiative per 20 · 1% evasion cap per 50 |
 | LUK | 1% crit rate per 20 · 1% exp & gold gain per 10 (one combined stat) · 1% lucky roll (equipment) per 100 |
 
+- **Extra Attack from attributes was cut 10x** (designer, 2026-12-24; it was 1 per
+  10 DEX and 1 per 5 AGI). Skills are built for about **30 Extra Attack max late
+  game, maybe 40 on spears** - gear and mods give most of it.
 - **Main attribute for requirements:** STR = equipment weight,
   INT = equipment complexity, DEX = weapon handling.
 - Healing is based on magical damage (MATK; e.g. Heal: 5% of the target's Max HP + 20 + 8% MATK).
@@ -539,7 +542,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   200 = 20.
   Every **Basic Attack** (Bolt included) adds your Extra Attack stat to a
   bar of size 10; each time it fills you get **an Extra Attack right away**
-  (a bonus action). 10 AGI = 2 per attack -> the 5th attack fills it.
+  (a bonus action). 100 AGI = 2 per attack -> the 5th attack fills it.
   **Exceptions:** Skill Extra Attack (skills), Extra Attack Extra Attack
   (spears), Follow Up (half rate). Gear gives
   Extra Attack points, not whole attacks per turn - **one exception:** the

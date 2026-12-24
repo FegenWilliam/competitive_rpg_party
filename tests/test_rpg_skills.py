@@ -49,7 +49,7 @@ class HeavyStrikeTest(unittest.TestCase):
 
     def test_heavy_hitter_bonus(self):
         axe = Weapon("Axe", "axe", attack=20)
-        c = Character("A", attributes={"STR": 40, "AGI": 10})
+        c = Character("A", attributes={"STR": 40, "AGI": 100})
         c.equip(axe)
         stats = c.stats()
         enemy = {"physical_defense": 0, "magical_defense": 0}

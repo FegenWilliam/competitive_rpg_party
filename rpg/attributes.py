@@ -99,7 +99,7 @@ ATTRIBUTE_EFFECTS = {
     "DEX": {
         "physical_damage": (1, 5),   # non-bow; bows override below
         "magical_damage": (1, 5),
-        "extra_attack": (1, 10),
+        "extra_attack": (1, 100),  # 10x (designer, 2026-12-24)
         "crit_damage": (2, 5),
     },
     "VIT": {
@@ -109,7 +109,7 @@ ATTRIBUTE_EFFECTS = {
     },
     "AGI": {
         "evasion": (1, 10),
-        "extra_attack": (1, 5),
+        "extra_attack": (1, 50),   # 10x (designer, 2026-12-24)
         "initiative": (1, 20),
         "evasion_cap": (1, 50),
     },
@@ -199,7 +199,7 @@ class ExtraAttackMeter(object):
     """Every attack adds the character's extra_attack stat to the Extra Attack Meter. When
     the meter is full, the next attack is done twice and the meter drops by
     EXTRA_ATTACK_METER_SIZE.
-    Example: 10 AGI = 2 per attack -> the 6th attack is doubled."""
+    Example: 100 AGI = 2 per attack -> the 6th attack is doubled."""
 
     def __init__(self, fill=0):
         self.fill = fill
