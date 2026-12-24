@@ -52,7 +52,6 @@ ALL_ELEMENTS = "all"     # Rainbow Staff's element: counts as every base element
 # per level each time - 5, 15, 30, ... 950 uses for level 20.
 MAX_SKILL_LEVEL = 20
 SKILL_LEVEL_USES = tuple(5 * n * (n + 1) // 2 for n in range(1, MAX_SKILL_LEVEL))
-TIDAL_WAVE_PUSH = 10     # "to the farthest tile, if possible"
 
 class Skill(object):
     def __init__(self, name, category, mp_cost, description, weapon_type=None,
@@ -106,6 +105,7 @@ class Skill(object):
                  barrier_cycles=0, barrier_percent=0, barrier_reduction=0,
                  barrier_breaks=(0, 0), barrier_movement=0,
                  typhoon_hits=0, windswept_stagger=0, landed_slow=False,
+                 landed_sluggish=False, random_push=False,
                  storm_percent=0, storm_stagger=0, storm_buff=None,
                  waterlogged=False, waterlogged_before=False, waterlogged_damage=0,
                  scatter=False, center_percent=0, center_stun=0,
@@ -117,7 +117,7 @@ class Skill(object):
                  no_movement_damage=0, stunned_damage=0,
                  movement_hits=False, hit_step=0, stagger_every_hits=0, damage_boost=0,
                  wall_cycles=0, wall_pdef=0, wall_mdef=0, wall_stagger=0, wall_pass=False,
-                 wave=False, aftershocks=0, aftershock_percent=0,
+                 aftershocks=0, aftershock_percent=0,
                  golem_percent=0, golem_stagger=0):
         if category not in SKILL_CATEGORIES:
             raise ValueError("Unknown skill category: {}".format(category))
@@ -374,12 +374,15 @@ class Skill(object):
         self.wall_mdef = wall_mdef
         self.wall_stagger = wall_stagger
         self.wall_pass = wall_pass
-        self.wave = wave                      # an area an Earth Wall stops (Tidal Wave)
         self.concussion = concussion          # on enemies hit, after its Stagger
         self.storm_stagger = storm_stagger
         self.storm_buff = storm_buff or {}
         self.windswept_stagger = windswept_stagger
         self.landed_slow = landed_slow
+        # Tidal Wave: Sluggish on every enemy hit / Waterlogged on them, then
+        # each is pushed `knockback` tiles or 1 more in a random direction.
+        self.landed_sluggish = landed_sluggish
+        self.random_push = random_push
         self.barrier_percent = barrier_percent
         self.barrier_reduction = barrier_reduction
         self.barrier_breaks = barrier_breaks
@@ -1298,16 +1301,18 @@ SKILLS = {
                     "every turn for the battle (its own burn, not pooled; a "
                     "stronger Black Flame replaces it).",
         damage_type="magical", damage_percent=140, black_flame_percent=20),
-    # Tidal Wave Staff's innate spell: the 3 rows in front, as wide as the row;
-    # pushes everything hit as far as it can go.
+    # Tidal Wave Staff's innate spell (redone 2026-12-24).
     "Tidal Wave": Skill(
         "Tidal Wave", SPELL, mp_cost=40, element="water", innate=True,
-        description="Deal 150% of MATK to every enemy in the 3 tiles in front of "
-                    "the caster, as wide as the row, and push them to the "
-                    "farthest tile possible.",
-        damage_type="magical", damage_percent=150, knockback=TIDAL_WAVE_PUSH,
-        wave=True, area=[(ahead, side) for ahead in (1, 2, 3)
-              for side in range(-(COLUMNS - 1), COLUMNS)]),
+        description="Deal 250% of MATK to every enemy and leave them Waterlogged, then push "
+                    "each one 2-3 tiles in a random direction.",
+        damage_type="magical", damage_percent=250, all_enemies=True, knockback=2,
+        random_push=True,
+        # Skill Gains: +3 MP and +8% per level; after the pushes, on every enemy
+        # hit: 5: Disoriented; 10: Shatter 30; 15: Sluggish. 20: pushes 3-4.
+        per_level={"mp_cost": 3, "damage_percent": 8},
+        at_levels={5: {"landed_disorient": True}, 10: {"after_shatter": 30},
+                   15: {"landed_sluggish": True}, 20: {"knockback": 1}}),
     # Boulder Crush Staff's innate spell.
     "Boulder Crush": Skill(
         "Boulder Crush", SPELL, mp_cost=60, element="earth", innate=True,

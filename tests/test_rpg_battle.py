@@ -1137,12 +1137,8 @@ class StaffSpellTest(unittest.TestCase):
         b.strike(a, g, SKILLS["Black Flame"], "Black Flame", amount=1)
         self.assertEqual(g.black_flame[0], dealt)    # weaker: kept the bigger one
 
-    def test_boulder_crush_and_tidal_wave(self):
-        from rpg.skills import SKILLS, area_tiles
+    def test_boulder_crush(self):
         self.assertEqual(SKILLS["Boulder Crush"].stagger, 3)
-        tiles = area_tiles(SKILLS["Tidal Wave"], (PARTY_ROW, 3), (ENEMY_ROW, 3))
-        self.assertEqual(set(r for r, _ in tiles), {PARTY_ROW - 1, PARTY_ROW - 2, PARTY_ROW - 3})
-        self.assertEqual(len(tiles), 3 * 8)          # as wide as the row
 
     def test_rainbow_staff_casts_every_element(self):
         from rpg.base_items import BASE_ITEMS

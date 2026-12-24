@@ -1790,19 +1790,6 @@ class Battle(object):
         return bool(self.wall_tiles) and not _crossed(tile, target_tile).isdisjoint(
             self.walls_against(unit))
 
-    def past_walls(self, unit, skill, tile, toward, area):
-        """The area without what's behind a wall, for a wave."""
-        walls = self.walls_against(unit) if skill.wave else ()
-        if not walls:
-            return area
-        dr, dc = push_side(tile, toward)
-        kept = set()
-        for t in area:
-            ahead = (t[0] - tile[0]) * dr + (t[1] - tile[1]) * dc
-            if not any((t[0] - dr * i, t[1] - dc * i) in walls for i in range(ahead)):
-                kept.add(t)
-        return kept
-
     def wall_skill(self, unit):
         """Earth Wall, if this unit can cast it now and its side has none up."""
         if (unit.character is None
@@ -3247,6 +3234,41 @@ class Battle(object):
             self.push(unit, victim, None, self.push_tiles(unit, skill, 1),
                       (victim.tile[0] - center[0], victim.tile[1] - center[1]))
 
+    def tidal_wave(self, unit, victims, skill):
+        """Tidal Wave: everyone hit is Waterlogged, then pushed one after
+        another, each its own distance and one of the 8 directions."""
+        for v in victims:
+            v.waterlogged = v.waterlogged or v.alive
+        for v in victims:
+            if v.alive:
+                step = SCATTER_STEPS[int(self.rng.random() * len(SCATTER_STEPS))]
+                more = int(self.rng.random() * 2)
+                self.push(unit, v, None, self.push_tiles(unit, skill) + more, step)
+                self.water_affinity(unit, v, skill)
+
+    def count_random_walls(self, unit, plan):
+        """count_walls for Tidal Wave: the average of every direction and
+        distance, with everyone where they are now."""
+        tiles = self.push_tiles(unit, plan.skill)
+        hits = []
+        for v, d in plan.hits:
+            if d < v.hp:
+                shorts = [self.push_result(v, None, n, step)[1]
+                          for n in (tiles, tiles + 1) for step in SCATTER_STEPS]
+                plan.walls[v.uid] = self.average_wall(unit, v, d, shorts)
+                d += plan.walls[v.uid]
+            hits.append((v, d))
+        plan.hits = hits
+
+    def average_wall(self, unit, v, damage, shorts):
+        """The average Waterlogged damage of equally likely pushes; never
+        enough to count as a sure kill by luck."""
+        worth = dict((n, sum(self.waterlogged_ticks(unit, v, n)) if n else 0) for n in set(shorts))
+        wall = sum(worth[n] for n in shorts) // len(shorts)
+        if damage + min(worth.values()) < v.hp:
+            wall = min(wall, v.hp - 1 - damage)
+        return wall
+
     def count_scatter_walls(self, unit, plan):
         """count_walls for Water Ball: the center's is the average of the 8
         directions (never enough to count as a sure kill by luck)."""
@@ -3272,12 +3294,7 @@ class Battle(object):
                 shorts = [self.push_result(v, None, self.push_tiles(unit, plan.skill, 2), step,
                                            others | ends)[1]
                           for step in SCATTER_STEPS]
-                worth = dict((n, sum(self.waterlogged_ticks(unit, v, n)) if n else 0)
-                             for n in set(shorts))
-                wall = sum(worth[n] for n in shorts) // len(shorts)
-                if d + min(worth.values()) < v.hp:
-                    wall = min(wall, v.hp - 1 - d)
-                plan.walls[v.uid] = wall
+                wall = plan.walls[v.uid] = self.average_wall(unit, v, d, shorts)
                 hits[i] = (v, d + wall)
         plan.hits = hits
 
@@ -3336,6 +3353,9 @@ class Battle(object):
         if skill.scatter:
             self.count_scatter_walls(unit, plan)
             return
+        if skill.random_push:
+            self.count_random_walls(unit, plan)
+            return
         if skill.hit_count:
             self.count_jet_walls(unit, plan)
             return
@@ -3344,11 +3364,7 @@ class Battle(object):
         try:
             for v, d in plan.hits:
                 if (v.waterlogged or skill.waterlogged_before) and d < v.hp:
-                    origin = plan.tile
-                    if skill.area:
-                        dr, dc = push_side(plan.tile, plan.target.tile)
-                        origin = (v.tile[0] - dr, v.tile[1] - dc)
-                    short = self.push_result(v, origin, self.push_tiles(unit, skill))[1]
+                    short = self.push_result(v, plan.tile, self.push_tiles(unit, skill))[1]
                     if short:
                         plan.walls[v.uid] = sum(self.waterlogged_ticks(unit, v, short))
                         d += plan.walls[v.uid]
@@ -3776,8 +3792,7 @@ class Battle(object):
                                       hits=[(t, self.rolled_hits_estimate(unit, t, s))]))
                     continue
                 if s.area:
-                    area = self.past_walls(unit, s, tile, t.tile,
-                                           set(area_tiles(s, tile, t.tile)))
+                    area = set(area_tiles(s, tile, t.tile))
                     hit = [o for o in opponents if o.tile in area]
                     if t not in hit:
                         hit.append(t)
@@ -5224,6 +5239,8 @@ class Battle(object):
             if skill.ground_returns:          # the floor's next battles start with it
                 unit.character.primordial_fire = (skill, self.grounds[burning[0]].stats,
                                                   self.floor)
+            if skill.random_push:             # before what comes after the skill
+                self.tidal_wave(unit, [v for v, _ in hits if v.uid in landed], skill)
             for victim, _ in hits:
                 if not victim.alive:
                     continue
@@ -5261,22 +5278,18 @@ class Battle(object):
                         victim.barrierless = True
                     if skill.landed_disorient:
                         victim.disoriented = True
+                    if skill.landed_sluggish:
+                        victim.sluggish = True
                 for mod in (unit.weapon.skill_mods("innate_spell")
                             if is_innate(skill, unit.weapon) else []):
                     if mod.stat:
                         victim.stat_mods[mod.stat] = victim.stat_mods.get(mod.stat, 0) + mod.value
-                if skill.knockback and victim.uid in landed:     # only a hit pushes
-                    origin = unit.tile
-                    if skill.area and target is not None:
-                        # An area push goes the way the spell is aimed (Tidal
-                        # Wave hits tiles diagonal to the caster too).
-                        from .combat import push_direction
-                        dr, dc = push_direction(unit.tile, target.tile)
-                        origin = (victim.tile[0] - dr, victim.tile[1] - dc)
+                if skill.knockback and victim.uid in landed \
+                        and not skill.random_push:               # only a hit pushes
                     if skill.scatter:
                         self.scatter_push(unit, victim, plan.center, victim is middle, skill)
                     else:
-                        self.push(unit, victim, origin, self.push_tiles(unit, skill))
+                        self.push(unit, victim, unit.tile, self.push_tiles(unit, skill))
                     if skill.waterlogged:     # after its own push
                         victim.waterlogged = True
                     self.water_affinity(unit, victim, skill)

@@ -323,14 +323,14 @@ class EarthWallTest(unittest.TestCase):
 
     def test_waves_stop(self):
         b, m, bo, ogre = self.setup(foes=((1, 3), (1, 5), (2, 5)))
-        wave = SKILLS["Tidal Wave"]
+        wave = SKILLS["Tidal Wave"]                          # every enemy: goes over it
         def hit():
             plans = b._plans_from(m, m.tile, [], b.units[2:], False, [wave], m.tile)
             return max([len(p.hits) for p in plans] or [0])
         m.tile = (3, 5)
         self.assertEqual(hit(), 3)
         self.wall(b, m, ((2, 2), (2, 3), (2, 4)))
-        self.assertEqual(hit(), 2)                           # not the one behind it
+        self.assertEqual(hit(), 3)
         aura = SKILLS["Slash Aura"]
         m.tile = (4, 3)
         self.assertEqual(b.wave_victims(m, m.tile, (3, 3), aura, b.units[2:]), [])

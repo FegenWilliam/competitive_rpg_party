@@ -93,12 +93,6 @@ class PushTest(unittest.TestCase):
             b.cycle_end_debuffs()
             self.assertFalse(ogre.waterlogged)
 
-    def test_tidal_wave_has_no_limit(self):
-        b, m, (ogre,) = self.setup(foes=((0, 3),), innate="Tidal Wave")
-        ogre.waterlogged = True
-        dealt, expected = self.push(b, m, ogre, "Tidal Wave")
-        self.assertEqual((dealt, expected), (self.matk * 150 // 100 + self.matk * 8,) * 2)
-
     def test_water_quiver(self):
         c = Character("Ann", attributes={"DEX": 50})
         c.equip(Weapon("Bow", "bow", attack=50))
@@ -565,6 +559,73 @@ class PrimordialLauncherTest(unittest.TestCase):
         self.assertEqual(result.winner, "ally")
         self.assertFalse(boss.alive)
         self.assertGreaterEqual(result.cycles, 3)
+
+
+class TidalWaveTest(unittest.TestCase):
+    """Every enemy, each pushed 2-3 tiles."""
+    setup = PushTest.setup
+
+    def wave(self, level=1, foes=((1, 3),), seed=1, **kw):
+        b, m, ogres = self.setup(foes=foes, innate="Tidal Wave", **kw)
+        m.character.skill_uses["Tidal Wave"] = SKILLS["Tidal Wave"].uses_needed(level)
+        b.rng = random.Random(seed)
+        plan = [p for p in b.plans(m) if p.skill is not None and p.skill.name == "Tidal Wave"][0]
+        return b, m, ogres, plan
+
+    def test_skill_gains(self):
+        for level, mp, pct, push, dis, shatter, slug in (
+                (1, 40, 250, 2, False, 0, False), (5, 52, 282, 2, True, 0, False),
+                (10, 67, 322, 2, True, 30, False), (15, 82, 362, 2, True, 30, True),
+                (20, 97, 402, 3, True, 30, True)):
+            s = SKILLS["Tidal Wave"].at_level(level)
+            self.assertEqual((s.mp_cost, s.damage_percent, s.knockback, bool(s.landed_disorient),
+                              s.after_shatter, bool(s.landed_sluggish)),
+                             (mp, pct, push, dis, shatter, slug))
+
+    def test_pushes_every_enemy_somewhere_else(self):
+        seen, sizes = set(), {1: set(), 20: set()}
+        for level in (1, 20):
+            for seed in range(60):
+                b, m, (a, far), plan = self.wave(level, ((2, 4), (0, 0)), seed, tile=(4, 7))
+                home, hp = a.tile, a.hp
+                b.execute(m, plan)
+                self.assertTrue(a.waterlogged and far.waterlogged)
+                self.assertLess(far.hp, 10 ** 6)
+                dr, dc = a.tile[0] - home[0], a.tile[1] - home[1]
+                size = max(abs(dr), abs(dc))
+                short = round((hp - a.hp - self.matk * plan.skill.damage_percent / 100.)
+                              / (self.matk * .8))
+                sizes[level].add(size + short)
+                if size:
+                    seen.add(((dr > 0) - (dr < 0), (dc > 0) - (dc < 0)))
+        self.assertEqual(sizes, {1: {2, 3}, 20: {3, 4}})
+        self.assertEqual(len(seen), 8)
+
+    def test_debuffs_come_after_the_pushes(self):
+        # In a corner with MDEF 30: the Shatter doesn't help the wall damage.
+        b, m, (ogre,), plan = self.wave(20, ((0, 0),), mdef=30)
+        b.has_gear_effect = lambda unit, name: unit is ogre and name == "unmovable"
+        b.execute(m, plan)
+        dealt = 10 ** 6 - ogre.hp
+        spell = self.matk * 402 // 100 - 30
+        self.assertIn(dealt - spell, [self.matk * 80 * n // 100 - 30 for n in (3, 4)])
+        self.assertEqual((ogre.disoriented, ogre.shattered, ogre.sluggish), (True, 30, True))
+
+    def test_an_evaded_hit_does_nothing_else(self):
+        b, m, (ogre,), plan = self.wave(20)
+        b.evades = lambda *a, **k: True
+        b.execute(m, plan)
+        self.assertEqual((ogre.tile, ogre.hp, b.debuffs(ogre)), ((1, 3), 10 ** 6, []))
+
+    def test_estimate_is_the_average_and_never_a_lucky_kill(self):
+        total = 0
+        for seed in range(400):
+            b, m, (ogre,), plan = self.wave(1, ((1, 3),), seed)
+            b.execute(m, plan)
+            total += 10 ** 6 - ogre.hp
+        self.assertAlmostEqual(plan.hits[0][1] / (total / 400.), 1, delta=.08)
+        b, m, (ogre,), plan = self.wave(1, ((1, 3),), hp=self.matk * 250 // 100 + 5)
+        self.assertEqual(plan.kills, 0)
 
 
 if __name__ == "__main__":

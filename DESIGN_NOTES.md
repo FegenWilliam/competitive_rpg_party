@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1190 tests (with the old prototype's), all
+**Status (2026-12-24):** 1194 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2245,7 +2245,7 @@ specializes in:
   up**: the better one counts; a recast starts the 3 Cycles over.
   **Skill Gains:** +4 MP per level; while it's up: **level 5: enemies
   Disoriented; 10: every water spell's knockback +1** (Push 2/3, Water Ball 2
-  and 3 in the center, each Water Jet hit 2, Tidal Wave 11; not the water
+  and 3 in the center, each Water Jet hit 2, Tidal Wave 3-4 / 4-5; not the water
   quiver)**; 15: Waterlogged deals 100% of MATK per tile instead of 80%** (any
   push by anyone, the pusher's MATK; Water Jet's 120% stays, **the highest
   counts**)**; 20: allies' water spells +50% damage** (adds to other skill
@@ -2300,10 +2300,7 @@ specializes in:
   reduces it (at least 1), no CRIT, can't be evaded. Only from Summon Ocean.
 - **Waterlogged** (debuff, 2026-12-23) - **when a push can't move the target
   the full distance, it takes 80% of the pusher's MATK per missing tile** (a
-  unit or the edge in the way). **No limit** ("that's the fantasy"): Tidal
-  Wave counts as a push of 10 (800% on a Waterlogged enemy at the wall; **the
-  designer will rework Tidal Wave: water, then earth, then healing, then all current
-  innate spells**, 2026-12-23). Water magical damage, MDEF once per push; no
+  unit or the edge in the way). **No limit** ("that's the fantasy"). Water magical damage, MDEF once per push; no
   CRIT, can't be evaded; the unit it bumps into takes nothing. **Any push sets
   it off** (Tidal Wave, a water quiver's CRIT) and it isn't used up. Ends at
   Cycle End. **Unmovable** targets don't move but take the damage for every
@@ -2359,7 +2356,7 @@ specializes in:
     line crosses a wall tile (only touching a corner doesn't count).
   - **Goes over it:** any AOE not centered on the wall (Meteor, Water Ball, Arrow
     Rain), whole-battlefield skills, healing. **Waves stop at it:** Slash Aura,
-    Tidal Wave, Gust.
+    Gust. (Tidal Wave hits the whole battlefield since 2026-12-24.)
   - **Pushes stop at it** like at the edge (Waterlogged hurts). Fire can't burn or
     spread on it (assumed: fire already there goes out).
   - **Near** = the usual Near, diagonals included. Two walls don't add up.
@@ -3919,9 +3916,21 @@ specializes in:
           Confirmed: "a unique burn", no duration, burns every Cycle; it
           burns for 100, the next one hits for 140 -> 140 is the new
           benchmark.
-        - **Tidal Wave** (Water, 40 MP): 150% MATK to every enemy in **the 3
-          rows in front of the caster, as wide as the row**; **pushes each
-          one as far as it can go** (the way the spell is aimed).
+        - **Tidal Wave** (Water, 40 MP; redone 2026-12-24, was the 3 rows in
+          front and a push of 10): **250% MATK to every enemy, then Waterlogged,
+          then each is pushed 2-3 tiles in a random direction.** **Skill
+          Gains:** +3 MP and +8% per level; after the skill: **5: Disoriented;
+          10: Shatter 30; 15: Sluggish; 20: +1 knockback** (3-4). Level 20:
+          402%, 97 MP. **Assumed:** one of the 8 directions (as Water Ball's
+          center), distance and direction rolled per enemy; everyone is
+          Waterlogged first, then pushed one after another; an evaded hit does
+          nothing else; "after the skill" = after the pushes, so Shatter doesn't
+          help the wall damage; Earth Walls don't stop it (whole battlefield),
+          but pushes stop at them; Summon Ocean's +1 knockback counts, and so
+          does Magic User's +30% (not on the wall damage). Strategies count the
+          average wall damage, never as a sure kill; Guardian uses it as
+          knockback CC, from 5 as Disoriented. (`Battle.tidal_wave`,
+          `count_random_walls`.)
         - **Boulder Crush** (Earth, 60 MP): 300% MATK to one target, **Stagger
           3**.
       - Axes (2026-12-21):
