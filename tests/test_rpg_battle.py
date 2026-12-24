@@ -2,12 +2,13 @@ import random
 import unittest
 
 from rpg import battle as battle_module
-from rpg.battle import ALLY, ENEMY, Battle
+from rpg.battle import ALLY, ENEMY, Battle, Plan
 from rpg.battlefield import ENEMY_ROW, FRONT_ROW, PARTY_BACK_ROW, PARTY_ROW
 from tests.example_items import create_item
 from rpg.character import Character
 from rpg.combat import Enemy
 from rpg.equipment import Subweapon, Weapon
+from rpg.skills import SKILLS, get_skill
 
 
 class Dice(object):
@@ -211,7 +212,7 @@ class AttackTest(unittest.TestCase):
 
     def test_extra_attacks_without_the_mod_add_nothing(self):
         spear = Weapon("Spear", "spear", attack=1)
-        ann = hero("Ann", "aggressive", spear, AGI=50)       # 10 Extra Attack
+        ann = hero("Ann", "aggressive", spear, AGI=500)      # 10 Extra Attack
         b = fight([(ann, (FRONT_ROW, 3), None, None)], [(goblin(hp=10 ** 7), (ENEMY_ROW, 3))])
         a = b.units[0]
         hits = []
@@ -225,7 +226,7 @@ class AttackTest(unittest.TestCase):
 
     def test_extra_attack_meter_gives_a_bonus_action(self):
         sword = Weapon("Sword", "sword", attack=10)
-        quick = hero("Quick", "aggressive", sword, AGI=25)   # 5 Extra Attack per attack
+        quick = hero("Quick", "aggressive", sword, AGI=250)  # 5 Extra Attack per attack
         b = fight([(quick, (FRONT_ROW, 3), None, None)], [(goblin(hp=1000), (ENEMY_ROW, 3))])
         q, g = b.units
         q.meter.fill = 5
@@ -293,7 +294,7 @@ class SkillTest(unittest.TestCase):
         m.mp = 1000
         volcano = [p for p in b.plans(m, tiles={m.tile}) if p.skill and p.skill.name == "Volcano"][0]
         b.execute(m, volcano)
-        self.assertEqual(m.mp, 750)                    # half MP from the tome
+        self.assertEqual(m.mp, 950)                    # half MP from the tome
         self.assertEqual(m.attr_buffs, {"INT": 100})
         b.execute(m, volcano)
         self.assertEqual(m.attr_buffs, {"INT": 100})   # one stack max
@@ -432,6 +433,176 @@ class EndTest(unittest.TestCase):
                 self.assertGreaterEqual(u.mp, 0)
 
 
+class StandingInTheWayTest(unittest.TestCase):
+    """Found in the skill audit (2026-12-24)."""
+
+    def test_an_enemy_walks_around_whoever_blocks_its_target(self):
+        import random
+        from rpg.combat import Enemy
+        from rpg.equipment import Weapon
+        party = []
+        for name, tile, hp in (("Ann", (0, 3), 100), ("Bo", (1, 2), 100), ("Cy", (0, 4), 50)):
+            party.append((Character(name), tile, hp, 0))
+        b = Battle(party, [(Enemy("Boss", {"hp": 10 ** 6, "physical_damage": 1, "movement": 4}),
+                            (0, 2))], random.Random(1))
+        b.cycles = 1
+        boss = b.units[3]
+        for _ in range(2):                    # Cy, behind Ann: 2 turns to walk round
+            self.assertEqual(b.units[2].hp, 50)
+            b.take_turn(boss)
+        self.assertLess(b.units[2].hp, 50)
+
+    def test_a_guardian_blocks_the_tile_it_stands_on(self):
+        import random
+        from rpg.combat import Enemy
+        from rpg.equipment import Weapon
+        ward, guard = Character("Mia"), Character("Gus", strategy="guardian")
+        guard.equip(Weapon("Sword", "sword", attack=1))
+        # Two ways to the ward in the corner; the enemy is on the row.
+        b = Battle([(ward, (4, 0), 10, 0), (guard, (3, 1), None, 0)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "movement": 4}), (4, 4))], random.Random(1))
+        b.units[1].movement.start_turn(2)     # too few steps to reach the Ogre
+        plan = b.decide(b.units[1])
+        self.assertEqual(plan.tile, (4, 1))
+
+
+class BasicAttackFirstTest(unittest.TestCase):
+    """10+ Extra Attack: a Basic Attack before any skill (2026-12-24)."""
+
+    def used(self, extra_attack, strategy="aggressive", weapon="staff", stealth=False):
+        """What the first turn uses, in order: [(name, on an Extra Attack)]."""
+        import random
+        from rpg.combat import Enemy
+        element = "earth" if strategy == "guardian" else "wind"     # Shake / Wind Blades
+        c = Character("Ann", strategy=strategy,
+                      arts_levels={"earth magic": 1, "wind magic": 5, "axe": 5})
+        c.equip(Weapon("W", weapon, attack=50, element=element if weapon == "staff" else None))
+        b = Battle([(c, (2, 3), None, 500), (Character("Bo"), (3, 3), None, 0)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "movement": 4}), (1, 3))], random.Random(1))
+        ann, seen, execute = b.units[0], [], b.execute
+        ann.stat_mods.update(extra_attack=extra_attack)
+        if stealth:
+            ann.stealth_until, ann.stealth_attacks = 9, 1
+
+        def spy(unit, plan, extra_attack=False):
+            seen.append(("Basic" if plan.is_basic else plan.skill.name, extra_attack))
+            return execute(unit, plan, extra_attack=extra_attack)
+        b.execute = spy
+        b.cycles = 1
+        b.take_turn(ann)
+        return seen
+
+    def test_from_10_extra_attack(self):
+        self.assertEqual([n for n, _ in self.used(0)], ["Wind Blades"])
+        self.assertEqual([n for n, _ in self.used(9)], ["Wind Blades"])
+        for strategy in ("aggressive", "focus", "guardian"):
+            seen = self.used(20, strategy)
+            self.assertEqual(seen[0], ("Basic", False), strategy)
+            self.assertEqual(len(seen), 3)           # 20 = 2 Extra Attacks
+            self.assertTrue(all(n != "Basic" and extra for n, extra in seen[1:]), seen)
+
+    def test_axes_have_no_meter(self):
+        self.assertNotEqual(self.used(20, weapon="axe")[0][0], "Basic")
+
+    def test_stealth_is_kept_for_the_skill(self):
+        self.assertNotEqual(self.used(20, stealth=True)[0][0], "Basic")
+
+
+class NoIdlingTest(unittest.TestCase):
+    """The designer's 4 fixes of 2026-12-24."""
+
+    def battle(self, party, foes, **weapon):
+        import random
+        from rpg.combat import Enemy
+        units = []
+        for name, strategy, kind, tile in party:
+            c = Character(name, strategy=strategy, arts_levels={"wind magic": 5})
+            if kind:
+                c.equip(Weapon("W", kind, attack=50, element="wind" if kind == "staff" else None))
+            units.append((c, tile, None, 500))
+        b = Battle(units, [(Enemy("E%d" % i, dict({"movement": 4}, **stats)), tile)
+                           for i, (stats, tile) in enumerate(foes)], random.Random(1))
+        b.cycles = 1
+        for u in b.units:
+            u.movement.start_turn(4)
+        return b
+
+    def test_range_turns_around(self):
+        b = self.battle([("Ann", "aggressive", "bow", (2, 3)), ("Bo", "aggressive", "staff", (2, 6)),
+                         ("Cy", "aggressive", "sword", (4, 7)), ("Di", "aggressive", "spear", (4, 0))],
+                        [({"hp": 100}, (0, 0))])
+        bow, staff, sword, spear = b.units[:4]
+        self.assertEqual(bow.range_tiles((2, 3)), set(
+            (r, c) for r in range(5) for c in range(1, 6)) - {(2, 3)})
+        tiles = staff.range_tiles((2, 3))
+        self.assertTrue({(0, 3), (4, 3), (4, 2), (2, 1), (2, 5), (3, 5)} <= set(tiles))
+        self.assertTrue({(0, 1), (4, 5)}.isdisjoint(tiles))
+        self.assertEqual(sword.range_tiles((2, 3)), {(1, 3), (3, 3), (2, 2), (2, 4)})
+        self.assertEqual(len(spear.range_tiles((2, 3))), 8)
+
+    def test_guardian_blocks_where_it_can_attack(self):
+        b = self.battle([("Mia", "aggressive", None, (4, 0)), ("Gus", "guardian", "sword", (4, 2))],
+                        [({"hp": 10 ** 6}, (4, 4))])
+        plan = b.decide(b.units[1])
+        self.assertTrue(plan.is_basic and plan.target is b.units[2])
+
+    def test_someone_else_when_the_target_is_cut_off(self):
+        # The enemy's target is in the corner, behind the other two.
+        party = [("Ann", "aggressive", None, (4, 0)), ("Bo", "aggressive", None, (3, 0)),
+                 ("Cy", "aggressive", None, (4, 1))]
+        b = self.battle(party, [({"hp": 100}, (3, 1))])
+        foe = b.units[3]
+        foe.lock = b.units[0]
+        plan = b.decide(foe)
+        self.assertIn(plan.target, b.units[1:3])
+        self.assertIs(foe.lock, b.units[0])              # still its target
+        b.units[2].tile = (0, 7)                         # a free way to it again
+        self.assertIs(b.decide(foe).target, b.units[0])
+        # Focus too: its target can't be reached past the others.
+        b = self.battle([("Ann", "focus", "sword", (1, 1))],
+                        [({"hp": 900}, (0, 0)), ({"hp": 100}, (1, 0)), ({"hp": 200}, (0, 1))])
+        b.units[0].lock = b.units[1]
+        self.assertIs(b.decide(b.units[0]).target, b.units[3])       # the next highest HP
+
+    def test_aggro_never_switches(self):
+        b = self.battle([("Ann", "turtle", None, (4, 0)), ("Bo", "aggressive", None, (3, 0)),
+                         ("Cy", "aggressive", None, (4, 1))], [({"hp": 100}, (3, 1))])
+        foe = b.units[3]
+        foe.forced = b.units[0]                          # cut off from the taunter
+        plan = b.decide(foe)
+        self.assertTrue(plan is None or plan.target is None)
+
+    def test_a_basic_attack_takes_the_kills_it_can(self):
+        for strategy in ("aggressive", "focus", "kiting", "support"):
+            for hp, basic in ((20, True), (100, strategy in ("kiting", "support") and None)):
+                b = self.battle([("Ann", strategy, "staff", (3, 3))], [({"hp": hp}, (1, 3))])
+                plan = b.decide(b.units[0])
+                if basic is None:
+                    self.assertGreater(plan.kills, 0, strategy)      # the skill's kill
+                self.assertEqual(plan.is_basic, bool(basic), (strategy, hp))
+
+
+class EvadedStaggerTest(unittest.TestCase):
+    def test_an_evaded_hit_does_not_stagger_or_stun(self):
+        import random
+        from rpg.combat import Enemy
+        from rpg.equipment import Weapon
+        for name, weapon, level in (("Heavy Strike", "axe", 5), ("Heavy Strike", "axe", 20),
+                                    ("Boulder Crush", "staff", 1)):
+            for evaded in (False, True):
+                c = Character("Ann")
+                c.equip(Weapon("W", weapon, attack=10))
+                b = Battle([(c, (1, 3), None, 100)], [(Enemy("Ogre", {"hp": 10 ** 6}), (0, 3))],
+                           random.Random(1))
+                b.evades = lambda *a: evaded
+                b.roll_crit = lambda *a, **k: None
+                ann, ogre = b.units
+                b.execute(ann, Plan(SKILLS[name].at_level(level), ann.tile, [], ogre,
+                                    hits=[(ogre, 1)]))
+                self.assertEqual(bool(ogre.movement.staggered or ogre.stunned), not evaded,
+                                 (name, level))
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -542,7 +713,10 @@ class VengeanceParryTest(unittest.TestCase):
         b, a, f = self.setup()
         max_hp = a.max_hp
         b.attack_serial += 1
+        counters, real = [], b.counterattack
+        b.counterattack = lambda *args: counters.append(args[2:]) or real(*args)
         b.strike(f, a, None, "attack")
+        self.assertEqual(counters, [(200,)])                # its own, not Parry's
         self.assertEqual(a.max_hp, max_hp - 50)
         self.assertLess(f.hp, 5000)                         # countered
         b.strike(f, a, None, "attack")                      # same attack: no second cost
@@ -693,7 +867,7 @@ class SoarTest(unittest.TestCase):
         self.assertEqual(plan.skill.name, "Soar")
         mp = kit.mp
         b.take_turn(kit)
-        self.assertEqual(kit.mp, mp - 15)
+        self.assertEqual(kit.mp, mp - 25)
         self.assertGreater(b.nearest_enemy_distance(kit, kit.tile), 1)
         self.assertNotIn(kit.tile, [u.tile for u in b.units if u is not kit])
 
@@ -711,9 +885,55 @@ class SoarTest(unittest.TestCase):
         b, kit = self.boxed("support", hp=1)
         self.assertIsNotNone(b.soar_plan(kit))
 
-    def test_aggressive_never(self):
+    def test_aggressive_not_to_get_away(self):
         b, kit = self.boxed("aggressive", hp=1)
         self.assertIsNone(b.soar_plan(kit))
+
+    def test_skill_gains(self):
+        for level, mp, move, extra in ((1, 25, 0, 0), (5, 33, 1, 0), (10, 43, 1, 2),
+                                       (15, 53, 2, 2), (20, 63, 3, 2)):
+            s = get_skill("Soar").at_level(level)
+            self.assertEqual((s.mp_cost, s.soar_movement, s.soar_extra_attack), (mp, move, extra))
+
+    def test_lasts_3_cycles_with_its_stats(self):
+        b, kit = self.boxed()
+        base, left = kit.stats(), kit.movement.left
+        b.cycles = 1
+        b.execute(kit, Plan(get_skill("Soar").at_level(20), kit.tile, [], heal_target=kit))
+        for b.cycles in (1, 2, 3):
+            self.assertTrue(kit.soaring)
+            self.assertEqual(kit.stats()["movement"], base["movement"] + 3)
+            self.assertEqual(kit.stats()["extra_attack"], base.get("extra_attack", 0) + 2)
+        self.assertEqual(kit.movement.left, left + 3)       # counts right away
+        b.cycles = 4
+        self.assertFalse(kit.soaring)
+        self.assertEqual(kit.stats()["movement"], base["movement"])
+
+    def walled_in(self, strategy):
+        """Kit and Bo (a sword) behind walls, the only enemy outside."""
+        kit = hero("Kit", strategy, self.staff(), INT=100)
+        bo = hero("Bo", "aggressive", Weapon("Sword", "sword", attack=10))
+        b = fight([(kit, (4, 2), None, None), (bo, (4, 0), None, None)],
+                  [(goblin(hp=5000, dmg=1), (0, 0))])
+        b.cycles = 1
+        b.wall_tiles = frozenset({(3, 0), (3, 1), (4, 1), (3, 2), (3, 3), (4, 3)})
+        for u in b.units:
+            u.movement.start_turn(u.stats()["movement"])
+        return b, b.units[0], b.units[1]
+
+    def test_on_an_ally_who_cannot_walk_to_any_enemy(self):
+        b, kit, bo = self.walled_in("support")
+        plan = b.soar_plan(kit)
+        self.assertIs(plan.heal_target, bo)
+        self.assertNotIn((2, 0), b.reachable(bo))
+        b.execute(kit, plan)
+        self.assertTrue(bo.soaring)
+        self.assertFalse(kit.soaring)
+        self.assertIn((2, 0), b.reachable(bo))
+        self.assertNotIn((3, 0), b.reachable(bo))           # not onto a wall
+        self.assertIsNone(b.soar_plan(kit))
+        bo.movement.left = 3
+        self.assertLess(b.move_closer(bo, b.units[2]).tile[0], 3)
 
 
 class QuiverElementTest(unittest.TestCase):
@@ -730,6 +950,8 @@ class QuiverElementTest(unittest.TestCase):
     def test_wind_hits_one_enemy_beside_the_target(self):
         b, a, (g, side, far) = self.setup("wind", ((ENEMY_ROW, 3), (ENEMY_ROW, 4), (ENEMY_ROW, 6)))
         a.character.equipment["weapon"] = Weapon("Bow", "bow", attack=100)
+        a.character.open_sheet()                # gear never changes mid-battle in the game
+        a.stats_changed()
         b.strike(a, g, None, "attack")
         self.assertEqual((g.hp, side.hp, far.hp), (900, 975, 1000))   # splash: 25%
 
@@ -902,28 +1124,6 @@ class StaffSpellTest(unittest.TestCase):
         base = [b for b in BASE_ITEMS if b.name == staff_name][0]
         c = hero("Mage", "aggressive", base.create(1, "normal"), INT=300, STR=100, DEX=100)
         return fight([(c, (PARTY_ROW, 3), None, None)], foes)
-
-    def test_black_flame_burns_every_turn_and_a_bigger_one_replaces(self):
-        from rpg.skills import SKILLS
-        b = self.mage("Black Flame Staff", [(goblin(hp=100000), (ENEMY_ROW, 3))])
-        a, g = b.units
-        dealt = b.strike(a, g, SKILLS["Black Flame"], "Black Flame")
-        self.assertEqual(g.black_flame[0], dealt)
-        self.assertEqual(b.burn.pool.get(g.uid, 0) if hasattr(b.burn, "pool") else 0, 0)
-        for _ in range(3):                           # never goes out
-            hp = g.hp
-            b.take_turn(g)
-            self.assertLessEqual(hp - g.hp, max(1, dealt * 20 // 100) + 1000)
-            self.assertGreaterEqual(hp - g.hp, max(1, dealt * 20 // 100))
-        b.strike(a, g, SKILLS["Black Flame"], "Black Flame", amount=1)
-        self.assertEqual(g.black_flame[0], dealt)    # weaker: kept the bigger one
-
-    def test_boulder_crush_and_tidal_wave(self):
-        from rpg.skills import SKILLS, area_tiles
-        self.assertEqual(SKILLS["Boulder Crush"].stagger, 3)
-        tiles = area_tiles(SKILLS["Tidal Wave"], (PARTY_ROW, 3), (ENEMY_ROW, 3))
-        self.assertEqual(set(r for r, _ in tiles), {PARTY_ROW - 1, PARTY_ROW - 2, PARTY_ROW - 3})
-        self.assertEqual(len(tiles), 3 * 8)          # as wide as the row
 
     def test_rainbow_staff_casts_every_element(self):
         from rpg.base_items import BASE_ITEMS

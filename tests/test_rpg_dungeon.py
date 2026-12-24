@@ -174,7 +174,7 @@ class DungeonRunTest(unittest.TestCase):
         self.assertEqual(len(counted), 4)            # the boss wiped the party
         fought = sum(len(b.result.summary.deaths) for b in counted)
         self.assertEqual(run.gold, 5 * fought)
-        self.assertEqual(run.pending_exp, 10 * fought)
+        self.assertEqual(run.exp_earned, 10 * fought)
         self.assertEqual(run.battles[-1].rewards, (0, 0, []))
 
     def test_accessory_exp_and_gold_for_the_whole_party(self):
@@ -187,15 +187,14 @@ class DungeonRunTest(unittest.TestCase):
         self.assertTrue(record.reward_counting)
         self.assertEqual(run.gold, 150)
 
-    def test_exp_given_after_the_wipe(self):
+    def test_exp_given_right_away(self):
         run = DungeonRun([hero("Ann")], self.dungeon(rewards=lambda e, f, b: (1000, 0, [])),
                          rng=random.Random(5))
         ann = run.party[0]
         run.fight_next()
-        self.assertEqual(ann.level, 1)
+        self.assertGreater(ann.level, 1)          # mid-run, after one battle
         gained = run.run()
-        self.assertGreater(gained["Ann"], 0)
-        self.assertGreater(ann.level, 1)
+        self.assertEqual(gained["Ann"], ann.level - 1)
 
     def test_heal_between_floors_and_floor_two(self):
         weak_boss = Enemy("Ogre", {"hp": 10, "physical_damage": 1}, boss=True)

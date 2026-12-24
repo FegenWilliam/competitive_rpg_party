@@ -56,10 +56,22 @@ def cleave_targets(enemy_hp, target, cleave):
 #     switching. Higher caps need more save to keep up.
 #   - A skill on the same target keeps the stacks but doesn't add any
 #     (unless the skill says so). A skill on another target is a switch.
-#   - The Extra Attack Meter multiplies: a double attack at 3 stacks = 6 hits.
+#   - Bows have no Extra Attack Meter (like axes; designer, 2026-12-24): a bow
+#     never gets Extra Attacks. Its Extra Attack raises the Barrage stats
+#     instead: +1 Cap per 5, +1 Gain per 10, +1 Save per 15.
 BASE_BARRAGE_GAIN = 1
 BASE_BARRAGE_CAP = 2
 BASE_BARRAGE_SAVE = 0
+EXTRA_ATTACK_PER_CAP = 5
+EXTRA_ATTACK_PER_GAIN = 10
+EXTRA_ATTACK_PER_SAVE = 15
+
+
+def extra_attack_barrage(extra_attack):
+    """The (gain, cap, save) a bow gets from its Extra Attack."""
+    points = max(0, extra_attack)
+    return (points // EXTRA_ATTACK_PER_GAIN, points // EXTRA_ATTACK_PER_CAP,
+            points // EXTRA_ATTACK_PER_SAVE)
 
 
 class BarrageTracker(object):
@@ -69,27 +81,36 @@ class BarrageTracker(object):
         self.last_target = last_target
         self.stacks = stacks
 
-    def _switch_to(self, target, save):
-        self.stacks = min(self.stacks, save)
+    def now(self, floor=0):
+        """The stacks there are; Minimum Barrage (floor) counts even before
+        the first attack."""
+        return max(self.stacks, floor)
+
+    def next_hits(self, target, gain, cap, save, floor=0):
+        """Stacks (= hits) of a basic attack on target."""
+        if target == self.last_target:
+            return min(self.now(floor) + gain, cap)
+        return min(max(min(self.now(floor), save) + 1, floor), cap)
+
+    def _switch_to(self, target, save, floor=0):
+        self.stacks = max(min(self.now(floor), save), floor)
         self.last_target = target
 
     def attack(self, target, gain=BASE_BARRAGE_GAIN, cap=BASE_BARRAGE_CAP,
-               save=BASE_BARRAGE_SAVE, bar_hits=1):
+               save=BASE_BARRAGE_SAVE, bar_hits=1, floor=0):
         """Call once per basic attack. bar_hits is 2 when the extra-attack
         meter triggers. Returns the total number of hits."""
-        if target == self.last_target:
-            self.stacks = min(self.stacks + gain, cap)
-        else:
-            self._switch_to(target, save)
-            self.stacks = min(self.stacks + 1, cap)
+        self.stacks = self.next_hits(target, gain, cap, save, floor)
+        self.last_target = target
         return self.stacks * bar_hits
 
-    def skill(self, target, save=BASE_BARRAGE_SAVE, adds=0, cap=BASE_BARRAGE_CAP):
+    def skill(self, target, save=BASE_BARRAGE_SAVE, adds=0, cap=BASE_BARRAGE_CAP,
+              floor=0):
         """Call when the bow user uses a skill on a target. Keeps stacks on
         the same target; `adds` is for skills that say they build barrage."""
         if target != self.last_target:
-            self._switch_to(target, save)
-        self.stacks = min(self.stacks + adds, cap)
+            self._switch_to(target, save, floor)
+        self.stacks = min(self.now(floor) + adds, cap)
 
 
 # --- Dagger (subweapon): Follow Up ---------------------------------------

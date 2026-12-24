@@ -1,7 +1,8 @@
 import unittest
 
 from rpg import attributes
-from rpg.attributes import derive_stats, heavy_hitter_damage, uses_extra_attack_meter
+from rpg.attributes import (HEAVY_HITTER_STR_RATIO, derive_stats, heavy_hitter_damage,
+                            uses_extra_attack_meter)
 from rpg.battlefield import (ENEMY_FACING, ENEMY_ROW, FRONT_ROW, PARTY_ROW,
                              attack_tiles)
 from rpg.character import Character
@@ -128,21 +129,20 @@ class BarrageTest(unittest.TestCase):
 
 class HeavyHitterTest(unittest.TestCase):
     def test_extra_attack_becomes_damage(self):
-        # 10 AGI = 2 extra attack; 2 x 0.5 x 40 STR = 40 bonus damage
-        stats = derive_stats({"STR": 40, "AGI": 10}, "axe")
+        # 100 AGI = 2 extra attack; 2 x the lever x 40 STR
+        stats = derive_stats({"STR": 40, "AGI": 100}, "axe")
         self.assertEqual(stats["extra_attack"], 2)
-        self.assertEqual(stats["heavy_hitter_damage"], 40)
+        self.assertEqual(stats["heavy_hitter_damage"], int(80 * HEAVY_HITTER_STR_RATIO))
 
-    def test_one_extra_attack_is_half_str(self):
-        stats = derive_stats({"STR": 30, "AGI": 5}, "axe")     # 1 extra attack
-        self.assertEqual(stats["heavy_hitter_damage"], 15)
+    def test_one_extra_attack_is_str_times_the_lever(self):
+        stats = derive_stats({"STR": 30, "AGI": 50}, "axe")     # 1 extra attack
+        self.assertEqual(stats["heavy_hitter_damage"], int(30 * HEAVY_HITTER_STR_RATIO))
 
     def test_rounds_down(self):
-        stats = derive_stats({"STR": 31, "AGI": 5}, "axe")
-        self.assertEqual(stats["heavy_hitter_damage"], 15)
+        self.assertEqual(heavy_hitter_damage(1, 31, 0.5 / HEAVY_HITTER_STR_RATIO), 15)
 
     def test_only_axes(self):
-        self.assertEqual(derive_stats({"STR": 40, "AGI": 10}, "sword")["heavy_hitter_damage"], 0)
+        self.assertEqual(derive_stats({"STR": 40, "AGI": 100}, "sword")["heavy_hitter_damage"], 0)
 
     def test_no_bar_for_axes(self):
         self.assertFalse(uses_extra_attack_meter("axe"))
@@ -162,12 +162,12 @@ class HeavyHitterTest(unittest.TestCase):
             attributes.BASE_STATS.update(old)
         self.assertEqual(stats["attacks_per_turn"], 1)
         self.assertEqual(stats["extra_attack"], 10)
-        self.assertEqual(stats["heavy_hitter_damage"], 50)
+        self.assertEqual(stats["heavy_hitter_damage"], int(100 * HEAVY_HITTER_STR_RATIO))
 
     def test_skill_multiplier(self):
-        self.assertEqual(heavy_hitter_damage(2, 40), 40)
-        self.assertEqual(heavy_hitter_damage(2, 40, skill_multiplier=1.5), 60)
-        self.assertEqual(heavy_hitter_damage(2, 40, skill_multiplier=0.25), 10)
+        for multiplier in (1, 1.5, 0.25):
+            self.assertEqual(heavy_hitter_damage(2, 40, skill_multiplier=multiplier),
+                             int(80 * HEAVY_HITTER_STR_RATIO * multiplier))
 
 
 class InnateSpellTest(unittest.TestCase):
@@ -183,7 +183,7 @@ class InnateSpellTest(unittest.TestCase):
         c = Character("A")
         self.assertEqual(c.skills(), [])
         c.equip(Weapon("Ember Staff", "staff", innate_spell="Fireball"))
-        self.assertEqual(c.skills(), ["Mini-Heal", "Fireball"])
+        self.assertEqual(c.skills(), ["Heal", "Fireball"])
         c.unequip("weapon")
         self.assertEqual(c.skills(), [])
 
@@ -196,7 +196,7 @@ class InnateSpellTest(unittest.TestCase):
     def test_saved(self):
         c = Character("A")
         c.equip(Weapon("Ember Staff", "staff", innate_spell="Fireball"))
-        self.assertEqual(Character.from_dict(c.to_dict()).skills(), ["Mini-Heal", "Fireball"])
+        self.assertEqual(Character.from_dict(c.to_dict()).skills(), ["Heal", "Fireball"])
 
 
 class TomeTest(unittest.TestCase):
@@ -229,7 +229,7 @@ class TomeTest(unittest.TestCase):
         tome = self.make(unique_skills=["Chain Lightning", "Static Field"])
         c = Character("A")
         c.equip(tome)
-        self.assertEqual(c.skills(), ["Chain Lightning", "Static Field"])
+        self.assertEqual(c.skills(), ["Puncture", "Chain Lightning", "Static Field"])  # mimics a spear
         with self.assertRaises(ValueError):
             Weapon("Sword", "sword", unique_skills=["Spin"])
 
@@ -265,7 +265,7 @@ class TomeTest(unittest.TestCase):
     def test_unique_skills_saved(self):
         c = Character("A")
         c.equip(self.make(unique_skills=["Chain Lightning"]))
-        self.assertEqual(Character.from_dict(c.to_dict()).skills(), ["Chain Lightning"])
+        self.assertEqual(Character.from_dict(c.to_dict()).skills(), ["Puncture", "Chain Lightning"])
 
 
 class RangeTest(unittest.TestCase):

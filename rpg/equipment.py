@@ -684,6 +684,12 @@ class Weapon(Equipment):
         return self._damage_type or WEAPON_DAMAGE_TYPE.get(self.acts_as)
 
     @property
+    def attack_tag(self):
+        """P (PATK), M (MATK) or "P/M" (both): what a Bow Art's "Bow Attack"
+        uses with this bow."""
+        return {"physical": "P", "magical": "M", "both": "P/M"}.get(self.damage_type)
+
+    @property
     def cleave(self):
         """Cleave: the weapon's own + a Cleave Implicit."""
         return self.base_cleave + self.implicits.get("cleave", 0)

@@ -30,7 +30,7 @@ How a battle flows (designer's rules):
 - A run only ends in a wipe - there's no reason to leave early (no
   downside, it all resolves in seconds).
 - Enemies: usually 1 skill per enemy type, otherwise the basic attack.
-  They can crit and evade, but get no extra attacks.
+  They can evade, but never crit and get no extra attacks.
 - Rewards: exp, gold and loot (equipment).
 - When per-turn effects tick (marks, poison, Follow Up limit) is
   defined per mechanic.
@@ -176,10 +176,23 @@ def push_direction(origin, target):
     return ((dr > 0) - (dr < 0), (dc > 0) - (dc < 0))
 
 
-def knockback(origin, target, distance, occupied=()):
+def push_side(origin, target):
+    """push_direction for a target anywhere: a diagonal one is pushed along
+    the longer distance (a tie: up or down). Never diagonally."""
+    dr, dc = target[0] - origin[0], target[1] - origin[1]
+    if abs(dr) >= abs(dc):
+        dc = 0
+    else:
+        dr = 0
+    return push_direction((0, 0), (dr, dc))
+
+
+def knockback(origin, target, distance, occupied=(), step=None):
     """Where the target ends up. origin: the tile the push comes from.
-    occupied: tiles of every other unit."""
-    step = push_direction(origin, target)
+    occupied: tiles of every other unit. step: a direction of its own (Water
+    Ball: diagonals too)."""
+    if step is None:
+        step = push_side(origin, target)
     tile = target
     for _ in range(distance):
         nxt = (tile[0] + step[0], tile[1] + step[1])
@@ -197,6 +210,8 @@ class Movement(object):
     def __init__(self):
         self.left = 0
         self.staggered = 0      # movement lost next turn (crits, earth)
+        self.last_lost = 0      # Movement missing on its last turn (Rock Barrage)
+        self.on_stagger = None  # called after a Stagger (Concussion)
 
     def stagger(self, amount=CRIT_STAGGER):
         """Staggered: less movement on the next turn. A crit is 1; earth
@@ -204,6 +219,8 @@ class Movement(object):
         if amount < 0:
             raise ValueError("Stagger can't be negative.")
         self.staggered += amount
+        if self.on_stagger is not None:
+            self.on_stagger()
 
     def start_turn(self, movement_stat):
         self.left = max(0, movement_stat - self.staggered)
@@ -239,11 +256,12 @@ class Enemy(object):
     otherwise the basic attack. They evade but never crit and never get
     extra attacks. Usually built from an EnemyTemplate (rpg/enemies.py).
     element: the element of all its attacks (None = none). final_boss:
-    the dungeon's last boss - stall damage can't kill it."""
+    the dungeon's last boss - stall damage can't kill it. stun_immune:
+    can never be stunned (some bosses, not all)."""
 
     def __init__(self, name, stats=None, attack_range=UNARMED_RANGE, damage_type="physical",
                  boss=False, strategy="heat_seeking", skill=None, element=None,
-                 final_boss=False):
+                 final_boss=False, stun_immune=False):
         if strategy not in STRATEGIES:
             raise ValueError("Unknown strategy: {}".format(strategy))
         merged = dict(BASE_STATS)
@@ -256,6 +274,7 @@ class Enemy(object):
         self.skill = skill         # skill name (an enemy skill)
         self.element = element
         self.final_boss = final_boss
+        self.stun_immune = stun_immune
         self.damage_bonus = 0          # Floor Trials (rpg/trials.py)
         self.skill_damage_bonus = 0
         self.skill_every_cut = 0
@@ -272,13 +291,14 @@ class Enemy(object):
         return {"name": self.name, "stats": dict(self.stats), "attack_range": list(self.attack_range),
                 "damage_type": self.damage_type, "boss": self.boss,
                 "strategy": self.strategy, "skill": self.skill,
-                "element": self.element, "final_boss": self.final_boss}
+                "element": self.element, "final_boss": self.final_boss,
+                "stun_immune": self.stun_immune}
 
     @classmethod
     def from_dict(cls, d):
         return cls(d["name"], d["stats"], d["attack_range"], d["damage_type"], d["boss"],
                    d.get("strategy", "heat_seeking"), d.get("skill"), d.get("element"),
-                   d.get("final_boss", False))
+                   d.get("final_boss", False), d.get("stun_immune", False))
 
 
 class TargetLock(object):

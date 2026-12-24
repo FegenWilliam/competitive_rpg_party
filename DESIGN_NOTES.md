@@ -13,10 +13,47 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 ## Handover: where we are (read this first in a new chat)
 
 **Starting a new chat:** read this whole file first, then run the tests.
-Work on the branch the session gives you (last: `claude/beautiful-dijkstra-0j3z26`). Only commit when all tests
+**Before building any new mechanic:** check the "Locked on dungeon enter" table.
+Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
-**Status (2026-12-21):** 753 tests (with the old prototype's), all
+**Stat rechecks (designer, 2026-12-22):** a character's stat sheet (gear,
+attributes, class) is worked out **on dungeon enter** and never again in the
+run. A **buff or debuff that changes stats** redoes only the battle part on
+top of it. **Nothing else rechecks:** Stagger, Stun, Disoriented, Bleed and HP
+are tracked on their own. A feature that changes a build mid-run (e.g. Mastery
+EXP feeding a perk) must call `Character.open_sheet()`. (Code:
+`Character.sheet`, `Unit.stats`; `tests/test_rpg_stat_cache.py` compares every
+read with a fresh one.)
+**Skill lists:** which skills a character has is worked out **on dungeon enter
+and on a Mastery level up** (`Character.mastery_level_up`, not called by
+anything yet); **Skill Levels are applied on dungeon enter and on a Skill Level
+up**. Only what changes in battle (MP, HPS, Favour, Holy Sword State, once per
+floor) is checked at each decision. (Code: `Character.ready_skills`.)
+**Class perks and gear facts:** also worked out once: see "Locked on dungeon enter".
+**Decision memo (2026-12-24, optimization round 2):** while one unit decides its
+next action, every damage estimate, usable skill and attack list is worked out
+once and kept, then forgotten (`Battle.memo`, `Battle.remember`). A hit's key
+holds: both units' stats, the skill, crit, Backstab, being beside the target, the
+AOE's center, AOE targets (wind) and Divine Barrage. **CHECK FOR EVERY NEW
+MECHANIC:** if a hit's damage newly depends on **where the caster stands** or
+on something a decision **tries out** (not a unit's stats), add it to that key.
+Walking routes and area shapes are kept for good (the board never changes): if
+the board's size or movement rules ever change in battle, look at `_routes`,
+`_steps` and `centered_area_tiles`. (`DecisionMemoTest` compares battles.)
+**Round 3 (2026-12-24):** holy, innate and class skills checked: only Waterlogged's push
+damage was worked out again and again (89% the same); it's in the memo now. Fixed: the
+kept attack list didn't notice Stealth's "what if" (Stealth, MP), so Assassins below
+Stealth level 5 skipped the bonus action. **The attack list and usable skills have keys
+too** (`Battle.plans`, `Unit.usable_skills`): anything a decision tries out goes in them.
+**Balance is judged as a race (designer, 2026-12-22):** the game is competitive,
+so time spent grinding one build (every skill leveled, perfect gear, lots of
+MP) is time lost to the other players. A maxed-out combo being huge is **not**
+a balance problem by itself. Don't warn about it or test only maxed builds:
+compare what a player would realistically have at that point of the race.
+**Same seed = same battle:** never pick from an unordered set; full ties go by
+battle order (`Battle.in_order`).
+**Status (2026-12-24):** 1230 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -44,7 +81,7 @@ game.
 | `rpg/classes.py` | classes, perks, ranks 1-5, inheritance (`effective_class`, `replaces`), class skills, perk choices; every beginner and intermediate class |
 | `rpg/enhancement.py` | enhancement: item level, cost (gold + Enhancement Crystals), buff and mod steps, mod pool, Reforging, Purse |
 | `rpg/loot.py` | Bundles (equipment drops: rarity + item level until opened), Bundle rolls |
-| `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp held until the wipe |
+| `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp handed out right away |
 
 **Done:** base rules, attributes, requirements, battlefield, all six
 weapon types, all four subweapon types plus tomes, items (rarity, mods,
@@ -56,23 +93,32 @@ classes (all beginner classes with rank perks, Blocker and Thief included;
 intermediate: Axe, Sword, Spear, Bow, Mage, Cleric Adept, Duelist,
 Defender, Assassin, Generalist - **every intermediate class**), Dual
 Wield skills, Parry, Aggro (Taunt, Provoking Cry), Block, Backstab,
-Stealth, Assassinate.
+Stealth, Assassinate. **Skills are done (2026-12-24): all 64**. The 55 mods,
+enhancement and the 282 base items too.
 
 **Scope for now: the game is one difficulty 1 dungeon of 100 floors.**
 First playtest goal: the first party to collect 10 Demon Lord's Tokens
 wins (temporary).
 
-**Right now (end of chat 2026-12-18): "Enchantment and modifiers" is DONE
-for now** - enhancement (2026-12-17) and **the mod list: 55 mods**
-(2026-12-17/18; see Mods in the Decisions log). Classes were done before.
-**NEXT CHAT: a new system** - the designer picks (priority list below:
-economy is next). Wait for them to describe it. The designer makes the
-PR; don't open one yourself.
+**NEXT (designer, 2026-12-24): ENEMIES. Then the economy** - enemies come first
+because they also dictate EXP, gold and loot.
+- **Now:** only the **Goblin** exists, with placeholder numbers
+  (`rpg/enemies.py`). Its rules are done: see "Enemies and spawns" and "Area
+  Level" (monster numbers will scale with it).
+- **Needed from the designer:** more enemies per floor range (name, PATK or MATK,
+  speed, evasion, range, element, a skill), a boss pool, the unique floor-100
+  boss (immune to Rana's Aquatic Primordial Launcher), HP / ATK / PDEF / MDEF per
+  floor, then what each gives (EXP, gold, loot).
+- Suggested, not confirmed: start with 5-8 enemies and 2-3 bosses for floors 1-20.
+- **Simulations: use real values.** Item Level is only 1-5 on difficulty 1 (it is
+  **not** the Level needed to equip); 395 Attribute Points at level 60. The MP
+  test and the 2 squishy + 2 Guardian party test (2026-12-24) used wrong ones
+  and the old Extra Attack: redo them before balancing from them.
+
+The designer makes the PR; don't open one yourself.
 **Playtest plan:** once every system is in, Claude runs a few full runs
-(simulated); the designer hoped for Sunday 2026-12-20 (Monday if limits
-run out). ~55% of the systems were there on 2026-12-18. Expect a big
-balance patch after it (mod numbers, % Damage half rolls, Extra Attack
-Extra Attack may be deleted...).
+(simulated). Expect a big balance patch after it (mod numbers, % Damage
+half rolls, Extra Attack Extra Attack may be deleted...).
 Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 `tests/test_rpg_classes.py`.
 
@@ -129,7 +175,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   **10 of each main weapon** (sword, spear, axe, staff, bow). Every slot
   covers Bundle levels 1-50 (playtest 1 = floors 1-100). 23 are
   Dungeon Reward Chest only (Level 70+; `DUNGEON_REWARD_CHEST_POOL`).
-  **753 tests, all passing.** The Items list (Decisions log) has a table
+  The Items list (Decisions log) has a table
   per slot.
 - **Rules built along the way** (details in the Decisions log): Inherent
   vs Implicit; inherent growth (20% of a roll per item level, rarity
@@ -151,36 +197,27 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   Tidal Wave, Boulder Crush.
 - **Per-character settings picked before a run** (new; menus will need
   them): `Character.conduit_settings`, `blood_sacrifice`,
-  `conduit_booster`.
-- **NEXT (designer, 2026-12-21): more skills** (a new chat), **then back to
-  the economy** in another chat: character / weapon / element mastery
+  `conduit_booster`, `save_launcher_mp` (keep MP for Rana's Aquatic Primordial
+  Launcher).
+- **Economy list (after enemies):** character / weapon / element mastery
   EXP and curves (rename Weapon / Element Mastery in code), gold, crystal
   drops and stack size, selling, the loot bonus, Crafting (the implicit
-  crystal), Dungeon Reward Chest picking rules. There's no plain Fire
-  spell yet (only innates), so a Random staff that rolls Fire has Bolt
-  and healing only until one is designed.
+  crystal), Dungeon Reward Chest picking rules.
+- **REMIND the designer (due ~2026-12-28):** is Fukuta's Holy Light Burst
+  too broken? First lever: it ends Holy Sword State after use.
 
-**Economy chat (2026-12-18) - where it stopped (designer logged off for
-the night; "I'll drop a lot tomorrow"):** built Bundles (`rpg/loot.py`),
-the party's 60-slot Inventory and loot filter, the **Inherent / Implicit
-rework** (see Items), base items (`rpg/base_items.py`: 19 so far - Iron
-Plate, 6 starter amulets, 2 belts, 5 rings, 5 Level 30 weapons), **Area
-Level** (half the floor) and **Bundle level** (+-10 window), Soar in
-battle, token thresholds 600 / 700. **NEXT: the designer sends more base
-items** (no limit, probably 200+; many from their notepad). Add each to
-`BASE_ITEMS` (grouped by slot), a test, and a line in the Items list;
-check for duplicate names and slots with nothing in a floor range. Still
-open in the economy after that: Bundle (slot) weights, gold, exp, crystal
-drops and stack size, the loot bonus, selling. **Crafting** ("Crystals and
-Mod Modification") is its own section later.
+**Economy chat (2026-12-18) built:** Bundles and slot weights
+(`rpg/loot.py`), the party's 60-slot Inventory and loot filter, the
+Inherent / Implicit rework, Area Level and Bundle level, Soar in battle,
+token thresholds 600 / 700. **Still open in the economy:** see the
+Economy list above.
 
-**Designer's priority list (updated 2026-12-17):**
-1. **Enchantment and modifiers** (**one system**): **DONE for now**
-   (enhancement + 55 mods)
-2. Economy (rewards, gold, rank-up cost and test, Block choice swap cost,
-   exp curve, using the loot bonus)
-3. Advanced classes (later)
-(Classes: done.)
+**Designer's priority list (updated 2026-12-24):**
+1. **Enemies and bosses**
+2. Economy (EXP, gold and loot rewards, rank-up cost and test, Block choice swap
+   cost, EXP curve, using the loot bonus)
+3. Later: the main game loop, menus, Advanced classes, Titles, Crafting,
+   Consumables, Floor Trials for difficulty 3+
 **Save/load for a whole game comes LAST**, once every system is in place -
 don't keep bringing it up.
 
@@ -218,7 +255,8 @@ a few hundred times and assert the invariants.
 **Gotchas found while building:**
 - Extra Attacks don't fill the Extra Attack Meter (else 10+ Extra Attack
   chained forever). One attack can fill it several times (20 = 2).
-- Unit tests that need a staff must give it `innate_spell` and `element`.
+- Unit tests that need a staff must give it an `element` (an
+  `innate_spell` is optional since 2026-12-21).
 - Heavy Hitter is recounted after class perks in `Character.stats`.
 - PATK / MATK in `Character.stats` already hold the weapon's ATK. Tests
   that pass raw stat dicts to `hit_damage` must put the weapon ATK in
@@ -239,6 +277,40 @@ a few hundred times and assert the invariants.
 
 ---
 
+## Locked on dungeon enter (CHECK THIS FOR EVERY NEW MECHANIC)
+
+Designer, 2026-12-22: these are worked out **once, on dungeon enter**, and only
+read after that, because nothing can change them during a run **today**. That
+could change. **Before building any new skill, perk, item, trial or event, ask:
+can it change something in this table while in a dungeon?**
+
+| Locked | Comes from | Would be broken by, for example | Code |
+|---|---|---|---|
+| Stat sheet (before buffs) | attributes, gear, class, rank | spending Attribute Points or swapping gear mid-run (Stormwinds' Movement, EVA and MAX EVA and Summon Ocean's Movement and Earth Wall's PDEF / MDEF go on top: `Unit.stats`) | `sheet` |
+| Cleave (gear + class) | sword, mods, amulet, Sword perks | a skill or trial that gives Cleave | `cleave` |
+| Barrage gain / cap / save | bow, quiver, mods, Bow perks | a skill that raises the Barrage cap (bow buffs, what Extra Attack gives and Optika's Divine Barrage go on top: `Unit.barrage_stats`) | `barrage` |
+| Gear effects (implicits) | every equipped item | an item broken, disabled or upgraded mid-run | `implicit_total` |
+| Focused Slash cap | Sword perks | a buff that raises it | `focused_slash_cap` |
+| Has the Backstab perk | class, rank | a skill that lends Backstab | `class_flag` |
+| Class and active perks | class, rank, weapon, staff element | ranking up, or changing weapon or element mid-run | `class_info`, `active_perks` |
+| Usable skill list | Weapon Mastery, class, gear | anything that grants or blocks a skill | `ready_skills` |
+| Bow type (P / M / both) and Barrage Gain inside bow skills | the bow, Barrage gear | a skill that changes the bow's damage type or Barrage Gain mid-run | `leveled_skill` (`Skill.for_bow`) |
+| Enhancement Levels inside Double Strike and Cross Combo | both weapons' +N, read **once, on dungeon enter** | **no enhancing inside a dungeon** (confirmed 2026-12-24): the town / shop screens must refuse it when they're built | `weapon_enhancements` (`Character._enhanced`) |
+| Skill Levels | uses | nothing: a level up already refreshes that skill | `leveled_skill` |
+| Skill MP costs | skill, level, MP cost stats | a buff that lowers MP costs | `skill_mp_cost` |
+
+**If the answer is yes, pick one:**
+1. **A temporary buff or debuff** (a few Cycles): add it on top in battle and
+   leave the locked value alone. Holy Sword's +3 Cleave does this
+   (`Battle.unit_cleave`); stat buffs do it in `Unit.stats`.
+2. **A real change to the character** for the rest of the run: call
+   `Character.open_sheet()` right after it, which works everything out again.
+   A Mastery level up does this (`mastery_level_up`).
+
+Then update this table. A new locked value (`@dungeon_fact` in
+`rpg/character.py`) must be listed here, or a test fails
+(`tests/test_rpg_stat_cache.py`).
+
 ## Glossary (agreed terms - use these words)
 
 Confirmed 2026-12-16. Code names follow these where it matters
@@ -252,7 +324,7 @@ Confirmed 2026-12-16. Code names follow these where it matters
   (Code still says `arts_levels` / `arts_level`.)
 - **Element Mastery** (2026-12-20) - the same for magic: each element has
   its own, named for it (**Fire Mastery**, Wind Mastery...); "Element
-  Mastery" means all of them. Healing Magic: Healing Mastery (assumed).
+  Mastery" means all of them. Holy Magic (healing): Holy Mastery.
   The full rules come with the character & weapon exp talk, after the
   base items. (Code still treats them as arts levels.)
 - **Character Level / Character EXP** - the character's own level and exp.
@@ -264,10 +336,10 @@ Confirmed 2026-12-16. Code names follow these where it matters
   wielding; each counts as **2 different attacks** (strikes).
 - **Backstab** - a **Basic Attack** done from the **row right behind** an
   enemy (or in Stealth): +300% PATK as Bonus Damage (Thief). Assassinate
-  checks for Backstab position too. **Stealth** - a status: +50% EVA,
+  checks for Backstab position too. **Stealth** - a status: +50 EVA,
   and the next attack always counts as a Backstab (Assassin).
-- **Class skill** - a skill unlocked by a class perk (Double Strike, the
-  Cross trio, Parry). **Parry Stance** - Parry's stance until your next
+- **Class skill** - a skill unlocked by a class perk (Double Strike,
+  Cross Combo, Parry). **Parry Stance** - Parry's stance until your next
   Turn Start.
 - **Party** - a player's team of 4 characters. Each of the (up to) 4
   competitors has one party.
@@ -297,17 +369,28 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Extra Attack** - the stat (points into the meter). **Extra Attack
   Meter** - the meter it fills; **only Basic Attacks fill it.** Special
   Attacks only count if they say so (case by case: Follow Up fills it at
-  half rate). An Extra Attack (the action) is **a bonus action to attack
+  half rate). **Skill Extra Attack** (stat, 2026-12-21) - the exception:
+  every skill use, an Extra Attack's skill too, adds this to the meter
+  (the plain Extra Attack stat still never fills it on a skill). Expect
+  it on spears only. Puncture has its own (2 at level 20), added to the
+  stat. (`skill_extra_attack`) An Extra Attack (the action) is **a bonus action to attack
   once more** - not a turn.
-- **Levels:** **Character Level**; **Skill Level** (Arts and Spells);
+- **Levels:** **Character Level**; **Skill Level** (each skill's own
+  level, 2026-12-21; not the Mastery level that unlocks it);
   marks have a **Grade** (I, II, III); items have an **Enhancement
   Level** (+N).
 - **Stacks** - every status has its own stacking rules; to be settled
   in the modifiers discussion.
 - **Stagger** - reduces a target's movement on its next turn (crits,
   earth spells). **Stagger N** = N less movement.
-- **Stun** (not built yet) - a status effect that **skips the target's
-  turn entirely for X turns** (usually 1; set by the skill or effect).
+- **Stun** - a status effect that **skips the target's turn entirely
+  for X turns** (usually 1; set by the skill or effect).
+  **Stun immunity (2026-12-21):** after a unit's stunned turn, it **can't
+  be stunned during the next Cycle** - no perma stuns. A Stun on a unit
+  that's already stunned does nothing (**no stacking**, confirmed). **Some bosses (not
+  all) are stun immune** (`Enemy(stun_immune=True)`). Lord's Presence
+  only picks enemies that can be stunned. Code: `Battle.can_stun` /
+  `Battle.stun`, `Unit.stun_free_from`.
 - **Range** - how far an attack hits. Always "range", never "reach".
 - **Attributes** - STR, INT, DEX, VIT, AGI, LUK. **Attribute Points**:
   100 to start, 5 per level up (maybe other sources later). Attributes
@@ -321,6 +404,8 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Damage over Time (DoT):** **Poison** - true damage, not pooled, one
   tick per hit (Mythril Dagger; formerly "delayed damage"). **Burn** -
   20% of the pooled fire damage, fire only, magical (MDEF reduces it).
+  **Bleed** (2026-12-21) - Burn's physical twin: its own pool, PDEF
+  reduces it (Spear Throw).
 - **CRIT** (Critical Rate) - crit chance. **CRIT DMG** (Critical Damage)
   - a **direct multiplier** on the hit's damage. A crit has **Stagger 1** (base; mods may
   raise it later).
@@ -334,8 +419,11 @@ Confirmed 2026-12-16. Code names follow these where it matters
   range, or the range the attack names.
 - **Debuffs** - Stun, Poison, Burn, **Stagger** and other harmful status
   effects.
-  **Buffs** are separate. Both **last the whole battle unless they give a
-  duration.**
+  **Buffs** are separate. Both **last the whole battle unless they say
+  otherwise.** The ones that do: **until Cycle End** - Armor Break, Shatter,
+  Unarmored, Barrierless, Disoriented, Slowness; **until the target's next
+  turn** - Stun, Stagger, Poison, Burn, Bleed; Holy Sword State counts
+  Cycles.
 - **CC** (crowd control) - **Stun, Knockback, Stagger.** Nothing else
   planned.
 - **Weapon Speciality** - a weapon type's own mechanic (Cleave, Long
@@ -381,10 +469,7 @@ Confirmed 2026-12-16. Code names follow these where it matters
   floor 100 (the dungeon's special clear reward). How it picks is
   undesigned. Playtest 1 pool (`base_items.DUNGEON_REWARD_CHEST_POOL`,
   built by the playtest 1 rule): **every base of Level 70+** except the
-  Demon Lord's Ring(Replica) - Fortima Alloy Plated Junassi Greaves,
-  Caera's Ring, Transcendant Flash Ring, Ring of Immortality, the
-  Masterpiece Ring, Transcendant Mage Amulet, Left / Right-Side of the
-  World, Empty Headed.
+  Demon Lord's Ring(Replica) - 23 items.
 - **Innate Spell** - the spell a staff or tome comes with (Gale,
   Volcano). Always a spell; can be outside the normal spell pool.
 - **Arts** - all weapon skills (Axe Arts...). **Spells = Magic**
@@ -419,14 +504,19 @@ Confirmed 2026-12-16. Code names follow these where it matters
 
 ### Base rules (`rpg/constants.py`)
 - Level cap **100**.
-- **Exp is gained only when the dungeon run ends** (after the wipe).
-  Nobody levels up mid-dungeon. Extra exp at the cap is discarded.
+- **Exp counts right away** (changed 2026-12-21; it used to be held
+  until the run ended): each counting battle's exp goes to every member
+  **still alive** at once, levels included. **The dead get no exp,
+  ever** (surviving is the point). A level up only gives 5 Attribute Points, and
+  **they can't be spent inside a dungeon** (`Character.in_dungeon`). The
+  idea may change. Extra exp at the cap is discarded. **Everything counts
+  right away** now (skill uses too).
 - Each battle has at most **8 enemies** (2x party size).
 - Attributes: **STR, INT, DEX, VIT, AGI, LUK**.
 - Weapon types: **sword, spear, axe, staff, bow, tome**.
 - Equipment slots: weapon, subweapon, helmet, body armor, gloves, boots,
   belt, pants, **2 rings**, amulet.
-- Ability points: **100 at character creation, 5 per level up.**
+- Attribute Points: **100 at character creation, 5 per level up.**
   Most power comes from gear, not points.
 
 ### Attributes -> stats (`rpg/attributes.py`)
@@ -438,32 +528,40 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 |---|---|
 | STR | 1 phys damage per 1 · 1 phys defense per 2 · 5 HP per 5 |
 | INT | 1 mag damage per 1 · 1 mag defense per 2 · 4 MP per 1 |
-| DEX | bows: 2 phys & 2 mag damage per 1 · other weapons: 1 & 1 per 5 · 1 extra attack per 10 · 2% crit damage per 5 |
+| DEX | bows: 2 phys & 2 mag damage per 1 · other weapons: 1 & 1 per 5 · **1 extra attack per 50** · 2% crit damage per 5 |
 | VIT | 2 HP per 1 · 1 phys defense per 1 · 1 mag defense per 4 |
-| AGI | 1% evasion per 10 · 1 extra attack per 5 · 1 Initiative per 20 · 1% evasion cap per 50 |
+| AGI | 1% evasion per 10 · **1 extra attack per 50** · 1 Initiative per 20 · 1% evasion cap per 50 |
 | LUK | 1% crit rate per 20 · 1% exp & gold gain per 10 (one combined stat) · 1% lucky roll (equipment) per 100 |
 
+- **Extra Attack from attributes was cut to about a tenth** (designer, 2026-12-24, **locked
+  in: 1 per 50 for both AGI and DEX**; it was 1 per 5 AGI and 1 per 10 DEX). Skills are built for about **30 Extra Attack max late
+  game, maybe 40 on spears** - gear and mods give most of it.
 - **Main attribute for requirements:** STR = equipment weight,
   INT = equipment complexity, DEX = weapon handling.
-- Healing is based on magical damage (MATK; e.g. Mini-Heal 40 + 5%).
+- Healing is based on magical damage (MATK; e.g. Heal: 5% of the target's Max HP + 20 + 8% MATK).
 - **Base stats:** 100 HP, 0 MP, 5 phys defense, 5 mag defense,
   1 attack per turn, movement 4, evasion cap 50%. Everything else 0.
 - **Evasion cap:** base 50%, going higher is a premium. **Hard cap 95%,
-  can never be bypassed by any means.**
+  can never be bypassed by any means.** Battle EVA (Stealth, Quickening) is
+  capped by MAX EVA too (a bug let Stealth pass it; fixed 2026-12-22).
 - **Crit damage base is 0.** That's fine: weapon-related stats have crit
   synergies that don't deal extra damage.
 - Percent stats are whole numbers (crit_rate 3 = 3%).
 - **Extra Attack Meter:** attacks per turn and extra attack are separate.
-  **An Extra Attack doesn't fill the Extra Attack Meter** (2026-12-16), so
+  **An Extra Attack doesn't fill the Extra Attack Meter** by itself (2026-12-16), so
   a full meter can't chain into endless Extra Attacks. **One attack can
   fill it several times:** 20 Extra Attack = 2 Extra Attacks per attack,
   200 = 20.
-  Every attack adds your extra attack stat to a bar of size 10; when full,
-  the next attack hits twice. 10 AGI = 2 per attack -> the 6th attack is
-  doubled. Gear never gives a full attack per turn, only extra attack
-  points (if it ever did, 1 attack = 10 points).
+  Every **Basic Attack** (Bolt included) adds your Extra Attack stat to a
+  bar of size 10; each time it fills you get **an Extra Attack right away**
+  (a bonus action). 100 AGI = 2 per attack -> the 5th attack fills it.
+  **Exceptions:** Skill Extra Attack (skills), Extra Attack Extra Attack
+  (spears), Follow Up (half rate). Gear gives
+  Extra Attack points, not whole attacks per turn - **one exception:** the
+  Number 1 Belt's +1 Attacks per turn.
 - **Initiative:** a simple number check deciding whether the party
-  or the enemy acts first. (How a party's number is formed is not decided.)
+  or the enemy acts first: each side adds up its members' Initiative (see
+  Combat).
 - **Defense never goes below 0.** 0 defense = full damage taken.
 
 **Stat order (confirmed 2026-12-17, replaced the same day):** every flat
@@ -480,13 +578,15 @@ feeds Heavy Hitter.
   plate; they just can't enter. One member failing blocks the **whole
   party**. The player can leave that member home.
 - **Attribute bonuses from gear count** toward requirements.
-- Weapon requirement types: axe STR · staff INT · bow DEX ·
-  spear STR + INT (INT much lower) · sword STR + DEX ·
-  tome STR + DEX + INT (which is highest depends on the tome).
-- Dagger: one value, "20 STR or DEX" - the character's higher one counts.
-  (Writing "45 STR, 45 DEX" means the same thing: 45 STR or DEX.)
-- Marks: **never** have requirements (their drawback is the cost).
-- Orbs: INT (decently high).
+- **Which attributes an item asks for is set per base item** (any of STR /
+  INT / DEX; the early per-weapon split was dropped 2026-12-18).
+- Most daggers ask for one value, "20 STR or DEX" - the character's higher
+  one counts. (Writing "45 STR, 45 DEX" means the same thing: 45 STR or
+  DEX.) Some ask for STR or DEX alone.
+- Base items also need a **Character Level** (see Base items).
+- Marks: **never** have attribute requirements (their drawback is the cost),
+  only a Level.
+- Orbs: INT (decently high), DEX allowed too.
 
 ### Battlefield (`rpg/battlefield.py`)
 ```
@@ -500,10 +600,13 @@ feeds Heavy Hitter.
   each side). **Both sides still start on their starting rows**; the
   middle row and the back rows start empty. **The back rows are just
   room to move** (useful for kiting).
-- Base movement 4 (changed by gear and weapon later).
+- Base movement 4 (changed by gear, classes and marks).
 - **Range is relative to the attacker.** You usually move up to attack,
   unless an enemy got initiative and moved to you first.
-- Enemies can move; enemy movement is designed later.
+- Enemies move like characters (Movement by speed, see Enemies).
+
+**In every direction since 2026-12-24** (units turn around): read "ahead" as
+any of the 4 directions.
 
 | Weapon | Columns to each side | Rows ahead |
 |---|---|---|
@@ -516,8 +619,7 @@ feeds Heavy Hitter.
 ### Weapons (`rpg/weapon_mechanics.py`, `rpg/attributes.py`)
 - **Sword - Cleave.** Ring AOE on the **basic attack only** (not skills).
   Hitting 5: cleave 1 = lower-HP of 4/6; cleave 2 = 4 and 6;
-  cleave 3 = 4, 6 + lower-HP of 3/7; cleave 4 = 3, 4, 6, 7. No hard cap
-  (no plans past 4). Dead/empty tiles aren't hit and cleave doesn't skip
+  cleave 3 = 4, 6 + lower-HP of 3/7; cleave 4 = 3, 4, 6, 7. No hard cap. Dead/empty tiles aren't hit and cleave doesn't skip
   past them; at the edge the missing side is lost; HP ties pick the left.
   **Cleave is an AOE** (a ring-shaped one): **each target gets its own
   damage calculation** like AOE spells (own crit roll, defense, debuffs) -
@@ -531,8 +633,10 @@ feeds Heavy Hitter.
   Extra Attack Extra Attack mod still exists and adds on top.
 - **Axe - Heavy Hitter.** The "unga bunga" big-hit weapon. Attacks per turn
   hard-capped at 1; **no Extra Attack Meter**. Every extra attack point
-  becomes bonus damage: **extra attack x 0.5 x STR** (rounded down). Expect
-  balance passes - it could be broken. Applies to skills too, each skill
+  becomes bonus damage: **extra attack x STR** (rounded down; it was x 0.5 until
+  2026-12-24, when attributes stopped giving much Extra Attack). **The 1x is a
+  balance lever** the designer will keep changing: `HEAVY_HITTER_STR_RATIO`
+  (`rpg/attributes.py`; the tests follow it). Applies to skills too, each skill
   with its own multiplier. Always physical, added before defense.
 - **Bow - Barrage.** "The true bossing weapon." Single target basic attack.
   - Stacks = hits per basic attack. First attack on a target = 1.
@@ -542,8 +646,19 @@ feeds Heavy Hitter.
     the new target then adds 1). Save 1 + cap 2 = always 2 once built.
     Higher caps need more save.
   - Only switching targets breaks it. A skill on the same target keeps
-    stacks but doesn't add (unless the skill says so).
-  - The Extra Attack Meter **multiplies**: double attack at 3 stacks = 6 hits.
+    stacks but never adds (except Skill Barrage).
+  - ~~The Extra Attack Meter multiplies~~ **Bows have no Extra Attack Meter**
+    (designer, 2026-12-24), like axes: one action per turn, never an Extra
+    Attack; +1 Attacks per turn (Number 1 Belt) counts as 10 Extra Attack, as
+    for axes. Extra Attack raises the Barrage instead: **+1 Cap per 5, +1 Gain
+    per 10, +1 Save per 15**. Buffed Extra Attack counts. "Max Barrage Gain"
+    still limits it. Optika's Divine Barrage triples the bow's own Cap only;
+    this is added after. (`weapon_mechanics.extra_attack_barrage`,
+    `Unit.barrage_stats`.) **Why:** bows cleared a solo 10-floor test 2.6x
+    faster than the next weapon, as every Extra Attack fired the whole Barrage
+    again. Now 431 / 430 Cycles at Mastery 10 / 15 (sword 403 / 320, staffs
+    about 480 / 450, spear 669 / 415, axe 501 / 558; before: 157 / 122).
+    *Watch:* Aimed Shot, which multiplies stacks, Save and Gain.
 - **Staff - Innate Spell.** ~~Every staff has~~ **A staff may have**
   (2026-12-21: "not all staffs have an innate", to avoid making too many
   spells) a skill you get by equipping it.
@@ -558,7 +673,8 @@ feeds Heavy Hitter.
 
 ### Subweapons
 - **Dagger - Follow Up.** The pick for an extra attack on a melee weapon.
-  After an attack - **a basic attack or a skill** - on an enemy **right
+  After an attack - **a basic attack or a skill** (not a ranged skill like
+  Spear Throw) - on an enemy **right
   beside you (any side: up, down, left, right)**, the dagger attacks once
   more. **Any main weapon except a staff or a tome** (unarmed counts; bows
   and - since 2026-12-16 - spears too). **Once per turn** unless
@@ -597,7 +713,18 @@ feeds Heavy Hitter.
       uses.**
       **Bow Arts deal the equipped bow's damage type** (magical bow ->
       magical; `skills.skill_damage_type`). Physical-only and magical-only
-      Bow Arts are planned; **unstated = both**. (No Bow Arts exist yet.)
+      Bow Arts are planned; **unstated = both**.
+      **"Bow Attack"** (term, 2026-12-22) - how bow skills are written:
+      "Deal 110% Bow Attack" = 110% PATK or MATK, whichever the equipped bow
+      gives. Bows are tagged **P** (Wooden, Junassi, Disanium, Vantanium,
+      Fortima Alloy Shooter), **M** (Silverbark, Black Hail, Bardainn's,
+      Star Shooter) or **P/M** (Sama's Bow). (Code: `Weapon.attack_tag`.)
+      **On Sama's Bow, Bow Attack deals both** (confirmed): the full % as a
+      PATK hit vs PDEF and again as a MATK hit vs MDEF, like its Basic
+      Attacks (one evasion and crit roll).
+      **"DEF"** in a bow skill (confirmed with Aimed Shot) = the defense that
+      bow hits: Armor Break / PDEF on P, Shatter / MDEF on M, both on P/M;
+      "PDEF" = PDEF only. "Bleed/Burn" works the same way.
     - armor: **PDEF, MDEF or both** (3 types; hybrid is weaker on each but
       has both - specialize or go hybrid; a hybrid can roll both % mods,
       but that's 2 mods to invest in).
@@ -666,8 +793,7 @@ feeds Heavy Hitter.
   skill Volcano, Fire, main weapon slot, Unique. Mods: Innate Spell costs
   half the MP · deals double damage · ignores enemy defense · gain +100
   INT after using it · gain +250 Magical Defense after using it · Non-Fire
-  spells are disabled. (Skill mods are stored; they take effect with
-  skills.)
+  spells are disabled. (All working.)
 - **"Tomes mimic another weapon type, and are always Unique."** A tome
   gets everything of the type it mimics: range, damage type, basic attack
   and mechanics. Tome of Volcano mimics a staff, so it has an innate spell,
@@ -701,8 +827,7 @@ feeds Heavy Hitter.
 - **Leather Quiver+1** (25 DEX, +12 ATK to Bow, no element, Legendary;
   mod: +1 Max Barrage Stack). Quivers can add ATK to the bow.
 - **Skill mods:** a mod can change a skill instead of the character
-  ("Innate Spell reduces target's Magical Defense by 10"). Stored now,
-  takes effect once skills exist.
+  ("Innate Spell reduces target's Magical Defense by 10"). Working.
 - **Elements: staffs (and staff-tomes) and quivers only** (Swirling Staff = Wind). **No
   elemental damage or resistance:** each element has its own specialty
   (see Elements).
@@ -744,15 +869,14 @@ feeds Heavy Hitter.
   In code: `shifted_ranges(normal row, step)` writes a table like this
   (each rarity + step); any mod can also have a hand-written table
   (dicts: {rarity: {item level: (low, high)}}).
-- **Minimum rarity:** some mods only roll from a Mod Rarity up (none so
-  far). Movement barely grows (final game: a level-25 max-roll Legendary
+- **Minimum rarity:** some mods only roll from a Mod Rarity up (each mod's
+  entry says so). Movement barely grows (final game: a level-25 max-roll Legendary
   Movement mod = +5; maxed by mod levels about +10, a massive investment).
 - **Mod steps on a mod the item has** just improve it; **no new rarity
   roll**, the mod keeps its rarity.
 - **Improving a mod** (confirmed, may change later): adds **a new roll in
   its own range** (its Mod Rarity, the item's level). **Exceptional Mods**
-  are the only exceptions: they improve their own way (e.g. Movement +1 a
-  level, +2 from mod level 5). In code: `PoolMod(..., improve=rule)`.
+  are the only exceptions: they improve their own way (e.g. Movement +1 every 10 improvements). In code: `PoolMod(..., improve=rule)`.
 - **Example items' mods** (Bone Spear, Butcher's Axe...) count as Normal
   for now - they're examples from before the mod system. Only the Uniques
   are final-ish.
@@ -1100,10 +1224,11 @@ feeds Heavy Hitter.
     | 4 | 4-5 | 4-6 | 4-7 |
     | 5 | 5-6 | 5-7 | 5-8 |
 
-  - **+% Healing Efficiency** - **a new stat**: boosts the "% of MATK"
-    part of **a healing spell itself** by that % (Mini-Heal's 5% MATK with
-    +100% = 10%). Only the spell's own % - not Bonus Healing, not the flat
-    part (confirmed). Epic minimum.
+  - **+% Healing Efficiency** - **a new stat**: added **straight to the "% of
+    MATK"** of **a healing spell itself** (Heal's 8% MATK with +15 = 23%;
+    designer, 2026-12-24: always meant to be direct. It was built as a % of
+    that %, by mistake). Only the spell's own % - not Bonus Healing, not the
+    flat part, not the Max HP part. Epic minimum.
 
     | Item level | E | L |
     |---|---|---|
@@ -1113,8 +1238,10 @@ feeds Heavy Hitter.
     | 4 | 3 | 3-4 |
     | 5 | 3-4 | 3-5 |
 
-  - **Heal formula now:** flat + MATK x spell % x (100 + Efficiency)% +
-    MATK x Bonus Healing %, then x (100 + Powerful Heals + % Healing)%
+  - **Heal formula now:** flat + target's Max HP x spell % + MATK x
+    (spell % + Efficiency)% (+ the spell's own Bonus Healing, a % of all that) +
+    MATK x Bonus Healing %, then x (100 + Powerful Heals + % Healing)%, then
+    Mass Heal's middle tile
     (% Healing and Powerful Heals: the same effect, additive - confirmed).
 - **Debuff mods (2026-12-18):** **Armor Break** (PDEF), **Shatter** (new:
   Armor Break for MDEF) and **Poison** - the same table, Normal minimum,
@@ -1250,8 +1377,9 @@ specializes in:
   the base effect; crit damage % adds on top.
 - **Death:** characters stay down. Some revival skills exist, but high MP
   cost and rarity hamper them.
-- **Floors:** 5 battles per floor (4 normal, then a boss room), each up to
-  8 enemies.
+- **Floors:** 5 battles per floor (4 normal, then a boss room). Normal
+  battles have 2-4 enemies (Trials raise it, hard cap 8); a boss room
+  holds only the boss.
 - **HP and MP carry over** between battles; **between floors everyone heals
   10% of max HP and max MP.**
 - **Setup:** enemies are placed at random in their row (8 enemies fill
@@ -1267,14 +1395,14 @@ specializes in:
 - **A run only ends in a wipe** (or a full clear) - no early exit ("no downside and it's all
   calculated in seconds - what's the point").
 - **Rewards:** exp, gold and loot (equipment).
-- **When per-turn effects tick** (marks, Poison, Follow Up) is
-  defined per mechanic, later.
+- **When per-turn effects tick:** Poison, Burn and Bleed at the unit's Turn
+  Start, marks at its Turn End, Follow Up once per its turn.
 - **Enemies are simpler stat blocks** (a goblin vs a lesser demon), not
   attribute-and-gear characters. **Most are "heat-seeking missiles":** pick
   a target, move and attack until it dies (like Aggressive, for everyone).
   Some enemies have their own strategies. **Usually 1 skill per enemy
-  type**, otherwise the basic attack. They can **crit and evade** but get
-  **no extra attacks**.
+  type**, otherwise the basic attack. They can **evade**, but **never crit** (changed
+  2026-12-16) and get **no extra attacks**.
 - **Strategies** (character list in `combat.STRATEGIES`): Aggressive
   (designer), plus these, confirmed: **Kiting** (bows,
   staffs: attack from max range, back off - "some strategies purposefully
@@ -1292,9 +1420,9 @@ specializes in:
   characters dealing 150 each to one enemy -> one tick of 60. Unlike
   Poison (Mythril Dagger: one tick per hit). Rounded down. **The tick is
   magical damage (MATK): the burning unit's MDEF reduces it normally**
-  (at least 1, like any hit). It used to be true damage. **Fire damage = fire spells and every
+  (at least 1, like any hit). It used to be true damage. **Fire damage = fire spells, every
   bow attack with a fire quiver** (a fire quiver makes all bow attacks
-  fire, skills too). **Bolt never has an element**, even from a fire
+  fire, skills too) **and True Meteor** (Meteor Strike at 20). **Bolt never has an element**, even from a fire
   staff. Burn hits the party too: **enemy skills can have an element.**
 - **Quiver elements on bow hits** (2026-12-20; basic attacks and Bow
   Arts, not spells or a dagger's Follow Up):
@@ -1304,24 +1432,27 @@ specializes in:
     its own calculation, like Cleave, can't be evaded. Every barrage hit does it.
   - **Water:** a **crit knocks the target back 1** (Unmovable ignores it).
   - **Earth:** a **crit Staggers 2** instead of 1.
-- **Wind = AOE.** Other elements get AOE too; wind's is usually bigger.
+- **Wind = debuffs** (2026-12-23: it ended up that way, with Windswept,
+  Disoriented, Slowness and Sluggish; the first idea was "wind = AOE"). It still
+  has AOE, like the other elements.
   **Each spell sets its own shape**, **placed from where the caster
   stands and pointed toward the target - exactly like knockback's
   direction.** (`skills.area_tiles`)
-- **Water = knockback:** most water spells move the target. **The spell
+- **Water = knockback** (kept, 2026-12-23)**:** most water spells move the target. **The spell
   sets the distance (tiles) and direction.** The target **stops at the
   furthest tile it can reach: other units (allies or enemies) and the
   edge block it.** Push 1 when the next tile is taken = no push.
-  **No diagonal pushes** (simpler): a knockback spell can only target a
-  unit in the caster's row or column.
+  **No diagonal pushes** (except Water Ball): Push can target anyone in range
+  (2026-12-23), but still pushes in a straight line. **An evaded spell doesn't push** (all water
+  spells, 2026-12-23).
   Knockback isn't a chosen move (Turtle keeps stacks).
   (`combat.knockback`)
 - **Earth = stagger:** lowers movement like a crit, but **an earth spell
-  can stagger by more than 1** (a crit is always 1). Staggers add up.
+  can stagger by more than 1** (a crit is 1; 2 with an Earth quiver). Staggers add up.
 - **Elven does nothing by itself** - it's only a check that the item's
   own effects look for (Elf Queen's Bow's bonus damage).
 
-### Skills (`rpg/skills.py`) - in progress
+### Skills (`rpg/skills.py`) - done 2026-12-24
 - **Two categories: Spells and Weapon Arts.** Every skill has an **MP
   cost**.
 - **A unit either basic attacks or uses a skill** - a skill replaces the
@@ -1341,27 +1472,977 @@ specializes in:
 - **Skills in general: a stronger attack with effects, costing MP.**
 - **Skill damage = X% of PATK or MATK (weapon ATK included) - defense**,
   rounded down, min 1 (see Damage).
-- **A skill's range is the weapon's range** unless it says otherwise.
+- **A skill's range is the weapon's range** unless it says otherwise (Spear
+  Throw).
 - **"100% PATK"** = basic attack damage (weapon ATK + PATK).
   A skill dealing it is **not a basic attack**: it doesn't fill the
-  Extra Attack Meter (**only basic attacks do**) and doesn't cleave. A
-  dagger's **Follow Up triggers on any melee-range attack**, skill or
-  basic attack.
-- **Heavy Strike** - Axe Weapon Art, level 1, **MP 10**: "Deal 100% PATK
-  with Double Heavy Hitter Bonus." The simplest skill.
-- **Push** - Water Spell, **MP 15**: "Deal 80% of MATK as damage and
-  push the enemy 1 tile backwards" - away from the caster.
+  Extra Attack Meter (**only basic attacks do**; exceptions in the
+  glossary) and doesn't cleave. A dagger's **Follow Up triggers on any
+  melee-range attack**, skill or basic attack (ranged skills never).
+- **Heavy Strike** - Axe Weapon Art, Mastery 1, **MP 10** (reworked
+  2026-12-21): "Deal **122% PATK** with **+40% Heavy Hitter Bonus**"
+  (Heavy Hitter at 140% of its own; it used to be Double, 200%).
+  **Skill Gains:** +5% Heavy Hitter Bonus per level, +4% PATK damage
+  scaling per level, **+1 Stagger every 5 levels**, and at **level 20 it
+  stuns the target for 1 Cycle instead** - **Stun only, no Stagger at
+  20** (confirmed). **+1 MP cost per level.** Level 20: 198% PATK, +135%
+  Heavy Hitter, Stun 1, 29 MP.
+- **Spinning Strike** - Axe Weapon Art, **Mastery 3, MP 18** (2026-12-21):
+  "Deal **240% PATK** with **+10% Heavy Hitter Bonus**." **Single target**
+  - the user spins on its own tile to hit harder (kinetic energy).
+  **Skill Gains:** +2 MP cost and +10% PATK per level (no Heavy Hitter
+  growth). **Consecutive Spins:** at **level 10** the **2nd use in a row
+  spins twice: +60%** damage scaling; at **level 20** the **3rd use in a
+  row spins 3 times: another +100%**. It stays while the chain lasts
+  (4th, 5th... keep it). **More damage on the one hit - no extra hits.**
+  The chain: the same unit using it again; **only another skill or a
+  Basic Attack breaks it** (moving doesn't); it starts over each battle.
+  Level 1: 240%; level 20: 430%, 3rd in a row 590%; MP 18 -> 56.
+  (Code: `Skill(consecutive=((level, in a row, +%), ...))`,
+  `Unit.skill_chain`.) Axes have no Extra Attack Meter, so no Extra
+  Attacks in the chain.
+  **Strategies (confirmed 2026-12-21):** every strategy's damage estimate
+  includes the next use's spin bonus. **Aggressive:** against a **boss**,
+  ranks Spinning Strike at its **full spin** (if it has the MP for every
+  use to get there; kills still go by this use's real damage), so it
+  starts the chain even when another skill hits harder now; and **it
+  never breaks a chain** unless another option kills and the chain skill
+  wouldn't, or a Basic Attack gets the kill (`keep_chain`, `aggressive_damage`). **Focus:** unchanged (the
+  biggest hit on its target). **Turtle, Guardian: never** (Guardian would
+  rather Heavy Strike once it Staggers). **Kiting, Support:** unchanged
+  (skills only to kill).
+- **Sunder** - Axe Weapon Art, **Mastery 5, MP 25** (2026-12-21): "Deal
+  **200% PATK** that applies **Armor Break 20 before the hit**" - the
+  exception to "the hit that applies it doesn't benefit": **Sunder's own
+  hit benefits.** It's a normal Armor Break stack otherwise (lasts until
+  Cycle End, helps everyone after). **Only if the hit lands** (evaded =
+  no Armor Break - confirmed). **Skill Gains:** +2 MP, +15% PATK, +3
+  Armor Break per level; **ignores 10% PDEF at 5**, **+20% CRIT at 10**,
+  **25% at 15, 50% at 20** (instead). The ignore is on the PDEF left
+  after Armor Break; a gear % Ignore PDEF applies on top (of what's
+  left; confirmed - they don't simply add). Level 20: 485% PATK, Armor Break 77, ignores 50%, +20% CRIT, 63
+  MP. (Code: `Skill(armor_break=, crit_rate_bonus=)`; single-target
+  skills now use `defense_ignore_percent` too.)
+  **Strategies (confirmed):** no extra value for the party's later hits
+  (Aggressive doesn't plan around the Armor Break), but every estimate
+  counts Sunder's own Armor Break and defense ignore, so **Aggressive
+  and Focus use it when it really deals more** (Focus keeps its identity:
+  Sunder once the target's defense is high enough). **Guardian, Turtle:
+  never. Kiting, Support:** only to kill.
+- **Slam** - Axe Weapon Art, **Mastery 10, MP 30** (2026-12-21): "Deal
+  **300% PATK** to enemies in a **straight line in front**" - **3 tiles
+  straight ahead** of the user (1 column of 3), aimed at the target like
+  Gust (a Self skill: no diagonal). **Skill Gains:** +2 MP and +10% PATK
+  per level; **level 10: +100% PATK** (damage scaling) on the enemy on
+  **the tile directly in front** (melee range: next to the user);
+  **level 20: the 2 tiles beside each line tile too** - a **3x3 block in
+  front** (3 rows ahead x 3 columns). Level 20: 490% (590% in front), 68
+  MP. (Code: `SLAM_LINE` / `SLAM_BLOCK`, `Skill(front_bonus_percent=)`.)
+  **Strategies (confirmed):** no new wiring - Aggressive adds up every
+  enemy hit and picks the tile where the line / block catches the most
+  (kills first); Focus counts its target only; Guardian, Turtle never;
+  Kiting, Support only to kill.
+- **Meteor Strike** - Axe Weapon Art, **Mastery 15, MP 40** (2026-12-21):
+  "Deal **1200% PATK** that **cannot be Evaded**." **Skill Gains:** +3 MP
+  and +40% PATK per level; **level 5: CRIT (chance) is doubled** for this
+  skill only (every source - 50% CRIT = 100%; capped at 100% like any
+  CRIT); **level 10: a crit applies Unarmored**; **level 15: a crit
+  stuns** (Stun immunity applies); **level 20 - True Meteor:** the hit is
+  **fire damage** - it goes into the target's Burn pool (20% ticks on its
+  turn) and still deals its full damage. Crits still Stagger 1. Level 20:
+  1960% PATK, 97 MP.
+  **Strategies (confirmed):** like Sunder (Aggressive / Focus when it's
+  the biggest average hit; Turtle never; Kiting / Support only to kill).
+  **Guardian counts it as a Stun skill only when the crit Stun is
+  unlocked and its CRIT on that target is 100%.**
+- **Varusa's Divine Arts** - Axe Weapon Art, **Mastery 20 - Divine, MP
+  80** (2026-12-21): **4 hits - 250%, 500%, 750%, 1000% PATK** - on **the
+  enemy in melee range** (next to the user, no diagonal), **each its own
+  attack** (own evasion, crit, on-hit effects; Heavy Hitter tick on each),
+  then **the Final Hit: a slam of 1000% PATK** on every enemy in a **cone
+  in front** - 4 tiles ahead, 1 / 3 / 5 / 7 wide (the melee target's tile
+  is the cone's first). **The moment the melee target dies the remaining
+  hits are lost and the Final Hit comes at once.** **Skill Gains:** +5 MP
+  per level; **Final Hit +50% PATK per level** (hits 1-4 never change);
+  Final Hit **can't be evaded at 5**, **inflicts Unarmored at 10** (every
+  enemy it lands on, crit or not, after the hit), **ignores 50% PDEF at
+  15**; **level 20: Varusa's Divine Form** after use. Level 20: 175 MP,
+  Final Hit 1950%. (Code: `Skill(combo_hits=, final_*=, melee_only=)`,
+  `DIVINE_CONE`, `Battle.divine_combo`.)
+- **Spin Slash** - Sword Weapon Art, **Mastery 1, MP 12** (2026-12-21):
+  "Deal **90% PATK** to enemies **around the user**" - **the 8 tiles
+  around** (diagonals too). Needs 1+ enemy there; the user can move
+  first. **Skill Gains:** +1 MP and +2% PATK per level; **level 5: 1 tile
+  further per 4 Cleave (max 1)** - 4+ Cleave = a 5x5 square; **level 15:
+  max 2** (8+ Cleave = 7x7); **level 10: 25% of the total damage it dealt**
+  (every enemy, pooled) as **Bonus Damage to 3 random enemies it hit**;
+  **level 20: 50% to 5**. Bonus Damage rules: **each enemy at most once**
+  (fewer enemies = fewer get it); **not true damage** - only the target's
+  defense applies (the pool is already final damage, so no boosts again);
+  no crit; **evaded only if that enemy evaded the spin.** Cleave = the
+  character's own Cleave. Level 20: 128% PATK, 31 MP. (Code:
+  `Skill(ring=, cleave_ring_step=, cleave_ring_max=, pool_bonus_*=)`,
+  `Battle.spin_slash`.)
+  **Strategies (confirmed):** **Aggressive** counts the pooled Bonus
+  Damage **for damage only, on average** (each enemy hit has targets /
+  enemies-hit odds), **never for kills** (random) - it walks to where the
+  ring catches the most (`pool_bonus_estimate`). Focus: when it's the
+  biggest hit on its target. Guardian, Turtle never; Kiting, Support only
+  to kill.
+- **Sword Combo** - Sword Weapon Art, **Mastery 3, MP 20** (2026-12-21):
+  "Deal **60-80% PATK 3 times**." Each hit **rolls its own %** in the
+  range (even odds) and is **its own attack** (evasion, crit, on-hit) on
+  the one target; a dead target loses the rest (all confirmed).
+  **Skill Gains:** +1 MP per level; **+1% min / +2% max per level**
+  (designer's dev note: "add min and max to min and max roll");
+  **level 5: Armor Break 5-10 per hit** (rolled per hit, on each hit
+  that lands, **after it** - so the next hits benefit); **level 10: 4
+  hits**; **level 15: the Armor Break lands before each hit** (that hit
+  benefits too, like Sunder); **level 20: 5 hits.** Level 20: 79-118%
+  x5, 39 MP. Estimates use the average roll and the average Armor Break
+  stacking up. Armor Break never grows with level; an evaded hit applies
+  none. (Code: `Skill(hit_count=, damage_min=, damage_max=,
+  hit_break_*=)`, `Battle.rolled_hits`.)
+  **Strategies (confirmed):** like Sunder, ranked by **all hits added
+  up** (average rolls): Aggressive / Focus when it's the biggest;
+  Guardian, Turtle never; Kiting, Support only to kill.
+- **Cyclone** - Sword Weapon Art, **Mastery 5, MP 35** (2026-12-21):
+  "Deal **100% PATK** to enemies **around the user** (Spin Slash's 8
+  tiles; Cleave doesn't grow it). **Repeat this ((Extra Attack + Cleave)
+  / 4) times (max 5)**" - rounded down; the max counts **repeats only**
+  (max 5 = 6 spins with the first). Extra Attack = the stat, Cleave = the
+  character's. One action; hits worked out one by one, each its own
+  evasion and crit (**kept per hit**, confirmed - copying the first hit's
+  rolls was only to save time, which isn't needed); **who's in the area
+  is decided once, at the first spin**; the dead drop out. Doesn't fill the Extra Attack Meter. **Skill Gains:** +2 MP
+  and +5% PATK per level; **level 5: Armor Break 5 per hit** (after each
+  hit that lands); **level 10: a lone target takes 2 hits per hit** -
+  checked **once, at the start** (2 enemies at the start = 1 hit each
+  even if one dies); **level 15: max 7 repeats**; **level 20: (Extra
+  Attack + Cleave) / 3.** Level 20: 195% per hit, 73 MP. **Late-game option (designer, 2026-12-24, not built):** level 10 doubles
+  only the first 5 spins, level 15 is max 6 repeats - fine as it is since
+  attributes give little Extra Attack; look again in playtest. (Code:
+  `Skill(repeat_divisor=, repeat_max=, single_double=)`, `Battle.cyclone`,
+  `one_hit` - shared with Sword Combo.)
+  **Strategies (confirmed):** ranked by all hits added up (Armor Break
+  stacking between hits); Aggressive walks to where it catches the most;
+  **Focus uses it only on its target alone, once level 10 is up** (2 hits
+  per hit); Guardian, Turtle never; Kiting, Support only to kill.
+- **Slash Aura** - Sword Weapon Art, **Mastery 10, MP 30** (2026-12-21):
+  "Deal **150% PATK** to targets **2 rows ahead and beyond**" - a wave from
+  **2 tiles ahead to the field's edge** (**the tile right in front isn't
+  hit**), **aimed** (no diagonal), weapon range doesn't matter, needs 1+
+  enemy in it, the user can move first. **Width = half the Cleave**,
+  worked like Cleave: 4 Cleave = 2 = **1 column each side**; an odd one
+  goes to the side Cleave would pick (the lower-HP enemy; ties to the
+  left / upper side, like Cleave - confirmed). **Skill Gains:** +3 MP and +10%
+  PATK per level; on every enemy it lands on (after the hit): **level 5
+  Stagger 1**, **level 10 Disoriented**, **level 15 Armor Break and
+  Shatter 30** (normal rules), **level 20 Slowness**. Level 20: 340%, 87
+  MP. (Code: `Skill(wave_from=, disorient=, slow=, hit_shatter=)`,
+  `Battle.slash_aura`, `wave_tiles`.)
+  **Strategies (confirmed):** ranked by total damage like other area
+  skills; **Guardian** spams it for the debuffs: a **Stagger skill from
+  level 5**, and **right after Stun from level 10** (Disoriented).
+- **Disoriented** (debuff, 2026-12-21): **deals 50% damage** (every hit,
+  skills too; a % reduction like Block). **Slowness** (debuff): **-50 EVA**
+  (points; the hard cap is 95). Both **end at Cycle End** (designer:
+  "everything ends at cycle end"), don't stack, Purify removes them.
+  (`Unit.disoriented`, `Unit.slowed`.)
+- **Summon Holy Sword** - Sword Weapon Art, **Mastery 15, MP 50**
+  (2026-12-21): "Imbues the sword with the Holy Powers of **Fukuta, the
+  Sword God**" - a **buff action like Parry** (the whole action) giving
+  **Holy Sword State for 3 full Cycles after this one** (cast in Cycle 1
+  -> up through Cycle 4's end). **Base: every hit +20% PATK as Bonus
+  Damage** (its own tick). Recasting refreshes it; **it ends with the
+  battle** (designer may change "ends after a battle" to "after a floor"
+  for everything later - review first; keep per battle for now).
+  **Skill Gains:** +5 MP per level (**+10 from 19 to 20**: 150 MP at 20);
+  **+1 Cycle at 5, 10, 15, 20** (7 at 20); **level 5: Slowness on the
+  target before the evasion roll** (every attack); **level 10: other
+  skills ignore 50% PDEF** (not Basic Attacks; on what's left after
+  Armor Break, like the mod); **level 15: +3 Cleave, +5 Extra Attack**
+  (pure stat buffs - Cyclone, Spin Slash, Slash Aura use them); **level
+  20: every hit 5% PATK as True Damage** (each hit of a multi-hit, each
+  Cleave target, Follow Up...; "kinda broken but it's a level 20 Mastery
+  15 skill"). (Code: `Skill(holy_*=)`, `Unit.holy_state`,
+  `Battle.unit_cleave`, `holy_bonus_tick`, `holy_plan`.)
+  **Strategies (confirmed):** **Aggressive and Focus cast it first when
+  the state isn't up** - in the boss room whenever they can, elsewhere
+  only if the MP left pays for another skill. **Guardian: an edge case**
+  (confirmed idea) - "lots of Low HP allies, and still a lot of enemies
+  Slash Aura can hit if I use this": **2+ allies at Low HP** and **Slash
+  Aura, with the state's Cleave, would catch 3+ enemies** from where it
+  stands, with MP for both (DRAFT numbers: `GUARDIAN_HOLY_LOW_ALLIES`,
+  `GUARDIAN_HOLY_ENEMIES`). Turtle, Kiting, Support never. It's
+  **Divine-sourced but not a Divine skill** (no once per floor).
+- **Fukuta's Holy Light Burst** - Sword Weapon Art, **Mastery 20, Holy
+  Sword State - Divine, MP 100** (2026-12-21): "Unleashes Fukuta's
+  signature Holy Light: **2500% PATK to ALL enemies** on the battlefield"
+  (like Volcano: anywhere, never allies). **Only usable in Holy Sword
+  State** (using it doesn't end the state). Each enemy rolls its own
+  evasion and crit. **Skill Gains:** +20 MP and +80% PATK per level; on
+  **every enemy it hits** (landed) that survives: **level 5 Stun 1 Cycle**
+  (immunity applies), **level 10 Unarmored and Barrierless**, **level 15
+  Disoriented**; **level 20: fully True Damage** - worked out as usual
+  (boosts, crit, Holy Sword's Bonus Damage...), then **no defense and
+  nothing reduces it** (Block, Parry, Disoriented...); **only evasion**
+  stops it. Level 20: 4020%, 480 MP. ("I'd be surprised if anything that
+  isn't a boss survives this one.")
+  **Strategies (confirmed):** the Divine rules (boss room; Aggressive at 5+
+  enemies; never way overkill; everyone but Turtle to save an ally).
+  Aggressive / Focus cast Holy Sword first, then the Burst; **in the boss
+  room they keep MP for both** when the Burst is ready (else Holy Sword
+  only if the MP left pays for another skill).
+  **Balance watch (designer, 2026-12-21; remind them around 2026-12-28):**
+  if the Burst is too broken, the **first lever is losing Holy Sword State
+  after use**. Not built - the state stays for now.
+- **Puncture** - Spear Weapon Art, **Mastery 1, MP 10** (2026-12-21):
+  110% PATK to a target in range, **ignores 10% PDEF**. **Skill Gains:**
+  +1 MP and +2% PATK per level; **level 5: Armor Break 30 after the hit**;
+  **level 10: Armor Break 20 before the hit** (stacks with the 30: 50
+  total, both expire together at Cycle End); **level 15: ignores 20%
+  PDEF** (replaces the 10%); **level 20: Skill Extra Attack 2** (see
+  glossary). No Armor Break when evaded. Level 20: 148%, 29 MP. (Code:
+  `Skill(after_break=, skill_extra_attack=)`.)
+  **Strategies (confirmed):** like Sunder (Aggressive / Focus by biggest
+  hit, counting the before-hit Armor Break and PDEF ignore; Guardian /
+  Turtle never; Kiting / Support only to kill). **Skill Extra Attack's
+  meter points aren't counted when ranking** (kept simple).
+- **Spear Throw** - Spear Weapon Art, **Mastery 3, MP 12** (2026-12-21):
+  160% PATK to a target **with the bow's range** (2 deep, 2 to each side,
+  plus the tiles beside; this skill only - the spear's own range is
+  unchanged). **Ranged:** Parry Stance takes 50% off it with no counter,
+  and **no dagger Follow Up**. **Skill Gains:** +1 MP and +4% PATK per
+  level; **level 5: Bleed 20%**; **level 10: ignores 10% PDEF**; **level
+  15: repeats 1 time**, **level 20: 2 times** - each repeat a full throw at
+  the same target (own evasion and crit, own Bleed); a dead target loses
+  the rest; one action; doesn't fill the Extra Attack Meter, and gear's
+  Skill Extra Attack adds once per use. Level 20: 236% x 3, 31 MP.
+  **Strategies (confirmed):** as usual (Aggressive / Focus by biggest hit,
+  all throws counted, Bleed not; Kiting also to save movement; Guardian /
+  Turtle never; Support only to kill). (Code: `Skill(attack_range=,
+  ranged=, bleed_percent=)`, built on `hit_count`.)
+- **Quickening (Spear)** - Spear Weapon Art, **Mastery 5, MP 20**
+  (2026-12-22): **+2 Extra Attack for 3 Cycles** - 3 full Cycles after the
+  one it's cast in. **Takes the whole action** (like Parry; designer chose
+  this over a free action and raised it from 2 Cycles). Recasting refreshes
+  it, no stacking, ends with the battle. **Skill Gains:** +2 MP per level;
+  **+1 Extra Attack at 5, 10, 15, 20** (+6 at 20); while active: **level 5
+  +1 Movement** (counts right away on the cast turn), **level 10 +15 EVA**
+  (points, limited by MAX EVA), **level 15 +1 Skill Extra Attack** (every
+  skill used while active; casting Quickening never adds any), **level 20
+  +1 Extra Attack Extra Attack** (2 with the spear's built-in 1). Level 20:
+  58 MP. **Other weapons get their own Quickening later**, as separate
+  skills. (Code: `Skill(buff_cycles=, buff_stats=)`, `Unit.buffs` -
+  reusable.)
+  **Strategies (confirmed):** Aggressive, Focus and Kiting cast it when it
+  isn't up and the MP left pays for a damage skill, **unless they can kill
+  now** (assumed, like Stealth). Turtle, Guardian, Support: never.
+- **Rapid Thrust** - Spear Weapon Art, **Mastery 10, MP 30**
+  (2026-12-22): **70% PATK X times** on one target in range; **X = the
+  user's Extra Attack** (the full stat, Quickening included; at least 1),
+  **capped at 10**. Each hit is its own attack (evasion, crit, on-hit); a
+  dead target loses the rest. Uses none of the meter and doesn't fill it;
+  Skill Extra Attack adds once per use. **Skill Gains:** +2 MP per level;
+  **cap +1 at 4, 8, 12, 16, 20** (15 at 20); **level 5: Armor Break 5 per
+  hit** (after it - the next hits benefit); **level 10: +10% of the user's
+  DEX on every hit** - part of the hit, before boosts, crit and defense
+  (not a Bonus Damage tick: PDEF would eat it); **level 15: +5% CRIT per
+  Extra Attack** - **all of it, not the capped X**; **level 20: Bleed 20%
+  on every hit, and +50% CRIT DMG on a Bleeding target** (any Bleed counts,
+  but only this skill benefits; a fresh target Bleeds after the 1st hit).
+  Level 20: 70% x 15, 68 MP. **Crit Staggers add up per hit: the lockdown
+  is intended.** (Code: `Skill(extra_attack_hits=, crit_per_extra_attack=,
+  dex_damage_percent=, bleeding_crit_damage=)`, `Skill.for_user`.)
+  **Balance watch:** if it's too broken, the level 15 CRIT counts **the
+  capped X** instead of all the Extra Attack.
+  **Strategies (confirmed):** the usual, all hits added up (Aggressive /
+  Focus when it's the biggest; Kiting to kill or save movement; Support to
+  kill; Guardian / Turtle never).
+- **Pierce the Heavens** - Spear Weapon Art, **Mastery 15, MP 45**
+  (2026-12-22): **1000% PATK per Heaven-Pierce-Stance (HPS)** on the user,
+  as **one hit** (one crit roll, PDEF once) on one target in spear range.
+  **Using it takes all the HPS** (evaded too); can't be used at 0. **HPS:
+  +1 every time the Extra Attack Meter fills**, whatever filled it, **max
+  5** (more are lost) - only while this skill is unlocked and a spear is
+  equipped. Kept until used or the battle ends; battles start at 0; not a
+  debuff or Purify matter. A fill from its own Skill Extra Attack counts
+  for the next use. **Skill Gains:** +3 MP and +30% PATK (per HPS) per
+  level; **level 5: Bleed** 20%; **level 10: ignores 50% PDEF**; **level
+  15: can't be evaded**; **level 20: ignores 100% PDEF** instead (not True
+  Damage: Block and Parry still work). Level 20 at 5 HPS: 7850% for 102 MP
+  - intended, as it's single target (Holy Light Burst hits everyone).
+  (Code: `Skill(stance_max=)`, `Unit.hps`, `Unit.fill_meter`.)
+  **Strategies (confirmed):** Aggressive / Focus save it for 5 HPS unless
+  it kills sooner; Kiting / Support only to kill; Guardian / Turtle never.
+  **MP reserve (confirmed 2026-12-22):** from **the start of
+  battle**, Aggressive / Focus keep the MP for 1 cast (Quickening leaves it too). **Overridden**
+  when the other skill kills, when the other skills kill the target before
+  the HPS would be full, or when Pierce at 5 HPS would be **majorly
+  overkill** (over 3x the target's HP - DRAFT, `STANCE_OVERKILL`). Pierce
+  itself is never used when it's majorly overkill and something else kills
+  the target.
+  It first started at 1 HPS, but skills don't fill the meter, so the MP was
+  gone before the 1st HPS: 0 casts in boss simulations (160 MP). From the
+  start: 1 cast, and a 24-54% faster kill. (Code: `RESERVE_FROM_HPS`.)
+- **Irene's Divine Spear Dance** - Spear Weapon Art, **Mastery 20,
+  Divine, MP 70** (2026-12-22): **45 hits on one target** in spear range,
+  each its own attack (evasion, crit, on-hit); a dead target loses the
+  rest. % PATK: hits **1-5: 120, 6-10: 180, 11-15: 240, 16-20: 300**
+  (ignores 50% PDEF), **21-25: 300** (can't be evaded), **26-30: 350**
+  (can't be evaded, ignores 100% PDEF), **31-45: 200 as True Damage**
+  (can't be evaded; can crit). 10,450% in all.
+  **Irene's Favour:** gained on **every Extra Attack Meter fill** once this
+  skill is unlocked, at full HPS too. **Needs 10 to cast, capped at 20; at
+  20 the skill costs 0 MP.** Casting uses it all. **Never lost otherwise**
+  (only overflow past 20): it lasts the **whole run**, until a party wipe
+  or clearing floor 100.
+  **Skill Gains:** +10 MP per level, +70 from 19 to 20 (250 at 19, 320 at
+  20); no PATK per level. Ignores 100% PDEF: **hits 16-20 at level 5,
+  21-25 at 10, 1-15 at 15**. **Favour x2 at 10, x3 at 20**. **Level 20:
+  no hit can be evaded and all crit** (so Stagger 45 - intended).
+  (Code: `Skill(dance=, favour_min=, favour_max=, favour_rate=)`,
+  `Character.irene_favour`.)
+  **Strategies (confirmed):** **everyone uses it, at 20 Favour**, never
+  when it's majorly overkill (over 3x the target's HP); in any room, not
+  just the boss room. Timing: Aggressive / Focus by damage as usual;
+  **Guardian to save an ally** at Low HP, from a boss or from an enemy that
+  could kill them in one hit. *Assumed:* Kiting and Support (after heals)
+  as soon as they can, on the highest-HP enemy; Turtle the same from its
+  own tile, after Aggro and Parry; a lone Guardian as soon as it can.
+  **Early save (confirmed):** at **10-19 Favour** everyone but Turtle casts
+  it for its MP when it kills an enemy that could kill a Low HP ally in one
+  hit and nothing else would kill it (the Divine save rule).
+- **Skill review (2026-12-22)**, axe / sword / spear. Fixed: (1) crit
+  averages of Rapid Thrust, Sword Combo and Cyclone ignored the Armor Break
+  between hits, so they were ranked far too high against high PDEF; (2) a
+  user who dies to its own attack (Thorns, Explosive Attacks) kept hitting -
+  now the rest of the skill, the Final Hit and Follow Up are lost;
+  (3) estimates left out Holy Sword's level 20 True Damage.
+- **Basic Attack first (designer, 2026-12-24), every strategy:** with **10 or
+  more Extra Attack**, a character that wants to use a skill makes a **Basic
+  Attack first** and uses the skill on the Extra Attack it earns (a skill doesn't
+  fill the meter, so going first threw those Extra Attacks away). Golem, Earth
+  Wall, Ocean, Launcher, Stormwinds and Wind Barrier may now be cast on an Extra
+  Attack too. The skill goes first if no enemy can be Basic Attacked from where
+  it stands or where the skill is used (Aggressive and Focus also walk up to
+  one). Not for axes and bows (no meter) or bonus actions. **Assumed exceptions:** in
+  Stealth (the guaranteed Backstab is kept for the skill), and the last Basic Attack of Optika's Divine
+  Barrage. (`Battle.opener`)
+- **No idling (designer, 2026-12-24):**
+  1. **Guardian:** of the tiles that block equally well, it takes one it can
+     **attack from**.
+  2. **Units turn around:** weapon range reaches **ahead, behind and to both
+     sides**, for the party, enemies, skills and heals (`battlefield.tiles_around`).
+     Walls still block. Assumed: turning doesn't change Backstab, which still
+     goes by the side the target faces.
+  3. **A target that can't be reached:** if every tile it could attack its
+     target from is taken or cut off (or it can't move), it attacks **someone
+     else in reach** instead: Focus the highest HP, enemies the lowest HP. The
+     old target stays its target and it goes back once there's a way. If it can
+     still walk toward the target, it walks. **An enemy under Aggro never
+     switches** (designer): cut off from the taunter, it attacks nobody that turn. (`Battle.stuck`, `cut_off`, `approach`)
+  4. **Kills go to Basic Attacks:** a skill is only used for a kill if no Basic
+     Attack gets the same kill (Aggressive: as many kills), and its MP rules
+     allow it. Also breaks a Spinning Strike chain. A Guardian's Stun / Stagger
+     skill that also hits enemies who survive stays a skill. (`Battle.basic_kill`)
+- **Skill audit (2026-12-24)**, every skill built so far: numbers and effects
+  checked against the designer's own messages at levels 1, 5, 10, 15 and 20, then
+  cast live. Fixed: (1) **Heavy Strike and Boulder Crush Staggered / Stunned a
+  target that evaded**; now only on a hit, like every other skill; (2) **a unit
+  walking to a target it can't reach stopped beside whoever stood in the way** (a
+  boss could do nothing all battle): a tile someone stands on no longer counts as
+  a place to attack from; (3) **Guardians didn't count the tile they stand on as
+  blocked** when picking where to block.
+- **Skill Extra Attack counts attack skills, and Parry on its
+  counterattack** (designer, 2026-12-22). Taunt, heals, Stealth and buffs
+  add nothing, nor does casting Parry. The counterattack isn't on the
+  user's turn, so if it fills the meter, the Extra Attack (and HPS /
+  Favour) comes at the meter's next gain, like Follow Up. *Assumed:*
+  Vengeance Parry (a gear effect, not a skill) adds nothing.
+- **Aimed Shot** - Bow Weapon Art, **Mastery 1, MP 14** (reworked 2026-12-22):
+  "Deal X Bow Attack to the target", **X = 150% x (1 + (Barrage stacks / 4) x
+  (Barrage Save / 2) x (Barrage Gain / 4))** (Save / 2 since 2026-12-24, when
+  Extra Attack began to raise all three; only the total is rounded). (The 1 + was added because base bows
+  have 0 Save: it would deal 0%.) Stacks as they are when it's used, Save and
+  Gain with buffs. **Skill Gains:** +1 MP and +4% per level (on the 150%,
+  before the multiplier); **level 5: Armor Break 30 (P bow) / Shatter 30 (M)**
+  after the hit; **10: Disoriented** after the hit; **15: Bleed (P) / Burn
+  (M)** 20%; **20: ignores 20% of DEF.** Level 20: 226%, 33 MP. The bow's
+  type is checked once, on dungeon enter. Sama's Bow does both sides, each
+  from its own half. A fire quiver Burns already: the M bow's Burn doesn't
+  stack with it; a P bow gets Burn and Bleed. (Code: `Skill.for_bow`,
+  `Skill.with_barrage_power`, `tests/test_rpg_bow_skills.py`.)
+  **It uses none of Optika's Divine Barrage's 3 Basic Attacks: abusable on
+  purpose** (designer: it takes a lot of MP). Level 20 with every buff, before
+  Extra Attack: Cap 2 about 11,400%, Cap 8 about 24,000% per shot.
+  **Strategies:** Aggressive, Focus when it beats the Barrage attack it
+  delays; in Divine Barrage they build stacks first, then only shoot, never
+  spending the last Basic Attack while shooting does more
+  (`Battle.blessed_shots`), and keep MP for 2 shots (`BLESSED_SHOTS`, DRAFT).
+  Kiting by its own skill rule; Support only to finish an enemy; Guardian
+  from level 10 (Disoriented, right after Stun, like Slash Aura); Turtle
+  never.
+- **Focus (Bow)** - Bow Weapon Art, **Mastery 3, MP 15** (2026-12-22): **+1
+  Barrage Gain for 3 Cycles** (3 full Cycles after the one it's cast in;
+  refreshes, no stacking, ends with the battle). **Can be a bonus action for
+  2x MP.** **Skill Gains:** +2 MP per level; while active: **level 5 +10
+  CRIT; 10 +25 CRIT DMG; 15 +2 Extra Attack; 20 +2 Barrage Gain in total and
+  +20 CRIT instead** (CRIT DMG and Extra Attack stay). Level 20: 53 MP, 106 as
+  a bonus action. Its Gain counts for Aimed Shot; a "Max Barrage
+  Gain" weapon still limits it. Not the Focus strategy: the skill is always
+  written "Focus (Bow)". (Code: `Unit.barrage_stats`, `Battle.bonus_plan`,
+  `turns_to_kill`.)
+  **Strategies (confirmed):** Aggressive, Focus, Kiting, when it isn't up: as
+  a bonus action if the MP left pays for a damage skill, else as the turn's
+  action only if the target dies sooner with it. Not when they can kill now
+  (assumed, like Quickening). Turtle, Guardian, Support: never.
+  *Watch:* Gain does nothing at Cap 2, so levels 1-4 give base bows nothing.
+- **Sharpshooter** - Bow Weapon Art, **Mastery 5, MP 20** (2026-12-22): **+25
+  CRIT and +30 CRIT DMG for 3 Cycles** (timed like Focus (Bow)). **Can be a
+  bonus action for 2x MP.** **Skill Gains:** +2 MP per level; **+5 CRIT DMG at
+  5, 10, 15, 20** (50 at 20); while active: **level 5 +1 Barrage Cap; 10 +10%
+  PATK (P bow) / MATK (M) / both (P/M)**, added to the other % PATK / MATK;
+  **15 +2 Barrage Cap instead; 20 +10 CRIT** (35 in total). Level 20: 58 MP,
+  116 as a bonus action. When it ends, stacks above the normal Cap are lost.
+  (Code: buff stats `barrage_cap`, `bow_attack_percent`.)
+  **Strategies (assumed the same as Focus (Bow)):** Aggressive, Focus,
+  Kiting. With MP for only some of the bow buffs, the one that saves the most
+  turns per MP goes first (`Battle.turns_to_kill`).
+  *Watch:* at level 20 with lots of MP, both buffs together make a Cap 2 bow
+  about 3x as fast on a boss (222 MP for both as bonus actions).
+- **Arrow Rain** - Bow Weapon Art, **Mastery 10, MP 40** (2026-12-22): "Deal
+  200% Bow Attack to a 3x3 area in range **X times**; X = **current Barrage
+  stacks / 2**" (rounded down; whoever the stacks are on; X = 0 can't be
+  used). The center is any tile in range, empty ones too. Every hit rolls its
+  own evasion and CRIT on every enemy; a dead enemy loses the rest.
+  **Skill Gains:** +3 MP per level; **level 5: Armor Break 40 (P) / Shatter
+  40 (M)** after each hit, stacking; **10: X +1, and +1 Skill Barrage; 15:
+  Bleed (P) / Burn (M)** per hit; **20: X +1 more, +50% Bow Attack.** Level
+  20: 250%, 97 MP. **Barrage:** kept only if the Barrage target was in the
+  area; else reset to Save, now on the middle tile's enemy (no one there: the
+  lowest-HP enemy hit, assumed).
+  (Code: `Skill(rain_per_stacks=, rain_extra=)`, `Battle.arrow_rain`.)
+  **Strategies (confirmed):** Aggressive by total damage; Focus when it's the
+  best on its target; Kiting, Support only to kill; Turtle, Guardian never.
+  **Added after simulating:** Aggressive / Focus use it on a single enemy
+  only with enough MP left for Focus (Bow) and Sharpshooter for the rest of
+  the fight; Kiting / Support not for a kill a Basic Attack gets too.
+- **Kiting and Support** prefer the skill with more kills at equal movement
+  (2026-12-22, every weapon).
+- **Skill Barrage** (stat exception, 2026-12-22, like Skill Extra Attack):
+  Barrage stacks a skill adds **after** it's used, up to the Cap. Only skills
+  that say so (Arrow Rain), and only by using that skill.
+- **Arrow of Optika** - Bow Weapon Art, **Mastery 15, MP 25** (2026-12-22):
+  "Channel the powers of Optika, The Bow Goddess": **+1 Barrage Save for 3
+  Cycles** (timed like Focus (Bow)). **Can be a bonus action for 2x MP.** Not
+  Divine. **Skill Gains:** +5 MP per level; while active: **level 5 +2
+  Barrage Cap; 10 +1 Barrage Gain; 15 +3 Barrage Cap instead; 20 +2 Barrage
+  Save in total.** **Level 20 also gives +1 Minimum Barrage, always on** while
+  the skill is owned. Level 20: 120 MP, 240 as a bonus action.
+  **Strategies (assumed the same as Focus (Bow)):** Aggressive, Focus,
+  Kiting; not on a lone enemy while it only gives Save (levels 1-4). With MP
+  for only some of the buffs, the most turns saved per MP goes first.
+- **Optika's Divine Barrage** - Bow Weapon Art, **Mastery 20 - Divine, MP
+  70** (2026-12-22): needs **Arrow of Optika State** when cast (it can run out
+  after). **3x Barrage Cap, +5 Barrage Gain, +5 Barrage Save for the next 3
+  Basic Attacks**; what's left is lost at the end of the floor. (Designer cut
+  it down from "until the end of the floor": massively broken.) Uses the
+  turn, no bonus action. **3x is only the bow's own Cap (gear included)**;
+  Sharpshooter, Arrow of Optika and its own +5 are added after. "Max Barrage
+  Gain" still limits Gain. **Skill Gains:** +10 MP per level; **level 5:
+  attacks ignore 100% of DEF; 10: attacks can't be evaded, Gain and Save +6;
+  15: +5 Barrage Cap; 20: Gain and Save +7, and every Basic Attack hit deals
+  its damage again as Bonus Damage** (P/M by the bow; not skills). "Attacks" =
+  Basic, Extra Attacks and skills. Level 20: 260 MP.
+  **An Extra Attack uses 1 of the 3** (confirmed 2026-12-22). **Assumed:**
+  skills use none, but get the Cap, DEF and evasion parts meanwhile.
+  (Code: `Skill(blessing=, blessing_attacks=)`, `Unit.blessing`,
+  `Character.divine_barrage`.)
+  **Strategies:** Aggressive, Focus, Kiting keep MP for it and Arrow of
+  Optika on the whole floor and use it in the boss room; elsewhere only when
+  an enemy could kill a Low HP ally in one hit. Never way overkill
+  (`DIVINE_OVERKILL`). Turtle, Guardian, Support never. **Added after
+  simulating:** they wait until the Barrage on the boss is full (else the 1st
+  of the 3 is weak), skip it if the target dies in about 2 turns, and without
+  MP for everything (or for an Aimed Shot after it) use it only if it saves
+  more turns per MP than the best buff. If it's too strong: lower the level 20 bonus first.
+- **Minimum Barrage** (term, 2026-12-22): stacks a bow user **always has at
+  least**, even before its first action. +1 = 2 stacks on turn 1: the first
+  Basic Attack on any target hits twice (assumed: 2, not 3) and Arrow Rain can
+  be used at once. A switch or reset never goes below it. (Code:
+  `Unit.barrage_floor`, `BarrageTracker.next_hits`.)
+- **Bonus action** (term, 2026-12-22): **doesn't use the turn.** Before the
+  normal action; it counts right away. Only skills that say so. **Several
+  different ones can be used in the same turn** (designer), each for its MP.
+  (Code: `Skill(bonus_action=)`, `Plan(bonus=)`.)
+- **Bow skills and Barrage, Aggressive / Focus (confirmed 2026-12-22):** they
+  use a bow skill only if it **kills**, or **beats the Barrage attack it
+  delays** (the last Basic Attack that target would take: full stacks on a
+  boss, fewer on a weak enemy). Divine skills keep their own rules. (Code:
+  `Battle.keep_barrage`.) *Watch:* Aimed Shot is then rarely used with a high
+  Barrage Cap, so it levels slowly; scaling with Cap would fix that.
+- **Staff skills unlock at Element Mastery 1, 5, 10, 15, 20** (designer,
+  2026-12-22): no Mastery 3 skill, so 5 per element, 1 less than the other
+  weapons. Order: fire first.
+- **Fireball** - Fire Spell, **Fire Mastery 1, MP 15** (2026-12-22): "Deal
+  130% of MATK to a target in range." **Skill Gains:** +2 MP and +4% MATK per
+  level; **level 5: 25% of its damage Burns instead of 20%; 10: Scorch (1
+  turn); 15: +20% damage against Scorched enemies; 20: its Scorch lasts 1 more
+  Cycle.** Level 20: 206%, 53 MP. **Burn %: the highest wins, always** (skill or
+  Mage Adept's Fire affinity; never added). The +20% is only Fireball's own and
+  multiplies with Scorch (1.5x). **Intended:** a lone mage's Scorch ends
+  before its next cast, so level 15 is for a 2nd fire mage or Extra Attacks
+  until level 20. (Code: `Skill(burn_rate=, scorch=, scorched_damage=)`,
+  `tests/test_rpg_fire_skills.py`.)
+  **Strategies (confirmed):** Aggressive, Focus when it beats Bolt; Kiting by
+  its own skill rule; Support only to finish an enemy; Turtle, Guardian never.
+- **Burning Ground** - Fire Spell, **Fire Mastery 5, MP 25** (2026-12-22):
+  "Deal 120% of MATK to a target in range, then leave a burning ground on its
+  tile" for **5 Cycles** (gone at battle end). **At each Cycle Start** after
+  the cast it hits the enemy standing on it for the same damage, then ticks
+  down: 6 hits at most. Nothing for walking over it; no friendly fire.
+  **Ground hits can't be evaded** (the cast can). They have their own CRIT,
+  Burn, Shatter and Scorch bonus, cost no MP, aren't a skill use or an attack
+  (no Parry, no Thorns). Caster stats and Skill Level are as at the cast, and
+  it goes on if the caster dies. One fire per tile: a new one replaces it; no
+  limit on tiles. **Skill Gains:** +3 MP and +5% MATK per level; **level 5:
+  +30% against Scorched enemies; 10: Shatter 20 after each hit; 15: 1 tile
+  more, next to the target (no diagonal; can be empty), hit and set on fire
+  too; 20: 50% of its damage Burns.** Level 20: 215%, 82 MP. (Code:
+  `Battle.ground_ticks`, `Ground`, `Plan.extra_tile`.)
+  **Enemies try to get off burning tiles** (attack from another tile, or step
+  off after): each notices it with a **50% chance per turn** (confirmed
+  2026-12-22, `GROUND_AVOID_CHANCE`; every enemy has 3+ Movement, so at 100% the ground
+  almost never hits).
+  **Strategies (confirmed):** Aggressive, Focus count the cast plus the ground
+  hits they expect (trapped enemies, or ones already in reach of someone);
+  no recast on a tile burning 2+ more Cycles unless it kills. The 2nd tile:
+  another enemy's, else the target's way out toward the party (a trap).
+  Kiting, Support to kill; Turtle, Guardian never.
+- **Meteor** - Fire Spell, **Fire Mastery 10, MP 50**
+  (2026-12-22): "Deals 250% of MATK to a 3x3 area selected in range." Not the axe's
+  Meteor Strike (or its True Meteor). The center can be
+  any tile in range, empty ones too; every enemy has its own evasion and CRIT.
+  **Skill Gains:** +5 MP and +10% MATK per level; **level 5: +50% against
+  Scorched enemies; 10: Stagger 2 on every enemy hit; 15: 40% of its damage
+  Burns; 20: 100% MATK more as Bonus Damage** (its own tick: MDEF again, no
+  CRIT, not raised by the +50%, but Scorch's +25% and Burn count it). Level
+  20: 440% + 100%, 145 MP. (Code: `Skill(landed_stagger=, bonus_percent=)`.)
+  **Strategies (assumed, like Arrow Rain and Slash Aura):** Aggressive by
+  total damage; Focus when it's the best on its target; Kiting, Support to
+  kill; Guardian from level 10 (Stagger); Turtle never.
+- **Husna's Primordial Flame** - Fire Spell, **Fire Mastery 20 - Primordial,
+  MP 150** (2026-12-22). **Primordial = Divine** (once per floor), only the
+  name differs. "Deals 500% of MATK to a target in range, then drops a burning
+  ground on its tile" that **spreads at each Cycle End to the 8 tiles around
+  each burning tile** (4-7 Cycle Ends for the whole field) and hits for **half
+  of the skill's damage at each Cycle Start**. It never runs out: it ends with
+  the battle or at full coverage. **The whole battlefield on fire: 5000% of
+  MATK to all enemies, once, and the fire goes out** for that battle. The
+  5000% doesn't grow with Skill Level; it's fire damage, can CRIT, can't be
+  evaded. Otherwise Burning Ground's rules (enemies only, no evasion, stats as
+  at the cast, burns on if the caster dies, 50% notice chance). It replaces
+  normal Burning Ground; a normal one can't replace it.
+  **Skill Gains:** +15 MP and +25% MATK per level (+30 and +50% from 19 to
+  20); **level 5: Scorch; 10: Barrierless (after the hit); 15: ignores 100% of
+  MDEF; 20: after the cast, every later battle on that floor starts with 1
+  random tile on this fire** (caster dead or alive; it can reach the 5000%
+  again). 5, 10 and 15 count for the ground hits and the 5000% too. Level 20:
+  1000%, 450 MP. (Code: `Battle.spread_fire`, `primordial_plan`,
+  `Character.primordial_fire`, `Skill(primordial=, flood_percent=,
+  ground_returns=)`.)
+  **Strategies (confirmed):** Aggressive, Focus in the boss room; from level 20
+  in the floor's first battle, so the later ones get the fire; never way
+  overkill (`DIVINE_OVERKILL`). Everyone but Turtle to save an ally.
+  Assumed: the target nearest the middle columns first (Focus: its own
+  target), and below level 20 not when one action can end the battle.
+- **Aggressive and Focus count expected Burn as damage** (any fire attack, not
+  as a kill; 2026-12-22). (Code: `Battle.burn_estimate`.)
+- **Scorch** (debuff, 2026-12-22) - **+25% damage taken from fire hits (anyone's)
+  and from Burn ticks**, before MDEF. Applied after the hit.
+  Doesn't stack. Unlike other debuffs it ends at **the end of the target's own
+  turn** (not Cycle End), so its next Burn tick is boosted. A stunned turn
+  counts; the one that lasts longer stays; Purify removes it. Adds to Earth's
+  mark: +10% and +25% = +35% (assumed). (Code: `Unit.scorched`.)
+- **Bleed is 20%** unless a skill says otherwise (designer, 2026-12-22).
+- **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
+  the damage dealt pools on the target (from every source); at **its next
+  Turn Start** it takes the pool as one tick, then it empties. **Physical:
+  PDEF reduces it** (at least 1). Purify removes it. (`Unit.bleed`)
+- **Barrierless** (debuff, 2026-12-21): **MDEF 0** - Unarmored's MDEF
+  twin; after the hit, until Cycle End, Purify removes it.
+  (`Unit.barrierless`)
+- **Divine** (2026-12-21) - an **ultimate skill: usable once per floor**
+  (`Skill.divine`, `Character.divine_used`; reset when a run starts).
+  **Strategies (confirmed 2026-12-21):** **Aggressive and Focus save it
+  for the boss room.** **Aggressive also uses it in a normal battle when
+  the Final Hit catches at least 5 enemies.** **Never when it's way
+  overkill** - "aggressive, not insane": no ultimate on floor 1 - DRAFT:
+  damage over **3x the HP of the enemies it hits** (`DIVINE_OVERKILL`;
+  boss room too). (`Battle.divine_ok`.)
+  **Saving an ally (confirmed): every strategy but Turtle** (Aggressive,
+  Focus, Guardian, Kiting, Support) spends it when it **kills an enemy
+  that could kill an ally at Low HP with one hit, and nothing else the
+  unit can do kills that enemy** - before its normal choice, after
+  Support's heals (`Battle.save_plan`). Turtle: never. Otherwise Guardian,
+  Kiting and Support never use it (axes on them are a niche build).
+- **Varusa's Divine Form** - **STR doubled** (all of it: allocated + gear)
+  and **Heavy Hitter triggers twice** (2 Heavy Hitter ticks per hit);
+  **lasts the whole floor** (`Character.divine_form_floor`).
+- **Mastery levels (2026-12-21):** **20 is the last Weapon Arts skill
+  level** (main line). **Max mastery is probably 50**; past 20 it only
+  gives stat bonuses - **to be talked about later**.
+- **Unarmored** (debuff, 2026-12-21): **the target's PDEF is 0.** Applied
+  **after the hit** (that hit doesn't benefit). Lasts **until Cycle End**,
+  like Armor Break. Purify removes it. (`Unit.unarmored`)
+- **Crits in strategy estimates (confirmed 2026-12-21): the average.**
+  When a strategy ranks plans by damage (Aggressive, Focus), every hit
+  counts as **no-crit damage + CRIT chance x what a crit adds** (CRIT =
+  the stat + the skill's own bonus + Hidden Blade on a Backstab, capped
+  at 100%). Only with **positive CRIT DMG**; enemies never crit. **Kills
+  only count no-crit damage** - never a lucky crit. Every attack, not
+  just Sunder. (`Battle.crit_rate`, `crit_ratio`, `ranking_damage`.)
+- **Skill strategy wiring is done skill by skill** (designer, 2026-12-21):
+  each new skill gets talked through for how every strategy uses it.
+- **Push** - Water Spell, **Water Mastery 1, MP 15** (redone 2026-12-23; was
+  80%, straight lines only): "Deals 120% of MATK as damage to the target in
+  range and deal 1 knockback based on the user's position." **Any target in
+  range**; the push goes away from the caster, never diagonally: a diagonal
+  target is pushed along the longer distance, a tie goes up / down (confirmed;
+  `combat.push_side`). **Skill Gains:** +2 MP and +4% MATK per level;
+  **level 5: Waterlogged, after the push; 10: +50% damage to Waterlogged
+  enemies; 15: Knockback +1; 20: Waterlogged goes on before the hit**, so the
+  same cast gets the +50% and the wall damage. Level 20: 196%, Knockback 2,
+  53 MP. **Strategies (confirmed):** Aggressive and Focus count the wall
+  damage, Kiting and Support use it to kill, Guardian as knockback CC, Turtle
+  never.
   (Examples from the 3-row field: top = enemy start row, middle = middle
   row, bottom = party start row.) Caster bottom col 5, enemy middle
   col 5 -> enemy to top col 5. Caster middle col 6 -> enemy to middle
   col 4; a unit on middle col 4 blocks it (no push), one on col 3
   doesn't.
-- **Gust** - Wind Spell, **MP 12**: "Deal 60% of MATK as damage to 3
-  tiles in front of the caster": **the tile in front and the two beside
-  it**, pointed at the target like knockback (target to the caster's
-  left -> the 3 tiles of the column on its left).
-- **Shake** - Earth Spell, **MP 20**: "Deal 120% of MATK as damage to the
-  target and Stagger 1." 
+- **Gust** - Wind Spell, **Wind Mastery 1, MP 15** (redone 2026-12-23; was
+  12 MP, 60%): "Deals 90% of MATK as damage to 3 tiles in front of the caster":
+  **the tile in front and the two beside it**, pointed at the target like
+  knockback (target to the caster's left -> the 3 tiles of the column on its
+  left), never diagonal. Each enemy its own evasion and CRIT. **Skill Gains:**
+  +2 MP and +3% MATK per level; **level 5: Shatter 5 after the hit; 10:
+  Windswept; 15: -5 MP; 20: its Windswept lasts 1 more Cycle.** The -5 MP is a
+  flat reduction for this skill only, with the gear's flat reduction (before
+  any %). Level 20: 147%, 48 MP. (Code: `Skill(windswept=, mp_cost_flat=)`.)
+  **Strategies (confirmed):** Aggressive by total damage; Focus when it's the
+  best on its target; Kiting, Support to kill; Guardian from level 10, only on
+  enemies that have a skill (and, assumed, not when it's already delayed; after
+  Stun, Stagger and Knockback); Turtle never.
+- **Wind Blades** - Wind Spell, **Wind Mastery 5, MP 30** (2026-12-23):
+  "Deals 100% of MATK as damage to a target 3 times" (was 140% for 20 MP, changed the same
+  day: too strong for its MP; still strong, as **the only planned single target
+  wind skill**). Each hit is its own
+  attack (evasion, CRIT, MDEF); a dead target loses the rest. **Skill Gains:**
+  +2 MP and +4% MATK (every hit) per level; **level 5: Windswept at the skill's
+  end; 10: +30% against Windswept enemies; 15: Shatter 25 before every hit
+  that lands; 20: 5 hits.** Level 20: 5 x 176%, 68 MP. The first hit sets off
+  an old Windswept; its own new one goes on after the last hit (if any
+  landed). **Assumed:** the +30% is checked when the skill starts and counts
+  for every hit. (Code: `Skill(windswept_damage=, hit_shatter=)`,
+  `Battle.rolled_hits`.)
+  **Strategies (assumed, like Gust):** Aggressive by total damage; Focus when
+  it's the best on its target; Kiting, Support to kill; Guardian from level 5
+  (Windswept); Turtle never.
+- **Wind Barrier** - Wind Spell, **Wind Mastery 10, MP 35** (2026-12-23): a
+  barrier of wind around **the caster or an ally in the staff's range** for
+  **3 full Cycles after this one** (ends at Cycle End, or with the battle).
+  "Like a Parry that lasts 3 Cycles": **every melee enemy attack that lands on
+  them (Basic Attack or skill) deals 110% of the caster's MATK back; ranged
+  ones don't trigger it**, nor evaded ones or damage over time. It's wind
+  damage: MDEF reduces it, it sets off Windswept, **can't CRIT**, and can be
+  evaded below level 20. Not an attack (no meter, no on-hit effects); the
+  caster gets the credit. MATK and Skill Level are as at the cast; **it's gone
+  if the caster dies**. One per person, a recast refreshes it; several allies
+  can have one. It uses the turn. **Skill Gains:** +3 MP and +4% MATK per
+  level; **level 5: the ally takes 20% less damage** (multiplies with Block and
+  Parry; assumed: every attack, ranged too)**; 10: Shatter 15 and Armor Break
+  10 on the attacker, after the damage; 15: +1 Movement; 20: its damage can't
+  be evaded.** Level 20: 186%, 92 MP. (Code: `Barrier`, `Battle.barrier_hit`,
+  `barrier_plan`, `likely_target`.)
+  **Strategies (confirmed):** Support after healing, never at 25% MP or less,
+  on the ally most likely to be attacked: the one holding Aggro, else the one
+  most enemies are after (they keep a target until it dies, then take the
+  lowest HP; "the closest to the enemies" was tried first and missed).
+  Guardian after CC, on the same one (confirmed 2026-12-23; the ally it
+  protects often isn't the one attacked).
+  Turtle on itself. Aggressive, Focus, Kiting never. Not cast (assumed) while
+  one is up, or below level 5 when no enemy is melee.
+- **Typhoon** - Wind Spell, **Wind Mastery 15, MP 50** (2026-12-23): "Creates
+  a Typhoon on the battlefield, dealing 100% of MATK to all enemies" (never
+  allies). **3 hits in total (confirmed): 100% at the cast, 200% at the next
+  Cycle Start, 300% at the one after**; it's up until the end of that 3rd
+  Cycle. Every enemy rolls its own evasion on every hit (nobody can walk out
+  of it), and each hit can CRIT. MATK and Skill Level are as at the cast; it
+  goes on if the caster dies and ends with the battle. The later hits cost no
+  MP and aren't an attack or a skill use (no Thorns). **One per caster**: a
+  recast starts over; two wind mages can each have one. **Skill Gains:** +5 MP
+  and +5% MATK (the base, so every hit) per level; **level 5: Windswept, which
+  doesn't end at Cycle End while the typhoon is up** (set off by something
+  else, the next hit puts it back; its own hits set it off, then put it back);
+  **10: Stagger 1 if the enemy was already Windswept before the hit; 15:
+  Disoriented; 20: Slowness** (after each hit, until Cycle End). Level 20:
+  195 / 390 / 585%, 145 MP. (Code: `Typhoon`, `Battle.typhoon_ticks`,
+  `Skill(typhoon_hits=, windswept_stagger=, landed_slow=)`.)
+  **Strategies (confirmed):** Aggressive, Focus count the later hits as damage
+  (never kills); no recast while it's up (**assumed: once its 3rd hit is done,
+  a recast is fine**); Kiting, Support to kill; Guardian from level 5; Turtle
+  never.
+- **Acva's Primordial Stormwinds** - Wind Spell, **Wind Mastery 20 -
+  Primordial, MP 200** (2026-12-23; was 100, raised "for now" the same day: by
+  far the strongest defensive skill). Once per floor (Primordial = Divine). A
+  stormcloud over the battlefield **for the rest of the floor**, later battles
+  too, **even if the caster dies**; MATK and Skill Level are as at the cast. It
+  can be up together with a Typhoon. **While it's up, every enemy is always
+  Windswept, Disoriented, Sluggish and Slowed** (new enemies from the start of
+  the battle), and **Windswept's once-until-used limit is gone: every wind hit
+  delays the enemy's skill by 1 more turn**, so enough wind locks it for good
+  (intended). **The strike: the highest-HP enemy takes 300% of MATK, ignoring
+  50% of MDEF, at the cast and at every Cycle Start.** It can CRIT and be
+  evaded, stays 300% at every level, and is a wind hit too: a lone boss never
+  gets to use its skill (confirmed).
+  **Skill Gains:** +10 MP and +2.5% MDEF ignored per level (+20 and +5% from 19
+  to 20); **level 5: Stagger 2 on every enemy at every Cycle Start; 10: the
+  strike Stuns** (normal rules: not in the Cycle right after one, immune
+  bosses never)**; 15: allies +3 Movement; 20: allies +45 MAX EVA and +95 EVA**
+  (95%, the hard cap). Level 20: 100% of MDEF ignored, 400 MP. (Code: `Storm`,
+  `Battle.storm_ticks`, `storm_plan`, `Character.primordial_storm`.)
+  **Strategies (confirmed):** everyone but Turtle casts it as early on the
+  floor as possible (Support heals first), not when one action can end that
+  battle. Assumed: nor when its strike alone is way overkill
+  (`DIVINE_OVERKILL`).
+- **Sluggish** (debuff, 2026-12-23) - **halves Movement**, after Stagger,
+  rounded down (rounding assumed: 4 with Stagger 2 -> 1). From Stormwinds and
+  Summon Ocean; ends at Cycle End otherwise. (`Unit.sluggish`)
+- **Water Ball** - Water Spell, **Water Mastery 5, MP 30** (2026-12-23):
+  "Deals 140% of MATK as damage to a 3x3 area in range. All enemies hit will be
+  pushed outside of the damage range." The center can be any tile in range,
+  empty ones too; enemies only, each its own evasion and CRIT; an evaded hit
+  does nothing else to that enemy. **The push goes away from the center tile**
+  (not the caster, so it can push enemies towards the party): **the outer 8 go
+  1 tile straight out, corners diagonally** (the only diagonal push so far);
+  **the enemy on the center goes 2 tiles in a random one of the 8 directions**,
+  walls included. The outer ones move first. A blocked push stops as usual; a
+  diagonal step counts as 1 tile for Waterlogged.
+  **Skill Gains:** +3 MP and +4% MATK per level; **level 5: Stagger 1 on every
+  enemy hit; 10: Waterlogged, after the push; 15: double damage to the enemy on
+  the center tile** (the hit, not the wall damage)**; 20: that enemy is Stunned
+  1 Cycle** (normal rules). Level 20: 216% (432% in the center), 87 MP. (Code:
+  `Skill(scatter=, center_percent=, center_stun=)`, `Battle.scatter_push`.)
+  **Strategies (confirmed):** Aggressive by total damage, Focus when it's the
+  best on its target, Kiting and Support to kill, Guardian as CC (its Stun
+  first at 20), Turtle never. The center's wall damage counts as the average of
+  the 8 directions, never as a sure kill. Guardian never picks a center that
+  pushes an enemy closer to the party, Kiting and Support avoid it.
+- **Water Jet** - Water Spell, **Water Mastery 10, MP 45** (2026-12-23):
+  "Deals 200% of MATK as damage 2 times. Each hit will knockback the target
+  once." One target in range; every hit has its own evasion, CRIT and MDEF, and
+  pushes 1 tile away from the caster if it lands (direction like Push).
+  **Skill Gains:** +3 MP and +8% MATK per level; **level 5: Waterlogged on
+  every hit, after its push**, so the second hit's push counts it; **10: if the
+  FIRST hit lands, the others can't be evaded** (if the first is evaded, the
+  rest roll as normal, even once a later one lands)**; 15: 3 hits; 20: its own
+  pushes deal 120% of MATK per tile through Waterlogged instead of 80%.** Level
+  20: 352% x 3, 102 MP. (Code: `Skill(later_undodgeable=,
+  waterlogged_percent=)`, `Battle.rolled_hits`, `count_jet_walls`.)
+  **Mage Adept's water perk Staggers 1 per push** (confirmed), so 3 from level
+  15. Strategies assumed like Push: Aggressive and Focus count the wall
+  damage, Kiting and Support to kill, Guardian as knockback CC, Turtle never.
+- **Summon Ocean** - Water Spell, **Water Mastery 15, MP 70** (2026-12-23):
+  "Summon a massive amount of water that fills the whole battlefield" for **3
+  Cycles, the cast's included** (ends at that last Cycle End). **Allies +1
+  Movement** (the caster too); **every enemy is always Waterlogged, Sluggish
+  and Drowning** while it's up (can't be removed; real immunity counts). It
+  goes on if the caster dies and ends with the battle. **Two Oceans don't add
+  up**: the better one counts; a recast starts the 3 Cycles over.
+  **Skill Gains:** +4 MP per level; while it's up: **level 5: enemies
+  Disoriented; 10: every water spell's knockback +1** (Push 2/3, Water Ball 2
+  and 3 in the center, each Water Jet hit 2, Tidal Wave 3-4 / 4-5; not the water
+  quiver)**; 15: Waterlogged deals 100% of MATK per tile instead of 80%** (any
+  push by anyone, the pusher's MATK; Water Jet's 120% stays, **the highest
+  counts**)**; 20: allies' water spells +50% damage** (adds to other skill
+  boosts; not the wall damage or Drowning). Level 20: 146 MP. (Code: `Ocean`,
+  `Battle.start_ocean`, `ocean_value`, `push_tiles`, `ocean_plan`.)
+  **Strategies (confirmed):** Aggressive, Focus, Kiting when the battle will
+  last (DRAFT: enemy HP over 3x the caster's best action, `OCEAN_MIN_ACTIONS`)
+  and there's MP for a water spell after it; Guardian for Sluggish and
+  Disoriented; Support when nobody needs healing; Turtle never. No recast
+  while one is up.
+- **Rana's Aquatic Primordial Launcher** - Water Spell, **Water Mastery 20 -
+  Primordial, MP 400** (2026-12-23). "The true primordial final knockback": a
+  one shot. Once per floor (Primordial = Divine). **Charges for 3 Cycles, the
+  cast's included, and fires at that last Cycle End**, before anything else
+  there. **While charging the user can't move or act, passive actions included:
+  no Block, no evading** (nor Vengeance Parry), and **takes 300% more damage (x4)
+  from everything**, Burn, Poison and stall damage too, multiplied with other
+  reductions. **Only killing the user stops it** (Stun, Aggro and pushes land,
+  the charge goes on); allies can heal and protect them. The MP and the floor's
+  use are spent at the cast, whatever happens.
+  **At the end the enemy with the most HP, anywhere, is knocked out of the
+  battle**: no evasion, MDEF, immunity or Unmovable, and it counts as a normal
+  kill (its HP left = the damage in the summary). **Every boss, floor 100's
+  too. The only one immune will be the game's true final boss, who isn't in
+  the game yet: give it `Enemy.launch_immune`.**
+  **Skill Gains:** +20 MP per level; damage taken while charging: **level 5:
+  +200%; 10: +50%; 15: -50% (half damage); level 20: 2 Cycles to charge
+  instead of 3** (780 MP). (Code: `Skill(charge_cycles=, charge_taken=)`,
+  `Unit.charge`, `Battle.launch`, `launch_plan`.)
+  **Strategies (confirmed):** the boss room only, if the party can't win before
+  it fires; Aggressive, Focus, Kiting at once if they likely survive the charge
+  (not at Low HP before level 15); Guardian and Support from level 15 with
+  nobody at Low HP; Turtle never ("could use it too, but probably not"). The
+  party protects the caster: a Guardian guards them first. **Saving MP for
+  it is the player's choice** (designer: "rather than the code deciding it"): a
+  setting per character, picked before going in (`Character.save_launcher_mp`,
+  on by default - assumed). On: Aggressive, Focus and Kiting keep the MP for
+  one cast until the boss room, on every floor. Off: they spend freely.
+- **Concussion** (earth's debuff, 2026-12-23) - **until Cycle End: whenever
+  Stagger leaves the target no Movement for its next turn, it's Stunned.**
+  "When applied, it checks the movement of the target. If the movement is 0 and
+  is caused by at least 1 Stagger, Stun the target"; **every later Stagger that
+  Cycle checks again** (any source, CRITs too): 1 Movement, Concussion, then
+  Stagger 1 = Stunned. The usual Stun rules: 1 turn, not in the Cycle right
+  after a Stun, immune bosses never. **Assumed:** a skill's own Stagger goes on
+  first; the Stagger isn't used up; Sluggish helps (4 with Stagger 3 -> 1 -> 0)
+  but isn't enough alone; an enemy that never moves isn't affected. (Code:
+  `Battle.concuss`, `check_concussion`, `Movement.on_stagger`,
+  `Skill(concussion=True)`.)
+- **Drowning** (debuff, 2026-12-23) - **1% of the target's max HP as magical
+  damage at the cast and at every Cycle Start** (3 times per Ocean); MDEF
+  reduces it (at least 1), no CRIT, can't be evaded. Only from Summon Ocean.
+- **Waterlogged** (debuff, 2026-12-23) - **when a push can't move the target
+  the full distance, it takes 80% of the pusher's MATK per missing tile** (a
+  unit or the edge in the way). **No limit** ("that's the fantasy"). Water magical damage, MDEF once per push; no
+  CRIT, can't be evaded; the unit it bumps into takes nothing. **Any push sets
+  it off** (Tidal Wave, a water quiver's CRIT) and it isn't used up. Ends at
+  Cycle End. **Unmovable** targets don't move but take the damage for every
+  tile. (Was 5% of max HP per tile in the first draft. Code:
+  `Unit.waterlogged`, `Battle.push`, `WATERLOGGED_PERCENT`.)
+- **Windswept** (debuff, 2026-12-23) - does nothing by itself. **The next wind
+  damage that hits the enemy removes it and makes its enemy skill come 1 turn
+  later.** **No permanent lock (confirmed):** a delayed skill can't be delayed
+  again until the enemy uses it (every 3rd turn becomes every 4th at most) -
+  **except under Acva's Primordial Stormwinds**.
+  **Any wind damage counts** (confirmed): wind spells (another Gust, Gale) and
+  a bow with a wind quiver, its extra arrow too, physical bows as well
+  ("as long as it is of wind element, it triggers"). An evaded hit does nothing. Gust on a Windswept enemy sets it off,
+  then puts a new one on. Ends at Cycle End (Gust 20: the next one); no
+  stacking, the longer one stays; Purify removes it. No effect on an enemy
+  without a skill (**all enemies are planned to have one**). (Code:
+  `Unit.windswept`, `EnemySkillTimer.delay`.)
+- **Shake** - Earth Spell, **Earth Mastery 1, MP 15** (redone 2026-12-23; was
+  20 MP, 120%): "Deal 110% of MATK as damage to the target and inflict Stagger
+  1." **Skill Gains:** +2 MP and +4% MATK per level; **level 5: Stagger 2; 10:
+  Concussion; 15: +20% damage against enemies with 0 Movement; 20: +40% against
+  Stunned enemies.** Level 20: 186%, 53 MP. **Assumed:** "0 Movement" = none for
+  its next turn (after Stagger and Sluggish, or an enemy that never moves); both
+  are checked before the hit and add up (+60%). An evaded hit doesn't Stagger
+  (like water's push). **Strategies assumed:** Aggressive and Focus by damage,
+  Kiting and Support to kill, Guardian first of all when its Concussion would
+  Stun, else as Stagger CC; Turtle never.
+- **Rock Barrage** - Earth Spell, **Earth Mastery 5, MP 30** (2026-12-23):
+  "Deal 60% of MATK as damage to the target X times. X is 1 + (enemy's base
+  Movement - enemy's current Movement)": 4 base, 0 left = 5 shots. X is set at
+  the cast; every shot has its own evasion, CRIT and MDEF. **Skill Gains:** +2
+  MP and +3% MATK per level; **level 5: Stagger 1 for every 2 X (after the
+  shots); 10: Concussion if X is 2 or more; 15: every shot +20% of MATK on the
+  one before** (0/20/40/60/80)**; 20: +30% damage.** Level 20 with X = 5: 1020%,
+  68 MP. (Code: `Battle.with_hits`, `Skill(movement_hits=, hit_step=,
+  stagger_every_hits=, damage_boost=)`.) **Assumed:** Stagger and Concussion need
+  at least one shot to land; strategies like Shake. **"Current Movement" also
+  counts its last turn** (confirmed): X uses what it's missing for its next turn
+  (Stagger, Sluggish) or what it was missing on its last one, whichever is more
+  (assumed: they don't add up), so a lone mage can do Shake, then Rock Barrage.
+  Only this skill looks back, not Shake's "0 Movement" or Concussion.
+  (`Movement.last_lost`)
+- **Earth Wall** - Earth Spell, **Earth Mastery 10, MP 25** (2026-12-23): a wall
+  on 3 free tiles in a row (sideways or front to back; the middle one in range),
+  for **3 Cycles including this one**, gone at Cycle End. **Skill Gains:** +2 MP
+  per level; **level 5: allies near it +5% PDEF (Global); 10: +5% MDEF (Global);
+  15: enemies near it get Concussion, then Stagger 1; 20: allies' ranged attacks
+  pass through.** Level 20: 63 MP. Confirmed rules:
+  - **One per caster:** a recast moves it and starts the 3 Cycles over. It can't
+    be destroyed and stays if the caster dies.
+  - **Nobody walks through,** allies included, at every level. Soar passes over.
+  - **Ranged attacks aimed at a target** are blocked, both sides', if the straight
+    line crosses a wall tile (only touching a corner doesn't count).
+  - **Goes over it:** any AOE not centered on the wall (Meteor, Water Ball, Arrow
+    Rain), whole-battlefield skills, healing. **Waves stop at it:** Slash Aura,
+    Gust. (Tidal Wave hits the whole battlefield since 2026-12-24.)
+  - **Pushes stop at it** like at the edge (Waterlogged hurts). Fire can't burn or
+    spread on it (assumed: fire already there goes out).
+  - **Near** = the usual Near, diagonals included. Two walls don't add up.
+  - **Level 15** happens at the cast and every Cycle Start: 3 times per wall.
+    Assumed: it can't be evaded, and Mage Adept's earth perk counts.
+  - **Strategies:** only if the party has none up. **Guardian:** where the most
+    enemies need more turns to attack its ward (assumed: right after a skill that
+    Stuns, before its other CC). **Turtle:** from level 5, beside itself, never
+    making melee enemies take longer to reach it (assumed: after Aggro and Parry).
+    **Support and Kiting:** only when it stops a melee enemy that could reach an
+    ally at Low HP next turn, unless they can kill something (assumed: before
+    healing, as Support always has Heal and would never cast it). Aggressive
+    and Focus never. Before level 20, never one that leaves an ally's ranged
+    attacks without a target, unless it saves someone at Low HP.
+  (Code: `Wall`, `Battle.walls`, `walled`, `raise_wall`, `guardian_wall`,
+  `turtle_wall`, `saving_wall`, `Unit.wall_cover`, `Skill(wave=True)`.)
+- **Earthquake** - Earth Spell, **Earth Mastery 15, MP 50** (2026-12-24): "Deal
+  200% of MATK to all enemies on the battlefield. Inflict Stagger 2 and
+  Concussion on hit." **Skill Gains:** +4 MP per level (no damage per level);
+  **level 5: Disoriented; 10: Stagger +1 and 1 aftershock (50% of the damage, half
+  the Stagger, Concussion) 1 Cycle after the cast; 15: a 2nd aftershock, 2 Cycles
+  after; 20: Stagger +1, aftershocks at full damage and Stagger.** Level 20: 3 x
+  200%, Stagger 4 each, 126 MP. **Assumed:** aftershocks come at Cycle Start,
+  like Typhoon's hits (own evasion and CRIT, stats as at the cast, go on if the
+  caster dies, end with the battle); half of Stagger 3 is 1 (rounded down); they
+  don't Disorient; **every cast has its own**, so recasts add up. **Strategies
+  assumed:** Aggressive and Focus count aftershocks as damage (never kills),
+  Kiting and Support to kill, Guardian first when it Stuns (the most enemies
+  wins), else as CC, Turtle never. (Code: `Aftershocks`, `Battle.quake_ticks`,
+  `Skill(aftershocks=, aftershock_percent=)`.)
+  **Fixed with it:** a Guardian that moves to its blocking tile can now cast
+  whole-battlefield skills there (Typhoon and Volcano too); it never could.
+- **Keo's Primordial Golem Summoning** - Earth Spell, **Earth Mastery 20 -
+  Primordial, MP 200** (2026-12-24), the game's first summon: "Summon the Golem of
+  Keo, the Goddess of the earth. It inherits 70% of the caster's stats and
+  attributes and uses earth magic. It lasts until it is killed. There can only be
+  one golem." **Skill Gains:** +25 MP per level, +50 from 19 to 20; **level 5: +1
+  Stagger on its earth spells; 10: 85%; 15: 95%; 20: 110%.** Level 20: 700 MP.
+  Confirmed rules:
+  - **It lasts the whole run,** later battles and floors too; its HP and MP carry
+    over. **It can never be healed:** no spells, HP Regen or 10% between floors
+    (assumed: it does get the 10% MP). **It dies if its caster dies.**
+  - **Stats:** % of the caster's final numbers, fixed at the cast; Movement and
+    actions per turn in full (assumed: so are the EVA cap and Block's base
+    reduction; battle buffs and debuffs aren't copied). Numbers only: no gear
+    effects, no class perks.
+  - **Spells:** the caster's earth spells but this one, at its Skill Levels
+    (assumed: as at the cast), and Bolt; the staff's range. It pays from its own
+    MP, which starts full. Its casts aren't uses for the caster's Skill Levels.
+  - **Appears on the free tile nearest to the caster** (the front one first) and
+    acts from the next Cycle; next to the caster at the start of later battles.
+  - **Once per floor.** One golem per caster; no recast while it lives.
+  - **An ally in every way:** it can be targeted and buffed, but Guardians
+    don't guard it. No exp.
+  - **+1 Stagger** only on earth spells that already Stagger, its own only
+    (Rock Barrage: once it Staggers; aftershocks halve the total).
+  - **It fights as a Guardian and guards its caster first.** The mage summons it
+    as soon as it can, unless one action ends the battle; Turtle never.
+  (Code: `character.Golem`, `Character.golem`, `Battle.place_golem`, `golem_plan`.)
+  **Tested (50 floors, level 20, 12 runs each; battles won of 250):** Aggressive
+  mage 70 -> 226 at 800 MP, 111 -> 250 at 2000. **Guardian mage: worse with it**
+  (213 -> 75 at 800 MP, 232 -> 171 at 2000), and **not because of MP** (a free
+  Golem: 76 and 144). Cause: a Guardian guards the lowest-HP ally, and a Golem
+  that can't be healed ends up being that one, instead of someone who needs it.
+  With Guardians ignoring the Golem: 229 and 250. **So Guardians don't guard it**
+  (confirmed 2026-12-24), nor spend a Spear Dance to save it (assumed). The
+  Golem still guards its caster.
 - **Bolt** - **the staff's Basic Attack, not a Spell** (changed
   2026-12-16), though it works like one. **No MP cost, magical damage:
   110% MATK** (MATK before the staff + the staff's ATK), **exactly the
@@ -1372,26 +2453,168 @@ specializes in:
   diagonal. (`skills.can_target`)
 - **Innate skills** come with their staff/tome only - not learned through
   arts levels.
-- **Gale** - Swirling Staff's innate spell, Wind, **MP 35**: an AOE of **9
+- **Gale** - **DROPPED for now (designer, 2026-12-24):** no item gives it, so nobody
+  can get it, and it gets no Skill Gains. Its code stays only because the tests use
+  it as their example innate spell. Was: Swirling Staff's innate spell, Wind, **MP 35**: an AOE of **9
   tiles (3x3)** centered on **a tile the caster chooses within the
   staff's range** - not tied to the caster. **90% of MATK.** Swirling
   Staff's MDEF -10 mod hits **every enemy** in the area and **stacks with
   each cast**.
-- **Volcano** - Tome of Volcano's innate spell, Fire, **MP 500**: hits
-  **every enemy** on the field, **never allies**. **300% of MATK.** With
-  the Tome of Volcano: costs half (250 MP), double damage (600%), ignores
-  defense - its mods now work (`skills.skill_mp_cost`, `skill_damage`).
+- **Volcano** - Fire Spell, **Fire Mastery 15, MP 100** (rebalanced
+  2026-12-22 for the new system; was 500 MP, 300%, only from the tome):
+  "Deals **350% of MATK to all enemies in the battle**", never allies; each its
+  own evasion and CRIT. **Skill Gains:** +10 MP and +15% MATK per level;
+  **level 5: Scorch; 10: 60% of its damage Burns; 15: ignores 25% of MDEF;
+  20: +50% against Scorched enemies, and its Scorch lasts 3 Cycles.** Level
+  20: 635%, 290 MP. **The same skill as the Tome of Volcano's innate spell:**
+  the tome gives it without the Mastery, and its mods work on the new numbers
+  (half MP, double damage, ignores defense). Innate bonuses (Magic User +30%)
+  only when it comes from the weapon. (Code: `skills.is_innate`.)
   Its "gain after using" buff (+100 INT, +250 MDEF) is **one stack
   max and lasts the whole battle.**
-- **Healing spells:** **no element**, need **a staff** (any element), and
-  have **their own arts level** ("healing magic", unlocked separately).
-  - **Mini-Heal** - level 1 healing spell, **MP 20**: heals **1 target
-    (the caster can heal itself) for 40 + 5% of MATK.** Capped at max
-    HP; can't revive.
-  - **Revival:** a super high level healing spell - later.
-- **Buffs and debuffs last the whole battle.**
+- **Holy = the healing element** (designer, 2026-12-24; was "Healing Magic"):
+  **a name only. Every staff can cast it,** whatever its own element. Its own arts
+  level is **Holy Mastery** ("holy magic", unlocked separately; saved healing
+  levels carry over). **Purify is Holy too,** still the Cleric line's class skill
+  and not a heal. Not one of the four base elements: "every element" perks and
+  gear don't count it, and Fukuta's sword skills aren't Holy Magic.
+  - **Heal** (2026-12-24; replaces Mini-Heal, whose uses carry over) - **Holy
+    Mastery 1, MP 20**: heals **an ally in range or the caster for 5% of the
+    target's Max HP + 20 + 8% of MATK.** Capped at max HP; can't revive.
+    **Skill Gains:** +1 MP and +4 flat healing per level; **5:** the caster gets
+    +10% Healing for the next Cycle, doesn't stack; **10:** +10% of its healing
+    as Bonus Healing; **15:** removes up to 2 Staggers from the target; **20:**
+    all of them. Level 20: 96 flat, 39 MP. **Assumed:** the +10% starts after
+    the heal that gives it, lasts to the end of the next Cycle (a recast
+    refreshes it) and adds up with Powerful Heals and % Healing; the 10% Bonus
+    Healing is of the spell's own healing, before those; removing Staggers doesn't
+    remove a Stun; who gets healed is unchanged (Low HP only, a Stagger alone
+    isn't worth a cast). (`Character.heal_amount`, `tests/test_rpg_holy_skills.py`.)
+  - **Mass Heal** (2026-12-24) - **Holy Mastery 5, MP 30**: heals **every ally
+    in a 3x3 area in range for 3% of their Max HP + 15 + 5% of MATK** (the
+    caster too, if it's in the area). **Skill Gains:** +1 MP and +5 flat
+    healing per level; **5:** +50% more for the ally on the middle tile; **10:**
+    removes 1 random debuff from each ally healed; **15:** +20% Healing for this
+    spell; **20:** the caster's **Healing Efficiency counts double** for it (designer:
+    only that, not % Healing or Powerful Heals). Level
+    20: 110 flat, 49 MP. **Assumed:** the middle tile's x 1.5 comes last; each ally rolls its own debuff, evenly
+    among what Purify could remove, and all of that debuff goes (every Poison);
+    the area may be centered on an empty tile, not on an Earth Wall; golems get
+    nothing. **Strategies (assumed):** Support and Guardian, when someone is at
+    Low HP: Mass Heal if it restores more HP in total than Heal and helps 2+ hurt
+    allies, else Heal. (`Battle.heal_plans`, `heal_unit`, `cure`.)
+  - **Healing Pool** (2026-12-24) - **Holy Mastery 10, MP 50**: covers **a tile
+    in range** for **5 Cycles**: an ally on it or walking over it is healed for
+    **5% of their Max HP + 40 + 5% of MATK, once per Cycle each**
+    (designer: counted per caster. One caster's tiles heal an ally once per Cycle
+    between them; a second healer's pool can heal the same ally too). Never
+    enemies. **Skill Gains:** +2 MP and +10 flat healing per level; **5:**
+    removes 1 random debuff per heal; **10:** gives **Blessed**; **15:** +30%
+    Healing for this spell; **20:** 1 random tile beside the chosen one (no
+    diagonal) becomes a pool too. Level 20: 230 flat, 88 MP. **Assumed:** it
+    heals an ally already on it at the cast, then whoever stands on it at each
+    Cycle Start; like Burning Ground it's gone after the 5th Cycle Start (6
+    heals at most per ally), keeps the caster's stats as at the cast
+    and goes on if they die; a new pool replaces one on the same tile, an
+    Earth Wall removes it, fire can share its tile; golems get nothing.
+    **Allies use it (assumed):** a hurt ally (missing all it heals, or Low HP)
+    takes a path over it if that's no longer, and after acting walks over it
+    and back with leftover movement; at Low HP it stays on it if it can't get
+    back (not a Guardian). **Strategies (assumed, DRAFT numbers):** Support and
+    Guardian put it under the Low HP ally if it should heal more per MP than
+    another heal, the battle will last and no pool of theirs has 2+ Cycles left.
+    (`Battle.pool_plan`, `pool_detour`, `pool_heal`, `Pool`.)
+  - **Blessed** (2026-12-24, a buff): heals 5% of Max HP at the next Cycle Start,
+    then it's gone. Assumed: doesn't stack; no healing bonus applies to it.
+  - **Revival** (2026-12-24) - **Holy Mastery 15, MP 80**: a dead ally comes
+    back **on a chosen free tile in range** with **5% of their Max HP + 10% of
+    MATK** as HP. **Skill Gains:** +3 MP and +1% Max HP per level; **5:**
+    Blessed; **10:** Sanctified; **15:** 20% of MATK instead; **20:** the revived
+    ally deals +100% Damage for 3 Cycles. Level 20: 24% Max HP + 20% MATK, 137
+    MP. **Assumed:** it's a healing spell (Healing Efficiency, % Healing and the
+    Cleric perks count); the ally keeps their MP, loses the buffs and debuffs they
+    died with, and acts from the next Cycle; the 3 Cycles are full ones after
+    this one; the +100% adds up with % Damage from gear; not for golems, nor who
+    died to The World's Time.
+    **Allies who died in an earlier battle of the run can be revived too**
+    (designer): the dead go into every battle marked as dead (0 HP, no tile).
+    **Strategies (assumed):** Support and Guardian, before anything else (no Basic
+    Attack first: a kill could end the battle): the first dead ally in party
+    order, on the tile farthest from the enemies. (`Battle.revive`, `revive_plan`.)
+  - **Clementis's Sanctuary** (2026-12-24) - **Holy Mastery 20 - Divine, MP
+    200**, whole battlefield, **5 Cycles**: at each **Cycle Start** every ally
+    heals **50% of Max HP**; an ally that **would die heals 80% of Max HP
+    instead**, once per ally. **Needs the Title "Clementis's Children"**: Titles
+    don't exist yet, so **it isn't checked** (`Skill.title`; TODO with Titles).
+    **Skill Gains:** +40 MP per level; **every 4 levels** +10% to the Cycle Start
+    heal; **5:** it also removes all debuffs from allies at Cycle Start; **10:**
+    a save gives 100% HP and all MP; **15:** 2 saves per ally; **20:** 3. Level
+    20: 100% per Cycle Start, 960 MP. **Assumed:** once per floor (Divine), but it
+    ends with the battle; 5 Cycle Starts after the cast, saves in the cast's
+    Cycle too; goes on if the caster dies; its %s are fixed (no healing bonus),
+    but Efficient Healing lowers its cost; it saves before Immortality does; it
+    doesn't stop The World's Time; golems get nothing.
+    **Dead allies come back on the cast by using one of their saves** (designer),
+    with the same HP (and MP) as a save: at level 1 that was their only one.
+    Assumed: from earlier battles too, as Revival; where they fell (earlier
+    battle: their formation tile) or the nearest free tile; they act from the
+    next Cycle. **Strategies (assumed, DRAFT):** Support and Guardian, before
+    Revival and heals, if allies are in danger (dead, Low HP, or an enemy can kill them
+    in one hit: 1 in the boss room, 2 elsewhere) and the battle will last. They
+    don't save MP for it. (`Battle.sanctuary_plan`, `sanctuary_ticks`,
+    `sanctuary_save`.)
+  - **Sanctified** (2026-12-24, a buff): the next debuff the ally takes is removed
+    at once, and Sanctified with it. Assumed: lasts until then or the battle's
+    end; if one hit gives several, only one goes (the Stun first). (`Battle.sanctify`.)
+- **Buffs and debuffs last the whole battle unless they say otherwise** (see
+  the glossary's Debuffs).
 - **Elven bonus is separate from skill damage** - always 100% of PATK,
   not scaled by a skill's %.
+- **Unlocking and Skill Levels (confirmed 2026-12-21):**
+  - Every skill says **"Unlocked at Mastery N"** (its Weapon / Element /
+    Holy Mastery). N = 1 means always unlocked. (Code: `Skill.level`.)
+  - **Two lines per mastery:** the **main line** (unlocked by Mastery
+    level) and **extras**, which unlock some other way (not designed yet).
+  - **Skills have their own Skill Level, 1 to 20** (separate from the
+    mastery level that unlocks them): each level gives a **bonus defined
+    per skill**, and **certain level thresholds unlock bigger bonuses**.
+    The designer writes these per skill, existing skills included.
+    Code: `Skill(per_level={attr: amount}, at_levels={level: {attr:
+    amount}}, every_levels={n: {attr: amount}})`; `Skill.at_level(n)` is
+    the leveled copy (numbers add,
+    anything else replaces; MP never below 0). Battle uses the leveled
+    copy (`Character.leveled_skill`).
+  - **Skill Level comes from uses:** every use counts
+    (`Character.skill_uses`, saved), and a **use threshold** raises the
+    level. Thresholds are **DRAFT** (`SKILL_LEVEL_USES`: 5, 15, 30... 950
+    for level 20; a skill can have its own `level_uses`). Counted when the
+    skill's MP is paid (Extra Attacks too), **right away** (not held).
+  - **The designer's skill format** (2026-12-21):
+    ```
+    Heavy Strike - MP 10
+    Requires: Axe, Mastery 1
+    Deal 122% PATK with +40% Heavy Hitter Bonus
+    Skill Gains:
+    +5% Heavy Hitter Bonus Per Level
+    +4% PATK Damage Scaling Per Level
+    +1 Stagger Every 5 Levels
+    Stuns Target for 1 Cycle Instead at Level 20
+    ```
+    "+X% PATK Damage Scaling" = the skill's % of PATK; "+X% Heavy Hitter
+    Bonus" = + on Heavy Hitter's own 100% (like the mod).
+  - **Bolt has no Skill Level** (confirmed): it is a Basic Attack, the
+    staff's - 110% MATK at a target in range. It just doesn't look like
+    the other Basic Attacks.
+  - **Innate and class skills level up too.** A skill **stays on the
+    character's skill list once they've had it** (an innate whose item
+    was unequipped), but it's **only usable while it's equipped**
+    (`Character.skill_list()` vs `skills()`; `seen_skills`, saved).
+  - An upgraded skill, if one ever exists, is **a separate skill**.
+  - **Max mastery is probably 50; 20 is the last one with skills** (see
+    Mastery levels). No fixed number of skills per mastery.
+  - **No loadout limit** (a 10 limit was dropped the same day): every
+    known, usable skill can be used.
+  - Mastery EXP gain is its own topic (later).
 
 ### Battle loop (answered 2026-12-15, built 2026-12-16 in `rpg/battle.py`)
 - **Cycle** = the whole party acts, then the whole enemy side (or the
@@ -1407,8 +2630,12 @@ specializes in:
 - **Marks** are checked at the end of that character's own turn.
   **Follow Up**: once per that character's own turn.
 - **Between battles everything resets** (barrage, marks, Extra Attack Meter,
-  stagger, Armor Break) **except HP and MP.** The party goes back to its
-  prep formation; dead members stay dead and aren't placed.
+  stagger, Armor Break, Holy Sword State, Spinning Strike's chain) **except
+  HP and MP**, and what says it lasts longer: Divine Form and used Divine
+  skills (the floor), Immortality's cooldown (the floor), Bloodthirst (the
+  run). The party goes back to its
+  prep formation; dead members stay dead and aren't placed, until
+  someone uses Revival on them.
 - **Evasion and crits roll per hit** (each barrage hit, the Follow Up...).
   **Exception: enemies hit by cleave (the side targets) can't evade it.**
   **That's unique to cleave** (so it isn't underwhelming): AOE spells
@@ -1418,11 +2645,14 @@ specializes in:
   isn't refilled**. 2 attacks = 2 choices. Not a turn. **Anything that ticks at turn start or has a
   per-turn limit is unchanged** (Follow Up once per turn, burn, marks):
   an extra attack is only another skill-or-attack chance.
-- **Barrage only applies to the bow's basic attack.** A skill on another
-  target still resets barrage; skills may *check* barrage stacks.
+- **Barrage only applies to the bow's basic attack** (reconfirmed 2026-12-22:
+  **no skill adds stacks**, except through **Skill Barrage**). Skills only use the Barrage **stats** (Gain,
+  Cap, Save) in their own effects, like other weapons' skills use Cleave or
+  Extra Attack. A skill on the same target keeps the stacks; on another
+  target it still resets them.
 - **Strategy decisions** (when each strategy uses which skill, where it
-  moves) are a lot of automatic decision-making - **planned as their own
-  file.** Support conserves MP for healing; Turtle and Guardian focus on
+  moves) are a lot of automatic decision-making (`rpg/strategies.py`,
+  `rpg/battle.py`). Support conserves MP for healing; Turtle and Guardian focus on
   their job and use skills that fit. Each strategy needs its "when is
   this optimal" situations defined.
 - **CRIT DMG multiplies the hit before Bonus Damage is added** (so not
@@ -1442,7 +2672,7 @@ specializes in:
   **at Low HP (40% or less), get behind an ally or close to one**, so
   the ally can engage the enemy when it follows.
 - **Every turn, for every strategy** (`rpg/strategies.py`):
-  1. **Turn Start:** Burn and Poison tick; a Stunned unit skips its turn;
+  1. **Turn Start:** Poison, Burn and Bleed tick; a Stunned unit skips its turn;
      movement = Movement - Stagger.
   2. **Low HP check:** at Low HP, Kiting, Support and Focus retreat
      (behind or next to an ally) instead of pushing forward.
@@ -1458,12 +2688,13 @@ specializes in:
 - **Strategy behaviour:**
   - **Aggressive** - the reckless DPS. **Priority: finish off enemies
     first** (a dead enemy can't attack), **then the most total calculated
-    damage.** Gust on 3 enemies = 180% beats Shake's 120%; Gust on 1 = 60%
+    damage.** Gust on 3 enemies = 270% beats Shake's 110%; Gust on 1 = 90%
     loses to it. A sword user looks for the target that **cleaves the
     most enemies**; with Gale it centers the area where it **hits the
     most enemies**. Ties (assumed): lowest-HP main target, then the
-    right. Uses skills whenever they're best; never saves MP; never
-    retreats. **Leftover movement depends on gear:** with a **Mark of
+    right. Uses skills whenever they're best; never saves MP
+    (exceptions: Divine skills are kept for the boss room or big groups, and
+    in a boss room MP for the Holy Light Burst); never retreats. **Leftover movement depends on gear:** with a **Mark of
     Aggression it stays put** unless it can get next to the nearest
     enemy; **otherwise it moves on.**
   - **Kiting** - target: the lowest-HP enemy it can reach. Moves to the
@@ -1472,8 +2703,8 @@ specializes in:
     enemy as possible** (tries even when cornered). **Skills only if they
     kill or save movement**; otherwise Basic Attack. Retreats at Low HP.
   - **Turtle** - never moves by choice; attacks the **lowest-HP enemy in
-    range**, waits if none. **Skills: defensive and Aggro skills first**
-    (they'll exist). Never retreats.
+    range**, waits if none. **Skills: Aggro skills, then Parry / other
+    defensive ones, first; no damage skills.** Never retreats.
   - **Guardian** - protects the ally with the **lowest current HP**: moves
     to **block enemies so they have to move further to reach the nearest
     ally.** **Skills: Stun -> Stagger -> Knockback -> Aggro**, then attacks
@@ -1485,7 +2716,8 @@ specializes in:
     Retreats at Low HP.
   - **Focus** - the **highest-HP enemy it can reach** (usually the boss),
     kept until it dies: if it can't reach it, it **moves closer**; it
-    **switches only when the target dies.** Best damage skill on it.
+    **switches only when the target dies** (cut off from it: it attacks someone
+    else meanwhile, see No idling). Best damage skill on it.
     Retreats at Low HP.
   - **Heat-seeking (enemies)** - **lowest HP** target, the enemies'
     Aggressive, kept until it dies. **Enemies have no MP: they use their
@@ -1493,8 +2725,8 @@ specializes in:
     otherwise Basic Attack.
 - **Bolt** (staff basic attack) **costs no MP** and deals **magical
   damage** (MDMG).
-- **MP comes back only through consumables** in battle (plus the 10%
-  between floors). Consumables aren't designed yet.
+- **MP comes back in battle through MP Regen** (gear) and later consumables
+  (not designed yet), plus the 10% between floors.
 - **Enemy lineups** come from the dungeon and **get harder each floor.**
   **A boss room holds only the boss.**
 - **Output:** a **summary** per battle, not the full log. **Highlights:
@@ -1521,7 +2753,7 @@ specializes in:
   pass with nobody taking damage, **every unit** (both sides) takes
   **10 x floor x difficulty** true damage at the end of each Cycle, until
   someone takes damage again. Stall damage itself doesn't count as
-  "taking damage". Floor and difficulty values come later (default 1).
+  "taking damage".
   - **Both sides wiped at once:** the party is wiped, so the run ends,
     but the battle still has **Reward Counting** (see Glossary).
 
@@ -1669,7 +2901,7 @@ specializes in:
   ```
   **Sword, Axe, Spear, Bow Trainee; Mage Trainee** (2x **Element Mastery**
   EXP - every element's, each still levels on its own); **Cleric
-  Trainee** (2x Healing Magic - designer's "maybe"). **No Tome Trainee:**
+  Trainee** (2x Holy Magic - designer's "maybe"). **No Tome Trainee:**
   tomes are legendary artifacts of the world; nobody trains with one.
 - **All-Rounder** (beginner, "I want to try it all"):
   Jack of All Trades: +10% PATK and MATK, +10% PDEF and MDEF.
@@ -1692,19 +2924,19 @@ specializes in:
 - **Ranks 1-5:** each rank up costs **gold** (economy) and a **test (a
   stat check)**. **Ranks 3 and 5 each unlock a new perk** - that's all a
   rank does. **An intermediate class needs its prerequisite class at rank
-  5.** Intermediate classes come next.
+  5.**
 - **Weapon Trainee rank perks** (only while X is equipped):
   - Rank 3 - **X Experience:** +15% PATK (MATK for the staff Trainees).
   - Rank 5 - **X Graduate:** +1 Initiative and +1 Extra Attack.
   (Mage and Cleric Trainee: X = staff.)
-- Studious applies when the run hands out exp (after the wipe or clear).
+- Studious applies whenever the run hands out exp (right away, per battle).
 - **Intermediate classes** unlock at **Character Level 35+** with the
   **prerequisite class at rank 5**. The **X Adept** classes are the upgrade
   from X Trainee, with **unique perks**.
 - **Axe Adept** (from Axe Trainee):
   - **Axe User:** 2x Axe Weapon Mastery EXP, +40% CRIT DMG.
   - **Complex Hits:** Heavy Hitter also counts **25% of DEX** (extra attack
-    x 0.5 x (STR + 25% DEX)).
+    x (STR + 25% DEX)).
   - Rank 3: **Complex Hits has double effect** (50% of DEX).
   - Rank 5: **See Weakpoint:** +10% CRIT.
   - Heavy Hitter is recounted after class perks, so Axe Graduate's +1
@@ -1737,7 +2969,8 @@ specializes in:
     if the target already died.
   - **One stab per time the meter fills:** an attack with 20 Extra Attack
     fills it twice -> 2 stabs (up to the per-turn limit).
-- Confirmed: class % perks apply to the final stats (after gear).
+- Class % perks apply after every flat source, gear's included, in the
+  stat's one % pool.
 - **A prerequisite class's perks always apply to the later class** (the
   ranks reached in it), **unless it's the exact same perk** (same name
   and effect: it counts once). Chains go all the way down (an advanced
@@ -1753,15 +2986,14 @@ specializes in:
       Learner (replaces it). Studious, X Experience and X Graduate are
       inherited.
     - **Duelist:** Dual-Wield and Second-Weapon are the same (Duelist's
-      Dual-Wield replaces Novice Duelist's; it adds the Cross trio).
+      Dual-Wield replaces Novice Duelist's; it adds Cross Combo).
       **Novice is gone, and so are Adept (R3) and Not a Novice (R5)** -
       they were only there to undo Novice. Duelist's own +15% PATK perk is
       **Duelling**.
     - **Defender:** Bulky Defense is a direct upgrade of Defensive
       (replaces it). Taunter, Block and Adept Blocker are inherited.
-  - % perks add up within a class; each class's total applies on its own
-    (only matters if two classes in a chain change the same stat by %;
-    none do now).
+  - % perks of every class in the chain join **one additive pool** with
+    gear (changed 2026-12-17, see Damage).
 - Confirmed: a character keeps its ranks in old classes when it changes;
   "X is equipped" counts a tome copying X. % perks from one class add up
   before they're applied (Novice -20% PATK + Not a Novice +20% = 0).
@@ -1773,11 +3005,11 @@ specializes in:
 - Needs Character Level 35 and **Novice Duelist at rank 5**. **Novice is
   gone** (Novice Duelist's Novice, Adept and Not a Novice aren't
   inherited).
-- **Dual-Wield:** same as Novice Duelist (also unlocks the Cross trio).
+- **Dual-Wield:** same as Novice Duelist (also unlocks Cross Combo).
 - **Second-Weapon:** same as Novice Duelist.
 - **Duelling:** +15% PATK.
 - Rank 3 - **Parry:** unlocks the skill Parry.
-- Rank 5 - **Parry Enthusiast:** halves Parry's MP cost (30 -> 15).
+- Rank 5 - **Parry Enthusiast:** halves Parry's MP cost (30 -> 15, level 20: 68 -> 34).
 
 ### Class skills (`rpg/skills.py`, `rpg/classes.py`)
 - Skills a class perk unlocks (`Perk(skills=...)`); a perk can also cut a
@@ -1791,29 +3023,46 @@ specializes in:
   off-hand's); **strike 1 triggers the main weapon's on-hit effects,
   strike 2 the off-hand's**. They don't fill the meter by their own hits,
   and Follow Up can still trigger after. No Weapon Mastery level needed.
-- **Double Strike** - MP 15. **Novice Duelist** (and Duelist): deal
-  **110% + 40% of PATK** as damage.
-- **The Cross trio** - MP 35, **Duelist only**: deal **125% + 125% of
-  PATK**. By weapon:
-  - **Sword - Cross Slash:** targets **an extra enemy for every 2 Cleave,
-    up to 2** (Cleave 2-3: 1, Cleave 4+: 2). Extra targets are picked
-    like Cleave's (same row, nearest first) and take both strikes; they
-    **can** evade (no-evasion is unique to Cleave).
-  - **Spear - Cross Swipe:** **ignores 50% of the target's defense**, and
-    **fills the Extra Attack Meter once** (+10, current fill kept)
-    unless it's an Extra Attack; that fill can trigger Relentless
-    Stabbing.
-  - **Axe - Cross Strike:** each strike has **200% Heavy Hitter** and
-    **+50% CRIT DMG**.
+- **Double Strike** (redone 2026-12-24; was 15 MP, 110% + 40%) - MP 24.
+  **Novice Duelist** (and Duelist): deal **120% and 60% of PATK as 2 separate
+  hits**. **Skill Gains:** +1 MP and +3% PATK on both hits per level; **5: Armor
+  Break 15; 10: Bleed; 15: the second hit +1% PATK per Enhancement Level of the
+  subweapon; 20: the first hit +2% per Enhancement Level of the main weapon.**
+  Level 20: 177% + 117%, 43 MP; with two +20 weapons 217% + 137%. **Assumed:**
+  Armor Break and Bleed (the usual 20%) on each hit that lands, after it, so the
+  second hit has the first one's Armor Break; the 1% / 2% have no cap.
+  (`Skill.for_weapons`, `strike_percent`.)
+- **Cross Combo** (2026-12-24; replaces Cross Slash / Swipe / Strike, whose
+  uses are added together in old saves) - MP 35, **Duelist only**, one skill and
+  one Skill Level for every weapon: deal **125% and 100% of PATK as 2 separate
+  hits, 2 times** (2 "pairs"). By the weapon equipped:
+  - **Sword:** targets **an extra enemy for every 3 Cleave, up to 2** (Cleave
+    3-5: 1, 6+: 2), picked like Cleave's (same row, nearest first).
+  - **Spear:** **Skill Extra Attack 5** (once per use, like the others).
+  - **Axe:** **Armor Break 10 before every hit.**
+  - **Skill Gains:** +3 MP (was +2; "for now", may be too much) and +5% PATK on
+    both hits per level; **5: Bleed; 10:
+    in each pair, the second hit can't be evaded if the first wasn't** (each pair
+    checks again)**; 15: ignores (main + sub Enhancement Level) / 4 % PDEF, rounded
+    down** (a percent, confirmed; two +20 weapons: 10%; at most 100%)**; 20: 3 pairs.** Level 20: (220% + 195%) x 3, 92 MP.
+  - **Assumed:** the level 10 check is per enemy; extra enemies take every hit in full and can
+    evade; no Armor Break from an evaded hit. (`Skill.for_weapon_type`,
+    `strike_pairs`, `Battle.multi_strike`.)
 - **Parry** - MP 30 (Duelist rank 3), **Dual Wield only** (sword, axe,
-  spear): enter **Parry Stance for the turn**. The **next melee attack you
-  take** has its damage **reduced by 80%**, and you **counterattack with
-  200% of your PATK**.
+  spear): enter **Parry Stance until your next Turn Start**. The **next melee
+  attack you take** has its damage **reduced by 80%**, and you **counterattack
+  with 250% of your PATK** (200% before 2026-12-24).
+  - **Skill Gains** (2026-12-24): +2 MP and +10% PATK on the counterattack per
+    level; **5: Armor Break 30 before the counterattack; 10: Sanctified; 15:
+    ranged attacks -75%; 20: melee -95%.** Level 20: 440%, 68 MP. **Assumed:**
+    no Armor Break if the counterattack is evaded; Sanctified comes when the
+    stance starts and stays after it ends (doesn't stack); **Vengeance Parry
+    keeps its own 80% / 50% / 200%.**
   - The stance lasts until your **next Turn Start**; the first melee
     attack that lands uses it up.
   - **No evading while the stance is up:** you want to get hit (more so
     once the advanced class comes in).
-  - **Melee only:** while it's up, **ranged attacks are reduced by 50%**
+  - **Melee only:** while it's up, **ranged attacks are reduced by 50%** (75% at 15)
     but **don't trigger it** (the stance stays). "Ranged" = anything not
     melee: enemies with mage or ranged range, bow/staff characters.
     Melee = an enemy with melee range, a sword/axe/spear character.
@@ -1829,19 +3078,42 @@ specializes in:
 ### Aggro (`rpg/battle.py`, skills in `rpg/skills.py`)
 - **Aggro** = a forced taunt: on its next turn the enemy **must move
   toward and attack** the user (skill on its skill turns, else a Basic
-  Attack). If it can't reach, it moves as close as it can. **Always 1
-  turn**, unless anything else adds to it.
-- **Taunt** - MP 20: target an enemy **within 2 tiles** of you, **no
-  diagonals** (same row or column), and apply Aggro.
-- **Provoking Cry** - MP 50: apply Aggro to **all enemies in a 2 tile ring
-  radius** around you.
+  Attack). If it can't reach, it moves as close as it can (**the bare
+  minimum**, designer 2026-12-24; it only stays put if nothing brings it closer).
+  **Always 1 turn**, unless anything else adds to it.
+- **Taunt** (redone 2026-12-24; was 20 MP, 2 tiles, no diagonals) - MP 18:
+  target an enemy **within 3 tiles** of you, **diagonals included** (the 7x7
+  square, as Provoking Cry's ring), and apply Aggro.
+  - **Skill Gains:** +1 MP per level; **5: the user takes 20% less damage;
+    10: +10 EVA; 15: +10% PDEF and MDEF (Global) - all until the user's next Turn
+    Start; 20: Disoriented on the target.** Level 20: 37 MP. (Level 20 on purpose: earlier it
+    would make Guardians far too strong.) **Changed the same day** from "until Cycle
+    End", which did nothing when the enemies act first; Taunt's Disoriented lasts to
+    the Cycle End **after the enemy's taunted turn**. **Assumed:** MAX EVA still
+    limits the EVA; the 20% is every attack from anyone, multiplied
+    with Block and Parry like Wind Barrier's; another Taunt doesn't stack.
+    (`Skill(aggro_buff=, aggro_disorient=)`.)
+- **Provoking Cry** (redone 2026-12-24; was a 5x5 area) - MP 50: apply Aggro to
+  **all enemies in a 7x7 area** around you.
+  - **Skill Gains:** +2 MP per level; **5: Disoriented on every enemy it puts
+    under Aggro; 10: Provoking Stance; 15: the stance answers ranged attacks too;
+    20: Sluggish on them.** Level 20: 88 MP.
+  - **Provoking Stance:** the user **counterattacks every melee attack with 150% of
+    PATK** - like a Parry with no damage reduction, without moving, until its next
+    Turn Start. The debuffs come after the Aggro and last like Taunt's (to the
+    Cycle End after the taunted turn).
+  - Confirmed: the user can still evade, and **an evaded attack is answered too**
+    (evade tanks).
+  - **Assumed:** once per attack; the counterattack works like Parry's (can crit and be
+    evaded, adds Skill Extra Attack). Enemies already held are hit too.
+    (`Skill(aggro_sluggish=, provoke_counter=, provoke_ranged=)`, `Unit.provoking`.)
 - **Turtle** uses Aggro skills first (on enemies not already under its
   Aggro, from where it stands), then Parry Stance, then attacks.
   **Guardian**: Stun -> Stagger -> Knockback -> Aggro skills (from its
   blocking tile, Taunt aimed at the enemy closest to its ward); once it
   holds Aggro it uses Parry first.
-- Confirmed: the ring is the 5x5 square around you, **diagonals
-  included** (unlike Taunt). A stunned turn uses the Aggro up. A new Aggro
+- Confirmed: the ring is the square around you, **diagonals
+  included**. A stunned turn uses the Aggro up. A new Aggro
   replaces an old one; it ends early if the taunter dies. Strategies use
   Provoking Cry when it catches 2+ enemies not already under their Aggro,
   else Taunt (Turtle: on the hardest hitter).
@@ -1889,7 +3161,7 @@ specializes in:
 - **Thief:**
   - **Dagger Specialist:** a **Dagger can go in the main weapon slot**.
     **Can Dual Wield Daggers.** **Follow Up is disabled.**
-  - **Backstab:** any attack done **from behind an enemy** deals **300%
+  - **Backstab:** a **Basic Attack** done **from behind an enemy** deals **300%
     PATK as Bonus Damage**.
   - Rank 3 - **Gold Finder:** +25% Gold Bonus.
   - Rank 5 - **Hidden Blade:** an attack that triggers Backstab has
@@ -1902,11 +3174,33 @@ specializes in:
     also deals **10% of its damage as Bonus True Damage**.
   - Rank 5 - **Extra Stealthy:** Stealth is only lost after **2 attacks**
     instead of 1.
-- **Assassinate** - MP 30, dagger only: deal **250% of PATK**; if it's a
-  Backstab, **1000% of PATK** instead.
-- **Stealth** - MP 40, dagger only: for the next **3 turns**, **+50% EVA**,
-  and your **next attack always counts as a Backstab**, whatever your
-  position. The next attack loses the status.
+- **Assassinate** (redone 2026-12-24; was 30 MP, 1000% *instead*) - MP 35, a dagger
+  as the main weapon: deal **250% of PATK**; if it counts as a Backstab, **1000%
+  of PATK as Bonus Damage too** (its own tick).
+  - **Skill Gains:** +2 MP and +10% PATK per level; **5: Armor Break 40 before the
+    attack; 10: ignores 25% PDEF; 15: Slowness before the attack; 20: a Backstab
+    always CRITs.** Level 20: 440% (+1000%), 73 MP. **Assumed:** the +10% is the
+    main hit's; the 1000% can't CRIT, like all Bonus Damage; Slowness goes on
+    before the evasion roll, so even if it's evaded, Armor Break only if it lands;
+    **Deep Wounds counts the 1000% too.** (`Skill(backstab_crits=, before_slow=)`.)
+- **Stealth** (redone 2026-12-24) - MP 40, a dagger as the main weapon: Stealth
+  for **3 Cycles**: **+50 EVA**, and the **next attack always counts as a
+  Backstab**, whatever the position, and loses Stealth. **Can be a bonus action**
+  (doesn't use the turn): then **only until Cycle End, without the EVA**.
+  - **Skill Gains:** +3 MP per level; **5: +1 Movement; 10: Sanctified; 15: +75 EVA
+    and +25 MAX EVA instead, the bonus action gives +10 EVA; 20: lost after 2
+    attacks instead of 1 (not the bonus action).** Level 20: 97 MP.
+  - **Assumed:** the 3 Cycles include this one (like Soar; it was 3 turns after the
+    cast); the bonus action costs the **same MP** (bow buffs' cost 2x) and keeps the
+    Movement and Sanctified; the Movement counts at once; Extra Stealthy
+    works on the bonus action too (2 attacks).
+  - Confirmed: **Extra Stealthy (rank 5) and level 20 add up: 3 attacks.** The 3
+    Cycles leave 2 turns after the cast, so the 3rd needs an Extra Attack.
+  - **Strategies (assumed):** Aggressive, Focus and Kiting use the bonus action
+    when it makes this turn's attack stronger (so not when already behind the
+    enemy); the whole turn if nobody is in reach, or if that gives 2 attacks and
+    the MP won't last for a bonus action every turn. (`Battle.attack_stealth`,
+    `start_stealth`, `Unit.stealthed`.)
 - Built: a main-hand dagger is the dagger item itself (`Subweapon` acts as
   a weapon: type "dagger"); `Battle.is_backstab`, `backstab_bonus`,
   `roll_crit`, `start_stealth`; `damage.hit_damage(bonus_damage=...)`.
@@ -1927,17 +3221,17 @@ specializes in:
   5. **Backstab is Basic Attack only.** The main attack can crit as usual;
      the **300% Bonus Damage is flat and can't crit** (a Special Attack
      in that sense), added before defense. **Assassinate doesn't get the
-     300%**: it only checks for Backstab position (1000% instead of
-     250%).
+     300%**: it only checks for Backstab position (its own 1000%
+     Bonus Damage on top of the 250%).
   6. Gold Finder: each Thief / Assassin alive adds +25% to the party's
      gold (added to the Trial gold bonus).
   7. Deep Wounds: 10% of the damage dealt (after defense) is added to the
      same hit as true damage.
-  8. Stealth: +50 EVA points, capped by MAX EVA; lasts through your next 3
-     turns (not the cast turn); any attack uses it up (every target of
+  8. Stealth: +50 EVA points, capped by MAX EVA (how long: see the skill); any
+     attack uses it up (every target of
      it); other non-attack skills don't; the EVA goes with it.
   9. Strategies: Aggressive, Kiting and Focus use Stealth first when not
-     in it, unless they can kill now; Turtle as a defensive skill; Support
+     in it, unless they can kill now (how: see the skill); Turtle as a defensive skill; Support
      and Guardian don't.
   10. Assassinate and Stealth count toward dagger Weapon Mastery. **Dagger
       skills only exist on this class line** (and its advanced classes),
@@ -1968,18 +3262,18 @@ specializes in:
     - Earth: enemies Staggered by your spells take **10% more damage from
       all sources**.
 - **Cleric Adept** (from Cleric Trainee):
-  - **Healing Magic User:** healing spells also heal **5% of MATK** as
-    Bonus Healing (Mini-Heal: 40 + 10% MATK).
+  - **Holy Magic User:** healing spells also heal **5% of MATK** as
+    Bonus Healing (Heal: 5% Max HP + 20 + 13% MATK).
   - **Efficient Healing:** healing spells cost **30% less MP** (rounded
-    down: Mini-Heal 20 -> 14).
+    down: Heal 20 -> 14).
   - Rank 3 - **Cleansing Magic:** gain the skill **Purify** - MP 50:
     **removes all debuffs from the target.**
-  - Rank 5 - **Powerful Heals:** Healing Magic heals **+50% more**.
+  - Rank 5 - **Powerful Heals:** Holy Magic heals **+50% more**.
 - Built: element perks (`Perk(element=...)`, checked against the staff's
   element), `Character.heal_amount`, Burn pools per % (`BurnTracker`),
   `Battle.aoe_targets`, `Unit.earth_marked`.
 - Confirmed:
-  1. **Inheriting is core:** Bow User, Magic User and Healing Magic User
+  1. **Inheriting is core:** Bow User, Magic User and Holy Magic User
      don't replace X Learner (the Trainee's 2x stays).
   2. Bow Adept perks need a bow; Mage and Cleric Adept perks a staff.
   3. Proper Position is a live check (in effect: where the unit stops).
@@ -1996,14 +3290,24 @@ specializes in:
   10. **Bonus Healing** works like Bonus Damage, for healing. Powerful
       Heals x1.5 comes after it; Efficient Healing covers every healing
       spell.
-- **Purify** (built): a class skill spell (needs a staff, Healing Magic
+- **Purify** (built): a class skill spell (needs a staff, Holy Magic
   Weapon Mastery). Debuffs it removes: **Stun, Poison, Burn (the pooled
-  fire), Stagger, Armor Break** (the PDEF comes back), Earth affinity's
-  mark. `Battle.debuffs`, `Battle.purify`.
+  fire), Bleed, Stagger, Armor Break and Shatter** (the defense comes back),
+  **Unarmored, Barrierless, Disoriented, Slowness**, Earth affinity's mark.
+  `Battle.debuffs`, `Battle.purify`.
+  - **Skill Gains** (2026-12-24): +3 MP per level; **5: Blessed; 10: +5% of the
+    target's Max HP and MP; 15: the whole effect again at the next Cycle's end, for
+    no MP or action; 20: at the next 2 Cycles' ends.** Level 20: 107 MP.
+    Confirmed: the first repeat is at the **end of the Cycle after the cast's**
+    (cast in Cycle 1: end of 2, and of 3 at level 20). **Assumed:** the 5% is flat (no healing bonus, like Blessed); it follows the target anywhere,
+    goes on if the caster dies, ends if the target dies; a recast by the same
+    caster on the same ally starts over; a golem only loses debuffs.
+    (`Battle.cast_purify`, `purify_repeats`.)
   - Confirmed: target one ally (or itself) within healing reach. It
     isn't a healing spell (Efficient Healing and Powerful Heals don't
     touch it). **Support and Guardian** use it after healing Low HP
-    allies: a **stunned** ally first, else one with **Poison or Burn**;
+    allies: a **stunned** ally first, else one with **Poison, Burn or
+    Bleed**;
     Stagger or Armor Break alone isn't worth 50 MP ("about right").
 
 ### Generalist (intermediate, from All-Rounder)
@@ -2022,7 +3326,7 @@ specializes in:
 - Inherits All-Rounder (Jack of All Trades, Nimble, Great Initiator).
 - Confirmed:
   1. "Weapons" = **every Weapon Mastery**: each weapon type, **each
-     element's Magic** and Healing Magic - **they count whatever is
+     element's Magic** and Holy Magic - **they count whatever is
      equipped** (no staff needed). The idea: a spread-out build instead of
      a focused one. A staff's own mastery is its element's Magic.
   2. Multi-Weapon Boost: only while the equipped weapon's mastery is one
@@ -2067,17 +3371,19 @@ specializes in:
   (bonus ticks included - they're part of the hit).
 - **9. Defense:** flat, on every tick. The main tick deals at least 1.
 - **10. % reductions** after defense, **multiplicative, always**: Parry,
-  then Block, on every tick (bonus ticks too).
+  Disoriented (the attacker's), then Block, on every tick (bonus ticks too).
 - **11. Deep Wounds:** its own tick of true damage, 10% of the main tick
   after defense and reductions.
-- **True Damage** deals exact damage; nothing buffs it.
+- **True Damage** deals exact damage; nothing buffs it. (Holy Light Burst at
+  20 is worked out with boosts first, then converted.)
 - **Confirmed 2026-12-17:** Earth's mark doesn't touch Burn (the fire
   hit making the Burn was already boosted) or Poison. **Armor Break**
   lowers the target's final PDEF (100 PDEF - Armor Break 20 = 80); every
   stack comes off at Cycle End (2026-12-18). **Rapid Fire** is in the % Damage
   pool; **Proper Position** is a +% PATK/MATK stat bonus.
-- **Damage over Time:** **Poison** (true damage) and **Burn** (20% of
-  pooled fire damage, magical - MDEF reduces it).
+- **Damage over Time:** **Poison** (true damage), **Burn** (20% of pooled
+  fire damage, magical - MDEF reduces it) and **Bleed** (its own pool,
+  physical - PDEF reduces it).
 - **Gone with the rebuild:** class % perks of each class applying one
   after another (now all one pool); gear flats coming after class %;
   Bonus Damage being added to the main hit before defense; Earth applying
@@ -2116,9 +3422,9 @@ specializes in:
     stay better: +50 all buffs is about 7x a base roll on top. The old flat
     numbers (4-6 ATK/DEF, 15-25 MP x item level x rarity %) ignored the base
     and made it meaningless by +10. Marks keep their own small range;
-    boots, belts, rings as before. Weapons: ATK. Armor: **the defense the item itself gives**
-    (PDEF, MDEF or even just EVA). Boots: Movement. Accessories:
-    something else (not decided).
+    boots, belts, rings as before. Weapons: ATK. Armor: **its
+    PDEF and/or MDEF Inherent**. Boots: Movement. Amulets: their attribute.
+    Belts and rings: no buff steps.
   - **Mod step is random:** 1 random mod from a pool for the item's level
     and rarity. It fills an empty slot, or improves the same mod if the
     item has it. **All slots full: a random existing mod is improved.**
@@ -2136,19 +3442,18 @@ specializes in:
     invested in. (Mod steps don't count toward it.)
   - **Reforge:** 1 Reforging Crystal **and a lot of gold**. The player
     picks the slot; the new mod isn't one the item already has.
-  - **How much an improvement adds** is a mods topic: it can depend on
-    the mod's level (e.g. Movement +1 a level, +2 from level 5).
+  - **How much an improvement adds:** see Mods (a new roll, or the mod's own
+    rule if Exceptional).
   - **Gold has no limit.** Inventory and its limits come later.
-- **Drafts in the code:** buff ranges, step cost, reforge gold (10x the
-  next step's gold), boots steps per Movement (25/20/15/12 by rarity, -1
-  per item level above 1, at least 10), the mod pool (just +STR/INT/...
-  until the mod list). An improvement adds a new roll of that mod for now.
+- **Drafts in the code:** step cost, reforge gold (10x the next step's
+  gold).
 - **Subweapon buffs (confirmed 2026-12-17):** dagger: its ATK. Quiver:
   its ATK to the bow. Orb: its MP. **Aggression / Turtle marks:** their
   stack bonus as a small **passive** (Aggression +PATK and +PDEF, Turtle
   +PDEF and +MDEF), on top of the stacks. **Nimble:** slowly loses its
-  downside, and **can go positive** (designer may cap it later). Mark
-  amounts are DRAFT (1-2 x item level).
+  downside, and **can go positive** (designer may cap it later). Amounts
+  (2026-12-20): one stack's worth / 5% of the downside per buff - see Marks
+  in the base item list.
 - **Accessory implicits (confirmed 2026-12-17):** an accessory has
   **exactly one** implicit, one of: **+% EXP, +% Gold, +% Loot** (Gold and
   Loot like Floor Trial rewards: **the whole party**, alive members only,
@@ -2172,8 +3477,7 @@ specializes in:
   LUK's exp & gold gain, Gold mods, Gold Finder, Trials). **Every EXP bonus
   that isn't a Floor Trial's is personal** (class perks like Studious, the
   EXP implicit, EXP mods, LUK): they add up into one % for that character
-  only (`Character.personal_exp_bonus`), applied when the run's exp is
-  handed out. Trial EXP % still goes to the whole party.
+  only (`Character.personal_exp_bonus`), applied to each battle's exp as it's handed out. Trial EXP % still goes to the whole party.
 - **Equipment drops come as Bundles** (2026-12-18): a Normal / Rare /
   Epic / Legendary Bundle. Until it's opened only its rarity is known;
   what's inside (e.g. a body armor, an amulet) is decided when it's
@@ -2183,8 +3487,7 @@ specializes in:
   - **One item per Bundle.** A drop only rolls the Bundle's **rarity**
     (the floor table + Lucky Roll, `drop_rarity_weights`) and **item
     level** (floor, difficulty). The item inside gets exactly those.
-  - **What's inside:** the same chance for every slot for now (ring
-    counted once; designer: accessories may get slightly rarer later).
+  - **What's inside:** a slot by the slot chances below (ring counted once).
   - **Special Bundles** (planned): "Armor Bundle" only rolls armor,
     "Accessory Bundle" only accessories (`category`).
   - **Opened only outside a dungeon.** Unopened Bundles can be sold or
@@ -2192,15 +3495,14 @@ specializes in:
   - **Unique items come directly** (named items with very specific mods),
     never in a Bundle.
   - **Main weapons and subweapons are separate slots** (changed
-    2026-12-18), with Weapon and Subweapon Bundles too. **Slot weights
-    (Bundle weights) not decided yet** - even for now (`loot.KIND_WEIGHTS`).
+    2026-12-18), with Weapon and Subweapon Bundles too.
   - **Slot chances (confirmed 2026-12-18, `loot.KIND_WEIGHTS`):** amulet,
     ring, subweapon, belt **6.25% each** (25% together), **a large gap**,
     main weapon **8%**, boots **10%**, body armor **12%**, gloves, helmet,
     pants **15% each**. Special Bundles use the same weights inside their
     group; a skipped slot's chance is shared by the rest.
   - **Opening:** a slot, then a base item of that slot at even odds among
-    those that can drop at that item level (`Bundle.open`). A slot with no
+    those within +-10 of the Bundle level (`Bundle.open`; see Bundle level). A slot with no
     base item yet is skipped.
   - **Everything that drops is +0.**
 - **Base items** (2026-12-18, `rpg/base_items.py`: `BaseItem`,
@@ -2214,8 +3516,7 @@ specializes in:
   - **Requirements: fixed inside a difficulty**, higher at higher ones.
   - **"Level" = the character level needed** to use the item ("Requires:
     150 STR, Level 30"; default 1). Checked at the dungeon door with the
-    other requirements. (Not a minimum item level - there's none now: any
-    base can drop at any item level.)
+    other requirements. (It also decides where the base drops: see Bundle level.)
   - **Weapon requirement split dropped** (2026-12-18): the early "axe STR
     only, staff INT only, spear STR/INT..." rule is gone; any weapon can
     require any of STR / INT / DEX, per base item.
@@ -2435,8 +3736,8 @@ specializes in:
         damage (only true damage hurts).
       - **The World's Time** (new): the wearer **dies once 3 Cycles have
         passed**, checked at its Turn End (a stunned turn too); the timer
-        starts over every battle. Dying this way **can't be revived** (no
-        revival spell; `Unit.no_revive` - revival isn't built yet).
+        starts over every battle. Dying this way **can't be revived**
+        (`Unit.no_revive`).
         Immortality doesn't save it.
       - **Over-Capacity Belt** - -2 Movement; **Over-Limit**; no
         requirements, Level 95 (playtest 1: Dungeon Reward Chest).
@@ -2478,7 +3779,7 @@ specializes in:
         -25% HP, -25% MP, Lv 85; **playtest 1: bought with one Demon Lord's
         Token in the shop, later** - never from a Bundle).
       - **+% Weapon Mastery EXP / +% Element Mastery EXP** (new): applied
-        after the class multiplier. Healing Magic gets neither (confirmed;
+        after the class multiplier. Holy Magic gets neither (confirmed;
         more stats like healing coming for new rings).
       - 19 more (2026-12-20): Health Ring (+10-15 HP) and Mana Ring
         (+20-25 MP), Lv 12; Healer Ring (+10-15% Healing, Lv 21);
@@ -2531,7 +3832,8 @@ specializes in:
         -20% CRIT DMG; **130 DEX**; Lv 45
       - **Vantanium Dagger** - 50-65 PATK; +24-30 VIT/AGI/LUK; 110 STR/DEX;
         Lv 46
-    - Orbs (2026-12-20; Inherent **MP and MDEF**, both buffed; INT
+    - Orbs (2026-12-20; Inherent **MP and MDEF**; **buff steps
+      raise only the MP**, confirmed 2026-12-21; INT
       requirement, **DEX allowed too** for The White Flash). A **negative
       inherent** (Rainbow Kaleidoscope's MDEF) **stays fixed** (2026-12-20):
       one roll, no item level or rarity growth, and enhancement never
@@ -2606,8 +3908,7 @@ specializes in:
       | Vantanium | 30-45 | +2 Barrage Cap | - | 100 DEX | 40 |
       | Sama's | 10-15 | +1 Barrage Gain, +4 Barrage Cap, +1 Barrage Save | - | 120 DEX | 56 |
       | Fortima-Mythril-Vantanium Mix Alloy | 50-70 | +2 Barrage Cap, +1 Barrage Save, -1 Movement | - | 150 DEX | 60 |
-    - Weapons (the first 5 were all Level 30; **being revamped** 2026-12-20,
-      "every example before gets the same treatment"):
+    - Weapons (all revamped 2026-12-20/21):
       - Swords (2026-12-20; Cleave is part of the implicit line):
         | Sword | PATK | Implicit | Requires | Lv |
         |---|---|---|---|---|
@@ -2637,7 +3938,7 @@ specializes in:
       - Bows (2026-12-21; physical = PATK, magical = MATK; **"PATK/MATK"**
         (Sama's Bow) = deals both: its ATK goes to PATK and MATK, and every
         Basic Attack hit is 2 full ticks, physical vs PDEF then magical vs
-        MDEF; its Bow Arts keep their own type until Bow Arts are reworked):
+        MDEF; Bow Arts too, see "Bow Attack"):
         | Bow | ATK | Implicit | Requires | Lv |
         |---|---|---|---|---|
         | Wooden Bow | 10-15 PATK | +1-2% PATK | 40 DEX | 1 |
@@ -2650,8 +3951,6 @@ specializes in:
         | Star Shooter | 80-90 MATK | +3 Barrage Cap, +1 Barrage Gain | 110 INT, 70 DEX | 66 (drops as 60) |
         | Fortima Alloy Shooter | 100-110 PATK | -1 Movement, -2-4 Extra Attack, -1 Barrage Cap, +1 Barrage Save | 100 STR, 100 DEX | 72 (Chest) |
         | Sama's Bow | 75-80 PATK/MATK | +4 Barrage Cap, +1 Barrage Save, +1 Barrage Gain | 200 DEX, 100 INT | 85 (Chest) |
-      - **Bardainn's Bow** (old version, revamped above) - 50-60 MATK; 40-60 MP; 80 DEX,
-        35 INT.
       - Spears (2026-12-20):
         | Spear | PATK | Implicit | Requires | Lv |
         |---|---|---|---|---|
@@ -2696,20 +3995,45 @@ specializes in:
         | Boulder Crush Staff | 60-80 | +20-50 VIT | Earth | Boulder Crush | 100 INT, 70 STR | 51 |
         | Mana Conduit | 120-130 | +300-400 MP, -10% HP | Random | - | 200 INT | 78 (Chest) |
         | Rainbow Staff | 100-110 | +30-40 ALL Attributes | **All** | - | 250 INT | 85 (Chest) |
-        - **Black Flame** (Fire, 50 MP): 140% MATK, staff range, no AOE.
-          Then the target takes **20% of that hit's damage every one of its
-          turns, for the battle** (never goes out). Its own burn: **not
-          pooled with Burn** (the hit doesn't feed the Burn pool). A
-          **stronger Black Flame replaces it** (a weaker one is ignored).
-          The tick is magical: MDEF reduces it, at least 1 (like Burn).
-          Confirmed: "a unique burn", no duration, burns every Cycle; it
-          burns for 100, the next one hits for 140 -> 140 is the new
-          benchmark.
-        - **Tidal Wave** (Water, 40 MP): 150% MATK to every enemy in **the 3
-          rows in front of the caster, as wide as the row**; **pushes each
-          one as far as it can go** (the way the spell is aimed).
-        - **Boulder Crush** (Earth, 60 MP): 300% MATK to one target, **Stagger
-          3**.
+        - **Black Flame** (Fire, 50 MP; redone 2026-12-24, was 140% and its own
+          20% burn every turn, now gone): **Burning Ground that lasts until the
+          battle ends**: **230% MATK** and the tile burns for the same damage at
+          every Cycle Start. **Skill Gains:** +4 MP and +5% per level, the rest
+          is Burning Ground's: **5: +30% against Scorched; 10: Shatter 20 after
+          each hit; 15: 1 tile more; 20: 50% of its damage Burns.** Level 20:
+          325%, 126 MP. Everything else as Burning Ground, strategies too (no
+          recast on a tile that already burns unless it kills). **Assumed:** a
+          Burning Ground doesn't replace it on its tile (a new Black Flame or
+          primordial fire does); its hits feed the normal Burn; Magic User's +30%
+          counts on the ground hits too. (`ALL_BATTLE`.)
+        - **Tidal Wave** (Water, 40 MP; redone 2026-12-24, was the 3 rows in
+          front and a push of 10): **250% MATK to every enemy, then Waterlogged,
+          then each is pushed 2-3 tiles in a random direction.** **Skill
+          Gains:** +3 MP and +8% per level; after the skill: **5: Disoriented;
+          10: Shatter 30; 15: Sluggish; 20: +1 knockback** (3-4). Level 20:
+          402%, 97 MP. **Assumed:** one of the 8 directions (as Water Ball's
+          center), distance and direction rolled per enemy; everyone is
+          Waterlogged first, then pushed one after another; an evaded hit does
+          nothing else; "after the skill" = after the pushes, so Shatter doesn't
+          help the wall damage; Earth Walls don't stop it (whole battlefield),
+          but pushes stop at them; Summon Ocean's +1 knockback counts, and so
+          does Magic User's +30% (not on the wall damage). Strategies count the
+          average wall damage, never as a sure kill; Guardian uses it as
+          knockback CC, from 5 as Disoriented. (`Battle.tidal_wave`,
+          `count_random_walls`.)
+        - **Boulder Crush** (Earth, 35 MP; redone 2026-12-24, was 60 MP, 300%,
+          Stagger 3): **350% MATK to one target, then Concussion, then Stagger
+          2.** **Skill Gains:** +2 MP per level; **5: Slowness; 10: Stagger 3 and
+          Armor Break 50 after the hit; 15: Shatter 30 before the hit and 30
+          more after it; 20: Stagger 4 and +150% MATK** (500%). Level 20: 73 MP.
+          So it Stuns what has 2 Movement or less, 3 from level 10, 4 at 20
+          (a CRIT adds 1). **Assumed:** an evaded hit does nothing else, the
+          first Shatter included; Slowness comes after the hit; strategies as
+          Shake: Guardian first when it would Stun. **Balance check (one boss,
+          3 Movement, same mage):** at level 1 the damage of Water Jet (Mastery
+          10, 45 MP) and a Stun every 2-3 Cycles; at 20 under half of Water
+          Jet's. **Stays at 35 MP (confirmed): being tied to the staff already
+          balances it.** (`Skill(before_shatter=)`.)
       - Axes (2026-12-21):
         | Axe | PATK | Implicit | Requires | Lv |
         |---|---|---|---|---|
@@ -2733,12 +4057,8 @@ specializes in:
           MP: spends what's left; at 0 MP it's skipped. Damage estimates
           (strategy picks) spend nothing. (`Character.conduit_booster`,
           `Battle.conduit_booster`)
-      - **Soaring Staff** (old version; revamped 2026-12-21, see Staffs
-        table) - 40-55 MATK; 20-35 MP; 80 INT, 20 DEX; Wind;
-        Innate Spell **Soar** (15 MP: the user can pass over enemies for
-        the turn; costs the turn; good for running - an exception to the
-        movement rule. "Expect exceptions."). When strategies cast it:
-        not decided.
+      - **Soar** (Soaring Staff's innate): an exception to the movement rule.
+        "Expect exceptions." See Soar below.
 - **Crafting** ("Crystals and Mod Modification", own section later):
   Enhancement Crystals **drop normally**, and **unused gear can be
   converted into them** (extra source). Also there: the planned crystal
@@ -2755,12 +4075,23 @@ specializes in:
   the Inherent roll. **A slot with nothing in the window -> another slot.
   Genuinely nothing in any slot -> the base with the nearest Level,
   outside the window** (designer: "my bad" case).
-- **Soar** (battle loop, `Battle.soar_plan`): **Kiting** is the main user
-  (with the staff): casts it when **boxed in**, at **Low HP**, or **on an
-  Extra Attack while an enemy is next to it**. **Support: at Low HP
-  only.** Only when Soaring gets it farther from enemies than walking.
-  Soar costs the turn: the rest of it is movement (passing over enemies,
-  never stopping on one).
+- **Soar** (redone 2026-12-24; was 15 MP, the caster only, for the turn) -
+  Soaring Staff's innate, **MP 25**: "choose a target, including yourself, to
+  soar to the skies." **For 3 Cycles, the cast's included** (ends at that Cycle
+  End), **no tile blocks the target's movement**: it passes over enemies and
+  Earth Walls. **Skill Gains:** +2 MP per level; **5: +1 Movement; 10: +2 Extra
+  Attack; 15: +2 Movement instead; 20: +3 Movement instead.** Level 20: 63 MP.
+  **Assumed:** allies within the staff's range; it takes the whole action; it
+  still can't stop on an enemy, ally or wall; attacks are still blocked by walls;
+  on yourself the Movement counts right away; recasting refreshes it, no
+  stacking; a buff, so Purify doesn't matter; ends with the battle.
+  **Strategies:** Kiting on itself when **boxed in**, at **Low HP**, or **on an
+  Extra Attack while an enemy is next to it**; Support on itself **at Low HP**
+  (both as before, only if walking doesn't do as well). New, **assumed:** Kiting
+  and Support on a Kiting / Support / Focus ally boxed in at Low HP; anyone but
+  Guardian and Turtle on an Aggressive / Focus / Kiting ally (or itself) that
+  can't walk to any enemy but could attack one within 2 turns of Soaring. Nobody
+  casts it just for the Extra Attack. (`Unit.soaring`, `Battle.soar_plan`.)
 - **Inventory** (2026-12-18, `loot.Inventory`): **a fixed 60 slots the
   party shares** (simplicity). An item or a Bundle takes a whole slot.
   **Crystals stack per slot**; the stack size isn't decided (it sets the
@@ -2813,17 +4144,11 @@ specializes in:
   are placeholders: 60 HP, 10 ATK, 2 PDEF, 2 MDEF). Probably Floor Trials.
 - **Dungeon run placeholders** (built in `rpg/dungeon.py`): rewards are 0
   until the rewards session. Default formation: columns 1, 3, 5, 7.
-- **Dungeon clear reward (Dungeon Reward Chest):** what each dungeon's
-  chest holds. Known: playtest 1, Transcendant Flash Ring (always, or a
-  chance? - ask).
-- **Modifiers**: which mods exist, value ranges, how they roll.
-- **Skills follow-ups:** revival spell (later); when each strategy uses
-  which skill (strategy decision file, battle loop session).
+- **Dungeon clear reward (Dungeon Reward Chest):** how it picks from its
+  pool (playtest 1: the 23 Level 70+ bases).
 - **Progression** (rabbit hole): character exp curve, and the arts exp
-  bars (one per arts type: how exp is gained, max level, which skill
-  levels unlock when).
-- **Skills**: more skills per arts type and level (progression), tome
-  unique skills, Heavy Hitter multiplier per Axe Art (default 1).
+  bars (one per arts type: how exp is gained, what levels 21-50 give).
+- **Skills**: the extras line (how it unlocks), tome unique skills.
 - **Save/load for a whole game: LAST**, once every system is in place
   (designer: don't keep coming back to it).
 - **Gear that changes Trial odds:** done as the **Challenger** mod

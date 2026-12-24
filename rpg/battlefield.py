@@ -29,7 +29,8 @@ PARTY_FACING = -1
 ENEMY_FACING = 1
 
 # Range: how far each weapon type hits, relative to the attacker:
-# (columns to each side, rows ahead).
+# (columns to each side, rows ahead). Units turn around, so in battle it
+# counts in all 4 directions (tiles_around).
 #   sword/axe (melee):  (0, 1) only the tile directly in front
 #   spear (long range): (1, 1) in front and the two diagonals
 #   staff:              (1, 2) like a bow, but 1 column to each side
@@ -66,6 +67,27 @@ def attack_tiles(weapon_type, position, facing=PARTY_FACING, attack_range=None):
         tiles.extend((target_row, col + o) for o in range(-sides, sides + 1)
                      if 0 <= col + o < COLUMNS)
     return tiles
+
+
+_AROUND = {}
+
+
+def tiles_around(attack_range, position):
+    """Every tile an attack range reaches from `position`: units turn to face
+    their target, so ahead, behind and to both sides, plus the 4 tiles right
+    beside it (designer, 2026-12-24)."""
+    key = (tuple(attack_range), position)
+    if key not in _AROUND:
+        sides, depth = attack_range
+        row, col = position
+        tiles = {(row - 1, col), (row + 1, col), (row, col - 1), (row, col + 1)}
+        for step in range(1, depth + 1):
+            for o in range(-sides, sides + 1):
+                tiles |= {(row - step, col + o), (row + step, col + o),
+                          (row + o, col - step), (row + o, col + step)}
+        _AROUND[key] = frozenset(t for t in tiles if t != position
+                                 and 0 <= t[0] < ROWS and 0 <= t[1] < COLUMNS)
+    return _AROUND[key]
 
 
 def weapon_attack_tiles(weapon, position, facing=PARTY_FACING):

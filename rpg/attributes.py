@@ -42,7 +42,7 @@ STATS = (
     "fire_spell_damage_percent", "wind_spell_damage_percent",
     "water_spell_damage_percent", "earth_spell_damage_percent",   # by element
     "healing_percent",     # healing x (100 + %), with Powerful Heals
-    "healing_efficiency",  # % boost to the "% of MATK" part of heals
+    "healing_efficiency",  # added to the "% of MATK" of healing spells
     "physical_defense_ignore",   # % of the target's PDEF your hits ignore
     "magical_defense_ignore",    # % of the target's MDEF your hits ignore
     "hp_regen",            # % of max HP healed at Turn Start
@@ -99,7 +99,7 @@ ATTRIBUTE_EFFECTS = {
     "DEX": {
         "physical_damage": (1, 5),   # non-bow; bows override below
         "magical_damage": (1, 5),
-        "extra_attack": (1, 10),
+        "extra_attack": (1, 50),   # same as AGI (designer, 2026-12-24)
         "crit_damage": (2, 5),
     },
     "VIT": {
@@ -109,7 +109,7 @@ ATTRIBUTE_EFFECTS = {
     },
     "AGI": {
         "evasion": (1, 10),
-        "extra_attack": (1, 5),
+        "extra_attack": (1, 50),   # 10x (designer, 2026-12-24)
         "initiative": (1, 20),
         "evasion_cap": (1, 50),
     },
@@ -150,13 +150,22 @@ def effects_for(weapon_type=None):
 # EXTRA_ATTACK_METER_SIZE points). Heavy Hitter also applies to skills, each
 # skill with its own multiplier (the basic attack is 1.0).
 EXTRA_ATTACK_METER_SIZE = 10
-HEAVY_HITTER_STR_RATIO = 0.5
-AXE_ATTACKS_PER_TURN_CAP = 1
-WEAPONS_WITHOUT_EXTRA_ATTACK_METER = ("axe",)
+HEAVY_HITTER_STR_RATIO = 1.0    # balance lever (designer, 2026-12-24; was 0.5)
+NO_METER_ATTACKS_PER_TURN_CAP = 1     # axes and bows; more = 10 Extra Attack each
+WEAPONS_WITHOUT_EXTRA_ATTACK_METER = ("axe", "bow")
 
 
 def uses_extra_attack_meter(weapon_type):
     return weapon_type not in WEAPONS_WITHOUT_EXTRA_ATTACK_METER
+
+
+def cap_attacks_per_turn(stats, weapon_type):
+    """Axes and bows act once per turn: each attack per turn over that
+    becomes 10 Extra Attack (Number 1 Belt)."""
+    overcap = stats["attacks_per_turn"] - NO_METER_ATTACKS_PER_TURN_CAP
+    if overcap > 0 and not uses_extra_attack_meter(weapon_type):
+        stats["attacks_per_turn"] = NO_METER_ATTACKS_PER_TURN_CAP
+        stats["extra_attack"] += overcap * EXTRA_ATTACK_METER_SIZE
 
 
 def heavy_hitter_damage(extra_attack, strength, skill_multiplier=1.0):
@@ -176,11 +185,8 @@ def derive_stats(attributes, weapon_type=None, flat_bonuses=None):
         points = int(attributes.get(attr, 0))
         for stat, (amount, per) in effects.items():
             stats[stat] += (points // per) * amount
+    cap_attacks_per_turn(stats, weapon_type)
     if weapon_type == "axe":
-        overcap = stats["attacks_per_turn"] - AXE_ATTACKS_PER_TURN_CAP
-        if overcap > 0:
-            stats["attacks_per_turn"] = AXE_ATTACKS_PER_TURN_CAP
-            stats["extra_attack"] += overcap * EXTRA_ATTACK_METER_SIZE
         stats["heavy_hitter_damage"] = heavy_hitter_damage(
             stats["extra_attack"], int(attributes.get("STR", 0)))
     stats["evasion_cap"] = min(stats["evasion_cap"], EVASION_HARD_CAP)
@@ -193,7 +199,7 @@ class ExtraAttackMeter(object):
     """Every attack adds the character's extra_attack stat to the Extra Attack Meter. When
     the meter is full, the next attack is done twice and the meter drops by
     EXTRA_ATTACK_METER_SIZE.
-    Example: 10 AGI = 2 per attack -> the 6th attack is doubled."""
+    Example: 100 AGI = 2 per attack -> the 6th attack is doubled."""
 
     def __init__(self, fill=0):
         self.fill = fill

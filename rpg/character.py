@@ -1,10 +1,12 @@
 """A character: level, exp, attributes, ability points, equipment slots."""
 
-from .attributes import (AXE_ATTACKS_PER_TURN_CAP, EVASION_HARD_CAP, EXTRA_ATTACK_METER_SIZE,
+import copy
+import functools
+from .attributes import (EVASION_HARD_CAP, cap_attacks_per_turn,
                          derive_stats, heavy_hitter_damage)
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
-from .skills import (HEALING_MAGIC, SPELL_WEAPONS, healing_spells, magic_type, spells,
+from .skills import (HOLY_MAGIC, SPELL_WEAPONS, healing_spells, is_innate, magic_type, spells,
                      weapon_arts, SKILLS)
 from .equipment import mark_stack_bonus, BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SLOTS_FOR_KIND, item_from_dict
 
@@ -27,6 +29,28 @@ CONDUIT_DEFAULTS = {"normal": 0, "boss": 0, "exact": False}
 # Blood Sacrifice: +5% of the weapon's own PATK per 1% of max HP given up.
 BLOOD_SACRIFICE_ATK_PER_PERCENT = 5
 BLOOD_SACRIFICE_MAX = 99          # DRAFT: at least 1% of max HP stays
+
+DUNGEON_FACTS = []      # names of the methods below marked @dungeon_fact
+
+
+def dungeon_fact(method):
+    """A fact from gear or class that can't change inside a dungeon: worked
+    out once per run, then only read. DESIGN_NOTES.md ("Locked on dungeon
+    enter") lists them all: a new mechanic that changes gear, class or
+    attributes mid-run must call open_sheet()."""
+    name = method.__name__
+    DUNGEON_FACTS.append(name)
+
+    @functools.wraps(method)
+    def read(self, *args):
+        if self._sheets is None:
+            return method(self, *args)
+        key = (name,) + args
+        if key not in self._facts:
+            self._facts[key] = method(self, *args)
+        return self._facts[key]
+    return read
+
 
 class Character(object):
     def __init__(self, name, level=1, exp=0, attributes=None,
@@ -56,10 +80,120 @@ class Character(object):
         # Conduit-Booster (picked before going in): (min, max) MP spent per
         # attack; (0, 0) = off. The least is 2.
         self.conduit_booster = (0, 0)
+        # Primordial Launcher (picked before going in, if the character has
+        # it): keep the MP for one cast until the boss room.
+        self.save_launcher_mp = True
         # Level per arts type ("axe", "wind magic"...). Every type starts at
         # level 1, so only raised ones are stored. Each has its own exp bar
         # (progression - not designed yet).
         self.arts_levels = dict(arts_levels or {})
+        # Skill uses ({skill name: times used}); the Skill Level comes from
+        # them (skills.Skill.level_for_uses).
+        self.skill_uses = {}
+        # Skills it has ever had ({name}): innate and class skills stay on the
+        # list after the item is unequipped, but are only usable with it.
+        self.seen_skills = set()
+        self.in_dungeon = False    # set by DungeonRun: no Attribute Points spent
+        # Divine skills: {skill name: floor it was used on} (once per floor);
+        # Varusa's Divine Form: the floor it lasts. Reset when a run starts.
+        self.divine_used = {}
+        self._sheets = None            # stat sheets kept for a run (open_sheet)
+        self._enhanced = None          # weapons' Enhancement Levels, on dungeon enter
+        self._leveled = {}             # and its skills at their Skill Levels,
+        self._ready = None             # the ones it can use, their MP costs
+        self._costs = {}
+        self._facts = {}               # Cleave, Barrage, gear effects... (dungeon_fact)
+        self._class = self._perks = None    # and its class with the perks that work
+        self.divine_form_floor = None
+        # Optika's Divine Barrage: (skill, Basic Attacks left, floor) or None.
+        self.divine_barrage = None
+        # Husna's Primordial Flame, level 20: (skill, stats at the cast, floor).
+        self.primordial_fire = None
+        # Acva's Primordial Stormwinds: (skill, stats at the cast, floor).
+        self.primordial_storm = None
+        self.golem = None              # its Golem while that lives (Keo's Golem Summoning)
+        self.irene_favour = 0          # kept for the whole run (Spear Dance)
+
+    def skill_level(self, name):
+        from .skills import SKILLS
+        skill = SKILLS.get(name)
+        return skill.level_for_uses(self.skill_uses.get(name, 0)) if skill else 1
+
+    def leveled_skill(self, name):
+        """The skill at this character's Skill Level for it. In a dungeon
+        it's made once, and again when it levels up. Shared: copy it before
+        changing it."""
+        from .skills import get_skill
+        if self._sheets is None:
+            return self._apply_skill_level(name)
+        found = self._leveled.get(name)
+        if found is None:
+            found = self._leveled[name] = self._apply_skill_level(name)
+        return found
+
+    def _apply_skill_level(self, name):
+        from .skills import get_skill
+        skill = get_skill(name).at_level(self.skill_level(name))
+        weapon = self.equipment.get("weapon")
+        if skill.weapon_type == "bow" and getattr(weapon, "acts_as", None) == "bow":
+            skill = skill.for_bow(weapon.attack_tag)   # P or M
+        if skill.strikes and self.dual_wielding():
+            # In a dungeon: the levels it entered with (no enhancing inside).
+            skill = skill.for_weapons(*(self._enhanced or self.weapon_enhancements()))
+        if skill.weapon_effects:
+            skill = skill.for_weapon_type(self.weapon_type())
+        return skill
+
+    def record_skill_use(self, name):
+        self.skill_uses[name] = self.skill_uses.get(name, 0) + 1
+        self.seen_skills.add(name)
+        kept = self._leveled.get(name)
+        if kept is not None and kept.skill_level != self.skill_level(name):
+            del self._leveled[name]            # Skill Level up: apply it
+            self._ready = None
+
+    def mastery_level_up(self, arts_type):
+        """A Weapon / Element Mastery level: may unlock skills, so the kept
+        skill list and stats are worked out again (from the next battle on
+        for stats). When it happens isn't designed yet."""
+        self.arts_levels[arts_type] = self.arts_level(arts_type) + 1
+        if self._sheets is not None:
+            self.open_sheet()
+
+    def ready_skills(self):
+        """The skills this character's level, class, weapon and element
+        allow, at their Skill Levels - before MP, HPS, Favour and the like.
+        In a dungeon it's only worked out on entering, on a Mastery level up
+        and on a Skill Level up (designer, 2026-12-22)."""
+        if self._sheets is not None and self._ready is not None:
+            return self._ready
+        from .skills import BASIC_ATTACK, SPELL
+        weapon, weapon_type = self.equipment.get("weapon"), self.weapon_type()
+        element = getattr(weapon, "element", None)
+        only = weapon.effects("only_element_spells") if weapon is not None else []
+        ready = []
+        for name in self.skills():
+            if name not in SKILLS:
+                continue                      # not designed yet
+            skill = self.leveled_skill(name)
+            if skill.category == BASIC_ATTACK:
+                continue
+            if only and skill.category == SPELL and skill.element not in only:
+                continue                      # "Non-Fire spells are disabled"
+            if skill.innate or is_innate(skill, weapon):
+                ok = is_innate(skill, weapon)
+            else:
+                ok = skill.can_use(weapon_type, 10 ** 9, element)
+            if ok:
+                ready.append(skill)
+        self._ready = ready
+        return ready
+
+    def skill_list(self):
+        """Every skill on this character's list: the ones it has now plus
+        any it ever had (an innate from an item since unequipped). Being on
+        the list doesn't make a skill usable - skills() says that."""
+        return sorted(self.seen_skills | set(self.skills()))
 
     def arts_level(self, arts_type):
         return self.arts_levels.get(arts_type, 1)
@@ -69,7 +203,11 @@ class Character(object):
         if self.character_class is None:
             return None
         from .classes import effective_class
-        return effective_class(self.character_class, self.class_ranks)
+        if self._sheets is None:
+            return effective_class(self.character_class, self.class_ranks)
+        if self._class is None:          # in a dungeon: once, on entering
+            self._class = effective_class(self.character_class, self.class_ranks)
+        return self._class
 
     def class_rank(self, name=None):
         name = name or self.character_class
@@ -84,6 +222,7 @@ class Character(object):
         if option not in options:
             raise ValueError("Not an option here: {}".format(option))
         self.class_choices[self.character_class] = option
+        self.close_sheet()
 
     def class_choice(self):
         return self.class_choices.get(self.character_class) if self.character_class else None
@@ -99,6 +238,7 @@ class Character(object):
         if rank >= MAX_RANK:
             raise ValueError("{} is already rank {}.".format(self.character_class, MAX_RANK))
         self.class_ranks[self.character_class] = rank + 1
+        self.close_sheet()
         return rank + 1
 
     def change_class(self, name):
@@ -112,7 +252,9 @@ class Character(object):
         if new.prerequisite and self.class_rank(new.prerequisite) < MAX_RANK:
             raise ValueError("{} needs {} at rank {}.".format(name, new.prerequisite, MAX_RANK))
         self.character_class = name
+        self.close_sheet()
 
+    @dungeon_fact
     def cleave(self):
         """The sword's Cleave with class perks (0 without a sword)."""
         weapon = self.equipment.get("weapon")
@@ -127,6 +269,12 @@ class Character(object):
                      if item is not None and item is not weapon)
         return base + sum(weapon.effects("cleave_bonus")) + others       # Cleave mods
 
+    @dungeon_fact
+    def class_flag(self, flag):
+        """Does the class have this perk flag at its rank (any weapon)?"""
+        c = self.class_info()
+        return c is not None and c.has(flag, self.class_rank())
+
     def relentless(self):
         """Relentless Stabbing (% of PATK, times per turn), or None."""
         c = self.class_info()
@@ -134,6 +282,7 @@ class Character(object):
             return None
         return c.relentless(self.class_rank(), self.weapon_type())
 
+    @dungeon_fact
     def focused_slash_cap(self):
         c = self.class_info()
         if c is None or self.weapon_type() != "sword":
@@ -162,7 +311,12 @@ class Character(object):
         c = self.class_info()
         if c is None:
             return []
-        return c.active_perks(self.class_rank(), self.weapon_type(), self.staff_element())
+        if self._sheets is None:
+            return c.active_perks(self.class_rank(), self.weapon_type(), self.staff_element())
+        if self._perks is None:
+            self._perks = c.active_perks(self.class_rank(), self.weapon_type(),
+                                         self.staff_element())
+        return self._perks
 
     def perk_flag(self, flag):
         return any(flag in p.flags for p in self.active_perks())
@@ -170,21 +324,26 @@ class Character(object):
     def perk_total(self, attr):
         return sum(getattr(p, attr, 0) for p in self.active_perks())
 
-    def heal_amount(self, skill, stats):
-        """HP a healing spell restores: the flat heal + the spell's % of MATK
-        (staff ATK included) boosted by Healing Efficiency (5% with +100% =
-        10%) + Bonus Healing's % of MATK (not boosted), then x (100 +
-        Powerful Heals + % Healing)."""
-        if not skill.heal:
+    def heal_amount(self, skill, stats, target_max_hp=0, middle=False):
+        """HP a healing spell restores: the flat heal + its % of the target's
+        max HP + its % of MATK (staff ATK included), Healing Efficiency
+        added straight to that % (8% with +15 = 23%) + Bonus Healing (the spell's own %
+        of all that, and a perk's % of MATK: not boosted), then x (100 +
+        Powerful Heals + % Healing). Mass Heal: Healing Efficiency counts
+        double at level 20; the middle tile x 1.5 comes last."""
+        if not skill.heal and not skill.revives:
             raise ValueError("{} doesn't heal.".format(skill.name))
         from .damage import total_attack
         weapon = self.equipment.get("weapon")
         matk = total_attack(stats, "magical", weapon)
-        efficiency = stats.get("healing_efficiency", 0)
-        healed = (skill.heal + matk * skill.heal_percent * (100 + efficiency) // 10000
+        efficiency = stats.get("healing_efficiency", 0) * skill.heal_efficiency_times
+        own = (skill.heal + target_max_hp * skill.heal_max_hp // 100
+               + matk * (skill.heal_percent + efficiency) // 100)
+        healed = (own + own * skill.heal_bonus // 100
                   + matk * self.perk_total("heal_bonus_percent") // 100)
         more = self.perk_total("heal_more_percent") + stats.get("healing_percent", 0)
-        return healed * (100 + more) // 100
+        more += skill.heal_more
+        return healed * (100 + more) * (100 + (skill.heal_center if middle else 0)) // 10000
 
     def top_masteries(self):
         """The Weapon Masteries tied at the highest level (level 2+), as a
@@ -220,6 +379,7 @@ class Character(object):
         """% more loot from class perks (Lucky)."""
         return self.perk_total("loot_bonus")
 
+    @dungeon_fact
     def implicit_total(self, key):
         """An accessory implicit summed over this character's gear."""
         return sum(item.total_implicits().get(key, 0)
@@ -253,20 +413,28 @@ class Character(object):
     def skill_mp_cost(self, skill):
         """MP a skill costs this character: the weapon's rules (innate
         spells) and class perks (Parry Enthusiast)."""
+        if self._sheets is not None:
+            key = (skill.name, skill.mp_cost)
+            if key not in self._costs:
+                self._costs[key] = self._skill_mp_cost(skill)
+            return self._costs[key]
+        return self._skill_mp_cost(skill)
+
+    def _skill_mp_cost(self, skill):
         from .skills import skill_mp_cost
-        from .skills import HEALING_MAGIC
+        from .skills import HOLY_MAGIC
         cost = skill_mp_cost(skill, self.equipment.get("weapon"))
         c = self.class_info()
         if c is not None:
             cost = cost * c.skill_mp_percent(skill.name, self.class_rank(),
                                              self.weapon_type()) // 100
-            if skill.heal:                 # Efficient Healing: all healing spells
-                cost = cost * c.skill_mp_percent(HEALING_MAGIC, self.class_rank(),
+            if skill.heal or skill.revives or skill.sanctuary_cycles:   # Efficient Healing: all healing spells
+                cost = cost * c.skill_mp_percent(HOLY_MAGIC, self.class_rank(),
                                                  self.weapon_type()) // 100
         # Gear: flat -MP Cost first, then -% MP Cost (the cost left rounds
         # up, so % can't take a skill to 0 - only flat can; hard cap 80%).
-        stats = self.stats()
-        cost = max(0, cost - stats.get("mp_cost_reduction", 0))
+        stats = self.sheet()
+        cost = max(0, cost - stats.get("mp_cost_reduction", 0) - skill.mp_cost_flat)
         pct = stats.get("mp_cost_percent", 0)
         if pct > 0:
             cost = -(-cost * (100 - pct) // 100)
@@ -282,12 +450,12 @@ class Character(object):
         (e.g. Axe Learner 2x), then the +% Weapon Mastery EXP / +% Element
         Mastery EXP implicits (rings). Mastery exp gain itself is not
         designed yet."""
-        from .classes import HEALING_MAGIC
+        from .classes import HOLY_MAGIC
         c = self.class_info()
         if c:
             amount = amount * c.mastery_exp_multiplier(arts_type, self.class_rank())
         if arts_type.endswith(" magic"):
-            pct = 0 if arts_type == HEALING_MAGIC else self.implicit_total("element_mastery_exp")
+            pct = 0 if arts_type == HOLY_MAGIC else self.implicit_total("element_mastery_exp")
         else:
             pct = self.implicit_total("weapon_mastery_exp")
         return amount * (100 + pct) // 100
@@ -298,7 +466,9 @@ class Character(object):
 
     # --- attributes / stats ------------------------------------------
     def allocate(self, attribute, points=1):
-        """Spend ability points on an attribute."""
+        """Spend ability points on an attribute (not inside a dungeon)."""
+        if self.in_dungeon:
+            raise ValueError("Attribute Points can't be spent inside a dungeon.")
         if attribute not in ATTRIBUTES:
             raise ValueError("Unknown attribute: {}".format(attribute))
         if points < 1 or points > self.ability_points:
@@ -365,19 +535,61 @@ class Character(object):
                         else [weapon.element] if weapon.element else [])
             for element in elements:       # Rainbow Staff: every element's spells
                 skills.extend(spells(element, self.arts_level(magic_type(element))))
-            skills.extend(healing_spells(self.arts_level(HEALING_MAGIC)))
+            skills.extend(healing_spells(self.arts_level(HOLY_MAGIC)))
         for slot in ("weapon", "subweapon"):
             item = self.equipment.get(slot)
             if item is not None:
-                skills.extend(item.granted_skills())
+                skills.extend(s for s in item.granted_skills() if s not in skills)
         return skills
 
     # --- equipment ----------------------------------------------------
+    # --- stat sheet -------------------------------------------------------
+    # Gear, attributes and class can't change inside a dungeon, so their
+    # stats are worked out once when it's entered and then only read (the
+    # designer's rule, 2026-12-22). Buffs and debuffs go on top in
+    # battle.Unit.stats. Anything that changes a character's build during a
+    # run has to call open_sheet() again.
+    def open_sheet(self):
+        """Dungeon enter: forget old stat sheets and keep new ones."""
+        self._sheets, self._leveled, self._ready, self._costs = {}, {}, None, {}
+        self._class, self._perks, self._facts = None, None, {}
+        if not (self.in_dungeon and self._enhanced):     # read once per run
+            self._enhanced = self.weapon_enhancements()
+
+    def weapon_enhancements(self):
+        """The Enhancement Levels (+N) of the main weapon and the subweapon."""
+        return tuple(getattr(self.equipment.get(slot), "enhancement", 0)
+                     for slot in ("weapon", "subweapon"))
+
+    def close_sheet(self):
+        """Out of the dungeon: every stats() is worked out fresh."""
+        self._sheets, self._leveled, self._ready, self._costs = None, {}, None, {}
+        self._enhanced = None
+        self._class, self._perks, self._facts = None, None, {}
+
+    def sheet(self, mark_stacks=0, extra_attributes=None, attack_weapon=EQUIPPED,
+              extra_percent=None):
+        """stats() from the kept sheets, worked out the first time. Shared:
+        copy it before changing it."""
+        if self._sheets is None:
+            return self.stats(mark_stacks, extra_attributes, attack_weapon, extra_percent)
+        key = (mark_stacks,
+               tuple(sorted(extra_attributes.items())) if extra_attributes else None,
+               id(attack_weapon),
+               tuple(sorted(extra_percent.items())) if extra_percent else None,
+               getattr(self, "bloodthirst_stacks", 0))
+        found = self._sheets.get(key)
+        if found is None:
+            found = self._sheets[key] = self.stats(mark_stacks, extra_attributes,
+                                                   attack_weapon, extra_percent)
+        return found
+
     def equip(self, item, slot=None):
         """Put item in a slot and return what was there (or None).
         Allowed even if requirements aren't met: that only blocks dungeon
         entry. slot is only needed to pick a ring slot (defaults to an
         empty one, else ring_1)."""
+        self.close_sheet()
         allowed = SLOTS_FOR_KIND[item.kind]
         if item.kind == "subweapon" and slot == "weapon":
             c = self.class_info()            # Thief: a dagger as the main weapon
@@ -409,6 +621,7 @@ class Character(object):
                 item.subweapon_type, " or ".join(needs)))
         old = self.equipment[slot]
         self.equipment[slot] = item
+        self.seen_skills.update(self.skills())   # stays on the skill list
         return old
 
     def _check_dual_wield(self, weapon):
@@ -425,6 +638,7 @@ class Character(object):
     def unequip(self, slot):
         old = self.equipment[slot]
         self.equipment[slot] = None
+        self.close_sheet()
         return old
 
     def unmet_requirements(self):
@@ -448,6 +662,7 @@ class Character(object):
                     problems[slot] = unmet
         return problems
 
+    @dungeon_fact
     def barrage(self):
         """(gain, cap, save) from the bow plus quiver bonuses, or None
         without a bow."""
@@ -620,14 +835,11 @@ class Character(object):
             from .attributes import SPEAR_EXTRA_ATTACK_EXTRA_ATTACK
             stats["extra_attack_extra_attack"] = (stats.get("extra_attack_extra_attack", 0)
                                                   + SPEAR_EXTRA_ATTACK_EXTRA_ATTACK)
+        # Last: attacks over the cap become Extra Attack (axes and bows).
+        cap_attacks_per_turn(stats, wtype)
         if wtype == "axe":
-            # Axe rules last: attacks over the cap become Extra Attack, then
             # Heavy Hitter from the final Extra Attack (Complex Hits: a % of
             # DEX on top of STR).
-            overcap = stats["attacks_per_turn"] - AXE_ATTACKS_PER_TURN_CAP
-            if overcap > 0:
-                stats["attacks_per_turn"] = AXE_ATTACKS_PER_TURN_CAP
-                stats["extra_attack"] += overcap * EXTRA_ATTACK_METER_SIZE
             strength = int(attributes.get("STR", 0))
             if c is not None:
                 strength += int(attributes.get("DEX", 0)) * c.heavy_hitter_dex(
@@ -660,9 +872,8 @@ class Character(object):
 
     # --- exp ----------------------------------------------------------
     def gain_exp(self, amount):
-        """Add exp and level up. Only call this when a dungeon ends
-        (see DungeonRun.finish) - nobody levels up mid-dungeon.
-        Returns the number of levels gained."""
+        """Add exp and level up (right away, also mid-dungeon; the points
+        can only be spent outside). Returns the number of levels gained."""
         if self.at_cap:
             return 0
         self.exp += amount
@@ -688,9 +899,12 @@ class Character(object):
                               for slot, item in self.equipment.items()),
             "strategy": self.strategy,
             "conduit_settings": dict(self.conduit_settings),
+            "save_launcher_mp": self.save_launcher_mp,
             "blood_sacrifice": self.blood_sacrifice,
             "conduit_booster": list(self.conduit_booster),
             "arts_levels": dict(self.arts_levels),
+            "skill_uses": dict(self.skill_uses),
+            "seen_skills": sorted(self.seen_skills),
             "character_class": self.character_class,
             "class_ranks": dict(self.class_ranks),
             "class_choices": dict(self.class_choices),
@@ -703,9 +917,91 @@ class Character(object):
         c = cls(d["name"], d["level"], d["exp"], dict(d["attributes"]),
                    d["ability_points"], equipment, d.get("strategy"),
                    d.get("arts_levels"), d.get("character_class"))
+        old = c.arts_levels.pop("healing magic", None)    # its name before 2026-12-24
+        if old is not None:
+            c.arts_levels.setdefault(HOLY_MAGIC, old)
         c.class_ranks = dict(d.get("class_ranks", {}))
         c.class_choices = dict(d.get("class_choices", {}))
+        c.skill_uses = dict(d.get("skill_uses", {}))
+        c.seen_skills = set(d.get("seen_skills", []))
+        if "Mini-Heal" in c.skill_uses:                   # Heal's name before 2026-12-24
+            c.skill_uses.setdefault("Heal", c.skill_uses.pop("Mini-Heal"))
+        if "Mini-Heal" in c.seen_skills:
+            c.seen_skills.remove("Mini-Heal")
+            c.seen_skills.add("Heal")
+        for old in ("Cross Slash", "Cross Swipe", "Cross Strike"):   # one skill since 2026-12-24
+            uses = c.skill_uses.pop(old, 0)
+            if uses:
+                c.skill_uses["Cross Combo"] = c.skill_uses.get("Cross Combo", 0) + uses
+            if old in c.seen_skills:
+                c.seen_skills.remove(old)
+                c.seen_skills.add("Cross Combo")
         c.conduit_settings.update(d.get("conduit_settings", {}))
+        c.save_launcher_mp = d.get("save_launcher_mp", True)
         c.blood_sacrifice = d.get("blood_sacrifice", 0)
         c.conduit_booster = tuple(d.get("conduit_booster", (0, 0)))
         return c
+
+
+class Golem(Character):
+    """Keo's Golem: skill.golem_percent of the caster's stats (gear, class and
+    attributes; no battle buffs) and attributes, fixed at the cast, and the
+    caster's earth spells at the Skill Levels it had then. No gear effects or
+    class perks. hp and mp are kept between battles; it can't be healed."""
+
+    FULL = ("movement", "attacks_per_turn", "evasion_cap", "block_reduction")
+    NEVER = ("hp_regen", "challenger", "lucky_roll", "exp_gain", "gold_gain", "exp_gold_gain",
+             "suppressed")
+
+    def __init__(self, caster, skill):
+        from .equipment import Weapon
+        percent = skill.golem_percent
+        attributes = dict((a, n * percent // 100) for a, n in caster.total_attributes().items())
+        Character.__init__(self, caster.name + "'s Golem", level=caster.level,
+                           attributes=attributes, strategy="guardian",
+                           arts_levels={"earth magic": caster.arts_level("earth magic")})
+        self.equipment["weapon"] = Weapon("Keo's Golem", "staff", element="earth")
+        self.skill_uses = dict(caster.skill_uses)
+        self.caster = caster
+        self.stagger = skill.golem_stagger
+        self.fixed = {}
+        for stat, value in caster.sheet().items():
+            if stat not in self.NEVER:
+                self.fixed[stat] = value if stat in self.FULL else value * percent // 100
+        self.fixed["evasion"] = min(self.fixed["evasion"], self.fixed["evasion_cap"])
+        self.hp, self.mp = self.fixed["hp"], self.fixed["mp"]
+        self.immortality_ready = False
+        self.in_dungeon = True               # its sheet is made once, here
+        self.open_sheet()
+
+    def stats(self, mark_stacks=0, extra_attributes=None, attack_weapon=EQUIPPED,
+              extra_percent=None):
+        stats = dict(self.fixed)
+        if extra_attributes:                 # a battle buff to attributes
+            plain = self.total_attributes()
+            more = dict((a, plain.get(a, 0) + extra_attributes.get(a, 0))
+                        for a in set(plain) | set(extra_attributes))
+            before, after = derive_stats(plain, "staff"), derive_stats(more, "staff")
+            for stat in after:
+                if stat not in self.FULL and after[stat] != before[stat]:
+                    stats[stat] = stats.get(stat, 0) + after[stat] - before[stat]
+        for stat, pct in (extra_percent or {}).items():
+            stats[stat] = max(0, stats.get(stat, 0) * (100 + pct) // 100)
+        return stats
+
+    def skills(self):
+        return [n for n in spells("earth", self.arts_level("earth magic"))
+                if not SKILLS[n].golem_percent]
+
+    def _apply_skill_level(self, name):
+        skill = Character._apply_skill_level(self, name)
+        if self.stagger and skill.element == "earth":
+            skill = copy.copy(skill)
+            for field in ("stagger", "landed_stagger", "wall_stagger"):
+                if getattr(skill, field):
+                    setattr(skill, field, getattr(skill, field) + self.stagger)
+            skill.extra_stagger = self.stagger       # Rock Barrage, once it Staggers
+        return skill
+
+    def record_skill_use(self, name):
+        """Its casts aren't uses: Skill Levels are the caster's."""

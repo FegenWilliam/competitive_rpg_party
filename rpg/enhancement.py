@@ -4,15 +4,16 @@ Each step costs gold and Enhancement Crystals (part of loot). The player
 picks one of two steps, and both add 1 to +N:
 
 - **Buff:** the item's **Inherent** stat goes up (never the Implicit -
-  that's a planned crystal). Weapons: their PATK or MATK. Armor and belts:
-  their PDEF and/or MDEF (a hybrid: both, in one step). Boots: +1 Movement
+  that's a planned crystal). Weapons: their PATK or MATK. Belts: nothing
+  (mod steps only). Armor: their PDEF and/or MDEF (a hybrid: both, in one step). Boots: +1 Movement
   every 10 buff steps (up to +5 at +50, all buffs). Amulets: their attribute. Rings: nothing
   (mod carriers). Daggers and quivers: ATK. Orbs: MP. Aggression and
   Turtle marks: a little of their stack bonus as a passive (PATK + PDEF /
   PDEF + MDEF). Nimble marks: slowly lose their downside (the defense
   penalty shrinks, and can go positive). Each buff **re-rolls the item's
   own inherent range and adds 12% of it** (+1% per rarity: Legendary 15%),
-  at least 1 (2026-12-20). Marks still roll their own small range.
+  at least 1 (2026-12-20). Marks: one stack's worth per buff (Nimble: 5% of
+  the downside).
 - **Mod:** one random mod from the pool for the item's level and rarity.
   It rolls its own Mod Rarity (at most one above the item's), then a value
   in that mod's range for its rarity and the item level.

@@ -30,14 +30,31 @@ class BaseRulesTest(unittest.TestCase):
         self.assertEqual(c.level, LEVEL_CAP)
         self.assertEqual(c.gain_exp(1000), 0)
 
-    def test_no_level_up_until_run_finishes(self):
+    def test_exp_counts_right_away(self):
         party = [Character("A"), Character("B")]
         run = DungeonRun(party, Dungeon("Test", 1, []))
         run.add_exp(exp_to_next(1) * 5)
-        self.assertTrue(all(c.level == 1 for c in party))
-        gained = run.finish()
         self.assertTrue(all(c.level > 1 for c in party))
+        gained = run.finish()
         self.assertGreater(gained["A"], 0)
+        self.assertEqual(gained["A"], party[0].level - 1)
+
+    def test_dead_members_get_no_exp(self):
+        party = [Character("A"), Character("B")]
+        run = DungeonRun(party, Dungeon("Test", 1, []))
+        run.hp["B"] = 0
+        run.add_exp(exp_to_next(1) * 5)
+        self.assertGreater(party[0].level, 1)
+        self.assertEqual((party[1].level, party[1].exp), (1, 0))
+
+    def test_no_attribute_points_spent_inside(self):
+        a = Character("A")
+        run = DungeonRun([a], Dungeon("Test", 1, []))
+        with self.assertRaises(ValueError):
+            a.allocate("STR")
+        run.finish()
+        a.allocate("STR")
+        self.assertEqual(a.attributes["STR"], 1)
 
     def test_battle_enemy_limit(self):
         run = DungeonRun([Character("A")], Dungeon("Test", 1, []))
@@ -81,16 +98,19 @@ class AttributeTest(unittest.TestCase):
 
     def test_dex(self):
         self.assertEqual(self.gain("DEX", 10, "bow"), {
-            "physical_damage": 20, "magical_damage": 20, "extra_attack": 1, "crit_damage": 4})
+            "physical_damage": 20, "magical_damage": 20, "crit_damage": 4})
         self.assertEqual(self.gain("DEX", 10, "sword"), {
-            "physical_damage": 2, "magical_damage": 2, "extra_attack": 1, "crit_damage": 4})
+            "physical_damage": 2, "magical_damage": 2, "crit_damage": 4})
+        self.assertNotIn("extra_attack", self.gain("DEX", 49))
+        self.assertEqual(self.gain("DEX", 50)["extra_attack"], 1)
 
     def test_vit(self):
         self.assertEqual(self.gain("VIT", 8), {"hp": 16, "physical_defense": 8, "magical_defense": 2})
 
     def test_agi(self):
         g = self.gain("AGI", 100)
-        self.assertEqual(g["extra_attack"], 20)
+        self.assertEqual(g["extra_attack"], 2)
+        self.assertNotIn("extra_attack", self.gain("AGI", 49))
         self.assertEqual(g["initiative"], 5)
         self.assertEqual(g["evasion_cap"], 2)
         self.assertEqual(g["evasion"], 10)
@@ -107,7 +127,7 @@ class AttributeTest(unittest.TestCase):
         self.assertEqual(self.gain("LUK", 100), {"crit_rate": 5, "exp_gold_gain": 10, "lucky_roll": 1})
 
     def test_extra_attack_meter(self):
-        extra = derive_stats({"AGI": 10})["extra_attack"]
+        extra = derive_stats({"AGI": 100})["extra_attack"]
         self.assertEqual(extra, 2)
         bar = ExtraAttackMeter()
         hits = [bar.attack(extra) for _ in range(12)]

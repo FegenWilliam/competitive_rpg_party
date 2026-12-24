@@ -11,7 +11,9 @@ Reward Counting: a battle counts for exp, gold and loot when the enemies
 are wiped - the party wins, or both sides are wiped at once (the run still
 ends then). A battle the party loses doesn't count.
 
-Exp is held until the run ends. Nobody can enter while wearing gear they
+Exp is handed out right away, battle by battle (2026-12-21; it used to
+be held until the run ended). Level ups still give Attribute Points,
+but they can't be spent inside a dungeon. Nobody can enter while wearing gear they
 don't meet the requirements for. Members left out of `members` stay home.
 """
 
@@ -218,6 +220,15 @@ class DungeonRun(object):
         for c in self.party:                  # Immortality is ready when a run starts
             c.immortality_ready = True
             c.bloodthirst_stacks = 0          # Bloodthirst counts this run's kills
+            c.divine_used = {}                # Divine skills: once per floor
+            c.divine_form_floor = None
+            c.divine_barrage = None
+            c.primordial_fire = None
+            c.primordial_storm = None
+            c.golem = None
+            c.no_revive = False
+            c.irene_favour = 0                # Irene's Favour: lasts the run
+            c.open_sheet()                    # stats: worked out once, here
         self.dungeon = dungeon
         if formation is None:
             formation = dict((c.name, 1 + 2 * i) for i, c in enumerate(self.party))
@@ -226,7 +237,10 @@ class DungeonRun(object):
         if missing:
             raise ValueError("No starting tile for: {}".format(", ".join(missing)))
         self.rng = rng or random.Random()
-        self.pending_exp = 0
+        self.exp_earned = 0    # this run's exp, before personal bonuses
+        self.levels = dict((c.name, 0) for c in self.party)   # levels gained
+        for c in self.party:
+            c.in_dungeon = True                # no Attribute Points spent inside
         self.gold = 0          # rewards: exp, gold and loot (equipment)
         self.loot = []
         self.battles = []      # BattleRecord per battle fought
@@ -266,10 +280,15 @@ class DungeonRun(object):
             apply_to_enemy(e, effects)
         self.start_battle(enemies)
         allies = [(c, self.tiles[c.name], self.hp.get(c.name), self.mp.get(c.name))
-                  for c in self.alive()]
+                  for c in self.party]        # the dead too, at 0 HP: for Revival
         placed = list(zip(enemies, place_enemies(enemies, self.rng)))
+        fires = [c for c in self.party if c.primordial_fire is not None
+                 and c.primordial_fire[2] == floor]      # dead casters' too
+        storms = [c for c in self.party if c.primordial_storm is not None
+                  and c.primordial_storm[2] == floor]
         result = Battle(allies, placed, self.rng, floor=floor,
-                        difficulty=self.dungeon.difficulty).run()
+                        difficulty=self.dungeon.difficulty, fires=fires,
+                        storms=storms).run()
         for name, (hp, mp) in result.allies.items():
             self.hp[name], self.mp[name] = hp, mp
         record = BattleRecord(number, floor, boss_room, result)
@@ -280,7 +299,7 @@ class DungeonRun(object):
             for c in self.alive():          # gold / loot gear, like Trials
                 for key, n in c.party_bonus().items():
                     bonus[key] = bonus.get(key, 0) + n
-            exp = exp * (100 + bonus["exp"]) // 100    # personal exp: at finish()
+            exp = exp * (100 + bonus["exp"]) // 100    # personal exp: in add_exp
             finders = sum(c.gold_bonus() for c in self.alive())    # Gold Finder
             gold = gold * (100 + bonus["gold"] + finders) // 100
             # Loot % waits for the rewards session; kept for it (Trials,
@@ -334,6 +353,8 @@ class DungeonRun(object):
                 self.hp[c.name] = heal_between_floors(hp, stats["hp"])
             if mp is not None:
                 self.mp[c.name] = heal_between_floors(mp, stats["mp"])
+            if c.golem is not None:           # only MP: a golem can't be healed
+                c.golem.mp = heal_between_floors(c.golem.mp, c.golem.stats()["mp"])
 
     def run(self):
         """Fight until the party wipes or clears the last floor.
@@ -352,14 +373,20 @@ class DungeonRun(object):
         self.loot.extend(loot)
 
     def add_exp(self, amount):
-        """Exp earned during the run is held here, not given out yet."""
-        self.pending_exp += amount
+        """Exp earned in a battle: every member still alive gets it right
+        away (with their personal exp bonus). The dead get nothing."""
+        self.exp_earned += amount
+        for c in self.alive():
+            self.levels[c.name] += c.gain_exp(c.character_exp_with_bonus(amount))
 
     def finish(self):
-        """The run is over (wipe or clear): hand out the run's exp now.
-        Returns {character name: levels gained}."""
+        """The run is over (wipe or clear). Returns {character name: levels
+        gained during the run}."""
         if self.finished:
             raise RuntimeError("This run is already finished.")
         self.finished = True
-        return dict((c.name, c.gain_exp(c.character_exp_with_bonus(self.pending_exp)))
-                    for c in self.party)
+        for c in self.party:
+            c.in_dungeon = False
+            c.golem = None
+            c.close_sheet()
+        return dict(self.levels)

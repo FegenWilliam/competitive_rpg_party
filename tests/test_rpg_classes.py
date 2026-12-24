@@ -25,12 +25,12 @@ class TraineeTest(unittest.TestCase):
         c = get_class("Mage Trainee")
         for arts in ("fire magic", "wind magic", "earth magic", "water magic"):
             self.assertEqual(c.mastery_exp_multiplier(arts), 2)
-        self.assertEqual(c.mastery_exp_multiplier("healing magic"), 1)
+        self.assertEqual(c.mastery_exp_multiplier("holy magic"), 1)
         self.assertEqual(c.mastery_exp_multiplier("axe"), 1)
 
     def test_cleric_trainee_is_healing(self):
         c = get_class("Cleric Trainee")
-        self.assertEqual(c.mastery_exp_multiplier("healing magic"), 2)
+        self.assertEqual(c.mastery_exp_multiplier("holy magic"), 2)
         self.assertEqual(c.mastery_exp_multiplier("fire magic"), 1)
 
     def test_beginner_list(self):
@@ -54,12 +54,11 @@ class CharacterClassTest(unittest.TestCase):
         a = Character("A", character_class="Bow Trainee")
         self.assertEqual(Character.from_dict(a.to_dict()).character_class, "Bow Trainee")
 
-    def test_studious_at_run_end(self):
+    def test_studious_on_run_exp(self):
         a = Character("A", character_class="Sword Trainee")
         b = Character("B")
         run = DungeonRun([a, b], Dungeon("Test", 1, []))
         run.add_exp(80)
-        run.finish()
         # 80 exp, +25% = 100: exactly one level for A (100 exp to level 2).
         self.assertEqual((a.level, a.exp), (2, 0))
         self.assertEqual((b.level, b.exp), (1, 80))
@@ -312,20 +311,18 @@ class DualWieldSkillTest(unittest.TestCase):
         from rpg.equipment import Weapon
         novice = self.duelist("sword", cls="Novice Duelist")
         self.assertIn("Double Strike", novice.skills())
-        self.assertNotIn("Cross Slash", novice.skills())      # Cross: Duelist only
+        self.assertNotIn("Cross Combo", novice.skills())      # Duelist only
         d = self.duelist("sword")
         self.assertIn("Double Strike", d.skills())
-        self.assertIn("Cross Slash", d.skills())
-        self.assertNotIn("Cross Strike", d.skills())
-        self.assertIn("Cross Strike", self.duelist("axe").skills())
-        self.assertIn("Cross Swipe", self.duelist("spear").skills())
+        for weapon in ("sword", "axe", "spear"):
+            self.assertIn("Cross Combo", self.duelist(weapon).skills())
         plain = Character("P", attributes=dict(ATTRS), character_class="Sword Trainee")
         plain.equip(Weapon("Main", "sword", attack=40))
         self.assertNotIn("Double Strike", plain.skills())
         single = Character("S", attributes=dict(ATTRS), character_class="Novice Duelist")
         single.equip(Weapon("Main", "sword", attack=40))
         self.assertNotIn("Double Strike", single.skills())
-        self.assertNotIn("Cross Slash", single.skills())
+        self.assertNotIn("Cross Combo", single.skills())
 
     def test_dual_wield_costs_movement_and_initiative(self):
         from rpg.equipment import Weapon
@@ -347,12 +344,61 @@ class DualWieldSkillTest(unittest.TestCase):
         s = get_skill("Double Strike")
         total = u.stats()["physical_damage"]          # holds 40 + 15 weapon ATK
         self.assertEqual(self.strikes(b, u, e, s),
-                         [total * 110 // 100 - 10, total * 40 // 100 - 10])  # defense on each
+                         [total * 120 // 100 - 10, total * 60 // 100 - 10])  # defense on each
         from rpg.battle import Plan
         b.execute(u, Plan(s, u.tile, [], e, hits=[(e, 0)]))
         follow_up = u.stats(u.subweapon)["physical_damage"] - 10   # off-hand Follow Up after it
         self.assertEqual(10 ** 6 - e.hp, sum(self.strikes(b, u, e, s)) + follow_up)
-        self.assertEqual(u.mp, u.max_mp - 15)
+        self.assertEqual(u.mp, u.max_mp - 24)
+
+    def test_double_strike_skill_gains(self):
+        from rpg.battlefield import ENEMY_ROW
+        from rpg.battle import Plan
+        from rpg.skills import SKILLS
+        # (level, main+, sub+): MP, % of each strike, Armor Break, Bleed
+        for level, main, sub, mp, strikes, broken, bleeds in (
+                (1, 20, 20, 24, (120, 60), 0, False), (5, 20, 20, 28, (132, 72), 30, False),
+                (10, 20, 20, 33, (147, 87), 30, True), (15, 7, 20, 38, (162, 122), 30, True),
+                (20, 20, 20, 43, (217, 137), 30, True), (20, 0, 50, 43, (177, 167), 30, True)):
+            d = self.duelist("sword")
+            d.equipment["weapon"].enhancement = main
+            d.equipment["subweapon"].enhancement = sub
+            d.skill_uses["Double Strike"] = SKILLS["Double Strike"].uses_needed(level)
+            b = self.battle(d, [({"hp": 10 ** 6, "physical_defense": 30}, (ENEMY_ROW, 3))])
+            u, e = b.units
+            b.follow_up = lambda *a, **k: None
+            s = u.character.leveled_skill("Double Strike")
+            self.assertEqual((s.mp_cost, s.strikes), (mp, strikes))
+            patk = u.stats()["physical_damage"]
+            first, second = [patk * p // 100 for p in strikes]
+            expected = first - 30 + second - 30 + broken // 2
+            self.assertEqual(b.multi_strike_estimate(u, e, s), expected)
+            b.multi_strike(u, [e], s, s.name)
+            self.assertEqual(10 ** 6 - e.hp, expected)
+            self.assertEqual((e.armor_broken, bool(e.bleed)), (broken, bleeds))
+
+    def test_enhancement_levels_are_read_only_on_dungeon_enter(self):
+        from rpg.dungeon import Dungeon, DungeonRun
+        from rpg.enemies import EnemyTemplate
+        from rpg.skills import SKILLS
+        d = self.duelist("sword")
+        main = d.equipment["weapon"]
+        main.enhancement = 20
+        d.skill_uses["Double Strike"] = SKILLS["Double Strike"].uses_needed(20)
+        reads, real = [], d.weapon_enhancements
+        d.weapon_enhancements = lambda: reads.append(1) or real()
+        foe = EnemyTemplate("Slime", "physical", attack=1, hp=50)
+        run = DungeonRun([d], Dungeon("Cave", 1, [foe], boss=foe))
+        self.assertEqual(len(reads), 1)
+        main.enhancement = 50                         # can't happen inside
+        for _ in range(3):
+            d.record_skill_use("Double Strike")
+            d.mastery_level_up("sword")               # works every skill out again
+            self.assertEqual(d.leveled_skill("Double Strike").strikes[0], 177 + 40)
+        run.fight_next()
+        self.assertEqual(len(reads), 1)
+        run.finish()
+        self.assertEqual(d.leveled_skill("Double Strike").strikes[0], 177 + 100)
 
     def test_each_strike_triggers_on_hit_effects(self):
         from rpg.battlefield import ENEMY_ROW
@@ -378,55 +424,103 @@ class DualWieldSkillTest(unittest.TestCase):
         b.execute(u, Plan(get_skill("Double Strike"), u.tile, [], e, hits=[(e, 0)]))
         self.assertEqual(e.hp, 1000)
 
-    def test_cross_slash_extra_targets(self):
+    def combo(self, weapon, level=1, main=0, sub=0, enemies=None, dice=0.99, cleave=0):
+        """(battle, duelist, enemies, their Cross Combo)"""
         from rpg.battlefield import ENEMY_ROW
-        from rpg.skills import get_skill
+        from rpg.skills import SKILLS
+        d = self.duelist(weapon)
+        d.equipment["weapon"].cleave = cleave
+        d.equipment["weapon"].enhancement = main
+        d.equipment["subweapon"].enhancement = sub
+        d.skill_uses["Cross Combo"] = SKILLS["Cross Combo"].uses_needed(level)
+        b = self.battle(d, enemies or [({"hp": 10 ** 6, "physical_defense": 200},
+                                        (ENEMY_ROW, 3))], dice=dice)
+        return b, b.units[0], b.units[1:], d.leveled_skill("Cross Combo")
+
+    def test_cross_combo_skill_gains(self):
+        # level, main+, sub+: MP, % of both hits, pairs, % PDEF ignored, Bleed
+        for level, main, sub, mp, strikes, pairs, ignored, bleeds in (
+                (1, 20, 20, 35, (125, 100), 2, 0, False), (5, 20, 20, 47, (145, 120), 2, 0, True),
+                (15, 20, 19, 77, (195, 170), 2, 9, True), (20, 20, 20, 92, (220, 195), 3, 10, True),
+                (20, 200, 220, 92, (220, 195), 3, 100, True)):
+            b, u, (e,), s = self.combo("sword", level, main, sub)
+            self.assertEqual((s.mp_cost, s.strikes, s.strike_pairs, s.defense_ignore_percent),
+                             (mp, strikes, pairs, ignored))
+            self.assertEqual(s.damage_percent, sum(strikes) * pairs)
+            patk, pdef = u.stats()["physical_damage"], 200 - 200 * ignored // 100
+            want = sum(max(1, patk * p // 100 - pdef) for p in strikes) * pairs
+            self.assertEqual(b.multi_strike_estimate(u, e, s), want)
+            b.multi_strike(u, [e], s, s.name)
+            self.assertEqual(10 ** 6 - e.hp, want)
+            self.assertEqual(bool(e.bleed), bleeds)
+
+    def test_cross_combo_sword_extra_targets(self):
+        from rpg.battlefield import ENEMY_ROW
         row = [({"hp": 10 ** 6}, (ENEMY_ROW, c)) for c in (1, 2, 3, 4, 5)]
-        d = self.duelist("sword")
-        d.equipment["weapon"].cleave = 0
-        b = self.battle(d, row)
-        u, main = b.units[0], b.units[3]
-        s = get_skill("Cross Slash")
-        self.assertEqual(b.cross_extra_targets(u, main, s), [])        # Cleave 0-1: none
-        d.equipment["weapon"].cleave = 2
-        self.assertEqual(len(b.cross_extra_targets(u, main, s)), 1)    # every 2 Cleave: 1
-        d.equipment["weapon"].cleave = 4
-        self.assertEqual([x.tile[1] for x in b.cross_extra_targets(u, main, s)], [2, 4])
-        d.equipment["weapon"].cleave = 8
-        self.assertEqual(len(b.cross_extra_targets(u, main, s)), 2)    # up to 2
+        for cleave, extra in ((0, []), (2, []), (3, 1), (5, 1), (6, [2, 4]), (12, [2, 4])):
+            b, u, foes, s = self.combo("sword", enemies=row, cleave=cleave)
+            hit = [x.tile[1] for x in b.cross_extra_targets(u, foes[2], s)]
+            self.assertEqual(len(hit) if isinstance(extra, int) else hit, extra)
+        b, u, foes, s = self.combo("axe", enemies=row, cleave=12)
+        self.assertEqual(b.cross_extra_targets(u, foes[2], s), [])       # sword only
 
-    def test_cross_swipe_ignores_half_defense_and_fills_the_meter(self):
-        from rpg.battlefield import ENEMY_ROW
+    def test_cross_combo_spear_skill_extra_attack(self):
         from rpg.battle import Plan
-        from rpg.skills import get_skill
-        b = self.battle(self.duelist("spear"), [({"hp": 10 ** 6, "physical_defense": 51},
-                                                 (ENEMY_ROW, 3))])
-        u, e = b.units
-        s = get_skill("Cross Swipe")
-        total = u.stats()["physical_damage"]          # holds 40 + 15 weapon ATK
-        self.assertEqual(self.strikes(b, u, e, s)[0], total * 125 // 100 - 26)  # 51 - 25
-        u.meter.fill = 3
-        self.assertEqual(b.execute(u, Plan(s, u.tile, [], e, hits=[(e, 0)])), 1)
-        self.assertEqual(u.meter.fill, 3)                    # one full fill, the rest kept
-        self.assertEqual(b.execute(u, Plan(s, u.tile, [], e, hits=[(e, 0)]),
-                                   extra_attack=True), 0)    # not on an Extra Attack
+        b, u, (e,), s = self.combo("spear")
+        self.assertEqual((s.skill_extra_attack, s.strike_break_before), (5, 0))
+        plan = Plan(s, u.tile, [], e, hits=[(e, 0)])
+        self.assertEqual(b.execute(u, plan), 0)
+        self.assertEqual(u.meter.fill, 5)                 # once per use
+        self.assertEqual(b.execute(u, plan), 1)
+        self.assertEqual(self.combo("sword")[3].skill_extra_attack, 0)
 
-    def test_cross_strike_heavy_hitter_and_crit_damage(self):
+    def test_cross_combo_axe_breaks_before_every_hit(self):
+        b, u, (e,), s = self.combo("axe")
+        b.follow_up = lambda *a, **k: None
+        patk = u.stats()["physical_damage"]
+        plain = [sum(b.strike_amount(u, e, s, p, broken=10 * (i + 1)))
+                 for i, p in enumerate((125, 100, 125, 100))]
+        self.assertGreater(patk, 0)
+        self.assertEqual(b.multi_strike_estimate(u, e, s), sum(plain))
+        b.multi_strike(u, [e], s, s.name)
+        self.assertEqual((10 ** 6 - e.hp, e.armor_broken), (sum(plain), 40))
+
+    def test_cross_combo_second_hit_cant_be_evaded_after_the_first(self):
+        # evaded? per roll asked for, and which hits land
+        for level, rolls, landed, asked in (
+                (9, [False, True, False, True], [0, 2], 4),
+                (10, [False, False], [0, 1, 2, 3], 2),
+                (10, [True, True, False], [2, 3], 3),       # the next pair starts over
+                (10, [True, False, True, True], [1], 4),
+                (20, [False, True, False, False], [0, 1, 3, 4, 5], 4)):
+            b, u, (e,), s = self.combo("axe", level)
+            left, count = list(rolls), [0]
+
+            def evades(target):
+                count[0] += 1
+                return left.pop(0)
+            b.evades = evades
+            b.multi_strike(u, [e], s, s.name)
+            self.assertEqual(count[0], asked)
+            self.assertEqual(e.armor_broken, 10 * len(landed))    # none when evaded
+
+    def test_cross_combo_check_is_per_enemy(self):
         from rpg.battlefield import ENEMY_ROW
-        from rpg.damage import hit_damage
-        from rpg.skills import get_skill
-        b = self.battle(self.duelist("axe"), [({"hp": 10 ** 6}, (ENEMY_ROW, 3))])
-        u, e = b.units
-        s = get_skill("Cross Strike")
-        st = u.stats()
-        self.assertEqual(sum(b.strike_amount(u, e, s, 125)),
-                         hit_damage(st, e.stats(), "physical", u.weapon,
-                                    heavy_hitter_multiplier=2.0,
-                                    stat_percent=125))
-        self.assertEqual(sum(b.strike_amount(u, e, s, 125, crit_pct=50)),
-                         hit_damage(st, e.stats(), "physical", u.weapon,
-                                    heavy_hitter_multiplier=2.0,
-                                    stat_percent=125, crit_damage_percent=100))
+        row = [({"hp": 10 ** 6}, (ENEMY_ROW, c)) for c in (3, 4)]
+        b, u, (one, two), s = self.combo("sword", 10, enemies=row, cleave=3)
+        b.evades = lambda target: target is two
+        b.multi_strike(u, [one, two], s, s.name)
+        self.assertLess(one.hp, 10 ** 6)
+        self.assertEqual(two.hp, 10 ** 6)
+
+    def test_old_cross_skills_become_cross_combo(self):
+        d = self.duelist("sword")
+        d.skill_uses.update({"Cross Slash": 5, "Cross Swipe": 7, "Double Strike": 2})
+        d.seen_skills.add("Cross Slash")
+        c = Character.from_dict(d.to_dict())
+        self.assertEqual(c.skill_uses, {"Cross Combo": 12, "Double Strike": 2})
+        self.assertIn("Cross Combo", c.seen_skills)
+        self.assertNotIn("Cross Slash", c.seen_skills)
 
     def test_aggressive_uses_it_in_a_battle(self):
         import random
@@ -483,7 +577,7 @@ class DuelistClassTest(unittest.TestCase):
         from rpg.damage import hit_damage
         b, u, e = self.setup()
         b.take_turn(u)                          # Turtle: Parry Stance first
-        self.assertEqual(u.parry, (80, 200))
+        self.assertEqual((u.parry.parry, u.parry.parry_counter), (80, 250))
         self.assertEqual(u.mp, u.max_mp - 30)
         self.assertEqual(e.hp, 10 ** 6)          # Parry deals no damage itself
         full = b.hit_amount(e, u, None)
@@ -491,12 +585,55 @@ class DuelistClassTest(unittest.TestCase):
         b.strike(e, u, None, "Basic Attack")
         self.assertEqual(hp - u.hp, full * 20 // 100)
         counter = hit_damage(u.stats(), e.stats(), "physical", u.weapon,
-                             attack_bonus=15, stat_percent=200)
+                             attack_bonus=15, stat_percent=250)
         self.assertEqual(10 ** 6 - e.hp, counter)
         self.assertIsNone(u.parry)               # only the next attack
         hp = u.hp
         b.strike(e, u, None, "Basic Attack")
         self.assertEqual(hp - u.hp, full)
+
+    def parry_at(self, b, u, level):
+        from rpg.battle import Plan
+        from rpg.skills import SKILLS
+        u.character.skill_uses["Parry"] = SKILLS["Parry"].uses_needed(level)
+        u.character.open_sheet()
+        skill = u.character.leveled_skill("Parry")
+        b.execute(u, Plan(skill, u.tile, []))
+        return skill
+
+    def test_parry_skill_gains(self):
+        # level: MP, melee %, counter %, ranged %, Armor Break, Sanctified
+        for level, mp, melee, counter, ranged, broken, blessed in (
+                (1, 30, 80, 250, 50, 0, False), (5, 38, 80, 290, 50, 30, False),
+                (10, 48, 80, 340, 50, 30, True), (15, 58, 80, 390, 75, 30, True),
+                (20, 68, 95, 440, 75, 30, True)):
+            b, u, e = self.setup()
+            e.stat_mods["physical_defense"] = 100
+            s = self.parry_at(b, u, level)
+            self.assertEqual((s.mp_cost, s.parry_ranged), (mp, ranged))
+            self.assertEqual(u in b.sanctified, blessed)
+            full, hp = b.hit_amount(e, u, None), u.hp
+            b.strike(e, u, None, "Basic Attack")
+            self.assertEqual(hp - u.hp, max(1, full * (100 - melee) // 100))
+            self.assertEqual(e.armor_broken, broken)
+            patk = u.stats()["physical_damage"]          # the counter gets the Armor Break
+            self.assertEqual(10 ** 6 - e.hp, patk * counter // 100 - (100 - broken))
+
+    def test_parry_sanctified_removes_the_next_debuff(self):
+        b, u, e = self.setup()
+        self.parry_at(b, u, 10)
+        b.stun(u, 1)
+        b.sanctify()
+        self.assertEqual(b.debuffs(u), [])
+        self.assertNotIn(u, b.sanctified)
+
+    def test_no_armor_break_from_an_evaded_counterattack(self):
+        b, u, e = self.setup()
+        self.parry_at(b, u, 5)
+        real = b.evades
+        b.evades = lambda target: target is e or real(target)
+        b.strike(e, u, None, "Basic Attack")
+        self.assertEqual((e.hp, e.armor_broken, u.parry), (10 ** 6, 0, None))
 
     def test_parry_needs_dual_wielding(self):
         d = self.duelist(3)
@@ -507,7 +644,7 @@ class DuelistClassTest(unittest.TestCase):
         b, u, e = self.setup()
         u.stat_mods["evasion"] = 95
         u.stat_mods["evasion_cap"] = 95
-        u.parry = (80, 200)
+        u.parry = u.character.leveled_skill("Parry")
         b.rng = type("D", (), {"random": lambda self: 0.0})()   # would always evade
         hp = u.hp
         b.strike(e, u, None, "Basic Attack")
@@ -527,13 +664,13 @@ class DuelistClassTest(unittest.TestCase):
         b = Battle([(self.duelist(3), (FRONT_ROW, 3), None, None)],
                    [(archer, (ENEMY_ROW, 3))], Dice())
         u, e = b.units
-        u.parry = (80, 200)
+        u.parry = u.character.leveled_skill("Parry")
         full = b.hit_amount(e, u, None)
         hp = u.hp
         b.strike(e, u, None, "Basic Attack")
         self.assertEqual(hp - u.hp, full * 50 // 100)
         self.assertEqual(e.hp, 1000)             # no counter
-        self.assertEqual(u.parry, (80, 200))     # still up
+        self.assertEqual(u.parry.name, "Parry")  # still up
 
     def test_guardian_parries_once_it_holds_aggro(self):
         from rpg.battle import Battle
@@ -552,7 +689,7 @@ class DuelistClassTest(unittest.TestCase):
 
     def test_parry_stance_ends_at_turn_start(self):
         b, u, e = self.setup()
-        u.parry = (80, 200)
+        u.parry = u.character.leveled_skill("Parry")
         u.mp = 0
         b.take_turn(u)
         self.assertIsNone(u.parry)
@@ -608,21 +745,21 @@ class SpearAdeptTest(unittest.TestCase):
 
     def test_twice_per_turn_then_five_at_rank_5(self):
         for rank, cap in ((1, 2), (5, 5)):
-            b = self.battle(self.adept(rank, agi=50))    # fills the meter every attack
+            b = self.battle(self.adept(rank, agi=500))   # fills the meter every attack
             u = b.units[0]
             u.stat_mods["attacks_per_turn"] = 6          # e.g. from gear
             b.take_turn(u)
             self.assertEqual(u.relentless_used, cap)
 
     def test_one_stab_per_fill(self):
-        for agi, rank, stabs in ((100, 1, 2), (100, 5, 2), (300, 5, 5)):
+        for agi, rank, stabs in ((1000, 1, 2), (1000, 5, 2), (3000, 5, 5)):
             b = self.battle(self.adept(rank, agi=agi))   # 22 / 62 Extra Attack per attack
             u = b.units[0]
             b.take_turn(u)
             self.assertEqual(u.relentless_used, stabs, (agi, rank))
 
     def test_extra_attacks_only_add_the_spears_built_in_1(self):
-        b = self.battle(self.adept(1, agi=50))           # 13 Extra Attack per attack
+        b = self.battle(self.adept(1, agi=500))          # 13 Extra Attack per attack
         u, e = b.units
         b.take_turn(u)
         hit = b.hit_amount(u, e, None)
@@ -681,17 +818,130 @@ class AggroTest(unittest.TestCase):
                    type("D", (), {"random": lambda self: 0.99})())
         return b, b.units[0], b.units[1], b.units[2:]
 
-    def test_taunt_reach_no_diagonals(self):
+    def test_taunt_skill_gains(self):
+        from rpg.battle import Plan
+        from rpg.skills import SKILLS
+        # level: MP, % less damage, EVA, % DEF, Disoriented
+        for level, mp, less, eva, defense, dizzy in (
+                (1, 18, 0, 0, 0, False), (5, 22, 20, 0, 0, False), (10, 27, 20, 10, 0, False),
+                (15, 32, 20, 10, 10, False), (20, 37, 20, 10, 10, True)):
+            b, tank, weak, (g,) = self.battle([(1, 4)])
+            b.cycles = 1
+            g.stat_mods["physical_damage"] = 1000
+            tank.stat_mods["evasion_cap"] = 95
+            tank.character.skill_uses["Taunt"] = SKILLS["Taunt"].uses_needed(level)
+            tank.character.open_sheet()
+            tank.stats_changed()
+            before = dict(tank.stats())
+            skill = tank.character.leveled_skill("Taunt")
+            b.execute(tank, Plan(skill, tank.tile, [], target=g, aggro_targets=[g]))
+            after = tank.stats()
+            self.assertEqual(tank.max_mp - tank.mp, mp)
+            self.assertEqual(after["evasion"] - before["evasion"], eva)
+            for stat in ("physical_defense", "magical_defense"):
+                if defense:
+                    self.assertGreater(after[stat], before[stat])
+                else:
+                    self.assertEqual(after[stat], before[stat])
+            self.assertEqual(g.disoriented, dizzy)
+            hp = tank.hp = tank.max_hp = 10 ** 6
+            full = b.hit_amount(g, tank, None)
+            b.strike(g, tank, None, "Basic Attack")
+            want = full * (100 - less) // 100
+            self.assertEqual(hp - tank.hp, want * 50 // 100 if dizzy else want)
+            b.cycle_end_debuffs()                          # over at its next Turn Start
+            b.cycles = 2
+            self.assertEqual(tank.stats()["evasion"] - before["evasion"], eva)
+            self.assertEqual(g.disoriented, dizzy)         # its taunted turn is to come
+            b.take_turn(g)
+            b.cycle_end_debuffs()
+            self.assertFalse(g.disoriented)
+            tank.stunned = 1
+            b.take_turn(tank)
+            self.assertEqual(dict(tank.stats()), before)
+
+    def cry(self, level, tiles, enemies_range=None):
+        from rpg.battle import Plan
+        from rpg.enemies import RANGES
+        from rpg.skills import SKILLS
+        b, tank, weak, gs = self.battle(tiles, skills=("Provoking Cry",))
+        for g in gs:
+            if enemies_range:
+                g.enemy.attack_range = RANGES[enemies_range]
+        b.cycles = 1
+        tank.character.skill_uses["Provoking Cry"] = \
+            SKILLS["Provoking Cry"].uses_needed(level)
+        tank.character.open_sheet()
+        skill = tank.character.leveled_skill("Provoking Cry")
+        b.execute(tank, Plan(skill, tank.tile, [], aggro_targets=gs[:1]))
+        return b, tank, gs, skill
+
+    def test_provoking_cry_skill_gains(self):
+        # level: MP, Disoriented, melee countered, ranged countered, Sluggish
+        for level, mp, dizzy, melee, ranged, slow in (
+                (1, 50, False, False, False, False), (5, 58, True, False, False, False),
+                (10, 68, True, True, False, False), (15, 78, True, True, True, False),
+                (20, 88, True, True, True, True)):
+            for reach, counters in (("melee", melee), ("ranged", ranged)):
+                b, tank, (g, far), skill = self.cry(level, [(1, 4), (2, 7)], reach)
+                self.assertEqual(tank.max_mp - tank.mp, mp)
+                self.assertEqual((g.disoriented, g.sluggish), (dizzy, slow))
+                self.assertEqual((g.aggro_on, far.aggro_on), (tank.uid, None))
+                self.assertFalse(far.disoriented)
+                patk = tank.stats()["physical_damage"]
+                counter = patk * 150 // 100 - g.stats().get("physical_defense", 0)
+                for _ in range(2):                         # every attack, not just one
+                    b.attack_serial += 1
+                    before, hp = g.hp, tank.hp
+                    b.strike(g, tank, None, "Basic Attack")
+                    b.strike(g, tank, None, "Basic Attack")     # same attack: 1 counter
+                    self.assertLess(tank.hp, hp)
+                    self.assertEqual(before - g.hp, counter if counters else 0)
+
+    def test_provoking_cry_lasts_like_taunt(self):
+        b, tank, (g,), _ = self.cry(20, [(1, 4)])
+        b.cycle_end_debuffs()                              # enemies act first
+        self.assertTrue(g.disoriented and g.sluggish)
+        self.assertIsNotNone(tank.provoking)
+        b.take_turn(g)
+        b.cycle_end_debuffs()
+        self.assertFalse(g.disoriented or g.sluggish)
+        tank.stunned = 1
+        b.take_turn(tank)
+        self.assertIsNone(tank.provoking)
+
+    def test_provoking_cry_hits_the_ones_already_held(self):
+        b, tank, (g, other), skill = self.cry(5, [(1, 4), (1, 2)])
+        self.assertTrue(other.disoriented)                 # the plan only named the first
+        self.assertEqual(other.aggro_turns, 1)
+
+    def test_provoking_stance_counters_evaded_attacks_too(self):
+        for level, reach, counters in ((10, "melee", True), (10, "ranged", False),
+                                       (15, "ranged", True), (5, "melee", False)):
+            b, tank, (g,), _ = self.cry(level, [(1, 3)], reach)
+            tank.stat_mods["evasion"] = tank.stat_mods["evasion_cap"] = 95
+            rolls = [0.0]                               # it evades, then no luck
+            b.rng = type("D", (), {"random": lambda self: rolls.pop() if rolls else 0.99})()
+            b.roll_crit = lambda *args: None
+            counter = (tank.stats()["physical_damage"] * 150 // 100
+                       - g.stats()["physical_defense"])
+            hp = g.hp
+            b.take_turn(g)
+            self.assertEqual(tank.hp, tank.max_hp)
+            self.assertEqual(hp - g.hp, counter if counters else 0)
+
+    def test_taunt_reach_with_diagonals(self):
         from rpg.battle import in_aggro_reach
         from rpg.skills import get_skill
         t = get_skill("Taunt")
         self.assertTrue(in_aggro_reach(t, (2, 3), (0, 3)))
-        self.assertTrue(in_aggro_reach(t, (2, 3), (2, 5)))
-        self.assertFalse(in_aggro_reach(t, (2, 3), (1, 4)))    # diagonal
-        self.assertFalse(in_aggro_reach(t, (2, 3), (2, 6)))    # 3 tiles
+        self.assertTrue(in_aggro_reach(t, (2, 3), (2, 6)))     # 3 tiles
+        self.assertTrue(in_aggro_reach(t, (3, 3), (0, 0)))     # diagonal
+        self.assertFalse(in_aggro_reach(t, (2, 3), (2, 7)))
+        self.assertFalse(in_aggro_reach(t, (2, 3), (2, 3)))
         cry = get_skill("Provoking Cry")
-        self.assertTrue(in_aggro_reach(cry, (2, 3), (0, 1)))   # ring: corners too
-        self.assertFalse(in_aggro_reach(cry, (2, 3), (2, 6)))
+        self.assertTrue(in_aggro_reach(cry, (3, 3), (0, 0)))   # 7x7: corners too
+        self.assertFalse(in_aggro_reach(cry, (2, 3), (2, 7)))
 
     def test_taunted_enemy_moves_and_attacks_the_taunter(self):
         b, tank, weak, (g,) = self.battle([(0, 3)])
@@ -699,7 +949,7 @@ class AggroTest(unittest.TestCase):
         plan = b.decide(tank)
         self.assertEqual(plan.skill.name, "Taunt")
         b.execute(tank, plan)
-        self.assertEqual(tank.mp, tank.max_mp - 20)
+        self.assertEqual(tank.mp, tank.max_mp - 18)
         self.assertEqual((g.aggro_on, g.aggro_turns), (tank.uid, 1))
         weak_hp, tank_hp = weak.hp, tank.hp
         b.take_turn(g)
@@ -924,8 +1174,9 @@ class ThiefTest(unittest.TestCase):
                          hit_damage(st, e.stats(), "physical", u.weapon,
                                     crit_damage_percent=100) + bonus)
         self.assertEqual(b.backstab_bonus(u, e, st), bonus)
-        self.assertEqual(b.hit_amount(u, e, get_skill("Assassinate")),
-                         hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=1000))
+        self.assertEqual(b.hit_amount(u, e, get_skill("Assassinate")),     # its own bonus
+                         hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=250,
+                                    bonus_damage=st["physical_damage"] * 10))
 
     def test_no_follow_up(self):
         from rpg.equipment import Weapon, Subweapon
@@ -967,7 +1218,7 @@ class ThiefTest(unittest.TestCase):
         self.assertEqual(self.thief(rank=1).gold_bonus(), 0)
 
     def test_assassinate(self):
-        from rpg.damage import hit_damage, total_attack
+        from rpg.damage import hit_damage, hit_ticks
         from rpg.skills import get_skill
         a = self.thief("Assassin")
         self.assertIn("Assassinate", a.skills())
@@ -977,9 +1228,48 @@ class ThiefTest(unittest.TestCase):
         st = u.stats()
         self.assertEqual(b.hit_amount(u, e, s),
                          hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=250))
-        u.tile = (0, 3)                         # Backstab position: 1000%, no +300%
-        self.assertEqual(b.hit_amount(u, e, s),
-                         hit_damage(st, e.stats(), "physical", u.weapon, stat_percent=1000))
+        u.tile = (0, 3)                         # Backstab position: +1000%, no +300%
+        self.assertEqual(b.hit_ticks(u, e, s),
+                         hit_ticks(st, e.stats(), "physical", u.weapon, stat_percent=250)
+                         + [st["physical_damage"] * 10 - e.stats()["physical_defense"]])
+
+    def test_assassinate_skill_gains(self):
+        from rpg.battle import Plan
+        from rpg.skills import SKILLS
+        # level: MP, main %, Armor Break, % PDEF ignored, Slowness, sure CRIT
+        for level, mp, main, broken, ignored, slow, crits in (
+                (1, 35, 250, 0, 0, False, False), (5, 43, 290, 40, 0, False, False),
+                (10, 53, 340, 40, 25, False, False), (15, 63, 390, 40, 25, True, False),
+                (20, 73, 440, 40, 25, True, True)):
+            for tile, backstab in (((2, 3), False), ((0, 3), True)):
+                a = self.thief("Assassin", rank=1)
+                a.skill_uses["Assassinate"] = SKILLS["Assassinate"].uses_needed(level)
+                b, u, e = self.battle(a, tile=tile)       # dice: no luck
+                e.stat_mods["physical_defense"] = 100
+                s = u.character.leveled_skill("Assassinate")
+                self.assertEqual((s.mp_cost, s.damage_percent), (mp, main))
+                st, pdef = u.stats(), e.stats()["physical_defense"] - broken
+                pdef -= pdef * ignored // 100
+                hit = st["physical_damage"] * main // 100
+                if crits and backstab:                    # the Bonus Damage doesn't crit
+                    hit = hit * (100 + st["crit_damage"]) // 100
+                want = hit - pdef + (st["physical_damage"] * 10 - pdef if backstab else 0)
+                hp = e.hp
+                b.execute(u, Plan(s, u.tile, [], e, hits=[(e, 0)]))
+                self.assertEqual((hp - e.hp, e.armor_broken, e.slowed), (want, broken, slow))
+
+    def test_assassinate_slowness_comes_before_the_evasion_roll(self):
+        from rpg.battle import Plan
+        from rpg.skills import SKILLS
+        a = self.thief("Assassin")
+        a.skill_uses["Assassinate"] = SKILLS["Assassinate"].uses_needed(15)
+        b, u, e = self.battle(a, tile=(2, 3))
+        e.stat_mods["evasion"] = 50
+        b.rng = type("D", (), {"random": lambda self: 0.0})()     # evades with any EVA
+        b.roll_crit = lambda *args: None
+        b.execute(u, Plan(u.character.leveled_skill("Assassinate"), u.tile, [], e,
+                          hits=[(e, 0)]))
+        self.assertLess(e.hp, 10 ** 6)
 
     def test_deep_wounds(self):
         from rpg.battle import Plan
@@ -1000,21 +1290,69 @@ class ThiefTest(unittest.TestCase):
         self.assertEqual(u.stats()["evasion"], min(eva + 50, u.stats()["evasion_cap"]))
         self.assertTrue(b.is_backstab(u, e))                      # from the front
         b.execute(u, Plan(None, u.tile, [], e, hits=[(e, 0)]))   # the next attack
-        self.assertEqual(u.stealth_turns, 0)
+        self.assertFalse(u.stealthed)
         self.assertFalse(b.is_backstab(u, e))
         self.assertEqual(u.stats()["evasion"], eva)
 
-    def test_stealth_lasts_3_turns(self):
+    def stealth(self, level, bonus=False, rank=1, tile=(2, 3), cap=95):
         from rpg.battle import Plan
-        from rpg.skills import get_skill
-        b, u, e = self.battle(self.thief("Assassin"), enemy_tile=(0, 7), tile=(4, 0))
-        b.execute(u, Plan(get_skill("Stealth"), u.tile, [], None))
-        u.mp = 0
-        u.stat_mods["movement"] = -100   # stays put: no attack
-        b.take_turn(u)                 # finishes the turn it was cast: doesn't count
-        for left in (2, 1, 0):
-            b.take_turn(u)
-            self.assertEqual(u.stealth_turns, left)
+        from rpg.skills import SKILLS
+        a = self.thief("Assassin", rank=rank)
+        a.skill_uses["Stealth"] = SKILLS["Stealth"].uses_needed(level)
+        b, u, e = self.battle(a, tile=tile)
+        b.cycles = 1
+        u.stat_mods["evasion_cap"] = cap - u.stats()["evasion_cap"]
+        before = dict(u.stats())
+        left = u.movement.left
+        b.execute(u, Plan(u.character.leveled_skill("Stealth"), u.tile, [], bonus=bonus))
+        return b, u, e, before, left
+
+    def test_stealth_skill_gains(self):
+        # level, bonus action: MP, EVA, MAX EVA, Movement, Sanctified, attacks, last Cycle
+        for level, bonus, mp, eva, cap, move, clean, attacks, last in (
+                (1, False, 40, 50, 0, 0, False, 1, 3), (1, True, 40, 0, 0, 0, False, 1, 1),
+                (5, False, 52, 50, 0, 1, False, 1, 3), (5, True, 52, 0, 0, 1, False, 1, 1),
+                (10, True, 67, 0, 0, 1, True, 1, 1), (15, False, 82, 75, 25, 1, True, 1, 3),
+                (15, True, 82, 10, 0, 1, True, 1, 1), (20, False, 97, 75, 25, 1, True, 2, 3),
+                (20, True, 97, 10, 0, 1, True, 1, 1)):
+            b, u, e, before, left = self.stealth(level, bonus, cap=50)
+            st = u.stats()
+            self.assertEqual(u.max_mp - u.mp, mp)
+            self.assertEqual(st["evasion_cap"] - before["evasion_cap"], cap)
+            self.assertEqual(st["evasion"], min(before["evasion"] + eva, 50 + cap))
+            self.assertEqual(u.movement.left - left, move)
+            self.assertEqual((u in b.sanctified, u.stealth_attacks), (clean, attacks))
+            for cycle in range(1, 5):
+                b.cycles = cycle
+                self.assertEqual((u.stealthed, b.is_backstab(u, e)), (cycle <= last,) * 2)
+            self.assertEqual(u.stats(), before)              # over
+
+    def test_the_attack_uses_stealth_up(self):
+        from rpg.battle import Plan
+        for level, bonus, rank, attacks in ((19, False, 1, 1), (20, False, 1, 2),
+                                            (20, True, 1, 1), (1, True, 5, 2), (1, False, 5, 2),
+                                            (20, True, 5, 2), (20, False, 5, 3)):
+            b, u, e, before, _ = self.stealth(level, bonus, rank)
+            for _ in range(attacks):
+                self.assertTrue(u.stealthed)
+                b.execute(u, Plan(None, u.tile, [], e, hits=[(e, 0)]))
+            self.assertFalse(u.stealthed)
+            self.assertEqual(u.stats()["evasion"], before["evasion"])
+
+    def test_aggressive_stealth_is_a_bonus_action_before_the_attack(self):
+        a = self.thief("Assassin")
+        b, u, e = self.battle(a, tile=(2, 3))
+        u.character.strategy, u.movement.left = "aggressive", 0
+        b.cycles = 1
+        plan = b.bonus_plan(u)
+        self.assertTrue(plan.skill.stealth and plan.bonus)
+        self.assertFalse(u.stealthed)                         # only thought about it
+        u.tile = (0, 3)                                       # already behind it
+        self.assertIsNone(b.bonus_plan(u))
+        self.assertFalse(b.decide(u).skill is not None and b.decide(u).skill.stealth)
+        u.tile = (4, 7)                                       # nobody in reach: the whole turn
+        self.assertIsNone(b.bonus_plan(u))
+        self.assertTrue(b.decide(u).skill.stealth)
 
     def test_extra_stealthy(self):
         from rpg.battle import Plan
@@ -1022,9 +1360,9 @@ class ThiefTest(unittest.TestCase):
         b, u, e = self.battle(self.thief("Assassin", rank=5), tile=(2, 3))
         b.execute(u, Plan(get_skill("Stealth"), u.tile, [], None))
         b.execute(u, Plan(None, u.tile, [], e, hits=[(e, 0)]))
-        self.assertGreater(u.stealth_turns, 0)                    # 2 attacks at rank 5
+        self.assertTrue(u.stealthed)                    # 2 attacks at rank 5
         b.execute(u, Plan(None, u.tile, [], e, hits=[(e, 0)]))
-        self.assertEqual(u.stealth_turns, 0)
+        self.assertFalse(u.stealthed)
 
     def test_aggressive_thief_goes_behind(self):
         from rpg.battle import Battle
@@ -1190,13 +1528,13 @@ class MageAdeptTest(unittest.TestCase):
 class ClericAdeptTest(unittest.TestCase):
     def test_healing_perks(self):
         from rpg.damage import total_attack
-        from rpg.skills import get_skill, heal_amount
-        heal = get_skill("Mini-Heal")
+        from rpg.skills import get_skill
+        heal = get_skill("Heal")
         c1 = adept("Cleric Trainee", "Cleric Adept", 1, staff("water"))
         st = c1.stats()
         matk = total_attack(st, "magical", c1.equipment["weapon"])
         self.assertEqual(c1.heal_amount(heal, st),
-                         heal_amount(heal, st, c1.equipment["weapon"]) + matk * 5 // 100)
+                         20 + matk * 8 // 100 + matk * 5 // 100)
         self.assertEqual(c1.skill_mp_cost(heal), 14)              # 20 x 70%
         c5 = adept("Cleric Trainee", "Cleric Adept", 5, staff("water"))
         st5 = c5.stats()
@@ -1235,6 +1573,10 @@ class ClericAdeptTest(unittest.TestCase):
         self.assertEqual(b.debuffs(f), [])
         self.assertEqual(f.stats()["physical_defense"], pdef + 7)
         self.assertEqual(u.mp, u.max_mp - 50)
+        u.mp = u.max_mp
+        self.assertFalse(b.purify_plans(u))
+        f.bleed = 1000                                         # Bleed alone is worth it
+        self.assertIs(b.decide(u).heal_target, f)
 
     def test_affinities_need_the_spells_element(self):
         from rpg.battle import Plan
@@ -1280,7 +1622,7 @@ class GeneralistTest(unittest.TestCase):
         self.assertEqual(self.gen(levels={"sword": 1, "axe": 1}).top_masteries(), [])
         from rpg.equipment import Weapon
         spread = self.gen(3, {"sword": 3, "fire magic": 3, "wind magic": 3,
-                              "healing magic": 3}, Weapon("Sword", "sword", attack=20))
+                              "holy magic": 3}, Weapon("Sword", "sword", attack=20))
         self.assertEqual(len(spread.top_masteries()), 4)        # no staff needed
         self.assertEqual(spread.multi_weapon_boost(), 80)
 

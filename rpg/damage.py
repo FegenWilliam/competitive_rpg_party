@@ -81,17 +81,19 @@ def bonus_tick(amount, attacker_stats, defender_stats, damage_type, weapon=None,
 def hit_ticks(attacker_stats, defender_stats, damage_type, weapon=None,
               heavy_hitter_multiplier=1.0, attack_bonus=0, stat_percent=100,
               crit_damage_percent=None, bonus_damage=0, skill_boost=0,
-              damage_boost=0, damage_multiplier=100, heavy_hitter_crits=False):
+              damage_boost=0, damage_multiplier=100, heavy_hitter_crits=False,
+              flat_damage=0):
     """The ticks of one hit, after defense: [main, Bonus Damage ticks...].
     stat_percent: the skill's % (Basic Attack = 100). skill_boost: added-up
     skill damage boosts (skills only). damage_boost: % Damage on top of
     the attacker's own (Wind affinity, Rapid Fire, Floor Trials).
     damage_multiplier: % - "Deals Double Damage" = 200. crit_damage_percent: None
     = not a crit. bonus_damage: Backstab's Bonus Damage (before boosts).
-    weapon: only for its effects (defense bypass); its ATK is in the stats."""
+    weapon: only for its effects (defense bypass); its ATK is in the stats.
+    flat_damage: added to the hit after the skill's % (Rapid Thrust's DEX)."""
     if damage_type not in ("physical", "magical"):
         raise ValueError("Unknown damage type: {}".format(damage_type))
-    damage = total_attack(attacker_stats, damage_type) * stat_percent // 100
+    damage = total_attack(attacker_stats, damage_type) * stat_percent // 100 + flat_damage
     if skill_boost:
         damage = damage * (100 + skill_boost) // 100
     damage = boost(damage, attacker_stats, defender_stats, damage_boost)
@@ -106,9 +108,11 @@ def hit_ticks(attacker_stats, defender_stats, damage_type, weapon=None,
         heavy = int(attacker_stats.get("heavy_hitter_damage", 0)
                     * (heavy_hitter_multiplier + bonus_pct / 100.0))
         if heavy > 0:                       # Heavy Hitter: its own tick
-            ticks.append(bonus_tick(heavy, attacker_stats, defender_stats, "physical",
-                                    weapon, damage_boost,
-                                    crit_damage_percent if heavy_hitter_crits else None))
+            # Varusa's Divine Form: Heavy Hitter triggers twice.
+            for _ in range(max(1, int(attacker_stats.get("heavy_hitter_times", 1)))):
+                ticks.append(bonus_tick(heavy, attacker_stats, defender_stats, "physical",
+                                        weapon, damage_boost,
+                                        crit_damage_percent if heavy_hitter_crits else None))
     if bonus_damage > 0:                    # Backstab: its own tick, no crit
         ticks.append(bonus_tick(bonus_damage, attacker_stats, defender_stats, damage_type,
                                 weapon, damage_boost))

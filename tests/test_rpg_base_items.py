@@ -235,7 +235,7 @@ class DesignerBasesTest(unittest.TestCase):
         c.equip(by["Ring of Elemental Mastery"].create(1, "normal", rng=Fixed()), slot="ring_2")
         self.assertEqual(c.mastery_exp_with_bonus("axe", 100), 140)
         self.assertEqual(c.mastery_exp_with_bonus("fire magic", 100), 140)
-        self.assertEqual(c.mastery_exp_with_bonus("healing magic", 100), 100)
+        self.assertEqual(c.mastery_exp_with_bonus("holy magic", 100), 100)
         replica = by["Demon Lord's Ring(Replica)"].create(1, "normal", rng=Fixed())
         self.assertEqual(replica.implicits["lords_presence"], 1)
         c2 = Character("B", attributes={"STR": 10, "INT": 0, "DEX": 0, "VIT": 0,
@@ -406,6 +406,30 @@ class GlobalDefensePercentTest(unittest.TestCase):
         vest = by["Bramble Vest"].create(1, "normal", rng=random.Random(1))
         self.assertEqual(vest.effects("thorns"), [8])
         self.assertEqual(by["Thorny Vest"].level, 22)
+
+
+class BowAttackTagTest(unittest.TestCase):
+    def test_every_bow_is_tagged(self):
+        from rpg.base_items import BASE_ITEMS
+        tags = dict((base.name, base.create(base.level, "normal").attack_tag)
+                    for base in BASE_ITEMS if base.slot == "weapon:bow")
+        self.assertEqual(tags, {
+            "Wooden Bow": "P", "Junassi Bow": "P", "Disanium Bow": "P", "Vantanium Bow": "P",
+            "Fortima Alloy Shooter": "P", "Silverbark Bow": "M", "Black Hail Bow": "M",
+            "Bardainn's Bow": "M", "Star Shooter": "M", "Sama's Bow": "P/M"})
+
+
+class SamasBowSkillTest(unittest.TestCase):
+    def test_bow_arts_deal_both(self):
+        from rpg.base_items import BASE_ITEMS
+        from rpg.skills import Skill, WEAPON_ART, skill_ticks
+        bow = [b for b in BASE_ITEMS if b.name == "Sama's Bow"][0].create(85, "normal")
+        art = Skill("Test Shot", WEAPON_ART, mp_cost=0, weapon_type="bow",
+                    description="", damage_type="physical", damage_percent=110)
+        me = {"physical_damage": 200, "magical_damage": 100}
+        foe = {"physical_defense": 20, "magical_defense": 30}
+        self.assertEqual(skill_ticks(art, me, foe, bow), [200, 80])      # 220 - 20, 110 - 30
+        self.assertEqual(bow.damage_type, "both")
 
 
 if __name__ == "__main__":
