@@ -268,6 +268,19 @@ class HealingPoolTest(unittest.TestCase):
         self.cast(b, mia, skill)
         self.assertEqual(list(b.pools), [(3, 5)])
 
+    def test_once_per_cycle_for_each_caster(self):
+        b, mia, bo, skill = self.setup(20)
+        self.cast(b, mia, skill)
+        first, other = bo.hp, [t for t in b.pools if t != (3, 5)][0]
+        bo.movement.left = 1
+        b.move(bo, [other])
+        self.assertEqual(bo.hp, first)                # her 2nd tile: not this Cycle
+        self.cast(b, mia, skill, bo.tile)
+        self.assertEqual(bo.hp, first)                # nor a new pool of hers
+        bo.hp = 100
+        b.set_pool(b.units[1], skill, bo.tile)        # another caster's pool
+        self.assertGreater(bo.hp, 100)
+
     def test_support_casts_one_at_a_time(self):
         b, mia, bo, _ = self.setup(10)
         plan = b.decide(mia)

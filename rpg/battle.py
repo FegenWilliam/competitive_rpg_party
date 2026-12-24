@@ -729,7 +729,6 @@ class Pool(object):
         self.skill = skill
         self.left = skill.pool_cycles         # Cycles
         self.stats = dict(caster.stats())
-        self.used = {}                        # {uid: the Cycle it last healed them}
 
 
 BLESSED_PERCENT = 5           # % of Max HP a Blessed ally heals at the next Cycle Start
@@ -929,6 +928,7 @@ class Battle(object):
         self.typhoons = {}            # caster uid -> Typhoon
         self.grounds = {}             # Burning Ground: tile -> Ground
         self.pools = {}               # Healing Pool: tile -> Pool
+        self.pool_used = {}           # {(caster, ally): the Cycle its pools last healed them}
         for c in fires:               # Husna's Primordial Flame, level 20
             skill, stats, _ = c.primordial_fire
             caster = self.floor_caster(c)
@@ -1383,13 +1383,15 @@ class Battle(object):
         """Would the pool on this tile heal the unit now?"""
         pool = self.pools.get(tile)
         return (pool is not None and unit.alive and unit.side == pool.caster.side
-                and not unit.is_golem and pool.used.get(unit.uid) != self.cycles)
+                and not unit.is_golem
+                and self.pool_used.get((pool.caster.uid, unit.uid)) != self.cycles)
 
     def pool_heal(self, unit):
-        """The unit stands on a pool or walks over it: once per Cycle each."""
+        """The unit stands on a pool or walks over it: once per Cycle for all
+        of one caster's pools (another caster's can heal it too)."""
         if self.pool_waits(unit, unit.tile):
             pool = self.pools[unit.tile]
-            pool.used[unit.uid] = self.cycles
+            self.pool_used[pool.caster.uid, unit.uid] = self.cycles
             self.heal_unit(pool.caster, unit, pool.skill, stats=pool.stats)
 
     def pool_ticks(self):
