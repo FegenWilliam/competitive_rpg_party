@@ -957,6 +957,7 @@ class Battle(object):
         # Purify's repeats: (caster uid, target uid) -> [target, skill, first
         # Cycle, last Cycle] at whose ends it happens again
         self.purifies = {}
+        self.evaded_by = []           # Provoking Stance users who evaded this attack
         self.provoked = None          # the last attack Provoking Stance answered
         self.grounds = {}             # Burning Ground: tile -> Ground
         self.sanctified = []          # units with Sanctified
@@ -3087,7 +3088,10 @@ class Battle(object):
             holy = acting.holy_state()
             if holy is not None and holy.holy_slowness:
                 target.slowed = True          # Holy Sword: Slowness before the roll
-        return evades(target.stats().get("evasion", 0), self.rng)
+        evaded = evades(target.stats().get("evasion", 0), self.rng)
+        if evaded and target.provoking is not None:
+            self.evaded_by.append(target)     # Provoking Stance answers it too
+        return evaded
 
     def has_gear_effect(self, unit, name):
         return unit.character is not None and any(
@@ -3529,6 +3533,18 @@ class Battle(object):
             self.apply_break(attacker, "physical_defense", armor_break, unit)
         self.strike(unit, attacker, None, "Parry", dodgeable=not armor_break,
                     amount=ticks(), crit=crit)
+
+    def provoking_counter(self, target, attacker, melee):
+        """Provoking Stance answers an attack, evaded or not: once per attack."""
+        stance = target.provoking
+        if (attacker is None or not target.alive or not attacker.alive
+                or not (melee or stance.provoke_ranged)):
+            return
+        key = (self.attack_serial, attacker.uid, target.uid)
+        if key != self.provoked:
+            self.provoked = key
+            self.counterattack(target, attacker, stance.provoke_counter)
+            self.parry_extra_attack(target)
 
     def parry_extra_attack(self, unit):
         """Parry's counterattack adds the Skill Extra Attack stat to the
@@ -4955,14 +4971,8 @@ class Battle(object):
                 self.parry_extra_attack(target)
         elif vengeance and source not in ("Parry", "Vengeance Parry"):
             self.vengeance_parry(target, attacker)
-        stance = target.provoking
-        if (stance is not None and attacker is not None and target.alive and attacker.alive
-                and (melee or stance.provoke_ranged)):
-            key = (self.attack_serial, attacker.uid, target.uid)
-            if key != self.provoked:          # once per attack
-                self.provoked = key
-                self.counterattack(target, attacker, stance.provoke_counter)
-                self.parry_extra_attack(target)
+        if target.provoking is not None:
+            self.provoking_counter(target, attacker, melee)
         if melee and target.alive and attacker.alive and target.barrier() is not None:
             self.barrier_hit(target.barrier(), attacker)
         if attacker.enemy is not None and getattr(attacker.enemy, "armor_break", 0):
@@ -5099,8 +5109,13 @@ class Battle(object):
     def execute(self, unit, plan, extra_attack=False):
         """Do the plan's action. Returns how many Extra Attacks it earned."""
         self.acting = unit
+        self.evaded_by = []
         try:
-            return self._execute(unit, plan, extra_attack)
+            bonus = self._execute(unit, plan, extra_attack)
+            for target in self.evaded_by:     # after the attack
+                self.provoking_counter(target, unit, is_melee(unit) and not (
+                    plan.skill is not None and plan.skill.ranged))
+            return bonus
         finally:
             self.acting = None
             if self.sanctified:

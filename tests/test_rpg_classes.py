@@ -915,12 +915,20 @@ class AggroTest(unittest.TestCase):
         self.assertTrue(other.disoriented)                 # the plan only named the first
         self.assertEqual(other.aggro_turns, 1)
 
-    def test_provoking_stance_can_evade_and_then_doesnt_counter(self):
-        b, tank, (g,), _ = self.cry(10, [(1, 4)])
-        b.evades = lambda target: target is tank
-        b.attack_serial += 1
-        b.strike(g, tank, None, "Basic Attack")
-        self.assertEqual((tank.hp, g.hp), (tank.max_hp, g.max_hp))
+    def test_provoking_stance_counters_evaded_attacks_too(self):
+        for level, reach, counters in ((10, "melee", True), (10, "ranged", False),
+                                       (15, "ranged", True), (5, "melee", False)):
+            b, tank, (g,), _ = self.cry(level, [(1, 3)], reach)
+            tank.stat_mods["evasion"] = tank.stat_mods["evasion_cap"] = 95
+            rolls = [0.0]                               # it evades, then no luck
+            b.rng = type("D", (), {"random": lambda self: rolls.pop() if rolls else 0.99})()
+            b.roll_crit = lambda *args: None
+            counter = (tank.stats()["physical_damage"] * 150 // 100
+                       - g.stats()["physical_defense"])
+            hp = g.hp
+            b.take_turn(g)
+            self.assertEqual(tank.hp, tank.max_hp)
+            self.assertEqual(hp - g.hp, counter if counters else 0)
 
     def test_taunt_reach_with_diagonals(self):
         from rpg.battle import in_aggro_reach

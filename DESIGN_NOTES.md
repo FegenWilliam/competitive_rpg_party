@@ -3083,8 +3083,9 @@ specializes in:
     PATK** - like a Parry with no damage reduction, without moving, until its next
     Turn Start. The debuffs come after the Aggro and last like Taunt's (to the
     Cycle End after the taunted turn).
-  - **Assumed:** the user can still evade (an evaded attack isn't answered);
-    once per attack; the counterattack works like Parry's (can crit and be
+  - Confirmed: the user can still evade, and **an evaded attack is answered too**
+    (evade tanks).
+  - **Assumed:** once per attack; the counterattack works like Parry's (can crit and be
     evaded, adds Skill Extra Attack). Enemies already held are hit too.
     (`Skill(aggro_sluggish=, provoke_counter=, provoke_ranged=)`, `Unit.provoking`.)
 - **Turtle** uses Aggro skills first (on enemies not already under its
