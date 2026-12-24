@@ -3234,9 +3234,8 @@ specializes in:
   - **Skill Gains** (2026-12-24): +3 MP per level; **5: Blessed; 10: +5% of the
     target's Max HP and MP; 15: the whole effect again at the next Cycle's end, for
     no MP or action; 20: at the next 2 Cycles' ends.** Level 20: 107 MP.
-    **Assumed:** "a 2 / 3 Cycle spell" = the Cycle it's cast in, then the **end of
-    the Cycle after it** (and of the one after that); **asked the designer.** The
-    5% is flat (no healing bonus, like Blessed); it follows the target anywhere,
+    Confirmed: the first repeat is at the **end of the Cycle after the cast's**
+    (cast in Cycle 1: end of 2, and of 3 at level 20). **Assumed:** the 5% is flat (no healing bonus, like Blessed); it follows the target anywhere,
     goes on if the caster dies, ends if the target dies; a recast by the same
     caster on the same ally starts over; a golem only loses debuffs.
     (`Battle.cast_purify`, `purify_repeats`.)
