@@ -1270,7 +1270,7 @@ SKILLS = {
                    15: {"storm_buff": {"movement": 3}},
                    20: {"mp_cost": 10, "magic_defense_ignore_percent": 2.5,
                         "storm_buff": {"movement": 3, "evasion_cap": 45, "evasion": 95}}}),
-    # Swirling Staff's innate spell.
+    # DROPPED for now (2026-12-24): no item gives it. The tests' example innate spell.
     "Gale": Skill(
         "Gale", SPELL, mp_cost=35, element="wind", innate=True,
         description="Deal 90% of MATK to a 9-tile AOE centered on a tile the "

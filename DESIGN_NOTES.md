@@ -2437,7 +2437,9 @@ specializes in:
   diagonal. (`skills.can_target`)
 - **Innate skills** come with their staff/tome only - not learned through
   arts levels.
-- **Gale** - Swirling Staff's innate spell, Wind, **MP 35**: an AOE of **9
+- **Gale** - **DROPPED for now (designer, 2026-12-24):** no item gives it, so nobody
+  can get it, and it gets no Skill Gains. Its code stays only because the tests use
+  it as their example innate spell. Was: Swirling Staff's innate spell, Wind, **MP 35**: an AOE of **9
   tiles (3x3)** centered on **a tile the caster chooses within the
   staff's range** - not tied to the caster. **90% of MATK.** Swirling
   Staff's MDEF -10 mod hits **every enemy** in the area and **stacks with
