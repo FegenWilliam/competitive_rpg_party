@@ -172,5 +172,110 @@ class MassHealTest(unittest.TestCase):
             self.assertEqual(b.decide(mia).skill.name, "Heal", strategy)
 
 
+class HealingPoolTest(unittest.TestCase):
+    """MATK 1000 + 100 (staff), allies with 1000 Max HP and 100 HP."""
+
+    def setup(self, level, strategy="support", at=(3, 5), ogre=(0, 0)):
+        c = Character("Mia", strategy=strategy, arts_levels={"holy magic": 10})
+        c.equip(Weapon("Staff", "staff", attack=100, stat_bonuses={"magical_damage": 1000}))
+        c.skill_uses["Healing Pool"] = SKILLS["Healing Pool"].uses_needed(level)
+        b = Battle([(c, (4, 3), None, None), (Character("Bo", strategy="focus"), at, None, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "movement": 0}), ogre)], random.Random(1))
+        mia, bo = b.units[:2]
+        b.cycles, mia.mp = 1, 1000
+        bo.max_hp, bo.hp = 1000, 100
+        return b, mia, bo, [s for s in mia.usable_skills() if s.name == "Healing Pool"][0]
+
+    def cast(self, b, mia, skill, tile=(3, 5)):
+        b.execute(mia, Plan(skill, mia.tile, [], center=tile))
+
+    def test_numbers(self):
+        for level, mp, flat in ((1, 50, 40), (10, 68, 130), (20, 88, 230)):
+            skill = self.setup(level)[3]
+            self.assertEqual((skill.mp_cost, skill.heal, skill.level), (mp, flat, 10))
+
+    def test_once_per_cycle_for_five_cycles(self):
+        b, mia, bo, skill = self.setup(1)
+        self.cast(b, mia, skill)
+        self.assertEqual(bo.hp, 100 + 145)            # 50 + 40 + 55, at the cast
+        b.pool_heal(bo)
+        self.assertEqual(bo.hp, 245)
+        for _ in range(5):
+            self.assertTrue(b.pools)
+            bo.hp = 100
+            b.cycles += 1
+            b.pool_ticks()
+            self.assertEqual(bo.hp, 245)
+        self.assertFalse(b.pools)
+
+    def test_level_15_healing(self):
+        for level, want in ((14, 50 + 170 + 55), (15, (50 + 180 + 55) * 130 // 100)):
+            b, mia, bo, skill = self.setup(level)
+            self.cast(b, mia, skill)
+            self.assertEqual(bo.hp - 100, want)
+
+    def test_walking_over_it(self):
+        b, mia, bo, skill = self.setup(1, at=(3, 4))
+        self.cast(b, mia, skill)
+        self.assertEqual(bo.hp, 100)
+        bo.movement.left = 2
+        b.move(bo, [(3, 5), (3, 6)])
+        self.assertEqual((bo.tile, bo.hp), ((3, 6), 245))
+
+    def test_detour_and_as_short_a_way(self):
+        b, mia, bo, skill = self.setup(1, at=(3, 4))
+        self.cast(b, mia, skill)
+        bo.movement.left = 2
+        b.pool_detour(bo)
+        self.assertEqual((bo.tile, bo.hp), ((3, 4), 245))      # there and back
+        bo.hp, bo.movement.left = 1000, 2
+        b.cycles += 1
+        b.pool_detour(bo)
+        self.assertEqual(bo.movement.left, 2)                  # not hurt
+        bo.hp = 100
+        b.move(bo, [(2, 4), (2, 5)])                           # over (3, 5) instead
+        self.assertEqual((bo.tile, bo.hp), ((2, 5), 245))
+
+    def test_not_for_enemies(self):
+        b, mia, _, skill = self.setup(1)
+        ogre = b.units[-1]
+        ogre.hp = 1
+        self.cast(b, mia, skill, ogre.tile)
+        self.assertEqual(ogre.hp, 1)
+
+    def test_debuff_and_blessed(self):
+        for level, cured, blessed in ((4, False, False), (5, True, False), (10, True, True)):
+            b, mia, bo, skill = self.setup(level)
+            bo.disoriented = True
+            self.cast(b, mia, skill)
+            self.assertEqual((not bo.disoriented, bo.blessed), (cured, blessed))
+        b.pools, before = {}, bo.hp
+        b.cycles += 1
+        for _ in range(2):                                     # once, then it's gone
+            b.pool_ticks()
+            self.assertEqual((bo.hp, bo.blessed), (before + 50, False))
+
+    def test_second_tile_at_20(self):
+        seen = set()
+        for seed in range(30):
+            b, mia, _, skill = self.setup(20)
+            b.rng = random.Random(seed)
+            self.cast(b, mia, skill)
+            seen |= set(b.pools) - {(3, 5)}
+            self.assertEqual(len(b.pools), 2)
+        self.assertEqual(seen, {(2, 5), (4, 5), (3, 4), (3, 6)})
+        b, mia, _, skill = self.setup(19)
+        self.cast(b, mia, skill)
+        self.assertEqual(list(b.pools), [(3, 5)])
+
+    def test_support_casts_one_at_a_time(self):
+        b, mia, bo, _ = self.setup(10)
+        plan = b.decide(mia)
+        self.assertEqual((plan.skill.name, plan.center), ("Healing Pool", bo.tile))
+        b.execute(mia, plan)
+        bo.hp = 100
+        self.assertNotEqual(b.decide(mia).skill.name, "Healing Pool")
+
+
 if __name__ == "__main__":
     unittest.main()

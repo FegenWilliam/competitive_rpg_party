@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1157 tests (with the old prototype's), all
+**Status (2026-12-24):** 1166 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2485,6 +2485,28 @@ specializes in:
     nothing. **Strategies (assumed):** Support and Guardian, when someone is at
     Low HP: Mass Heal if it restores more HP in total than Heal and helps 2+ hurt
     allies, else Heal. (`Battle.heal_plans`, `heal_unit`, `cure`.)
+  - **Healing Pool** (2026-12-24) - **Holy Mastery 10, MP 50**: covers **a tile
+    in range** for **5 Cycles**: an ally on it or walking over it is healed for
+    **5% of their Max HP + 40 + 5% of MATK, once per Cycle each**. Never
+    enemies. **Skill Gains:** +2 MP and +10 flat healing per level; **5:**
+    removes 1 random debuff per heal; **10:** gives **Blessed**; **15:** +30%
+    Healing for this spell; **20:** 1 random tile beside the chosen one (no
+    diagonal) becomes a pool too. Level 20: 230 flat, 88 MP. **Assumed:** it
+    heals an ally already on it at the cast, then whoever stands on it at each
+    Cycle Start; like Burning Ground it's gone after the 5th Cycle Start (6
+    heals at most per ally and tile), keeps the caster's stats as at the cast
+    and goes on if they die; the two tiles count separately, so both can heal
+    the same ally in a Cycle; a new pool replaces one on the same tile, an
+    Earth Wall removes it, fire can share its tile; golems get nothing.
+    **Allies use it (assumed):** a hurt ally (missing all it heals, or Low HP)
+    takes a path over it if that's no longer, and after acting walks over it
+    and back with leftover movement; at Low HP it stays on it if it can't get
+    back (not a Guardian). **Strategies (assumed, DRAFT numbers):** Support and
+    Guardian put it under the Low HP ally if it should heal more per MP than
+    another heal, the battle will last and no pool of theirs has 2+ Cycles left.
+    (`Battle.pool_plan`, `pool_detour`, `pool_heal`, `Pool`.)
+  - **Blessed** (2026-12-24, a buff): heals 5% of Max HP at the next Cycle Start,
+    then it's gone. Assumed: doesn't stack; no healing bonus applies to it.
   - **Revival:** a super high level healing spell - later.
 - **Buffs and debuffs last the whole battle unless they say otherwise** (see
   the glossary's Debuffs).

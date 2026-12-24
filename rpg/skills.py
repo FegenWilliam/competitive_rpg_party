@@ -62,7 +62,8 @@ class Skill(object):
                  all_enemies=False, innate=False, heal=0, heal_percent=0,
                  heal_max_hp=0, heal_bonus=0, heal_buff=0, stagger_cure=0,
                  stagger_cure_all=False, heal_more=0, heal_center=0, heal_cures=0,
-                 heal_efficiency_times=1,
+                 heal_efficiency_times=1, pool_cycles=0, pool_extra=False,
+                 heal_blesses=False,
                  stun=0, aggro=False, defensive=False, dual_wield=False,
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
                  defense_ignore_percent=0, fills_meter_once=False,
@@ -170,6 +171,12 @@ class Skill(object):
         self.heal_center = heal_center        # +% more for the ally on the middle tile
         self.heal_cures = heal_cures          # random debuffs taken off each ally
         self.heal_efficiency_times = heal_efficiency_times   # x the caster's Healing Efficiency
+        # Healing Pool: a tile that heals allies who stand on it or walk over
+        # it, once per Cycle each, this many Cycles / 1 random tile more
+        # beside it / whoever it heals gets Blessed.
+        self.pool_cycles = pool_cycles
+        self.pool_extra = pool_extra
+        self.heal_blesses = heal_blesses
         self.stun = stun                      # turns the target's turn is skipped
         self.aggro = aggro                    # makes enemies focus on the user
         self.defensive = defensive            # a defensive skill (none exist yet)
@@ -1318,6 +1325,18 @@ SKILLS = {
         per_level={"mp_cost": 1, "heal": 5},
         at_levels={5: {"heal_center": 50}, 10: {"heal_cures": 1}, 15: {"heal_more": 20},
                    20: {"heal_efficiency_times": 1}}),
+    "Healing Pool": Skill(
+        "Healing Pool", SPELL, mp_cost=50, level=10, heal=40, heal_percent=5, heal_max_hp=5,
+        description="Cover a tile in range in healing magic for 5 Cycles: an ally on it or "
+                    "walking over it is healed for 5% of their Max HP + 40 + 5% of MATK, once "
+                    "per Cycle.",
+        pool_cycles=5,
+        # Skill Gains (2026-12-24): +2 MP and +10 flat healing per level; 5:
+        # takes 1 random debuff off; 10: Blessed; 15: +30% Healing; 20: 1
+        # random tile beside it too (no diagonal).
+        per_level={"mp_cost": 2, "heal": 10},
+        at_levels={5: {"heal_cures": 1}, 10: {"heal_blesses": True}, 15: {"heal_more": 30},
+                   20: {"pool_extra": True}}),
     "Push": Skill(
         "Push", SPELL, mp_cost=15, element="water",
         description="Deal 120% of MATK to a target in range and push it 1 tile away.",

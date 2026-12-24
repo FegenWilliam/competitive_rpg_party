@@ -340,6 +340,7 @@ class Unit(object):
         self.soaring = False        # Soar this turn: movement passes over enemies
         self.on_extra_attack = False
         self.wary = True            # notices burning ground this turn
+        self.blessed = False        # healed at the next Cycle Start
         self.wind_barrier = None    # Barrier: Wind Barrier around this unit
         self.charge = None          # Primordial Launcher: (skill, last Cycle)
         self.concussed = False      # Concussion: until Cycle End (Battle.concuss)
@@ -719,6 +720,26 @@ OCEAN_MIN_ACTIONS = 3         # DRAFT: Summon Ocean when the enemies' HP is over
 SCATTER_STEPS = tuple((r, c) for r in (-1, 0, 1) for c in (-1, 0, 1) if r or c)
 
 
+class Pool(object):
+    """A Healing Pool's tile. The caster's stats and the skill are as they were
+    at the cast, and it goes on if the caster dies."""
+
+    def __init__(self, caster, skill):
+        self.caster = caster
+        self.skill = skill
+        self.left = skill.pool_cycles         # Cycles
+        self.stats = dict(caster.stats())
+        self.used = {}                        # {uid: the Cycle it last healed them}
+
+
+BLESSED_PERCENT = 5           # % of Max HP a Blessed ally heals at the next Cycle Start
+# DRAFT, when to cast a Healing Pool: heals to expect from it for the ally on
+# it, and for a hurt ally up to POOL_NEAR steps away.
+POOL_HEALS = 3
+POOL_HEALS_NEAR = 2
+POOL_NEAR = 2
+
+
 class Storm(object):
     """Acva's Primordial Stormwinds: stats and Skill Level as at the cast."""
 
@@ -907,6 +928,7 @@ class Battle(object):
         self.burn = BurnTracker()
         self.typhoons = {}            # caster uid -> Typhoon
         self.grounds = {}             # Burning Ground: tile -> Ground
+        self.pools = {}               # Healing Pool: tile -> Pool
         for c in fires:               # Husna's Primordial Flame, level 20
             skill, stats, _ = c.primordial_fire
             caster = self.floor_caster(c)
@@ -1343,6 +1365,123 @@ class Battle(object):
                       + self.typhoon_estimate(v, plan.skill, average))
         return total + self.ground_estimate(unit, plan)
 
+    # --- Healing Pool -----------------------------------------------------
+    def set_pool(self, unit, skill, tile):
+        tiles = [tile]
+        if skill.pool_extra:
+            beside = [t for t in _neighbours(tile) if t not in self.wall_tiles]
+            if beside:
+                tiles.append(self.rng.choice(beside))
+        for t in tiles:
+            self.pools[t] = Pool(unit, skill)
+        for t in tiles:
+            standing = self.unit_at(t)
+            if standing is not None:
+                self.pool_heal(standing)
+
+    def pool_waits(self, unit, tile):
+        """Would the pool on this tile heal the unit now?"""
+        pool = self.pools.get(tile)
+        return (pool is not None and unit.alive and unit.side == pool.caster.side
+                and not unit.is_golem and pool.used.get(unit.uid) != self.cycles)
+
+    def pool_heal(self, unit):
+        """The unit stands on a pool or walks over it: once per Cycle each."""
+        if self.pool_waits(unit, unit.tile):
+            pool = self.pools[unit.tile]
+            pool.used[unit.uid] = self.cycles
+            self.heal_unit(pool.caster, unit, pool.skill, stats=pool.stats)
+
+    def pool_ticks(self):
+        """Cycle Start: Blessed allies heal, then every pool heals the ally
+        standing on it and its time ticks down."""
+        for u in self.units:
+            if u.blessed and u.alive:
+                u.blessed = False
+                u.hp = min(u.max_hp, u.hp + u.max_hp * BLESSED_PERCENT // 100)
+        for tile in sorted(self.pools):
+            standing = self.unit_at(tile)
+            if standing is not None:
+                self.pool_heal(standing)
+            self.pools[tile].left -= 1
+            if self.pools[tile].left <= 0:
+                del self.pools[tile]
+
+    def pools_wanted(self, unit):
+        """Pools a hurt unit would use: it's missing all they heal, or at Low HP."""
+        found = []
+        for tile, pool in sorted(self.pools.items()):
+            if self.pool_waits(unit, tile) and unit.hp < unit.max_hp and (
+                    tile not in self.burning_for(unit)):
+                heals = pool.caster.character.heal_amount(pool.skill, pool.stats, unit.max_hp)
+                if unit.max_hp - unit.hp >= heals or is_low_hp(unit.hp, unit.max_hp):
+                    found.append(tile)
+        return found
+
+    def pool_way(self, unit, end, steps):
+        """The shortest path to `end` over a pool it wants, at most this many
+        steps, or None."""
+        blocked = frozenset() if unit.soaring else frozenset(
+            set(o.tile for o in self.opponents(unit)) | self.wall_tiles)
+        ways = []
+        here = _routes(unit.tile, blocked, steps)
+        for tile in self.pools_wanted(unit):
+            if tile in here and end in _routes(tile, blocked, steps):
+                way = list(here[tile]) + list(_routes(tile, blocked, steps)[end])
+                if way and len(way) <= steps:
+                    ways.append(way)
+        return min(ways, key=len) if ways else None
+
+    def pool_detour(self, unit):
+        """After acting, a hurt unit walks over a pool and back to its tile. At
+        Low HP it stays on the pool if it can't get back (not a Guardian)."""
+        if not self.pools or unit.movement.left <= 0 or (
+                unit.mark is not None and not unit.moved_by_choice):
+            return
+        way = self.pool_way(unit, unit.tile, unit.movement.left)
+        if way is None and is_low_hp(unit.hp, unit.max_hp) and unit.strategy != "guardian":
+            reach = self.reachable(unit)
+            ways = [reach[t] for t in self.pools_wanted(unit) if reach.get(t)]
+            way = min(ways, key=len) if ways else None
+        if way:
+            self.move(unit, way)
+
+    def pool_plan(self, unit, patient, heals):
+        """Healing Pool under the Low HP patient, instead of another heal: if
+        its side has none with 2+ Cycles left, the battle will last, and it's
+        expected to heal more per MP."""
+        skill = next((s for s in unit.usable_skills() if s.pool_cycles), None)
+        if skill is None or any(p.left >= 2 and p.caster.side == unit.side
+                                for p in self.pools.values()):
+            return None
+        plans = [Plan(skill, tile, path, heal_target=patient,
+                      center=tile if patient is unit else patient.tile)
+                 for tile, path in self.reachable(unit).items()
+                 if patient is unit or patient.tile in unit.heal_tiles(tile)]
+        if not plans:
+            return None
+        plan = min(plans, key=lambda p: (p.moves, -p.tile[1], p.tile))
+        c, stats = unit.character, unit.stats()
+        if heals:
+            total = 0
+            for u in self.friends(unit):
+                if u.alive and not u.is_golem:
+                    far = (abs(u.tile[0] - plan.center[0]) + abs(u.tile[1] - plan.center[1])
+                           if u is not patient else 0)
+                    times = POOL_HEALS if u is patient else (
+                        POOL_HEALS_NEAR if far <= POOL_NEAR else 0)
+                    total += min(u.max_hp - u.hp, times * c.heal_amount(skill, stats, u.max_hp))
+            other = heals[0].skill
+            area = ([patient] if not other.centered_area
+                    else self.heal_area(unit, other, heals[0].center))
+            now = sum(min(u.max_hp - u.hp, c.heal_amount(other, stats, u.max_hp)) for u in area)
+            if total * c.skill_mp_cost(other) <= now * c.skill_mp_cost(skill):
+                return None
+        best = max([sum(min(d, v.hp) for v, d in p.hits) for p in self.plans(unit)] or [0])
+        if sum(o.hp for o in self.opponents(unit)) <= OCEAN_MIN_ACTIONS * best:
+            return None
+        return plan
+
     # --- Burning Ground ---------------------------------------------------
     def set_ground(self, unit, skill, tiles):
         """Set tiles on fire; a new fire replaces the old one on its tile."""
@@ -1464,6 +1603,7 @@ class Battle(object):
         self.count_wall_tiles()
         for tile in wall.tiles:
             self.grounds.pop(tile, None)
+            self.pools.pop(tile, None)
         self.wall_stagger(wall)
 
     def count_wall_tiles(self):
@@ -2627,9 +2767,10 @@ class Battle(object):
         if name == "concussion":
             unit.movement.on_stagger = None
 
-    def heal_unit(self, unit, patient, skill, middle=False):
+    def heal_unit(self, unit, patient, skill, middle=False, stats=None):
         """`unit`'s healing spell lands on an ally."""
-        healed = unit.character.heal_amount(skill, unit.stats(), patient.max_hp, middle)
+        healed = unit.character.heal_amount(
+            skill, unit.stats() if stats is None else stats, patient.max_hp, middle)
         patient.hp = min(patient.max_hp, patient.hp + healed)
         if skill.stagger_cure_all:
             patient.movement.staggered = 0
@@ -2639,6 +2780,8 @@ class Battle(object):
             found = [name for name in self.debuffs(patient) if name in CURABLE]
             if found:
                 self.cure(patient, self.rng.choice(found))
+        if skill.heal_blesses:
+            patient.blessed = True
 
     def heal_area(self, unit, skill, center):
         """The allies a Mass Heal on this center heals (no golems)."""
@@ -3537,7 +3680,7 @@ class Battle(object):
         """Single-target heals on the patient, plus Mass Heals that reach it
         when they do more: 2+ hurt allies and more HP restored in total (or
         no other heal can reach the patient)."""
-        skills = [s for s in unit.usable_skills() if s.heal]
+        skills = [s for s in unit.usable_skills() if s.heal and not s.pool_cycles]
         plans, areas = [], []
         restored = {}                         # {(skill, ally, on the middle tile): HP}
 
@@ -3692,6 +3835,9 @@ class Battle(object):
             if patient_id is not None:
                 patient = [u for u in self.friends(unit) if u.uid == patient_id][0]
                 heals = self.heal_plans(unit, patient)
+                pool = self.pool_plan(unit, patient, heals)
+                if pool is not None:
+                    return pool
                 if heals:
                     return min(heals, key=lambda p: (p.moves, -p.tile[1], p.tile, p.center or p.tile))
             cleanses = self.purify_plans(unit)      # then Purify
@@ -4359,11 +4505,15 @@ class Battle(object):
     # --- doing things --------------------------------------------------
     def move(self, unit, path):
         enemies = set() if unit.soaring else set(o.tile for o in self.opponents(unit))
+        if self.pools and path:               # as short a way over a Healing Pool, if hurt
+            path = self.pool_way(unit, path[-1], len(path)) or path
         for step in path:
             if unit.movement.left <= 0:
                 break
             unit.tile = unit.movement.step(unit.tile, step, enemies)
             unit.moved_by_choice = True
+            if self.pools:
+                self.pool_heal(unit)
 
     def damage(self, attacker, target, amount, source):
         if not target.alive:
@@ -4714,6 +4864,9 @@ class Battle(object):
             return 0
         if plan.heal_target is not None and skill.cleanse:
             self.purify(plan.heal_target)
+            return 0
+        if skill is not None and skill.pool_cycles:
+            self.set_pool(unit, skill, plan.center)
             return 0
         if plan.heal_target is not None and skill.barrier_cycles:
             plan.heal_target.wind_barrier = Barrier(unit, skill, self.cycles + skill.barrier_cycles)
@@ -5098,7 +5251,10 @@ class Battle(object):
             if unit.soaring or unit.charge is not None:
                 break                         # Soar costs the turn: just move
         if self.winner() is None and unit.charge is None:
+            self.pool_detour(unit)
             self.leftover(unit)
+            if self.pools:                    # (it may have got there without walking)
+                self.pool_heal(unit)
         # Turn End
         self.worlds_time(unit)
         unit.earth_marked = 0                 # the Staggered turn is over
@@ -5135,6 +5291,7 @@ class Battle(object):
             self.conduit()
             self.heros_power()
             hits_before = self.real_hits
+            self.pool_ticks()                 # Blessed, Healing Pool
             if self.grounds:
                 self.ground_ticks()               # Burning Ground
                 winner = self.winner()
