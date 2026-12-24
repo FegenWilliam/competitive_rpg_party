@@ -2773,7 +2773,7 @@ specializes in:
 - **Enemies never crit** (no CRIT or CRIT DMG). They never get Extra Attacks.
 - An enemy's element applies to all its attacks (a fire enemy burns).
 - **Enemy skills** are their own kind (no weapon, MP or element rules).
-  **Hard Stab** (Goblin): deal 120% ATK - a slightly stronger basic attack.
+  **Hard Stab** (Goblin, Goblin General): deal **130% ATK** (2026-12-25, was 120%).
 - **The Goblin is the benchmark enemy** (designer, 2026-12-24): **100 HP, 35 ATK,
   15 PDEF, 15 MDEF at Area Level 1** (was 60 / 10 / 2 / 2, placeholders). Goal: not too
   much of a challenge to a starting party, but challenging in numbers.
@@ -2797,9 +2797,12 @@ specializes in:
     35 ATK doing 1 damage to melee (60-75 PDEF; back line 25-35) is fine.
   - **Seen, not decided:** a rank 1 Blocker does 1 damage to it (12 PATK). STR / DEX builds
     start with 0 MP.
-- **Goblin General** (designer, 2026-12-25): the **boss of floors 1-20**. **500 HP, 50
-  ATK, 25 PDEF, 25 MDEF** at Area Level 1, Normal speed, no evasion. *Assumed:* PATK,
-  Melee, no element, +5% per Area Level like the Goblin. **No skill yet.** The spawn
+- **Goblin General** (designer, 2026-12-25): the **boss of floors 1-20**. **750 HP, 80
+  ATK, 25 PDEF, 25 MDEF** at Area Level 1 (first 500 HP / 50 ATK: too weak), Normal
+  speed, no evasion. **Skill: Hard Stab.** Full runs of floors 1-20 (same geared
+  level 1 parties, 50 runs each): 98-100% clears without Trials, 50-98% taking a
+  random Trial every floor (Back line 50%, Classic 70%, No tank 96%, Front line 98%). *Assumed:* PATK,
+  Melee, no element, +5% per Area Level like the Goblin. The spawn
   lists are `DIFFICULTY_1_ENEMIES` / `DIFFICULTY_1_BOSSES` (`rpg/enemies.py`).
 - **Spawning:** each template has a **chance to spawn in a dungeon inside a
   floor range** (e.g. the easiest dungeon: Goblins on floors 1-20; from

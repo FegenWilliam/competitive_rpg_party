@@ -118,11 +118,11 @@ TEMPLATES = {
                             magical_defense=15, speed="normal", evasion="normal",
                             attack_range="melee", skill="Hard Stab", growth=5),
     # --- bosses ---
-    # (designer, 2026-12-25.) No skill given yet; growth 5 assumed, as the Goblin's.
-    "Goblin General": EnemyTemplate("Goblin General", "physical", attack=50, hp=500,
+    # (designer, 2026-12-25.) Growth 5 assumed, as the Goblin's.
+    "Goblin General": EnemyTemplate("Goblin General", "physical", attack=80, hp=750,
                                     physical_defense=25, magical_defense=25, speed="normal",
                                     evasion="normal", attack_range="melee", boss=True,
-                                    growth=5),
+                                    skill="Hard Stab", growth=5),
 }
 
 # What spawns in the difficulty 1 dungeon.

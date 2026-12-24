@@ -81,7 +81,7 @@ class EnemyTemplateTest(unittest.TestCase):
         self.assertEqual(goblin_t.skill, "Hard Stab")
         stab = get_skill("Hard Stab")
         self.assertEqual((stab.damage_percent, stab.damage_type, stab.mp_cost),
-                         (120, "physical", 0))
+                         (130, "physical", 0))
 
     def test_spawns_by_floor_range(self):
         a = EnemyTemplate("A", "physical", 1, 1)
@@ -271,11 +271,11 @@ class GoblinBenchmarkTest(unittest.TestCase):
         d = Dungeon("Cave", 1, DIFFICULTY_1_ENEMIES, boss=DIFFICULTY_1_BOSSES)
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
                 "movement", "initiative", "evasion")
-        for floor, numbers in ((1, [500, 50, 25, 25, 4, 2, 0]),
-                               (20, [725, 72, 36, 36, 4, 2, 0])):
+        for floor, numbers in ((1, [750, 80, 25, 25, 4, 2, 0]),
+                               (20, [1087, 116, 36, 36, 4, 2, 0])):
             boss, = d.lineup(floor, True, random.Random(1))
             self.assertTrue(boss.boss)
-            self.assertEqual((boss.name, boss.skill), ("Goblin General", None))
+            self.assertEqual((boss.name, boss.skill), ("Goblin General", "Hard Stab"))
             self.assertEqual([boss.stats[k] for k in keys], numbers)
         with self.assertRaises(ValueError):
             d.lineup(21, True, random.Random(1))

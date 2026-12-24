@@ -1650,8 +1650,8 @@ SKILLS = {
     # --- enemy skills (used every 3rd turn, no MP) ---
     "Hard Stab": Skill(
         "Hard Stab", ENEMY_SKILL, mp_cost=0,
-        description="Goblin. Deal 120% ATK: a slightly stronger basic attack.",
-        damage_type="physical", damage_percent=120),
+        description="Goblin, Goblin General. Deal 130% ATK: a stronger basic attack.",
+        damage_type="physical", damage_percent=130),
 }
 
 BASIC_ATTACK_SKILLS = ("Bolt",)   # basic attacks, not listed as skills
