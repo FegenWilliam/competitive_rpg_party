@@ -10,7 +10,7 @@ to focus on one weapon:
     Axe Learner: 2x Axe Weapon Mastery EXP
     Studious: +25% Character EXP
 (the same for Sword, Spear, Bow; Mage Trainee doubles every element's
-Magic; Cleric Trainee doubles Healing Magic).
+Magic; Cleric Trainee doubles Holy Magic).
 
 Also beginner: All-Rounder (+10% PATK, MATK, PDEF, MDEF) and Novice
 Duelist (Dual-Wield: a second melee main weapon in the subweapon slot).
@@ -23,12 +23,12 @@ Weapon Mastery EXP is the exp bar of an arts type (see Character
 arts_levels); how it is earned is still to design (progression).
 """
 
-from .skills import HEALING_MAGIC
+from .skills import HOLY_MAGIC
 
 BEGINNER = "beginner"
 INTERMEDIATE = "intermediate"
 MIN_RANK, MAX_RANK = 1, 5
-ELEMENT_MAGIC = "element magic"  # every element's Magic (not Healing Magic)
+ELEMENT_MAGIC = "element magic"  # every element's Magic (not Holy Magic)
 
 # Dual-Wield: which main weapons can go in the subweapon slot.
 DUAL_WIELD_TYPES = ("sword", "axe", "spear")
@@ -116,7 +116,7 @@ class CharacterClass(object):
         # The best multiplier counts: they don't stack (Axe Learner 2x +
         # Axe User 2x is still 2x, not 4x).
         mult = 1
-        is_element_magic = arts_type.endswith(" magic") and arts_type != HEALING_MAGIC
+        is_element_magic = arts_type.endswith(" magic") and arts_type != HOLY_MAGIC
         for perk in [p for p in self.perks if p.rank <= rank]:
             for kind, m in perk.mastery_exp.items():
                 if (kind == arts_type or kind == ALL_MASTERY
@@ -233,7 +233,7 @@ CLASSES = dict((c.name, c) for c in [
     _trainee("Spear", "spear", "Spear", "spear"),
     _trainee("Bow", "bow", "Bow", "bow"),
     _trainee("Mage", ELEMENT_MAGIC, "Magic", "staff", "magical_damage"),
-    _trainee("Cleric", HEALING_MAGIC, "Healing Magic", "staff", "magical_damage"),
+    _trainee("Cleric", HOLY_MAGIC, "Holy Magic", "staff", "magical_damage"),
     CharacterClass("All-Rounder", BEGINNER, [
         Perk("Jack of All Trades", "+10% PATK and MATK, +10% PDEF and MDEF",
              stat_percent={"physical_damage": 10, "magical_damage": 10,
@@ -440,12 +440,12 @@ CLASSES["Mage Adept"] = CharacterClass("Mage Adept", INTERMEDIATE, [
 ], prerequisite="Mage Trainee")
 
 CLASSES["Cleric Adept"] = CharacterClass("Cleric Adept", INTERMEDIATE, [
-    Perk("Healing Magic User", "Healing spells also heal 5% of MATK as Bonus Healing",
+    Perk("Holy Magic User", "Healing spells also heal 5% of MATK as Bonus Healing",
          heal_bonus_percent=5, weapon="staff"),
     Perk("Efficient Healing", "Healing spells cost 30% less MP (rounded down)",
-         skill_mp_percent={HEALING_MAGIC: 70}, weapon="staff"),
+         skill_mp_percent={HOLY_MAGIC: 70}, weapon="staff"),
     Perk("Cleansing Magic", "Gain the skill Purify", skills=("Purify",), rank=3),
-    Perk("Powerful Heals", "Healing Magic heals +50% more", heal_more_percent=50, rank=5,
+    Perk("Powerful Heals", "Holy Magic heals +50% more", heal_more_percent=50, rank=5,
          weapon="staff"),
 ], prerequisite="Cleric Trainee")
 

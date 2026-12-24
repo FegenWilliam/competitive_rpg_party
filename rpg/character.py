@@ -6,7 +6,7 @@ from .attributes import (AXE_ATTACKS_PER_TURN_CAP, EVASION_HARD_CAP, EXTRA_ATTAC
                          derive_stats, heavy_hitter_damage)
 from .constants import (ABILITY_POINTS_PER_LEVEL, ATTRIBUTES, EQUIPMENT_SLOTS,
                         LEVEL_CAP, STARTING_ABILITY_POINTS)
-from .skills import (HEALING_MAGIC, SPELL_WEAPONS, healing_spells, is_innate, magic_type, spells,
+from .skills import (HOLY_MAGIC, SPELL_WEAPONS, healing_spells, is_innate, magic_type, spells,
                      weapon_arts, SKILLS)
 from .equipment import mark_stack_bonus, BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SLOTS_FOR_KIND, item_from_dict
 
@@ -411,14 +411,14 @@ class Character(object):
 
     def _skill_mp_cost(self, skill):
         from .skills import skill_mp_cost
-        from .skills import HEALING_MAGIC
+        from .skills import HOLY_MAGIC
         cost = skill_mp_cost(skill, self.equipment.get("weapon"))
         c = self.class_info()
         if c is not None:
             cost = cost * c.skill_mp_percent(skill.name, self.class_rank(),
                                              self.weapon_type()) // 100
             if skill.heal:                 # Efficient Healing: all healing spells
-                cost = cost * c.skill_mp_percent(HEALING_MAGIC, self.class_rank(),
+                cost = cost * c.skill_mp_percent(HOLY_MAGIC, self.class_rank(),
                                                  self.weapon_type()) // 100
         # Gear: flat -MP Cost first, then -% MP Cost (the cost left rounds
         # up, so % can't take a skill to 0 - only flat can; hard cap 80%).
@@ -439,12 +439,12 @@ class Character(object):
         (e.g. Axe Learner 2x), then the +% Weapon Mastery EXP / +% Element
         Mastery EXP implicits (rings). Mastery exp gain itself is not
         designed yet."""
-        from .classes import HEALING_MAGIC
+        from .classes import HOLY_MAGIC
         c = self.class_info()
         if c:
             amount = amount * c.mastery_exp_multiplier(arts_type, self.class_rank())
         if arts_type.endswith(" magic"):
-            pct = 0 if arts_type == HEALING_MAGIC else self.implicit_total("element_mastery_exp")
+            pct = 0 if arts_type == HOLY_MAGIC else self.implicit_total("element_mastery_exp")
         else:
             pct = self.implicit_total("weapon_mastery_exp")
         return amount * (100 + pct) // 100
@@ -524,7 +524,7 @@ class Character(object):
                         else [weapon.element] if weapon.element else [])
             for element in elements:       # Rainbow Staff: every element's spells
                 skills.extend(spells(element, self.arts_level(magic_type(element))))
-            skills.extend(healing_spells(self.arts_level(HEALING_MAGIC)))
+            skills.extend(healing_spells(self.arts_level(HOLY_MAGIC)))
         for slot in ("weapon", "subweapon"):
             item = self.equipment.get(slot)
             if item is not None:
@@ -901,6 +901,9 @@ class Character(object):
         c = cls(d["name"], d["level"], d["exp"], dict(d["attributes"]),
                    d["ability_points"], equipment, d.get("strategy"),
                    d.get("arts_levels"), d.get("character_class"))
+        old = c.arts_levels.pop("healing magic", None)    # its name before 2026-12-24
+        if old is not None:
+            c.arts_levels.setdefault(HOLY_MAGIC, old)
         c.class_ranks = dict(d.get("class_ranks", {}))
         c.class_choices = dict(d.get("class_choices", {}))
         c.skill_uses = dict(d.get("skill_uses", {}))

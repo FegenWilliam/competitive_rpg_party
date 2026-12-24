@@ -368,7 +368,14 @@ class MiniHealTest(unittest.TestCase):
     def test_definition(self):
         heal = get_skill("Mini-Heal")
         self.assertEqual((heal.mp_cost, heal.heal, heal.level, heal.element), (20, 40, 1, None))
-        self.assertEqual(heal.arts_type, "healing magic")
+        self.assertEqual(heal.arts_type, "holy magic")
+
+    def test_old_saves_keep_their_healing_level(self):
+        from rpg.character import Character
+        data = Character("Mia", arts_levels={"holy magic": 7}).to_dict()
+        data["arts_levels"] = {"healing magic": 7}
+        self.assertEqual(Character.from_dict(data).arts_level("holy magic"), 7)
+        self.assertEqual(get_skill("Purify").arts_type, "holy magic")
 
     def test_any_staff(self):
         heal = get_skill("Mini-Heal")

@@ -38,7 +38,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1126 tests (with the old prototype's), all
+**Status (2026-12-24):** 1127 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -301,7 +301,7 @@ Confirmed 2026-12-16. Code names follow these where it matters
   (Code still says `arts_levels` / `arts_level`.)
 - **Element Mastery** (2026-12-20) - the same for magic: each element has
   its own, named for it (**Fire Mastery**, Wind Mastery...); "Element
-  Mastery" means all of them. Healing Magic: Healing Mastery (assumed).
+  Mastery" means all of them. Holy Magic (healing): Holy Mastery.
   The full rules come with the character & weapon exp talk, after the
   base items. (Code still treats them as arts levels.)
 - **Character Level / Character EXP** - the character's own level and exp.
@@ -2391,8 +2391,12 @@ specializes in:
   only when it comes from the weapon. (Code: `skills.is_innate`.)
   Its "gain after using" buff (+100 INT, +250 MDEF) is **one stack
   max and lasts the whole battle.**
-- **Healing spells:** **no element**, need **a staff** (any element), and
-  have **their own arts level** ("healing magic", unlocked separately).
+- **Holy = the healing element** (designer, 2026-12-24; was "Healing Magic"):
+  **a name only. Every staff can cast it,** whatever its own element. Its own arts
+  level is **Holy Mastery** ("holy magic", unlocked separately; saved healing
+  levels carry over). **Purify is Holy too,** still the Cleric line's class skill
+  and not a heal. Not one of the four base elements: "every element" perks and
+  gear don't count it, and Fukuta's sword skills aren't Holy Magic.
   - **Mini-Heal** - level 1 healing spell, **MP 20**: heals **1 target
     (the caster can heal itself) for 40 + 5% of MATK.** Capped at max
     HP; can't revive.
@@ -2403,7 +2407,7 @@ specializes in:
   not scaled by a skill's %.
 - **Unlocking and Skill Levels (confirmed 2026-12-21):**
   - Every skill says **"Unlocked at Mastery N"** (its Weapon / Element /
-    Healing Mastery). N = 1 means always unlocked. (Code: `Skill.level`.)
+    Holy Mastery). N = 1 means always unlocked. (Code: `Skill.level`.)
   - **Two lines per mastery:** the **main line** (unlocked by Mastery
     level) and **extras**, which unlock some other way (not designed yet).
   - **Skills have their own Skill Level, 1 to 20** (separate from the
@@ -2730,7 +2734,7 @@ specializes in:
   ```
   **Sword, Axe, Spear, Bow Trainee; Mage Trainee** (2x **Element Mastery**
   EXP - every element's, each still levels on its own); **Cleric
-  Trainee** (2x Healing Magic - designer's "maybe"). **No Tome Trainee:**
+  Trainee** (2x Holy Magic - designer's "maybe"). **No Tome Trainee:**
   tomes are legendary artifacts of the world; nobody trains with one.
 - **All-Rounder** (beginner, "I want to try it all"):
   Jack of All Trades: +10% PATK and MATK, +10% PDEF and MDEF.
@@ -3029,18 +3033,18 @@ specializes in:
     - Earth: enemies Staggered by your spells take **10% more damage from
       all sources**.
 - **Cleric Adept** (from Cleric Trainee):
-  - **Healing Magic User:** healing spells also heal **5% of MATK** as
+  - **Holy Magic User:** healing spells also heal **5% of MATK** as
     Bonus Healing (Mini-Heal: 40 + 10% MATK).
   - **Efficient Healing:** healing spells cost **30% less MP** (rounded
     down: Mini-Heal 20 -> 14).
   - Rank 3 - **Cleansing Magic:** gain the skill **Purify** - MP 50:
     **removes all debuffs from the target.**
-  - Rank 5 - **Powerful Heals:** Healing Magic heals **+50% more**.
+  - Rank 5 - **Powerful Heals:** Holy Magic heals **+50% more**.
 - Built: element perks (`Perk(element=...)`, checked against the staff's
   element), `Character.heal_amount`, Burn pools per % (`BurnTracker`),
   `Battle.aoe_targets`, `Unit.earth_marked`.
 - Confirmed:
-  1. **Inheriting is core:** Bow User, Magic User and Healing Magic User
+  1. **Inheriting is core:** Bow User, Magic User and Holy Magic User
      don't replace X Learner (the Trainee's 2x stays).
   2. Bow Adept perks need a bow; Mage and Cleric Adept perks a staff.
   3. Proper Position is a live check (in effect: where the unit stops).
@@ -3057,7 +3061,7 @@ specializes in:
   10. **Bonus Healing** works like Bonus Damage, for healing. Powerful
       Heals x1.5 comes after it; Efficient Healing covers every healing
       spell.
-- **Purify** (built): a class skill spell (needs a staff, Healing Magic
+- **Purify** (built): a class skill spell (needs a staff, Holy Magic
   Weapon Mastery). Debuffs it removes: **Stun, Poison, Burn (the pooled
   fire), Bleed, Stagger, Armor Break and Shatter** (the defense comes back),
   **Unarmored, Barrierless, Disoriented, Slowness**, Earth affinity's mark.
@@ -3085,7 +3089,7 @@ specializes in:
 - Inherits All-Rounder (Jack of All Trades, Nimble, Great Initiator).
 - Confirmed:
   1. "Weapons" = **every Weapon Mastery**: each weapon type, **each
-     element's Magic** and Healing Magic - **they count whatever is
+     element's Magic** and Holy Magic - **they count whatever is
      equipped** (no staff needed). The idea: a spread-out build instead of
      a focused one. A staff's own mastery is its element's Magic.
   2. Multi-Weapon Boost: only while the equipped weapon's mastery is one
@@ -3538,7 +3542,7 @@ specializes in:
         -25% HP, -25% MP, Lv 85; **playtest 1: bought with one Demon Lord's
         Token in the shop, later** - never from a Bundle).
       - **+% Weapon Mastery EXP / +% Element Mastery EXP** (new): applied
-        after the class multiplier. Healing Magic gets neither (confirmed;
+        after the class multiplier. Holy Magic gets neither (confirmed;
         more stats like healing coming for new rings).
       - 19 more (2026-12-20): Health Ring (+10-15 HP) and Mana Ring
         (+20-25 MP), Lv 12; Healer Ring (+10-15% Healing, Lv 21);

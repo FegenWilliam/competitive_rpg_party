@@ -235,7 +235,7 @@ class DesignerBasesTest(unittest.TestCase):
         c.equip(by["Ring of Elemental Mastery"].create(1, "normal", rng=Fixed()), slot="ring_2")
         self.assertEqual(c.mastery_exp_with_bonus("axe", 100), 140)
         self.assertEqual(c.mastery_exp_with_bonus("fire magic", 100), 140)
-        self.assertEqual(c.mastery_exp_with_bonus("healing magic", 100), 100)
+        self.assertEqual(c.mastery_exp_with_bonus("holy magic", 100), 100)
         replica = by["Demon Lord's Ring(Replica)"].create(1, "normal", rng=Fixed())
         self.assertEqual(replica.implicits["lords_presence"], 1)
         c2 = Character("B", attributes={"STR": 10, "INT": 0, "DEX": 0, "VIT": 0,

@@ -25,12 +25,12 @@ class TraineeTest(unittest.TestCase):
         c = get_class("Mage Trainee")
         for arts in ("fire magic", "wind magic", "earth magic", "water magic"):
             self.assertEqual(c.mastery_exp_multiplier(arts), 2)
-        self.assertEqual(c.mastery_exp_multiplier("healing magic"), 1)
+        self.assertEqual(c.mastery_exp_multiplier("holy magic"), 1)
         self.assertEqual(c.mastery_exp_multiplier("axe"), 1)
 
     def test_cleric_trainee_is_healing(self):
         c = get_class("Cleric Trainee")
-        self.assertEqual(c.mastery_exp_multiplier("healing magic"), 2)
+        self.assertEqual(c.mastery_exp_multiplier("holy magic"), 2)
         self.assertEqual(c.mastery_exp_multiplier("fire magic"), 1)
 
     def test_beginner_list(self):
@@ -1286,7 +1286,7 @@ class GeneralistTest(unittest.TestCase):
         self.assertEqual(self.gen(levels={"sword": 1, "axe": 1}).top_masteries(), [])
         from rpg.equipment import Weapon
         spread = self.gen(3, {"sword": 3, "fire magic": 3, "wind magic": 3,
-                              "healing magic": 3}, Weapon("Sword", "sword", attack=20))
+                              "holy magic": 3}, Weapon("Sword", "sword", attack=20))
         self.assertEqual(len(spread.top_masteries()), 4)        # no staff needed
         self.assertEqual(spread.multi_weapon_boost(), 80)
 

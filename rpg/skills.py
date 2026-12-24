@@ -637,14 +637,14 @@ class Skill(object):
     @property
     def arts_type(self):
         """Which arts level this skill counts toward: "axe" for Axe Arts,
-        "wind magic" for Wind spells, "healing magic" for healing. None for
+        "wind magic" for Wind spells, "holy magic" for healing. None for
         Bolt and innate spells (they come with the staff)."""
         if self.category == WEAPON_ART:
             return self.weapon_type
         if self.innate:
             return None
         if self.heal or self.cleanse:
-            return HEALING_MAGIC
+            return HOLY_MAGIC
         return magic_type(self.element) if self.element else None
 
     @property
@@ -682,7 +682,7 @@ class Skill(object):
         return self.unusable_reason(weapon_type, mp, element) is None
 
 
-HEALING_MAGIC = "healing magic"   # no element; any staff; its own arts level
+HOLY_MAGIC = "holy magic"         # healing (was "healing magic"): any staff, its own level
 
 
 def can_target(skill, caster, target):
@@ -1438,10 +1438,10 @@ def spells(element, weapon_level=1):
 
 
 def healing_spells(healing_level=1):
-    """Names of the healing spells known at this healing magic level. Any
+    """Names of the healing spells known at this holy magic level. Any
     staff can cast them, whatever its element."""
     return sorted(sk.name for sk in SKILLS.values()
-                  if sk.arts_type == HEALING_MAGIC and not sk.class_skill
+                  if sk.arts_type == HOLY_MAGIC and not sk.class_skill
                   and sk.level <= healing_level)
 
 
