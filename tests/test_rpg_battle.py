@@ -482,7 +482,7 @@ class BasicAttackFirstTest(unittest.TestCase):
         ann, seen, execute = b.units[0], [], b.execute
         ann.stat_mods.update(extra_attack=extra_attack)
         if stealth:
-            ann.stealth_turns = 3
+            ann.stealth_until, ann.stealth_attacks = 9, 1
 
         def spy(unit, plan, extra_attack=False):
             seen.append(("Basic" if plan.is_basic else plan.skill.name, extra_attack))

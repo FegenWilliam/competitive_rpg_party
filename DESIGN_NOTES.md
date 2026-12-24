@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1226 tests (with the old prototype's), all
+**Status (2026-12-24):** 1228 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -324,7 +324,7 @@ Confirmed 2026-12-16. Code names follow these where it matters
   wielding; each counts as **2 different attacks** (strikes).
 - **Backstab** - a **Basic Attack** done from the **row right behind** an
   enemy (or in Stealth): +300% PATK as Bonus Damage (Thief). Assassinate
-  checks for Backstab position too. **Stealth** - a status: +50% EVA,
+  checks for Backstab position too. **Stealth** - a status: +50 EVA,
   and the next attack always counts as a Backstab (Assassin).
 - **Class skill** - a skill unlocked by a class perk (Double Strike,
   Cross Combo, Parry). **Parry Stance** - Parry's stance until your next
@@ -3164,9 +3164,23 @@ specializes in:
     main hit's; the 1000% can't CRIT, like all Bonus Damage; Slowness goes on
     before the evasion roll, so even if it's evaded, Armor Break only if it lands;
     **Deep Wounds counts the 1000% too.** (`Skill(backstab_crits=, before_slow=)`.)
-- **Stealth** - MP 40, dagger only: for the next **3 turns**, **+50% EVA**,
-  and your **next attack always counts as a Backstab**, whatever your
-  position. The next attack loses the status.
+- **Stealth** (redone 2026-12-24) - MP 40, a dagger as the main weapon: Stealth
+  for **3 Cycles**: **+50 EVA**, and the **next attack always counts as a
+  Backstab**, whatever the position, and loses Stealth. **Can be a bonus action**
+  (doesn't use the turn): then **only until Cycle End, without the EVA**.
+  - **Skill Gains:** +3 MP per level; **5: +1 Movement; 10: Sanctified; 15: +75 EVA
+    and +25 MAX EVA instead, the bonus action gives +10 EVA; 20: lost after 2
+    attacks instead of 1 (not the bonus action).** Level 20: 97 MP.
+  - **Assumed:** the 3 Cycles include this one (like Soar; it was 3 turns after the
+    cast); the bonus action costs the **same MP** (bow buffs' cost 2x) and keeps the
+    Movement and Sanctified; the Movement counts at once; **Extra Stealthy (rank
+    5) and level 20 don't add up: 2 attacks** (asked the designer); Extra Stealthy
+    works on the bonus action too.
+  - **Strategies (assumed):** Aggressive, Focus and Kiting use the bonus action
+    when it makes this turn's attack stronger (so not when already behind the
+    enemy); the whole turn if nobody is in reach, or if that gives 2 attacks and
+    the MP won't last for a bonus action every turn. (`Battle.attack_stealth`,
+    `start_stealth`, `Unit.stealthed`.)
 - Built: a main-hand dagger is the dagger item itself (`Subweapon` acts as
   a weapon: type "dagger"); `Battle.is_backstab`, `backstab_bonus`,
   `roll_crit`, `start_stealth`; `damage.hit_damage(bonus_damage=...)`.
@@ -3193,11 +3207,11 @@ specializes in:
      gold (added to the Trial gold bonus).
   7. Deep Wounds: 10% of the damage dealt (after defense) is added to the
      same hit as true damage.
-  8. Stealth: +50 EVA points, capped by MAX EVA; lasts through your next 3
-     turns (not the cast turn); any attack uses it up (every target of
+  8. Stealth: +50 EVA points, capped by MAX EVA (how long: see the skill); any
+     attack uses it up (every target of
      it); other non-attack skills don't; the EVA goes with it.
   9. Strategies: Aggressive, Kiting and Focus use Stealth first when not
-     in it, unless they can kill now; Turtle as a defensive skill; Support
+     in it, unless they can kill now (how: see the skill); Turtle as a defensive skill; Support
      and Guardian don't.
   10. Assassinate and Stealth count toward dagger Weapon Mastery. **Dagger
       skills only exist on this class line** (and its advanced classes),

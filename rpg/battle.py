@@ -341,10 +341,8 @@ class Unit(object):
         self.forced = None          # this turn's Aggro target
         self.parry = None           # Parry Stance: the Parry skill used
         self.provoking = None       # Provoking Stance: the Provoking Cry used
-        self.stealth_turns = 0      # Stealth: turns left (0 = not in Stealth)
-        self.stealth_attacks = 0    # attacks left before Stealth is lost
-        self.stealth_eva = 0
-        self.stealth_cast = False   # cast this turn (that turn doesn't count)
+        self.stealth_until = 0      # Stealth: its last Cycle
+        self.stealth_attacks = 0    # attacks left before it's lost (0 = no Stealth)
         self.on_extra_attack = False
         self.wary = True            # notices burning ground this turn
         self.blessed = False        # healed at the next Cycle Start
@@ -563,6 +561,11 @@ class Unit(object):
         if battle is None:
             return []
         return [stats for stats, until in self.buffs.values() if battle.cycles <= until]
+
+    @property
+    def stealthed(self):
+        return self.stealth_attacks > 0 and (self._battle is None
+                                             or self._battle.cycles <= self.stealth_until)
 
     def barrage_floor(self):
         """Minimum Barrage: stacks it always has at least (0 = none). Every
@@ -1309,7 +1312,7 @@ class Battle(object):
         checks this too."""
         if attacker.character is None or not attacker.character.class_flag("backstab"):
             return False
-        if attacker.stealth_turns > 0:
+        if attacker.stealthed:
             return True
         return attacker.tile[0] == target.tile[0] - target.facing
 
@@ -1499,7 +1502,7 @@ class Battle(object):
         unit.buffs, unit.holy, unit.parry, unit.charge = {}, None, None, None
         unit.provoking = None
         unit.wind_barrier, unit.lock, unit.blessed = None, None, False
-        unit.stealth_turns = unit.stealth_attacks = unit.stealth_eva = 0
+        unit.stealth_attacks = 0
         for o in self.units:                  # Aggro on it is over
             if o.aggro_on == unit.uid:
                 o.aggro_on, o.aggro_turns = None, 0
@@ -2266,29 +2269,76 @@ class Battle(object):
         return min(free, key=lambda t: (min(abs(t[0] - u.tile[0]) + abs(t[1] - u.tile[1])
                                             for u in self.friends(unit)), t))
 
-    def start_stealth(self, unit, skill):
-        turns, eva = skill.stealth
+    def start_stealth(self, unit, skill, bonus=False):
+        """bonus: as a bonus action - only this Cycle, and its own EVA."""
         self.end_stealth(unit)
+        unit.stealth_until = self.cycles + (0 if bonus else skill.stealth - 1)
+        unit.stealth_attacks = self.stealth_attacks(unit, skill, bonus)
+        gains = {"evasion": skill.stealth_bonus_eva if bonus else skill.stealth_eva,
+                 "evasion_cap": 0 if bonus else skill.stealth_max_eva,
+                 "movement": skill.stealth_movement}
+        before = unit.stats().get("movement", 0)
+        unit.buffs["Stealth"] = (dict((k, v) for k, v in gains.items() if v),
+                                 unit.stealth_until)
+        # Its Movement counts right away.
+        unit.movement.left += max(0, unit.stats().get("movement", 0) - before)
+        if skill.stealth_sanctifies:
+            self.give_sanctified(unit)
+
+    def stealth_attacks(self, unit, skill, bonus=False):
+        """Attacks before this Stealth is lost: the most of Extra Stealthy's
+        and the skill's own (level 20, not as a bonus action)."""
         c = unit.character.class_info()
-        unit.stealth_turns = turns
-        unit.stealth_attacks = c.stealth_attacks(unit.character.class_rank()) if c else 1
-        unit.stealth_eva = eva
-        unit.stealth_cast = True
-        unit.stat_mods["evasion"] = unit.stat_mods.get("evasion", 0) + eva
+        perk = c.stealth_attacks(unit.character.class_rank()) if c else 1
+        return max(perk, 1 if bonus else skill.stealth_attacks)
 
     def end_stealth(self, unit):
-        if unit.stealth_turns > 0 or unit.stealth_eva:
-            unit.stat_mods["evasion"] = unit.stat_mods.get("evasion", 0) - unit.stealth_eva
-        unit.stealth_turns = unit.stealth_attacks = unit.stealth_eva = 0
+        unit.stealth_attacks = 0
+        if "Stealth" in unit.buffs:
+            del unit.buffs["Stealth"]
 
     def stealth_plan(self, unit):
         """Stealth, if it can be used and the unit isn't in Stealth."""
-        if unit.stealth_turns > 0:
+        if unit.stealthed:
             return None
         for s in unit.usable_skills():
             if s.stealth:
                 return Plan(s, unit.tile, [])
         return None
+
+    def attack_stealth(self, unit):
+        """Stealth for a damage strategy: (plan or None). As a bonus action if
+        it makes this turn's attack stronger. As the whole turn if there's
+        nothing to attack, or if that version is good for more attacks and
+        the MP won't last for a bonus action every turn."""
+        plan = self.stealth_plan(unit)
+        if plan is None:
+            return None
+        skill, now = plan.skill, self.plans(unit)
+        if any(p.kills for p in now):
+            return None
+        best = max([p.total_damage for p in now] or [0])
+        cost = unit.character.skill_mp_cost(skill)
+        mp, left, until = unit.mp, unit.movement.left, unit.stealth_until
+        unit.mp, unit.movement.left = mp - cost, left + skill.stealth_movement
+        unit.stealth_until, unit.stealth_attacks = self.cycles, 1
+        try:                                  # what if
+            hidden = max(self.plans(unit) or [None],
+                         key=lambda p: p.total_damage if p is not None else 0)
+        finally:
+            unit.mp, unit.movement.left = mp, left
+            unit.stealth_until, unit.stealth_attacks = until, 0
+        if hidden is None:
+            return plan                       # nobody in reach
+        if hidden.total_damage <= best:
+            return None                       # already behind them
+        each = cost + (unit.character.skill_mp_cost(hidden.skill)
+                       if not hidden.is_basic else 0)
+        if (self.stealth_attacks(unit, skill) > 1 and hidden.target is not None
+                and mp < each * -(-hidden.target.hp // max(1, hidden.total_damage))):
+            return plan
+        plan.bonus = True
+        return plan
 
     def barrage_hits(self, unit, target):
         """Predicted stacks for a bow Basic Attack on target."""
@@ -4142,9 +4192,9 @@ class Battle(object):
             if ocean is not None:
                 return ocean
         if strategy not in HEALERS and strategy != "turtle":
-            stealth = self.stealth_plan(unit)     # Stealth first, unless it can kill now
-            if stealth is not None and not any(p.kills for p in self.plans(unit)):
-                return stealth
+            stealth = self.attack_stealth(unit)   # Stealth first, unless it can kill now
+            if stealth is not None and not stealth.bonus:
+                return stealth                    # (a bonus action: bonus_plan)
         if strategy in BUFFING:
             # Optika's Divine Barrage, Quickening...: unless it can kill now
             buff = self.blessing_plan(unit) or self.buff_plan(unit)
@@ -4360,8 +4410,12 @@ class Battle(object):
         """The next bonus action (Focus, Sharpshooter) for Aggressive, Focus and Kiting,
         unless they can kill now - or None."""
         if (unit.character is None or unit.strategy not in BUFFING
-                or unit.forced is not None or not self.opponents(unit)
-                or not any(s.bonus_action for s in unit.character.ready_skills())):
+                or unit.forced is not None or not self.opponents(unit)):
+            return None
+        if any(s.stealth for s in unit.character.ready_skills()):
+            stealth = self.attack_stealth(unit)
+            return stealth if stealth is not None and stealth.bonus else None
+        if not any(s.bonus_action for s in unit.character.ready_skills()):
             return None
         cast = self.blessing_plan(unit, bonus=True) or self.buff_plan(unit, bonus=True)
         if cast is None or any(p.kills for p in self.plans(unit)):
@@ -5133,7 +5187,8 @@ class Battle(object):
         self.attack_serial += 1
         if skill is not None and not plan.is_basic:
             if unit.character is not None:
-                unit.mp -= unit.character.skill_mp_cost(skill) * (2 if plan.bonus else 1)
+                unit.mp -= unit.character.skill_mp_cost(skill) * (
+                    2 if plan.bonus and not skill.stealth else 1)    # Stealth: the same MP
                 unit.character.record_skill_use(skill.name)   # Skill Level uses
                 if skill.divine:
                     unit.character.divine_used[skill.name] = self.floor
@@ -5175,7 +5230,7 @@ class Battle(object):
                 unit.movement.left += max(0, unit.stats().get("movement", 0) - before)
             return 0
         if skill is not None and skill.stealth:
-            self.start_stealth(unit, skill)
+            self.start_stealth(unit, skill, plan.bonus)
             return 0
         if skill is not None and skill.parry:
             unit.parry = skill                # Parry Stance until its next Turn Start
@@ -5446,7 +5501,7 @@ class Battle(object):
             self.strike(unit, target, None, "Follow Up", weapon=sub)
             if uses_extra_attack_meter(unit.weapon_type):
                 unit.meter.follow_up(unit.stats().get("extra_attack", 0))
-        if unit.stealth_turns > 0:            # the attack uses Stealth up
+        if unit.stealthed:                    # the attack uses Stealth up
             unit.stealth_attacks -= 1
             if unit.stealth_attacks <= 0:
                 self.end_stealth(unit)
@@ -5498,7 +5553,7 @@ class Battle(object):
                 or not uses_extra_attack_meter(unit.weapon_type)
                 or unit.stats().get("extra_attack", 0) < EXTRA_ATTACK_METER_SIZE):
             return None
-        if unit.stealth_turns > 0:
+        if unit.stealthed:
             return None                       # its Backstab is for the skill
         if unit.blessing() and unit.character.divine_barrage[1] <= 1:
             return None                       # would end Optika's Divine Barrage
@@ -5609,13 +5664,6 @@ class Battle(object):
         self.worlds_time(unit)
         unit.earth_marked = 0                 # the Staggered turn is over
         unit.scorched = max(0, unit.scorched - 1)
-        if unit.stealth_turns > 0:
-            if unit.stealth_cast:
-                unit.stealth_cast = False     # the turn it was cast doesn't count
-            else:
-                unit.stealth_turns -= 1
-                if unit.stealth_turns <= 0:
-                    self.end_stealth(unit)
         if unit.mark is not None:
             near = any(is_near(unit.tile, o.tile) for o in self.opponents(unit))
             unit.mark.end_turn(near_enemy=near, killed=unit.killed_next_to,

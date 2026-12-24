@@ -1290,21 +1290,68 @@ class ThiefTest(unittest.TestCase):
         self.assertEqual(u.stats()["evasion"], min(eva + 50, u.stats()["evasion_cap"]))
         self.assertTrue(b.is_backstab(u, e))                      # from the front
         b.execute(u, Plan(None, u.tile, [], e, hits=[(e, 0)]))   # the next attack
-        self.assertEqual(u.stealth_turns, 0)
+        self.assertFalse(u.stealthed)
         self.assertFalse(b.is_backstab(u, e))
         self.assertEqual(u.stats()["evasion"], eva)
 
-    def test_stealth_lasts_3_turns(self):
+    def stealth(self, level, bonus=False, rank=1, tile=(2, 3), cap=95):
         from rpg.battle import Plan
-        from rpg.skills import get_skill
-        b, u, e = self.battle(self.thief("Assassin"), enemy_tile=(0, 7), tile=(4, 0))
-        b.execute(u, Plan(get_skill("Stealth"), u.tile, [], None))
-        u.mp = 0
-        u.stat_mods["movement"] = -100   # stays put: no attack
-        b.take_turn(u)                 # finishes the turn it was cast: doesn't count
-        for left in (2, 1, 0):
-            b.take_turn(u)
-            self.assertEqual(u.stealth_turns, left)
+        from rpg.skills import SKILLS
+        a = self.thief("Assassin", rank=rank)
+        a.skill_uses["Stealth"] = SKILLS["Stealth"].uses_needed(level)
+        b, u, e = self.battle(a, tile=tile)
+        b.cycles = 1
+        u.stat_mods["evasion_cap"] = cap - u.stats()["evasion_cap"]
+        before = dict(u.stats())
+        left = u.movement.left
+        b.execute(u, Plan(u.character.leveled_skill("Stealth"), u.tile, [], bonus=bonus))
+        return b, u, e, before, left
+
+    def test_stealth_skill_gains(self):
+        # level, bonus action: MP, EVA, MAX EVA, Movement, Sanctified, attacks, last Cycle
+        for level, bonus, mp, eva, cap, move, clean, attacks, last in (
+                (1, False, 40, 50, 0, 0, False, 1, 3), (1, True, 40, 0, 0, 0, False, 1, 1),
+                (5, False, 52, 50, 0, 1, False, 1, 3), (5, True, 52, 0, 0, 1, False, 1, 1),
+                (10, True, 67, 0, 0, 1, True, 1, 1), (15, False, 82, 75, 25, 1, True, 1, 3),
+                (15, True, 82, 10, 0, 1, True, 1, 1), (20, False, 97, 75, 25, 1, True, 2, 3),
+                (20, True, 97, 10, 0, 1, True, 1, 1)):
+            b, u, e, before, left = self.stealth(level, bonus, cap=50)
+            st = u.stats()
+            self.assertEqual(u.max_mp - u.mp, mp)
+            self.assertEqual(st["evasion_cap"] - before["evasion_cap"], cap)
+            self.assertEqual(st["evasion"], min(before["evasion"] + eva, 50 + cap))
+            self.assertEqual(u.movement.left - left, move)
+            self.assertEqual((u in b.sanctified, u.stealth_attacks), (clean, attacks))
+            for cycle in range(1, 5):
+                b.cycles = cycle
+                self.assertEqual((u.stealthed, b.is_backstab(u, e)), (cycle <= last,) * 2)
+            self.assertEqual(u.stats(), before)              # over
+
+    def test_the_attack_uses_stealth_up(self):
+        from rpg.battle import Plan
+        for level, bonus, rank, attacks in ((19, False, 1, 1), (20, False, 1, 2),
+                                            (20, True, 1, 1), (1, True, 5, 2), (20, False, 5, 2)):
+            b, u, e, before, _ = self.stealth(level, bonus, rank)
+            for _ in range(attacks):
+                self.assertTrue(u.stealthed)
+                b.execute(u, Plan(None, u.tile, [], e, hits=[(e, 0)]))
+            self.assertFalse(u.stealthed)
+            self.assertEqual(u.stats()["evasion"], before["evasion"])
+
+    def test_aggressive_stealth_is_a_bonus_action_before_the_attack(self):
+        a = self.thief("Assassin")
+        b, u, e = self.battle(a, tile=(2, 3))
+        u.character.strategy, u.movement.left = "aggressive", 0
+        b.cycles = 1
+        plan = b.bonus_plan(u)
+        self.assertTrue(plan.skill.stealth and plan.bonus)
+        self.assertFalse(u.stealthed)                         # only thought about it
+        u.tile = (0, 3)                                       # already behind it
+        self.assertIsNone(b.bonus_plan(u))
+        self.assertFalse(b.decide(u).skill is not None and b.decide(u).skill.stealth)
+        u.tile = (4, 7)                                       # nobody in reach: the whole turn
+        self.assertIsNone(b.bonus_plan(u))
+        self.assertTrue(b.decide(u).skill.stealth)
 
     def test_extra_stealthy(self):
         from rpg.battle import Plan
@@ -1312,9 +1359,9 @@ class ThiefTest(unittest.TestCase):
         b, u, e = self.battle(self.thief("Assassin", rank=5), tile=(2, 3))
         b.execute(u, Plan(get_skill("Stealth"), u.tile, [], None))
         b.execute(u, Plan(None, u.tile, [], e, hits=[(e, 0)]))
-        self.assertGreater(u.stealth_turns, 0)                    # 2 attacks at rank 5
+        self.assertTrue(u.stealthed)                    # 2 attacks at rank 5
         b.execute(u, Plan(None, u.tile, [], e, hits=[(e, 0)]))
-        self.assertEqual(u.stealth_turns, 0)
+        self.assertFalse(u.stealthed)
 
     def test_aggressive_thief_goes_behind(self):
         from rpg.battle import Battle

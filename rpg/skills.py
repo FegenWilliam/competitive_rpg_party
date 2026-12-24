@@ -76,7 +76,9 @@ class Skill(object):
                  aggro_reach=0, aggro_ring=False,
                  aggro_buff=None, aggro_disorient=False,
                  aggro_sluggish=False, provoke_counter=0, provoke_ranged=False, backstab_percent=0,
-                 backstab_crits=False, before_slow=False, stealth=None,
+                 backstab_crits=False, before_slow=False, stealth=0, stealth_eva=0,
+                 stealth_max_eva=0, stealth_bonus_eva=0, stealth_movement=0,
+                 stealth_attacks=0, stealth_sanctifies=False,
                  cleanse=False, pass_over_enemies=False,
                  soar_movement=0, soar_extra_attack=0,
                  per_level=None, at_levels=None, level_uses=None, every_levels=None,
@@ -263,8 +265,15 @@ class Skill(object):
         self.backstab_crits = backstab_crits
         self.before_slow = before_slow
         self.backstab_percent = backstab_percent
-        # Stealth: (turns, +EVA)
+        # Stealth: Cycles (this one included; its bonus action: only this one),
+        # what it gives meanwhile, and the attacks before it's lost.
         self.stealth = stealth
+        self.stealth_eva = stealth_eva
+        self.stealth_max_eva = stealth_max_eva
+        self.stealth_bonus_eva = stealth_bonus_eva
+        self.stealth_movement = stealth_movement
+        self.stealth_attacks = stealth_attacks
+        self.stealth_sanctifies = stealth_sanctifies
         # Purify: removes all debuffs; % of Max HP and MP it gives back; at
         # how many later Cycle Ends it all happens again.
         self.cleanse = cleanse
@@ -1249,10 +1258,18 @@ SKILLS = {
     "Stealth": Skill(
         "Stealth", WEAPON_ART, mp_cost=40, weapon_type="dagger", class_skill=True,
         defensive=True,
-        description="Dagger only. For the next 3 turns, gain +50% EVA, and your next "
-                    "attack always counts as a Backstab, regardless of position. The "
-                    "next attack loses the status.",
-        stealth=(3, 50)),
+        description="Dagger only. Stealth for 3 Cycles: +50 EVA, and your next attack "
+                    "always counts as a Backstab, regardless of position, and loses "
+                    "Stealth. Can be a bonus action (doesn't use the turn): then only "
+                    "until Cycle End and without the EVA.",
+        stealth=3, stealth_eva=50, stealth_attacks=1,
+        # Skill Gains (2026-12-24): +3 MP per level; 5: +1 Movement; 10:
+        # Sanctified; 15: +75 EVA and +25 MAX EVA instead, bonus action +10
+        # EVA; 20: lost after 2 attacks (not the bonus action's).
+        per_level={"mp_cost": 3},
+        at_levels={5: {"stealth_movement": 1}, 10: {"stealth_sanctifies": True},
+                   15: {"stealth_eva": 25, "stealth_max_eva": 25, "stealth_bonus_eva": 10},
+                   20: {"stealth_attacks": 1}}),
     "Parry": Skill(
         "Parry", WEAPON_ART, mp_cost=30, dual_wield=True, defensive=True,
         description="Dual Wield only. Enter Parry Stance until your next Turn Start: the "
