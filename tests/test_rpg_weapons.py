@@ -183,7 +183,7 @@ class InnateSpellTest(unittest.TestCase):
         c = Character("A")
         self.assertEqual(c.skills(), [])
         c.equip(Weapon("Ember Staff", "staff", innate_spell="Fireball"))
-        self.assertEqual(c.skills(), ["Mini-Heal", "Fireball"])
+        self.assertEqual(c.skills(), ["Heal", "Fireball"])
         c.unequip("weapon")
         self.assertEqual(c.skills(), [])
 
@@ -196,7 +196,7 @@ class InnateSpellTest(unittest.TestCase):
     def test_saved(self):
         c = Character("A")
         c.equip(Weapon("Ember Staff", "staff", innate_spell="Fireball"))
-        self.assertEqual(Character.from_dict(c.to_dict()).skills(), ["Mini-Heal", "Fireball"])
+        self.assertEqual(Character.from_dict(c.to_dict()).skills(), ["Heal", "Fireball"])
 
 
 class TomeTest(unittest.TestCase):

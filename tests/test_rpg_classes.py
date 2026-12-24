@@ -1192,13 +1192,13 @@ class MageAdeptTest(unittest.TestCase):
 class ClericAdeptTest(unittest.TestCase):
     def test_healing_perks(self):
         from rpg.damage import total_attack
-        from rpg.skills import get_skill, heal_amount
-        heal = get_skill("Mini-Heal")
+        from rpg.skills import get_skill
+        heal = get_skill("Heal")
         c1 = adept("Cleric Trainee", "Cleric Adept", 1, staff("water"))
         st = c1.stats()
         matk = total_attack(st, "magical", c1.equipment["weapon"])
         self.assertEqual(c1.heal_amount(heal, st),
-                         heal_amount(heal, st, c1.equipment["weapon"]) + matk * 5 // 100)
+                         20 + matk * 8 // 100 + matk * 5 // 100)
         self.assertEqual(c1.skill_mp_cost(heal), 14)              # 20 x 70%
         c5 = adept("Cleric Trainee", "Cleric Adept", 5, staff("water"))
         st5 = c5.stats()

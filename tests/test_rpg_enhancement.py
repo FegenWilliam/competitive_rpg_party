@@ -820,14 +820,14 @@ class ModRarityTest(unittest.TestCase):
         eff = [p for p in MOD_POOL if p.mod == {"stat": "healing_efficiency"}][0]
         self.assertEqual((heal.min_rarity, eff.min_rarity), ("rare", "epic"))
         self.assertEqual(heal.kinds, ("weapon:staff", "amulet"))
-        mini = SKILLS["Mini-Heal"]                   # 40 + 5% MATK
+        mini = SKILLS["Heal"]                   # 20 + 8% MATK (+ 5% of Max HP)
         c = Character("A")
         stats = dict(c.stats(), magical_damage=1000)
-        self.assertEqual(c.heal_amount(mini, stats), 40 + 50)
-        stats["healing_efficiency"] = 100            # 5% -> 10%
-        self.assertEqual(c.heal_amount(mini, stats), 40 + 100)
+        self.assertEqual(c.heal_amount(mini, stats), 20 + 80)
+        stats["healing_efficiency"] = 100            # 8% -> 16%
+        self.assertEqual(c.heal_amount(mini, stats), 20 + 160)
         stats["healing_percent"] = 10
-        self.assertEqual(c.heal_amount(mini, stats), 140 * 110 // 100)
+        self.assertEqual(c.heal_amount(mini, stats), 180 * 110 // 100)
 
     def test_debuff_mods(self):
         from rpg.enhancement import DEBUFF_RANGES

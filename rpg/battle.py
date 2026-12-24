@@ -35,7 +35,7 @@ from .damage import (MIN_DAMAGE, bonus_tick, defense_of, elven_bonus_damage, hit
 from .elements import BURN_PERCENT, SCORCH_PERCENT, BurnTracker
 from .skills import (BASIC_ATTACK, SKILLS, SPELL, WATERLOGGED_HIT, WATERLOGGED_PERCENT,
                      area_tiles, can_target, gear_skill_boost,
-                     centered_area_tiles, get_skill, heal_amount, is_innate, skill_ticks,
+                     centered_area_tiles, get_skill, is_innate, skill_ticks,
                      skill_mp_cost)
 from .strategies import (ENEMY_SKILL_EVERY, SUPPORT_MP_FLOOR_PERCENT, EnemySkillTimer, Option, aggressive_choice,
                          aggressive_moves_after, guardian_skill_priority, is_low_hp,
@@ -4661,8 +4661,15 @@ class Battle(object):
             patient = plan.heal_target
             if patient.is_golem:
                 return 0
-            healed = unit.character.heal_amount(skill, unit.stats())
+            healed = unit.character.heal_amount(skill, unit.stats(), patient.max_hp)
             patient.hp = min(patient.max_hp, patient.hp + healed)
+            if skill.stagger_cure_all:
+                patient.movement.staggered = 0
+            elif skill.stagger_cure:
+                patient.movement.staggered = max(
+                    0, patient.movement.staggered - skill.stagger_cure)
+            if skill.heal_buff:               # after its own healing
+                unit.buffs[skill.name] = ({"healing_percent": skill.heal_buff}, self.cycles + 1)
             return 0
         name = skill.name if skill is not None else "Basic Attack"
         if plan.is_basic:

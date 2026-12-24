@@ -638,7 +638,7 @@ class GolemTest(unittest.TestCase):
         g.hp = 1
         plan = b.decide(bo)
         self.assertFalse(plan is not None and plan.heal_target is g)
-        b.execute(bo, Plan(SKILLS["Mini-Heal"], bo.tile, [], heal_target=g))
+        b.execute(bo, Plan(SKILLS["Heal"], bo.tile, [], heal_target=g))
         self.assertEqual(g.hp, 1)
         g.stat_mods["hp_regen"] = 50
         self.assertEqual(m.character.golem.stats().get("hp_regen", 0), 0)

@@ -128,7 +128,7 @@ class TurtleTest(unittest.TestCase):
 class SupportMpTest(unittest.TestCase):
     def test_rules(self):
         from rpg.strategies import support_may_spend_mp
-        heal, shake = get_skill("Mini-Heal"), get_skill("Shake")
+        heal, shake = get_skill("Heal"), get_skill("Shake")
         self.assertTrue(support_may_spend_mp(heal, 10, 100))
         self.assertFalse(support_may_spend_mp(shake, 100, 100))
         self.assertTrue(support_may_spend_mp(shake, 100, 100, would_kill=True))

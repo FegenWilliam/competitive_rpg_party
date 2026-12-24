@@ -48,7 +48,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1145 tests (with the old prototype's), all
+**Status (2026-12-24):** 1151 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -522,7 +522,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 
 - **Main attribute for requirements:** STR = equipment weight,
   INT = equipment complexity, DEX = weapon handling.
-- Healing is based on magical damage (MATK; e.g. Mini-Heal 40 + 5%).
+- Healing is based on magical damage (MATK; e.g. Heal: 5% of the target's Max HP + 20 + 8% MATK).
 - **Base stats:** 100 HP, 0 MP, 5 phys defense, 5 mag defense,
   1 attack per turn, movement 4, evasion cap 50%. Everything else 0.
 - **Evasion cap:** base 50%, going higher is a premium. **Hard cap 95%,
@@ -1207,8 +1207,8 @@ any of the 4 directions.
     | 5 | 5-6 | 5-7 | 5-8 |
 
   - **+% Healing Efficiency** - **a new stat**: boosts the "% of MATK"
-    part of **a healing spell itself** by that % (Mini-Heal's 5% MATK with
-    +100% = 10%). Only the spell's own % - not Bonus Healing, not the flat
+    part of **a healing spell itself** by that % (Heal's 8% MATK with
+    +100% = 16%). Only the spell's own % - not Bonus Healing, not the flat
     part (confirmed). Epic minimum.
 
     | Item level | E | L |
@@ -1219,7 +1219,8 @@ any of the 4 directions.
     | 4 | 3 | 3-4 |
     | 5 | 3-4 | 3-5 |
 
-  - **Heal formula now:** flat + MATK x spell % x (100 + Efficiency)% +
+  - **Heal formula now:** flat + target's Max HP x spell % + MATK x spell % x
+    (100 + Efficiency)% (+ the spell's own Bonus Healing, a % of all that) +
     MATK x Bonus Healing %, then x (100 + Powerful Heals + % Healing)%
     (% Healing and Powerful Heals: the same effect, additive - confirmed).
 - **Debuff mods (2026-12-18):** **Armor Break** (PDEF), **Shatter** (new:
@@ -2368,7 +2369,7 @@ specializes in:
     making melee enemies take longer to reach it (assumed: after Aggro and Parry).
     **Support and Kiting:** only when it stops a melee enemy that could reach an
     ally at Low HP next turn, unless they can kill something (assumed: before
-    healing, as Support always has Mini-Heal and would never cast it). Aggressive
+    healing, as Support always has Heal and would never cast it). Aggressive
     and Focus never. Before level 20, never one that leaves an ally's ranged
     attacks without a target, unless it saves someone at Low HP.
   (Code: `Wall`, `Battle.walls`, `walled`, `raise_wall`, `guardian_wall`,
@@ -2457,9 +2458,18 @@ specializes in:
   levels carry over). **Purify is Holy too,** still the Cleric line's class skill
   and not a heal. Not one of the four base elements: "every element" perks and
   gear don't count it, and Fukuta's sword skills aren't Holy Magic.
-  - **Mini-Heal** - level 1 healing spell, **MP 20**: heals **1 target
-    (the caster can heal itself) for 40 + 5% of MATK.** Capped at max
-    HP; can't revive.
+  - **Heal** (2026-12-24; replaces Mini-Heal, whose uses carry over) - **Holy
+    Mastery 1, MP 20**: heals **an ally in range or the caster for 5% of the
+    target's Max HP + 20 + 8% of MATK.** Capped at max HP; can't revive.
+    **Skill Gains:** +2 MP and +4 flat healing per level; **5:** the caster gets
+    +10% Healing for the next Cycle, doesn't stack; **10:** +10% of its healing
+    as Bonus Healing; **15:** removes up to 2 Staggers from the target; **20:**
+    all of them. Level 20: 96 flat, 58 MP. **Assumed:** the +10% starts after
+    the heal that gives it, lasts to the end of the next Cycle (a recast
+    refreshes it) and adds up with Powerful Heals and % Healing; the 10% Bonus
+    Healing is of the spell's own healing, before those; removing Staggers doesn't
+    remove a Stun; who gets healed is unchanged (Low HP only, a Stagger alone
+    isn't worth a cast). (`Character.heal_amount`, `tests/test_rpg_holy_skills.py`.)
   - **Revival:** a super high level healing spell - later.
 - **Buffs and debuffs last the whole battle unless they say otherwise** (see
   the glossary's Debuffs).
@@ -3095,9 +3105,9 @@ specializes in:
       all sources**.
 - **Cleric Adept** (from Cleric Trainee):
   - **Holy Magic User:** healing spells also heal **5% of MATK** as
-    Bonus Healing (Mini-Heal: 40 + 10% MATK).
+    Bonus Healing (Heal: 5% Max HP + 20 + 13% MATK).
   - **Efficient Healing:** healing spells cost **30% less MP** (rounded
-    down: Mini-Heal 20 -> 14).
+    down: Heal 20 -> 14).
   - Rank 3 - **Cleansing Magic:** gain the skill **Purify** - MP 50:
     **removes all debuffs from the target.**
   - Rank 5 - **Powerful Heals:** Holy Magic heals **+50% more**.

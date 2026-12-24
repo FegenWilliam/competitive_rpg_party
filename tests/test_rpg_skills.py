@@ -144,9 +144,9 @@ class ElementSpellsTest(unittest.TestCase):
     def test_staff_gives_its_element_spells(self):
         c = Character("A")
         c.equip(Weapon("Wind Staff", "staff", attack=10, innate_spell="Gale", element="wind"))
-        self.assertEqual(c.skills(), ["Breeze", "Gust", "Mini-Heal", "Gale"])
+        self.assertEqual(c.skills(), ["Breeze", "Gust", "Heal", "Gale"])
         c.equip(Weapon("Plain Staff", "staff", attack=10, innate_spell="Gale"))
-        self.assertEqual(c.skills(), ["Mini-Heal", "Gale"])
+        self.assertEqual(c.skills(), ["Heal", "Gale"])
 
     def test_arts_have_no_element(self):
         with self.assertRaises(ValueError):
@@ -187,9 +187,9 @@ class ArtsLevelTest(unittest.TestCase):
     def test_wind_and_fire_magic_are_separate(self):
         c = Character("A", arts_levels={"fire magic": 5})
         c.equip(Weapon("Wind Staff", "staff", attack=10, innate_spell="Gale", element="wind"))
-        self.assertEqual(c.skills(), ["Breeze", "Gust", "Mini-Heal", "Gale"])
+        self.assertEqual(c.skills(), ["Breeze", "Gust", "Heal", "Gale"])
         c.arts_levels["wind magic"] = 2
-        self.assertEqual(c.skills(), ["Breeze", "Gust", "Tempest", "Mini-Heal", "Gale"])
+        self.assertEqual(c.skills(), ["Breeze", "Gust", "Tempest", "Heal", "Gale"])
 
     def test_spell_needs_its_element(self):
         breeze = get_skill("Breeze")
@@ -355,19 +355,10 @@ class TomeOfVolcanoTest(unittest.TestCase):
                                       {"magical_defense": 10}, self.tome), 100)
 
 
-class MiniHealTest(unittest.TestCase):
-    def test_40_plus_5_percent_matk(self):
-        from rpg.skills import heal_amount
-        staff = Weapon("Staff", "staff", attack=100, innate_spell="Gale")
-        # 40 + 5% of (100 + 100)
-        self.assertEqual(heal_amount(get_skill("Mini-Heal"), {"magical_damage": 100 + 100}, staff), 50)
-        self.assertEqual(heal_amount(get_skill("Mini-Heal"), {"magical_damage": 19}), 40)
-        with self.assertRaises(ValueError):
-            heal_amount(get_skill("Bolt"), {"magical_damage": 10})
-
+class HealTest(unittest.TestCase):
     def test_definition(self):
-        heal = get_skill("Mini-Heal")
-        self.assertEqual((heal.mp_cost, heal.heal, heal.level, heal.element), (20, 40, 1, None))
+        heal = get_skill("Heal")
+        self.assertEqual((heal.mp_cost, heal.heal, heal.level, heal.element), (20, 20, 1, None))
         self.assertEqual(heal.arts_type, "holy magic")
 
     def test_old_saves_keep_their_healing_level(self):
@@ -378,17 +369,17 @@ class MiniHealTest(unittest.TestCase):
         self.assertEqual(get_skill("Purify").arts_type, "holy magic")
 
     def test_any_staff(self):
-        heal = get_skill("Mini-Heal")
+        heal = get_skill("Heal")
         for element in ("fire", "wind", None):
             self.assertTrue(heal.can_use("staff", 20, element))
         self.assertFalse(heal.can_use("sword", 20))
 
     def test_own_arts_level(self):
         from rpg.skills import healing_spells
-        self.assertEqual(healing_spells(1), ["Mini-Heal"])
+        self.assertEqual(healing_spells(1), ["Heal"])
         c = Character("A", arts_levels={"fire magic": 3})
         c.equip(Weapon("Fire Staff", "staff", attack=10, innate_spell="Gale", element="fire"))
-        self.assertIn("Mini-Heal", c.skills())
+        self.assertIn("Heal", c.skills())
 
 
 

@@ -60,6 +60,8 @@ class Skill(object):
                  heavy_hitter_multiplier=1.0, fills_extra_attack_meter=False,
                  knockback=0, stagger=0, area=None, centered_area=None,
                  all_enemies=False, innate=False, heal=0, heal_percent=0,
+                 heal_max_hp=0, heal_bonus=0, heal_buff=0, stagger_cure=0,
+                 stagger_cure_all=False,
                  stun=0, aggro=False, defensive=False, dual_wield=False,
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
                  defense_ignore_percent=0, fills_meter_once=False,
@@ -156,6 +158,12 @@ class Skill(object):
         self.innate = innate                  # only from its staff/tome, not learned
         self.heal = heal                      # flat HP healed (healing spells)
         self.heal_percent = heal_percent      # + this % of MATK (staff ATK included)
+        self.heal_max_hp = heal_max_hp        # + this % of the target's max HP
+        self.heal_bonus = heal_bonus          # + this % of all that as Bonus Healing
+        self.heal_buff = heal_buff            # then the caster: +% Healing until the
+        # end of the next Cycle (a recast refreshes it)
+        self.stagger_cure = stagger_cure      # Staggers taken off the target
+        self.stagger_cure_all = stagger_cure_all
         self.stun = stun                      # turns the target's turn is skipped
         self.aggro = aggro                    # makes enemies focus on the user
         self.defensive = defensive            # a defensive skill (none exist yet)
@@ -1283,9 +1291,16 @@ SKILLS = {
     "Purify": Skill(
         "Purify", SPELL, mp_cost=50, class_skill=True, cleanse=True,
         description="Removes all debuffs from the target."),
-    "Mini-Heal": Skill(
-        "Mini-Heal", SPELL, mp_cost=20, level=1, heal=40, heal_percent=5,
-        description="Heal 1 target (the caster too) for 40 + 5% of MATK."),
+    "Heal": Skill(
+        "Heal", SPELL, mp_cost=20, level=1, heal=20, heal_percent=8, heal_max_hp=5,
+        description="Heal an ally in range or the caster for 5% of the target's Max HP "
+                    "+ 20 + 8% of MATK.",
+        # Skill Gains (2026-12-24): +2 MP and +4 flat healing per level; 5: +10%
+        # Healing for the caster until the end of the next Cycle; 10: +10% of
+        # its healing as Bonus Healing; 15: takes 2 Staggers off; 20: all.
+        per_level={"mp_cost": 2, "heal": 4},
+        at_levels={5: {"heal_buff": 10}, 10: {"heal_bonus": 10},
+                   15: {"stagger_cure": 2}, 20: {"stagger_cure_all": True}}),
     "Push": Skill(
         "Push", SPELL, mp_cost=15, element="water",
         description="Deal 120% of MATK to a target in range and push it 1 tile away.",
@@ -1556,14 +1571,6 @@ def skill_damage(*args, **kwargs):
     """Total damage of one skill hit (every tick)."""
     return sum(skill_ticks(*args, **kwargs))
 
-
-def heal_amount(skill, caster_stats, weapon=None):
-    """HP a healing spell restores: flat heal + heal_percent% of MATK
-    (staff ATK included), rounded down. Capping at max HP is the caller's
-    job; it can't revive."""
-    if not skill.heal:
-        raise ValueError("{} doesn't heal.".format(skill.name))
-    return skill.heal + total_attack(caster_stats, "magical", weapon) * skill.heal_percent // 100
 
 
 def area_tiles(skill, position, toward):

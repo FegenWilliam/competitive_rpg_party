@@ -318,10 +318,11 @@ class Character(object):
     def perk_total(self, attr):
         return sum(getattr(p, attr, 0) for p in self.active_perks())
 
-    def heal_amount(self, skill, stats):
-        """HP a healing spell restores: the flat heal + the spell's % of MATK
-        (staff ATK included) boosted by Healing Efficiency (5% with +100% =
-        10%) + Bonus Healing's % of MATK (not boosted), then x (100 +
+    def heal_amount(self, skill, stats, target_max_hp=0):
+        """HP a healing spell restores: the flat heal + its % of the target's
+        max HP + its % of MATK (staff ATK included) boosted by Healing
+        Efficiency (8% with +100% = 16%) + Bonus Healing (the spell's own %
+        of all that, and a perk's % of MATK: not boosted), then x (100 +
         Powerful Heals + % Healing)."""
         if not skill.heal:
             raise ValueError("{} doesn't heal.".format(skill.name))
@@ -329,7 +330,9 @@ class Character(object):
         weapon = self.equipment.get("weapon")
         matk = total_attack(stats, "magical", weapon)
         efficiency = stats.get("healing_efficiency", 0)
-        healed = (skill.heal + matk * skill.heal_percent * (100 + efficiency) // 10000
+        own = (skill.heal + target_max_hp * skill.heal_max_hp // 100
+               + matk * skill.heal_percent * (100 + efficiency) // 10000)
+        healed = (own + own * skill.heal_bonus // 100
                   + matk * self.perk_total("heal_bonus_percent") // 100)
         more = self.perk_total("heal_more_percent") + stats.get("healing_percent", 0)
         return healed * (100 + more) // 100
@@ -905,6 +908,11 @@ class Character(object):
         c.class_choices = dict(d.get("class_choices", {}))
         c.skill_uses = dict(d.get("skill_uses", {}))
         c.seen_skills = set(d.get("seen_skills", []))
+        if "Mini-Heal" in c.skill_uses:                   # Heal's name before 2026-12-24
+            c.skill_uses.setdefault("Heal", c.skill_uses.pop("Mini-Heal"))
+        if "Mini-Heal" in c.seen_skills:
+            c.seen_skills.remove("Mini-Heal")
+            c.seen_skills.add("Heal")
         c.conduit_settings.update(d.get("conduit_settings", {}))
         c.save_launcher_mp = d.get("save_launcher_mp", True)
         c.blood_sacrifice = d.get("blood_sacrifice", 0)
