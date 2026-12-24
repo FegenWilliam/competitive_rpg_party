@@ -42,7 +42,7 @@ STATS = (
     "fire_spell_damage_percent", "wind_spell_damage_percent",
     "water_spell_damage_percent", "earth_spell_damage_percent",   # by element
     "healing_percent",     # healing x (100 + %), with Powerful Heals
-    "healing_efficiency",  # % boost to the "% of MATK" part of heals
+    "healing_efficiency",  # added to the "% of MATK" of healing spells
     "physical_defense_ignore",   # % of the target's PDEF your hits ignore
     "magical_defense_ignore",    # % of the target's MDEF your hits ignore
     "hp_regen",            # % of max HP healed at Turn Start

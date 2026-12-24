@@ -1206,10 +1206,11 @@ any of the 4 directions.
     | 4 | 4-5 | 4-6 | 4-7 |
     | 5 | 5-6 | 5-7 | 5-8 |
 
-  - **+% Healing Efficiency** - **a new stat**: boosts the "% of MATK"
-    part of **a healing spell itself** by that % (Heal's 8% MATK with
-    +100% = 16%). Only the spell's own % - not Bonus Healing, not the flat
-    part (confirmed). Epic minimum.
+  - **+% Healing Efficiency** - **a new stat**: added **straight to the "% of
+    MATK"** of **a healing spell itself** (Heal's 8% MATK with +15 = 23%;
+    designer, 2026-12-24: always meant to be direct. It was built as a % of
+    that %, by mistake). Only the spell's own % - not Bonus Healing, not the
+    flat part, not the Max HP part. Epic minimum.
 
     | Item level | E | L |
     |---|---|---|
@@ -1219,8 +1220,8 @@ any of the 4 directions.
     | 4 | 3 | 3-4 |
     | 5 | 3-4 | 3-5 |
 
-  - **Heal formula now:** flat + target's Max HP x spell % + MATK x spell % x
-    (100 + Efficiency)% (+ the spell's own Bonus Healing, a % of all that) +
+  - **Heal formula now:** flat + target's Max HP x spell % + MATK x
+    (spell % + Efficiency)% (+ the spell's own Bonus Healing, a % of all that) +
     MATK x Bonus Healing %, then x (100 + Powerful Heals + % Healing)%, then
     Mass Heal's middle tile
     (% Healing and Powerful Heals: the same effect, additive - confirmed).

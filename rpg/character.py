@@ -320,8 +320,8 @@ class Character(object):
 
     def heal_amount(self, skill, stats, target_max_hp=0, middle=False):
         """HP a healing spell restores: the flat heal + its % of the target's
-        max HP + its % of MATK (staff ATK included) boosted by Healing
-        Efficiency (8% with +100% = 16%) + Bonus Healing (the spell's own %
+        max HP + its % of MATK (staff ATK included), Healing Efficiency
+        added straight to that % (8% with +15 = 23%) + Bonus Healing (the spell's own %
         of all that, and a perk's % of MATK: not boosted), then x (100 +
         Powerful Heals + % Healing). Mass Heal: Healing Efficiency counts
         double at level 20; the middle tile x 1.5 comes last."""
@@ -332,7 +332,7 @@ class Character(object):
         matk = total_attack(stats, "magical", weapon)
         efficiency = stats.get("healing_efficiency", 0) * skill.heal_efficiency_times
         own = (skill.heal + target_max_hp * skill.heal_max_hp // 100
-               + matk * skill.heal_percent * (100 + efficiency) // 10000)
+               + matk * (skill.heal_percent + efficiency) // 100)
         healed = (own + own * skill.heal_bonus // 100
                   + matk * self.perk_total("heal_bonus_percent") // 100)
         more = self.perk_total("heal_more_percent") + stats.get("healing_percent", 0)

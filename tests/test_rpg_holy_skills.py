@@ -48,7 +48,7 @@ class HealTest(unittest.TestCase):
         self.assertGreater(self.cast(b, mia, mia, skill), 0)
 
     def test_efficiency_boosts_only_the_matk_part(self):
-        plain, more = (self.setup(1, e) for e in (0, 100))
+        plain, more = (self.setup(1, e) for e in (0, 8))
         a, c = (s[1].character.heal_amount(s[3], s[1].stats(), 1000) for s in (plain, more))
         self.assertAlmostEqual(c - 70, 2 * (a - 70), delta=1)      # 20 + 5% of 1000
 
@@ -120,8 +120,8 @@ class MassHealTest(unittest.TestCase):
                 (5, 0, 0, 180, 120),                     # own 120; x 1.5
                 (14, 10, 0, 272, 181),                   # own 165; + 10%
                 (15, 10, 0, 331, 221),                   # own 170; + 10% + 20%
-                (19, 0, 20, 361, 241),                # own 201: MATK part 55 x 120%
-                (20, 0, 20, 390, 260),                # own 217: x 140%
+                (19, 0, 5, 441, 294),                 # own 105 + 30 + 110: 5% + 5% of MATK
+                (20, 0, 5, 549, 366),                 # own 110 + 30 + 165: 5% + 2 x 5%
                 (20, 10, 0, 380, 253)):               # own 195; + 10% + 20%
             self.assertEqual(self.amounts(level, healing, efficiency),
                              [middle, side, side], (level, healing, efficiency))

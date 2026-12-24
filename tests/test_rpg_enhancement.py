@@ -824,7 +824,7 @@ class ModRarityTest(unittest.TestCase):
         c = Character("A")
         stats = dict(c.stats(), magical_damage=1000)
         self.assertEqual(c.heal_amount(mini, stats), 20 + 80)
-        stats["healing_efficiency"] = 100            # 8% -> 16%
+        stats["healing_efficiency"] = 8              # 8% -> 16%
         self.assertEqual(c.heal_amount(mini, stats), 20 + 160)
         stats["healing_percent"] = 10
         self.assertEqual(c.heal_amount(mini, stats), 180 * 110 // 100)
