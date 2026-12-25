@@ -3085,12 +3085,13 @@ specializes in:
   81-100** (chance 16). **6000 HP, 250 ATK, 200 PDEF, 200 MDEF** at Area Level 1 (18000 / 750 /
   600 / 600 on floor 81), Fast, Nimble evasion (15%). *Assumed:* PATK, melee range.
   - Skill every 3rd turn: **Ida** - 400% of its ATK to one target. **If it kills, its cooldown is
-    2 turns shorter**, so it's ready again on the very next turn.
+    1 turn shorter** (it comes on the 2nd turn after instead of the 3rd). (Tried -2 first: no
+    real difference in clears.)
   - **New mechanic: cooldown reduction on kill** (`Skill.kill_cooldown`,
     `EnemySkillTimer.reduce`). Only a kill by the skill itself counts, not a Basic Attack's; the
     skill comes on the enemy's next turn at the earliest.
-  - Only this enemy (2-4 a battle), no boss, 24 runs, floors 81-100: Sets 1-3 0% (wipes around
-    81-84), Set 4 0% (90 / 87 / 89 / 83), Set 5 100 / 91 / 100 / 100%.
+  - Only this enemy (2-4 a battle), no boss, 24 runs, floors 81-100: Set 2 0% (wipes around
+    83 / 82 / 84 / 81), Set 4 4 / 0 / 0 / 0% (90 / 87 / 89 / 83), Set 5 100 / 91 / 100 / 100%.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1

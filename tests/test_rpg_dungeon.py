@@ -776,9 +776,9 @@ class GoblinBenchmarkTest(unittest.TestCase):
         # No kill: every 3rd turn, as usual.
         self.assertEqual(turns([5000, 6000, 6000, 6000]),
                          [(ida, 3), (basic, 2), (basic, 1), (ida, 3)])
-        # Every kill brings it back on the next turn; the 3rd one doesn't kill.
-        self.assertEqual(turns([100, 200, 5000, 6000]),
-                         [(100, 1), (200, 1), (ida, 3), (basic, 2)])
+        # After a kill it's every 2nd turn; the 2nd one doesn't kill.
+        self.assertEqual(turns([100, 5000, 6000, 7000]),
+                         [(100, 2), (basic, 1), (ida, 3), (basic, 2)])
 
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick

@@ -1729,8 +1729,8 @@ SKILLS = {
     "Ida": Skill(
         "Ida", ENEMY_SKILL, mp_cost=0,
         description="Ascended Cultist. Deal 400% ATK to a target in range. If it kills, its "
-                    "cooldown is 2 turns shorter.",
-        damage_type="physical", damage_percent=400, kill_cooldown=2),
+                    "cooldown is 1 turn shorter.",
+        damage_type="physical", damage_percent=400, kill_cooldown=1),
     "Demonic Barrage!": Skill(
         "Demonic Barrage!", ENEMY_SKILL, mp_cost=0,
         description="Demonic Bow Cultist. Deal 120% MATK to a target in range 3 times.",
