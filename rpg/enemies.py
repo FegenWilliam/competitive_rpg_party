@@ -248,7 +248,7 @@ TEMPLATES = {
         "Demon", "physical", attack=500, hp=5000, physical_defense=150,
         magical_defense=150, speed="fast", evasion="nimble", attack_range="melee",
         boss=True, skill="Demonic Hit", growth=5),
-    # Being tuned (designer, 2026-12-25)
+    # Locked in (designer, 2026-12-25)
     "Bird of Hell": EnemyTemplate(
         "Bird of Hell", "magical", attack=350, hp=7500, physical_defense=120,
         magical_defense=120, speed="fast", evasion="nimble", attack_range="mage",

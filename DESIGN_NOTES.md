@@ -3049,10 +3049,10 @@ specializes in:
   - Spawns with the 4 enemies: Cultist 44%, Demonic Mage 22%, this golem 22%, Lesser Demon 11%.
     No boss, no Trials, 30 runs, clears of floors 61-80 (Classic / Front line / Back line / No
     tank): Set 2 0 / 13 / 0 / 0% (wipes around 66 / 68 / 67 / 66), Set 3 70 / 73 / 60 / 70%.
-- **Bird of Hell** (designer, 2026-12-25, being tuned): boss of floors 61-80, a party wiper; Set 2
+- **Bird of Hell** (designer, 2026-12-25, **locked in**): boss of floors 61-80, **as common as the
+  Demon**, a party wiper; Set 2
   isn't expected to beat it. **7500 HP, 350 MATK, 120 PDEF, 120 MDEF** at Area Level 1 (18750 /
-  875 / 300 / 300 on floor 61), Fast, Nimble evasion (15%). *Assumed:* mage range (casts Bolt),
-  the same chance as the Demon.
+  875 / 300 / 300 on floor 61), Fast, Nimble evasion (15%). Mage range (casts Bolt).
   - Skill every 3rd turn: **Agonizing Scream** - 150% of its MATK to **all enemies**, at any
     distance.
   - Alone against a full HP party, floor 61 -> 80 wins (Classic / Front line / Back line / No
