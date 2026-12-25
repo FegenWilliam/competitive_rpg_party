@@ -2940,15 +2940,16 @@ specializes in:
   - **LOOT NOTE (designer): the Mimic's mechanics are about loot.** What it drops when killed
     is for the loot chat. A battle's rewards already leave out enemies that ran away
     (`BattleResult.fled`).
-- **Lesser Demon** (designer, 2026-12-25, being tuned): **boss, floors 35-40, meant to be way
-  stronger than the others. 3000 HP, 400 ATK, 60 PDEF, 60 MDEF** at Area Level 1 (5550 / 740 /
-  111 / 111 on floor 35), **Fast** (was Normal), no evasion. **Claw Swipe:** 200% ATK to one
-  target. From floor 35 the boss is the Rock Golem, the Archmage or the Demon, equally
-  likely. *Assumed:* PATK, melee range, no element, +5% per Area Level.
+- **Lesser Demon** (designer, 2026-12-25, **locked in**): **boss, floors 35-40, meant to be way
+  stronger than the others. 3000 HP, 350 ATK, 60 PDEF, 60 MDEF** at Area Level 1 (5550 / 647 /
+  111 / 111 on floor 35), **Fast**, no evasion. **Claw Swipe:** 200% ATK to one target. From
+  floor 35 the boss is the Rock Golem, the Archmage or the Demon, equally likely. PATK, melee
+  range, no element, +5% per Area Level.
   - Alone against a full-HP party on floor 40, wins (Classic / Front line / Back line / No
-    tank): Set 2 0 / 0 / 76 / 6%, +5 weapon and +3 the rest 30 / 23 / 90 / 33%, +10 and +5
-    53 / 73 / 100 / 80%. At Normal speed: 30 / 0 / 96 / 60%, 70 / 46 / 100 / 93%, 83 / 86 /
-    100 / 100%.
+    tank): Set 2 10 / 0 / 100 / 6%, +5 weapon and +3 the rest 33 / 23 / 90 / 33%, +10 and +5
+    60 / 86 / 100 / 80%.
+  - Floors 35-40 with random bosses, +10 and +5 gear: 3 / 3 / 8 / 13% clears (level 21
+    parties; retest with a proper floor 40 party).
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2
