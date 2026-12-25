@@ -410,13 +410,15 @@ class DungeonRun(object):
 
     def add_exp(self, amount, floor=None):
         """Exp earned in a battle: every member still alive gets it right
-        away (with their personal exp bonus). The dead get nothing. floor:
+        away (with their personal exp bonus), and the same amount as Mastery
+        EXP (class perks and rings on top instead). The dead get nothing. floor:
         where it was earned, for the exp penalty (None = no penalty)."""
         self.exp_earned += amount
         for c in self.alive():
             percent = 100 if floor is None else exp_percent(c.level, floor)
-            self.levels[c.name] += c.gain_exp(
-                c.character_exp_with_bonus(amount * percent // 100))
+            exp = amount * percent // 100
+            self.levels[c.name] += c.gain_exp(c.character_exp_with_bonus(exp))
+            c.gain_mastery_exp(exp)
 
     def finish(self):
         """The run is over (wipe or clear). Returns {character name: levels

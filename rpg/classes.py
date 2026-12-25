@@ -20,7 +20,7 @@ and a test (a stat check). Ranks 3 and 5 each unlock a new perk. An
 intermediate class needs its prerequisite class at rank 5.
 
 Weapon Mastery EXP is the exp bar of an arts type (see Character
-arts_levels); how it is earned is still to design (progression).
+arts_levels); earned by winning battles (Character.gain_mastery_exp).
 """
 
 from .skills import HOLY_MAGIC

@@ -996,6 +996,35 @@ class GoblinBenchmarkTest(unittest.TestCase):
         run.add_exp(100, 1)
         self.assertEqual((low.exp, high.exp), (100, 5))
 
+    def test_mastery_exp(self):
+        from rpg.character import Character, mastery_exp_to_next
+        from rpg.skills import HOLY_MAGIC, magic_type
+        self.assertEqual([mastery_exp_to_next(n) for n in (1, 2)], [5200, 5980])
+        self.assertAlmostEqual(sum(mastery_exp_to_next(n) for n in range(1, 20)), 458700, delta=100)
+        # in a run: same exp and penalty as the character's; the dead get none
+        low, high, dead = hero("Ann"), hero("Bob"), hero("Cy")
+        high.level = 60
+        run = DungeonRun([low, high, dead], Dungeon("t", 1, []), rng=random.Random(4))
+        run.hp["Cy"] = 0
+        run.add_exp(6000, 1)
+        kind = low.weapon_type()
+        self.assertEqual((low.arts_level(kind), low.arts_exp[kind]), (2, 800))
+        self.assertEqual((high.arts_level(kind), high.arts_exp[kind]), (1, 300))
+        self.assertEqual(dead.arts_exp, {})
+        self.assertEqual(low.masteries_in_use(), [kind])
+        again = Character.from_dict(low.to_dict())
+        self.assertEqual((again.arts_levels, again.arts_exp), (low.arts_levels, low.arts_exp))
+        # a staff trains its element and Holy; the class doubles only its own
+        mage = hero("Di")
+        mage.masteries_in_use = lambda: [magic_type("fire"), HOLY_MAGIC]
+        mage.character_class = "Mage Trainee"
+        mage.gain_mastery_exp(100)
+        self.assertEqual(mage.arts_exp, {"fire magic": 200, HOLY_MAGIC: 100})
+        # stops at 50
+        low.arts_levels[kind] = 49
+        low.gain_mastery_exp(10 ** 9)
+        self.assertEqual((low.arts_level(kind), low.arts_exp[kind]), (50, 0))
+
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick
         name = "Daemian, the Cultist's Spy and Looter"

@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1278 tests (with the old prototype's), all
+**Status (2026-12-25):** 1279 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2622,7 +2622,7 @@ specializes in:
     Mastery levels). No fixed number of skills per mastery.
   - **No loadout limit** (a 10 limit was dropped the same day): every
     known, usable skill can be used.
-  - Mastery EXP gain is its own topic (later).
+  - Mastery EXP: from battles won (see the EXP curve section).
 
 ### Battle loop (answered 2026-12-15, built 2026-12-16 in `rpg/battle.py`)
 - **Cycle** = the whole party acts, then the whole enemy side (or the
@@ -4737,6 +4737,14 @@ specializes in:
   - **EXP penalty (approved 2026-12-25, in the game):** within 10 levels of the floor's Area Level, both ways, full EXP;
     beyond that -10% per level, **minimum 5%**. **Floors 95-100: no penalty (TEMPORARY).** Per member. (`exp_percent`)
     A party that is stuck gets out with better gear and mods, not levels (designer).
+  - **Mastery EXP (designer, 2026-12-25, in the game): from battles won**, not attacks or skills used. Every living member
+    gets the battle's EXP (after the Area Level penalty and Trial bonus) for the **weapon type or element equipped**; a
+    staff also trains **Holy Mastery**. Class perks (2x, Generalist 1.5x) and rings go on top, Character EXP bonuses
+    don't. **5,200 for Mastery 2, each level 15% more** (458,700 for 20). Goal: Divine skills are for level ~45+;
+    Mastery 20 at about level 46 with 2x, 50 with 1.5x, 55 with no bonus. Levels up right away. Cap 50.
+    (`Character.gain_mastery_exp`, `mastery_exp_to_next`)
+    *Assumed:* dual wielding trains only the main weapon's type; a Rainbow Staff trains all elements in full.
+    *Open:* floors 61-100 were tuned with Mastery 10 / 15, parties will now be near 20: retest.
   - *Earlier drafts, kept for their test results (450 EXP / 13%, no penalty):*
   - Simulated with a random Trial every floor, 6 runs per 20 floors and 10 floor-100 clears: level 15 / 32 / 45 / 55 /
     70; half again as many: 18 / 36 / 49 / 59 / 73; 40 clears: 75. Without Trials: 13 / 26 / 36 / 43 / 54.

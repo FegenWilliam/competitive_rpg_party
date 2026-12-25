@@ -27,6 +27,18 @@ def exp_to_next(level):
     return need * EXP_DESERT_TIMES if level >= EXP_DESERT_LEVEL else need
 
 
+# Weapon / Element / Holy Mastery (designer, 2026-12-25): each level costs 15%
+# more. Mastery 20 is at about level 46 with a 2x class, 55 with no bonus.
+MASTERY_FIRST_LEVEL = 5200
+MASTERY_GROWTH = 1.15
+MAX_MASTERY = 50              # "probably 50"; 20 is the last one with skills
+
+
+def mastery_exp_to_next(level):
+    """Mastery EXP needed to go from Mastery `level` to `level + 1`."""
+    return int(round(MASTERY_FIRST_LEVEL * MASTERY_GROWTH ** (level - 1)))
+
+
 EQUIPPED = object()   # Character.stats: use the equipped weapon
 
 
@@ -92,8 +104,9 @@ class Character(object):
         self.save_launcher_mp = True
         # Level per arts type ("axe", "wind magic"...). Every type starts at
         # level 1, so only raised ones are stored. Each has its own exp bar
-        # (progression - not designed yet).
+        # (arts_exp, filled by battles won: gain_mastery_exp).
         self.arts_levels = dict(arts_levels or {})
+        self.arts_exp = {}
         # Skill uses ({skill name: times used}); the Skill Level comes from
         # them (skills.Skill.level_for_uses).
         self.skill_uses = {}
@@ -162,10 +175,42 @@ class Character(object):
     def mastery_level_up(self, arts_type):
         """A Weapon / Element Mastery level: may unlock skills, so the kept
         skill list and stats are worked out again (from the next battle on
-        for stats). When it happens isn't designed yet."""
+        for stats)."""
         self.arts_levels[arts_type] = self.arts_level(arts_type) + 1
         if self._sheets is not None:
             self.open_sheet()
+
+    def masteries_in_use(self):
+        """The arts types the equipped main weapon trains: its weapon type,
+        or with a staff its element and Holy Magic."""
+        weapon_type = self.weapon_type()
+        if weapon_type is None:
+            return []
+        if weapon_type not in SPELL_WEAPONS:
+            return [weapon_type]
+        from .skills import ALL_ELEMENTS
+        from .elements import BASE_ELEMENTS
+        element = getattr(self.equipment["weapon"], "element", None)
+        elements = (BASE_ELEMENTS if element == ALL_ELEMENTS
+                    else [element] if element else [])
+        return [magic_type(e) for e in elements] + [HOLY_MAGIC]
+
+    def gain_mastery_exp(self, amount):
+        """Mastery EXP from a battle won (before class perks and rings), for
+        every Mastery in use. Levels up right away. Returns {arts type:
+        levels gained}."""
+        gained = {}
+        for arts_type in self.masteries_in_use():
+            if self.arts_level(arts_type) >= MAX_MASTERY:
+                continue
+            exp = self.arts_exp.get(arts_type, 0) + self.mastery_exp_with_bonus(arts_type, amount)
+            while (self.arts_level(arts_type) < MAX_MASTERY
+                   and exp >= mastery_exp_to_next(self.arts_level(arts_type))):
+                exp -= mastery_exp_to_next(self.arts_level(arts_type))
+                self.mastery_level_up(arts_type)
+                gained[arts_type] = gained.get(arts_type, 0) + 1
+            self.arts_exp[arts_type] = 0 if self.arts_level(arts_type) >= MAX_MASTERY else exp
+        return gained
 
     def ready_skills(self):
         """The skills this character's level, class, weapon and element
@@ -455,8 +500,7 @@ class Character(object):
     def mastery_exp_with_bonus(self, arts_type, amount):
         """Weapon / Element Mastery EXP for an arts type after class perks
         (e.g. Axe Learner 2x), then the +% Weapon Mastery EXP / +% Element
-        Mastery EXP implicits (rings). Mastery exp gain itself is not
-        designed yet."""
+        Mastery EXP implicits (rings)."""
         from .classes import HOLY_MAGIC
         c = self.class_info()
         if c:
@@ -465,7 +509,7 @@ class Character(object):
             pct = 0 if arts_type == HOLY_MAGIC else self.implicit_total("element_mastery_exp")
         else:
             pct = self.implicit_total("weapon_mastery_exp")
-        return amount * (100 + pct) // 100
+        return int(amount * (100 + pct) // 100)
 
     @property
     def at_cap(self):
@@ -910,6 +954,7 @@ class Character(object):
             "blood_sacrifice": self.blood_sacrifice,
             "conduit_booster": list(self.conduit_booster),
             "arts_levels": dict(self.arts_levels),
+            "arts_exp": dict(self.arts_exp),
             "skill_uses": dict(self.skill_uses),
             "seen_skills": sorted(self.seen_skills),
             "character_class": self.character_class,
@@ -929,6 +974,7 @@ class Character(object):
             c.arts_levels.setdefault(HOLY_MAGIC, old)
         c.class_ranks = dict(d.get("class_ranks", {}))
         c.class_choices = dict(d.get("class_choices", {}))
+        c.arts_exp = dict(d.get("arts_exp", {}))
         c.skill_uses = dict(d.get("skill_uses", {}))
         c.seen_skills = set(d.get("seen_skills", []))
         if "Mini-Heal" in c.skill_uses:                   # Heal's name before 2026-12-24
