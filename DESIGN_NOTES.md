@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1256 tests (with the old prototype's), all
+**Status (2026-12-25):** 1257 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2758,6 +2758,11 @@ specializes in:
   **10 x floor x difficulty** true damage at the end of each Cycle, until
   someone takes damage again. Stall damage itself doesn't count as
   "taking damage".
+  - **It also hits at the end of every Cycle from 51 on**, even if someone is taking damage
+    (designer, 2026-12-25): the 5% minimum let a last Tank and one enemy chip at each other
+    for hundreds of Cycles. It still can't kill the final boss.
+  - **Balance tests stop a battle at 50 Cycles** (designer: past that is unrealistic) and
+    count it as not won.
   - **Both sides wiped at once:** the party is wiped, so the run ends,
     but the battle still has **Reward Counting** (see Glossary).
 

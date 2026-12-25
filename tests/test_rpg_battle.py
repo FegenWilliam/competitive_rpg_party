@@ -381,6 +381,23 @@ class EndTest(unittest.TestCase):
         self.assertEqual(statue.hp, 0)
         self.assertEqual(hp - t.hp, 100)
 
+    def test_stall_damage_every_cycle_after_50(self):
+        import rpg.battle as battle_module
+        for cap, stalls in ((50, 0), (51, 1), (53, 3)):
+            tank = hero("Tank", "turtle")
+            rat = goblin(hp=10 ** 6, dmg=1)          # someone is hit every Cycle
+            b = fight([(tank, (PARTY_BACK_ROW, 0), None, None)], [(rat, (ENEMY_ROW, 0))])
+            b.units[0].hp = b.units[0].max_hp = 10 ** 6
+            calls, stall = [], b.stall_damage
+            b.stall_damage = lambda: (calls.append(b.cycles), stall())
+            old, battle_module.MAX_CYCLES = battle_module.MAX_CYCLES, cap
+            try:
+                b.run()
+            finally:
+                battle_module.MAX_CYCLES = old
+            late = [c for c in calls if c > 10]       # the first Cycles are the walk up
+            self.assertEqual(late, list(range(51, 51 + stalls)))
+
     def test_stall_damage_scales_with_floor_and_difficulty(self):
         tank = hero("Tank", "turtle")
         idle = Enemy("Statue", {"hp": 1000, "movement": 0})

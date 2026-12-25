@@ -51,6 +51,8 @@ DEFAULT_STRATEGY = "aggressive"   # a character with no strategy picked
 # difficulty true damage at the end of each Cycle, until someone takes
 # damage again. Floor and difficulty values are set later.
 STALL_CYCLES = 3
+# Also at the end of every Cycle past this one, whoever takes damage.
+STALL_AFTER_CYCLE = 50
 STALL_DAMAGE = 10
 STALL_SOURCE = "Stall damage"
 MAX_CYCLES = 100000      # absolute backstop only
@@ -5800,7 +5802,7 @@ class Battle(object):
                 if winner:
                     break
             quiet = quiet + 1 if self.real_hits == hits_before else 0
-            if quiet >= STALL_CYCLES:
+            if quiet >= STALL_CYCLES or self.cycles > STALL_AFTER_CYCLE:
                 self.stall_damage()
                 winner = self.winner()
         for u in self.units:
