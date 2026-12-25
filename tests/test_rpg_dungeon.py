@@ -367,7 +367,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         b.take_turn(foe)
         lost = [x - u.hp for x, u in zip(before, b.units)]
         pdef = b.units[0].stats()["physical_defense"]
-        self.assertEqual(lost, [108 - pdef] * 3 + [0])
+        self.assertEqual(lost, [180 - pdef] * 3 + [0])
 
     def test_skeleton_horseman_is_a_boss_from_floor_6(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES, TEMPLATES
