@@ -141,7 +141,7 @@ TEMPLATES = {
     "Orc": EnemyTemplate("Orc", "physical", attack=50, hp=250, physical_defense=20,
                          magical_defense=20, speed="slow", evasion="normal",
                          attack_range="melee", skill="Club Hit", growth=5),
-    # Floors 21-40 (designer, 2026-12-25; being tuned). Growth 5 assumed.
+    # Floors 21-40. Locked in (designer, 2026-12-25).
     "Giant Spider": EnemyTemplate("Giant Spider", "physical", attack=70, hp=350,
                                   physical_defense=35, magical_defense=35, speed="normal",
                                   evasion="normal", attack_range="melee", skill="Shoot Web",
