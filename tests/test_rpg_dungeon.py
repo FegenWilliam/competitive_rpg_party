@@ -496,7 +496,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
                 "movement", "initiative", "evasion")
         for name, first, floor21, boss in (
                 ("Lesser Cracked Golem", [600, 40, 35, 35, 3, 1, 0], [900, 60, 52, 52, 3, 1, 0], False),
-                ("Rock Golem", [1500, 60, 40, 40, 3, 1, 0], [2250, 90, 60, 60, 3, 1, 0], True)):
+                ("Rock Golem", [3500, 180, 60, 60, 3, 1, 0], [5250, 270, 90, 90, 3, 1, 0], True)):
             t = TEMPLATES[name]
             for level, numbers in ((1, first), (11, floor21)):
                 stats = t.create(area_level=level).stats

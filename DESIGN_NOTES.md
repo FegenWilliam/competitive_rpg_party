@@ -2902,14 +2902,16 @@ specializes in:
   too hard: it doesn't.
   - Set 2 clears of floors 21-40, 4 battles a floor, no boss (Classic / Front line / Back line /
     No tank): 4 of them 0 / 100 / 100 / 100%, 2 with 2 Skeleton Knights 0 / 8 / 8 / 100%.
-- **Rock Golem** (designer, 2026-12-25, being tuned): **boss, floors 21-40. 1500 HP, 60 ATK, 40
-  PDEF, 40 MDEF** at Area Level 1 (2250 / 90 / 60 / 60 on floor 21), Slow, no evasion, Body
-  Slam. 50 ATK was the fallback if 60 was too high. *Assumed:* PATK, melee range, no element,
-  +5% per Area Level.
-  - Far too weak against a healthy party: Set 2 beats it alone in 2-5 Cycles, losing 0-1% HP on
-    floors 21-40. 2500 HP / 160 ATK: 3-8 Cycles, 1-11% HP.
-  - **Seen, not decided:** a last-alive Tank's HP Regen outheals its 5% hits, so such a fight can
-    last hundreds of Cycles (rarely 1,000+).
+- **Rock Golem** (designer, 2026-12-25, being tuned): **boss, floors 21-40. 3500 HP, 180 ATK, 60
+  PDEF, 60 MDEF** at Area Level 1 (5250 / 270 / 90 / 90 on floor 21; was 1500 / 60 / 40 / 40,
+  far too weak), Slow, no evasion, Body Slam. *Assumed:* PATK, melee range, no element, +5%
+  per Area Level.
+  - Alone against a full-HP Set 2 party on floors 21-40: always beaten, 4-15 Cycles, 2-16% HP.
+  - Clears of floors 21-40 with it as every floor's boss after 4 battles of 2 Lesser Cracked
+    Golems + 2 Skeleton Knights (Classic / Front line / Back line / No tank): Set 2 0 / 0 / 0 /
+    30%, with +5 weapon and +3 the rest 40 / 100 / 35 / 95%, +10 and +5 40 / 100 / 55 / 100%.
+  - **Seen, not decided:** a last-alive Tank's HP Regen can outheal weak 5% hits, so such a
+    fight can rarely last hundreds of Cycles.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2

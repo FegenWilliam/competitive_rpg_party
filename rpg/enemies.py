@@ -163,8 +163,8 @@ TEMPLATES = {
                                           skill="Body Slam", growth=5),
     # --- bosses ---
     # Being tuned (designer, 2026-12-25).
-    "Rock Golem": EnemyTemplate("Rock Golem", "physical", attack=60, hp=1500,
-                                physical_defense=40, magical_defense=40, speed="slow",
+    "Rock Golem": EnemyTemplate("Rock Golem", "physical", attack=180, hp=3500,
+                                physical_defense=60, magical_defense=60, speed="slow",
                                 evasion="normal", attack_range="melee", boss=True,
                                 skill="Body Slam", growth=5),
     # Locked in (designer, 2026-12-25).
