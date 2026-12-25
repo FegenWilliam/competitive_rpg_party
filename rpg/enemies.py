@@ -368,12 +368,12 @@ TEMPLATES = {
                                 physical_defense=30, magical_defense=60, speed="slow",
                                 evasion="normal", attack_range="mage", boss=True,
                                 skill="Dark Hex", growth=5),
-    # Being tuned (designer, 2026-12-25): the usual boss of floors 81-99.
+    # Locked in (designer, 2026-12-25): the usual boss of floors 81-99.
     "Higher Demon": EnemyTemplate(
         "Higher Demon", "physical", attack=500, hp=60000, physical_defense=333,
         magical_defense=333, speed="normal", evasion="normal", attack_range="melee",
         skill="Demonic Devastation", boss=True, growth=5),
-    # Being tuned (designer, 2026-12-25): the rare, harder one.
+    # Locked in (designer, 2026-12-25): the rare, harder one.
     "Braka, Son of Idatenmystar": EnemyTemplate(
         "Braka, Son of Idatenmystar", "magical", attack=600, hp=100000, physical_defense=400,
         magical_defense=600, speed="normal", evasion="nimble", attack_range="mage",

@@ -3133,7 +3133,7 @@ specializes in:
   - Next (designer): **2 normal bosses for floors 81-99**; floor 100 is the Leader's.
   - Killed before it runs, full-HP party, floor 81: Sets 2 and 4 never; Set 5 0 / 100 / 18 / 75%.
     If it never ran: Set 2 62 / 75 / 93 / 62% in 21-33 Cycles, Sets 4 and 5 always.
-- **Bosses of floors 81-99** (designer, 2026-12-25, being tuned). **The goal: Set 2 can beat 1-2,
+- **Bosses of floors 81-99** (designer, 2026-12-25, **locked in**). **The goal: Set 2 can beat 1-2,
   Set 5 a bunch.**
   - **Higher Demon**: **60000 HP, 500 ATK, 333 PDEF, 333 MDEF** at Area Level 1 (180000 / 1500 /
     999 / 999 on floor 81), Normal speed and evasion, *assumed* melee. Skill every 3rd turn:
