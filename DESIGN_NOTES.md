@@ -4730,6 +4730,17 @@ specializes in:
       / 56 / 69, no Trials 13 / 28 / 39 / 49 / 63. A level 40 gets nothing from floors 1-40.
     - It is also the cap: 0 EXP at Area Level + 20, so floor 100 stops at level 70 and 71-75 can't be reached.
     - 20% stops floor 100 at level 65 (best curve found: 17 / 32 / 43 / 54 / 65): too harsh for the targets.
+    - **Floors 95-100 have no EXP penalty (designer, TEMPORARY).** The rest "seems fine", **not locked in yet**.
+    - **Level 1 -> 75 with real runs** (one career per party, the game's own EXP handout): best gear wearable at
+      the current level, a new gear range starts at +5, +15 after 4 runs, +25 after 8.
+      Level = 3 of the 4 members have it. **Without Trials, runs to reach** 16 / 30 / 47 / 55 / 70 / 75:
+      Classic 3 / 11 / 22 / 30 / 60 / 79; Front line 3 / 9 / 22 / 28 / 60 / 83; Back line 3 / 11 / 20 / 28 / 63 / not
+      yet 75 after 69; No tank 3 / 6 / 18 / 25 / 54 / 75. 10th floor-100 clear on run 68 / 53 / 45 (Front line / Back
+      line / No tank); Classic only had 3 clears in 79 runs.
+    - **With a random Trial every floor they get stuck:** three parties at level 52-54 after 45-58 runs, wiping around
+      floors 60-70, where the penalty leaves them almost no EXP; No tank at 60 (floors 80-83). No clears.
+    - *Assumed:* Attribute Points can be re-spent when the gear range changes; class rank and Mastery follow the
+      gear range.
 - **Loot**: Unique items only drop as rare loot and have no duplicates (`UniqueRegistry`).
 - **Example items**: armor examples optional (slot roles are set).
 - **Helmet and accessory special mods**: what they are (modifiers session).
