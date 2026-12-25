@@ -161,13 +161,13 @@ TEMPLATES = {
                                           physical_defense=35, magical_defense=35, speed="slow",
                                           evasion="normal", attack_range="melee",
                                           skill="Body Slam", growth=5),
-    # Being tuned (designer, 2026-12-25). Mage range + MATK: its Basic Attack is Bolt.
+    # Locked in (designer, 2026-12-25). Mage range + MATK: its Basic Attack is Bolt.
     "Skeleton Mage": EnemyTemplate("Skeleton Mage", "magical", attack=80, hp=100,
                                    physical_defense=15, magical_defense=35, speed="normal",
                                    evasion="normal", attack_range="mage", skill="Energy Blast",
                                    growth=5),
     # --- bosses ---
-    # Being tuned (designer, 2026-12-25).
+    # Locked in (designer, 2026-12-25).
     "Skeleton Archmage": EnemyTemplate("Skeleton Archmage", "magical", attack=250, hp=1100,
                                        physical_defense=40, magical_defense=90, speed="normal",
                                        evasion="normal", attack_range="mage", boss=True,

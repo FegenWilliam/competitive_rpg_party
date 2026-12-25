@@ -2912,14 +2912,14 @@ specializes in:
     30%, with +5 weapon and +3 the rest 40 / 100 / 35 / 95%, +10 and +5 40 / 100 / 55 / 100%.
   - **Seen, not decided:** a last-alive Tank's HP Regen can outheal weak 5% hits, so such a
     fight can rarely last hundreds of Cycles.
-- **Skeleton Mage** (designer, 2026-12-25, being tuned): floors 21-40, 2x rarer than the
+- **Skeleton Mage** (designer, 2026-12-25, **locked in**): floors 21-40, 2x rarer than the
   Skeleton Knight (chance 8). **100 HP, 80 MATK, 15 PDEF, 35 MDEF** at Area Level 1 (150 / 120
   / 22 / 52 on floor 21), Normal speed, no evasion. **Energy Blast:** 180% MATK. *Assumed:*
   Bolt as its Basic Attack and mage range, no element, +5% per Area Level.
   - 2 of them with 2 Skeleton Knights, 4 battles a floor, no boss (Classic / Front line / Back
     line / No tank): Set 2 wipes around floor 21-22; with +5 weapon and +3 the rest it clears
     floors 21-40 in 25 / 66 / 25 / 79%.
-- **Skeleton Archmage** (designer, 2026-12-25, being tuned): **boss, floors 28-40. 1100 HP, 250
+- **Skeleton Archmage** (designer, 2026-12-25, **locked in**): **boss, floors 28-40. 1100 HP, 250
   MATK, 40 PDEF, 90 MDEF** at Area Level 1 (1815 / 412 / 66 / 148 on floor 28), Normal speed,
   no evasion. **Energy Blast Cascade:** 180% MATK to a 3x3 area. From floor 28 the boss is
   the Rock Golem or the Archmage, equally likely. *Assumed:* as the Skeleton Mage.
