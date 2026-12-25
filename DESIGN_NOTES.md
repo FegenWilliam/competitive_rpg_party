@@ -3161,25 +3161,27 @@ specializes in:
     Trials it clears 55 / 37 / 47 / 57% (Classic / Front line / Back line / No tank, 40 runs each;
     no wipe before floor 65); with a random Trial every floor 0% (30 runs each; most wipe on
     floors 50-61).
-- **Test gear sets for floors 81-100** (designer, 2026-12-25), numbered from 1 again, to see how
-  much enhancement matters. Everyone Mastery 15 except Sets 5 and 6. **Set 1:** the floors 61-80
-  Set 3 (level 44, weapon +15, rest +10, Intermediate rank 3). The others: Character Level 58,
-  gear of level 58 or lower: **Set 2** all +0, **Set 3** +10, **Set 4** +25, **Set 5** +50 with
-  Mastery 19, **Set 6** +50 with Mastery 20.
-  - *Assumed:* 385 Attribute Points, Normal items of Item Level 4 with 1-2 random mods,
-    Intermediate rank 5 (Sets 2-6; Defender: Double Block Chance), Skill Level 1.
-  - Melee: Junassi Helmet, Plate Armor, Caera's Grip, Disanium Greaves, Caera's Brutal Belt,
-    Disanium Leggings, 2 Rings of Prowess, Mark of Aggression (Power), Sword / Axe / 7 Colored
-    Amulet; Rieva's Ring Sword, Crushing Axe, Shining Spear. Tank: Disanium-Reinforced Plate,
-    Dragon's Blood Amulet, Turtle (Unmoving), Vantanium Sword, the rest as at level 44. Archer:
-    Sama's Gloves and Quiver, Disanium Leggings, 2 Rings of Prowess. Mage and Cleric: Black Flame
-    Staff, Rainbow Kaleidoscope, Ring(s) of Magic.
-  - Floors 61-80 (real spawns and bosses, 24 runs), clears Classic / Front line / Back line / No
-    tank: Sets 1 and 2 0%, Set 3 75 / 100 / 75 / 91%, Set 4 100%. The same enemies scaled to
-    floors 81-100: Set 1 0 / 0 / 0 / 4%, Set 2 0%, Set 3 37 / 58 / 54 / 58%, Sets 4-6 100%.
+- **Test gear sets for floors 81-100** (designer, 2026-12-25), numbered from 1 again. Everyone
+  Mastery 15. **Set 1:** the floors 61-80 Set 3 (level 44, weapon +15, rest +10, Intermediate rank
+  3). **Set 2, the benchmark: transition gear** - half the slots still Set 1's gear at its +15 /
+  +10, half the new gear at +3. **Sets 3, 4, 5:** all new gear at **+0, +10, +25**. New gear =
+  level 58 or lower. (+50 sets were dropped: +25 is already very strong.)
+  - *Assumed:* Sets 2-5 are Character Level 58 with 385 Attribute Points; new gear is Normal, Item
+    Level 4, with 1-2 random mods; Intermediate rank 4 in Set 2 and rank 5 in Sets 3-5 (Defender:
+    Double Block Chance); Skill Level 1. Set 2: 5 or 6 of the 11 slots are new, random per
+    character and run.
+  - New gear. Melee: Junassi Helmet, Plate Armor, Caera's Grip, Disanium Greaves, Caera's Brutal
+    Belt, Disanium Leggings, 2 Rings of Prowess, Mark of Aggression (Power), Sword / Axe / 7
+    Colored Amulet; Rieva's Ring Sword, Crushing Axe, Shining Spear. Tank: Disanium-Reinforced
+    Plate, Dragon's Blood Amulet, Turtle (Unmoving), Vantanium Sword, the rest as at level 44.
+    Archer: Sama's Gloves and Quiver, Disanium Leggings, 2 Rings of Prowess. Mage and Cleric:
+    Black Flame Staff, Rainbow Kaleidoscope, Ring(s) of Magic.
+  - The floors 61-80 enemies and bosses scaled to floors 81-100, clears Classic / Front line / Back
+    line / No tank (24-30 runs): Set 1 0 / 0 / 0 / 4%, **Set 2 0%** (without bosses 80 / 56 / 66 /
+    76%), Set 3 0%, Set 4 37 / 58 / 54 / 58%, Set 5 100%.
   - Damage per Cycle (first 4 Cycles, one boss with 450 PDEF and MDEF), in thousands: Set 1 12 /
-    22 / 19 / 21, Set 2 16 / 39 / 22 / 28, Set 3 31 / 86 / 45 / 65, Set 4 71 / 214 / 110 / 168,
-    Set 5 317 / 799 / 399 / 551, Set 6 555 / 975 / 545 / 746.
+    22 / 19 / 21, **Set 2 16 / 35 / 24 / 29**, Set 3 16 / 39 / 22 / 28, Set 4 31 / 86 / 45 / 65,
+    Set 5 71 / 214 / 110 / 168.
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
   cut to 600: its ATK makes most of the difficulty), Normal
