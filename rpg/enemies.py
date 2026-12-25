@@ -189,7 +189,7 @@ TEMPLATES = {
                            magical_defense=50, speed="fast", evasion="nimble",
                            attack_range="melee", growth=5, flees_after=3),
     # --- floors 41-60 ---
-    # Being tuned (designer, 2026-12-25).
+    # Locked in (designer, 2026-12-25).
     "Imp": EnemyTemplate("Imp", "physical", attack=140, hp=300, physical_defense=50,
                          magical_defense=50, speed="fast", evasion="normal",
                          attack_range="melee", skill="Claw Swipe", growth=5),
