@@ -4748,7 +4748,8 @@ specializes in:
     clears before -> after (96 runs a set on 61-80, 56 on 81-100): 61-80 Set 2 0 -> 0%, Set 3 0 -> 1%, Set 4 52 -> 65%;
     81-100 (Idatenmystar on 100) Sets 2-4 0 -> 0%, Set 5 23 -> 39%. Mean end floor +0.4 to +5. Small change: gear matters
     much more than Mastery.
-    *Open (found in this retest):* **leveling skills makes parties weaker**, because MP costs grow faster than damage
+    **MP costs growing with Skill Level is intended (designer, 2026-12-25):** skills get their bonuses for it, and players move
+    to gear that pays for it (the test's gear doesn't change). The numbers, for reference: MP grows faster than damage
     (Volcano, level 10: 100 -> 190 MP, 350 -> 485% MATK). Set 5, floors 81-100, 72 runs each: Skill Level 1 40% clears,
     all normal skills at 10 27%, the same at the level 1 MP cost 54%.
   - *Earlier drafts, kept for their test results (450 EXP / 13%, no penalty):*
