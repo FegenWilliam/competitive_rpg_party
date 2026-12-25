@@ -3042,7 +3042,7 @@ specializes in:
   - Alone against a full HP party, floor 61 -> 80 wins (Classic / Front line / Back line / No
     tank): Set 1 93 / 80 / 100 / 95% -> 76 / 43 / 100 / 88%, Set 2 100% -> 88 / 78 / 100 / 95%,
     Set 3 100%. After the 4 battles of floor 61: Set 2 81 / 83 / 93 / 86%.
-- **Armored and Reinforced Flesh Golem** (designer, 2026-12-25, being tuned): floors 61-80, **2x
+- **Armored and Reinforced Flesh Golem** (designer, 2026-12-25, **locked in**): floors 61-80, **2x
   rarer than the Demon-Controlled Cultist** (chance 8). **3000 HP, 70 ATK, 100 PDEF, 100 MDEF** at
   Area Level 1 (7500 / 175 / 250 / 250 on floor 61); the rest is the Flesh Golem's: Slow, no
   evasion, melee, Body Slam (100%, Stagger 2).

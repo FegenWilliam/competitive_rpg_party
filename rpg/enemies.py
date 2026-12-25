@@ -235,7 +235,7 @@ TEMPLATES = {
         "Demonic Mage", "magical", attack=150, hp=600, physical_defense=30,
         magical_defense=100, speed="normal", evasion="normal", attack_range="mage",
         skill="Demon Magic #33!", growth=5),
-    # Being tuned (designer, 2026-12-25)
+    # Locked in (designer, 2026-12-25)
     "Armored and Reinforced Flesh Golem": EnemyTemplate(
         "Armored and Reinforced Flesh Golem", "physical", attack=70, hp=3000,
         physical_defense=100, magical_defense=100, speed="slow", evasion="normal",
