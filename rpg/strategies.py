@@ -184,7 +184,9 @@ class EnemySkillTimer(object):
         self.left = self.every - turns % self.every    # turns until the skill
         self.delayed = False
 
-    def next_turn_uses_skill(self):
+    skill = None                       # which one, if it has several (SkillClock)
+
+    def next_turn_uses_skill(self, cycle=None):
         self.turns += 1
         self.left -= 1
         if self.left > 0:
@@ -203,4 +205,40 @@ class EnemySkillTimer(object):
         (again: even then - Acva's Primordial Stormwinds)."""
         if again or not self.delayed:
             self.left += 1
+            self.delayed = True
+
+
+class SkillClock(object):
+    """An enemy whose skills come at set Cycles, not every 3rd turn
+    (Idatenmystar): plan = ((skill name, first Cycle, then every N Cycles; 0
+    = only once), ...). A skill whose Cycle passed (it was Stunned) comes on
+    its next turn. sooner: Floor Trials take this much off every number."""
+
+    def __init__(self, plan, sooner=0):
+        self.plan = [[name, max(1, first - sooner), max(1, every - sooner) if every else 0]
+                     for name, first, every in plan]
+        self.skill = None
+        self.late = 0
+        self.delayed = False
+
+    def next_turn_uses_skill(self, cycle):
+        for entry in self.plan:
+            name, due, every = entry
+            if due is None or cycle < due + self.late:
+                continue
+            while every and entry[1] <= cycle:
+                entry[1] += every
+            if not every:
+                entry[1] = None
+            self.skill, self.late, self.delayed = name, 0, False
+            return True
+        return False
+
+    def reduce(self, turns):
+        """Cooldown reduction on kill: not for skills at set Cycles."""
+
+    def delay(self, again=False):
+        """Windswept: the next skill comes 1 Cycle later."""
+        if again or not self.delayed:
+            self.late += 1
             self.delayed = True

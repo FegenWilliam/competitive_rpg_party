@@ -38,12 +38,14 @@ class EnemyTemplate(object):
     def __init__(self, name, damage_type, attack, hp, physical_defense=0,
                  magical_defense=0, speed="normal", evasion="normal", attack_range="melee",
                  element=None, skill=None, boss=False, growth=0, flees_after=0,
-                 save_me=0, alone=False):
+                 save_me=0, alone=False, skill_clock=()):
         """growth: + this % of HP, ATK, PDEF and MDEF per Area Level above 1.
         flees_after: it runs away at the end of this Cycle (0 = never).
         save_me: the passive "Save Me!" - Immortality once a battle, and it
         heals this % of its max HP at the next Cycle Start (0 = none).
-        alone: it's the only enemy of its battle (pick_alone)."""
+        alone: it's the only enemy of its battle (pick_alone).
+        skill_clock: skills at set Cycles instead of every 3rd turn,
+        ((name, first Cycle, then every N Cycles; 0 = once), ...)."""
         if damage_type not in DAMAGE_STATS:
             raise ValueError("An enemy deals physical (PATK) or magical (MATK) damage.")
         for value, table, what in ((speed, SPEEDS, "speed"), (evasion, EVASIONS, "evasion"),
@@ -66,6 +68,7 @@ class EnemyTemplate(object):
         self.flees_after = flees_after
         self.save_me = save_me
         self.alone = alone
+        self.skill_clock = skill_clock
 
     def stats(self, area_level=1):
         percent = 100 + self.growth * (area_level - 1)
@@ -93,7 +96,8 @@ class EnemyTemplate(object):
         return Enemy(self.name, self.stats(area_level), RANGES[self.attack_range], self.damage_type,
                      boss=self.boss or final_boss, skill=self.skill, element=self.element,
                      final_boss=final_boss, flees_after=self.flees_after,
-                     save_me=self.save_me)
+                     save_me=self.save_me, skill_clock=self.skill_clock,
+                     power=100 + self.growth * (area_level - 1))
 
 
 class Spawn(object):
@@ -378,6 +382,14 @@ TEMPLATES = {
         "Braka, Son of Idatenmystar", "magical", attack=600, hp=100000, physical_defense=400,
         magical_defense=600, speed="normal", evasion="nimble", attack_range="mage",
         skill="You will Submit!", boss=True, growth=5),
+    # --- floor 100 ---
+    # Being tuned (designer, 2026-12-25): the Leader. Demonic Advent on Cycle 5, Hyper Demonic
+    # Devastation on Cycle 15 and every 5 Cycles after.
+    "Idatenmystar, Leader of the Demonic Cult": EnemyTemplate(
+        "Idatenmystar, Leader of the Demonic Cult", "magical", attack=800, hp=150000,
+        physical_defense=500, magical_defense=500, speed="fast", evasion="nimble",
+        attack_range="mage", boss=True, growth=5, skill="Demonic Advent",
+        skill_clock=(("Demonic Advent", 5, 0), ("Hyper Demonic Devastation", 15, 5))),
 }
 
 # What spawns in the difficulty 1 dungeon.
@@ -427,3 +439,5 @@ DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Higher Demon"], 81, 99, chance=4),
                        Spawn(TEMPLATES["Braka, Son of Idatenmystar"], 81, 99, chance=1),
                        Spawn(TEMPLATES["Daemian, the Cultist's Spy and Looter"], 41, 60, percent=1)]
+# The unique boss of the last floor: Dungeon(final_boss=...).
+DIFFICULTY_1_FINAL_BOSS = TEMPLATES["Idatenmystar, Leader of the Demonic Cult"]

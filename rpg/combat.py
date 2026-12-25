@@ -261,7 +261,8 @@ class Enemy(object):
 
     def __init__(self, name, stats=None, attack_range=UNARMED_RANGE, damage_type="physical",
                  boss=False, strategy="heat_seeking", skill=None, element=None,
-                 final_boss=False, stun_immune=False, flees_after=0, save_me=0):
+                 final_boss=False, stun_immune=False, flees_after=0, save_me=0,
+                 skill_clock=(), power=100):
         if strategy not in STRATEGIES:
             raise ValueError("Unknown strategy: {}".format(strategy))
         merged = dict(BASE_STATS)
@@ -278,6 +279,10 @@ class Enemy(object):
         self.stun_immune = stun_immune
         self.flees_after = flees_after    # Mimic: gone at the end of this Cycle (0 = never)
         self.save_me = save_me            # Immortality once a battle, then heals this %
+        # Skills at set Cycles: ((name, first Cycle, every), ...). power: its
+        # numbers are this % of the Area Level 1 ones.
+        self.skill_clock = tuple(tuple(entry) for entry in skill_clock)
+        self.power = power
         self.damage_bonus = 0          # Floor Trials (rpg/trials.py)
         self.skill_damage_bonus = 0
         self.skill_every_cut = 0
@@ -302,14 +307,16 @@ class Enemy(object):
                 "strategy": self.strategy, "skill": self.skill,
                 "element": self.element, "final_boss": self.final_boss,
                 "stun_immune": self.stun_immune, "flees_after": self.flees_after,
-                "save_me": self.save_me}
+                "save_me": self.save_me,
+                "skill_clock": [list(entry) for entry in self.skill_clock], "power": self.power}
 
     @classmethod
     def from_dict(cls, d):
         return cls(d["name"], d["stats"], d["attack_range"], d["damage_type"], d["boss"],
                    d.get("strategy", "heat_seeking"), d.get("skill"), d.get("element"),
                    d.get("final_boss", False), d.get("stun_immune", False),
-                   d.get("flees_after", 0), d.get("save_me", 0))
+                   d.get("flees_after", 0), d.get("save_me", 0),
+                   d.get("skill_clock", ()), d.get("power", 100))
 
 
 class TargetLock(object):

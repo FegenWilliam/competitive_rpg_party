@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1273 tests (with the old prototype's), all
+**Status (2026-12-25):** 1274 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3149,6 +3149,23 @@ specializes in:
     83 / 83 / 84 / 82, Set 5 clears 31 / 68 / 62 / 68% (wipes around 95 / 94 / 96 / 92).
   - Set 5 with only one of the two: Higher Demon 65% clears on average, Braka 57% (65% at the
     first 75000 HP), so Braka is slightly harder.
+- **Idatenmystar, Leader of the Demonic Cult** (designer, 2026-12-25, being tuned): **the floor
+  100 boss** (`DIFFICULTY_1_FINAL_BOSS`; stall damage can't kill him). **150000 HP, 800 MATK, 500
+  PDEF, 500 MDEF** at Area Level 1 (517500 / 2760 / 1725 / 1725 on floor 100), Fast, Nimble
+  evasion (15%), *assumed* mage range (casts Bolt).
+  - **Two skills at set Cycles, not every 3rd turn** (new: `skill_clock`, `SkillClock`):
+    - **Cycle 5: Demonic Advent** - a buff: **+400 MATK, +200 PDEF, +200 MDEF**. *Assumed:* for
+      the rest of the battle, Area Level 1 numbers like his own (+1380 / +690 / +690 on floor 100).
+    - **Cycle 15, then every 5 Cycles: Hyper Demonic Devastation** - 500% of his MATK to **all
+      enemies** (20700 on floor 100).
+    - *Assumed:* Stunned on that Cycle = it comes on his next turn; Windswept = 1 Cycle later;
+      Trials that make skills more often take 1 Cycle off each number.
+  - **Aggro doesn't cancel them** (the Aggro rule: skill on its skill turns). *Open:* other
+    enemies' skills that hit everyone, an area or themselves are still lost on a taunted turn
+    (Higher Demon, Bird of Hell, Shaman...). Fixing it for all changes little for Set 5 on floors
+    81-99: 37 / 68 / 43 / 68% clears instead of 31 / 68 / 62 / 68%.
+  - **The goal (designer): Set 5 beats him cleanly, Set 4 at most 10% of the time.** After floor
+    100's 4 battles, 32 runs: Set 4 9 / 28 / 31 / 0%, Set 5 100 / 100 / 100 / 96%.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1

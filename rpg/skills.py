@@ -41,6 +41,7 @@ SPELL = "spell"
 WEAPON_ART = "weapon_art"
 BASIC_ATTACK = "basic_attack"    # Bolt: defined like a skill, but it isn't one
 ENEMY_SKILL = "enemy_skill"      # unique to an enemy; no weapon, MP or element rules
+REST_OF_BATTLE = 10 ** 6           # buff_cycles that never run out
 SKILL_CATEGORIES = (SPELL, WEAPON_ART, BASIC_ATTACK, ENEMY_SKILL)
 
 
@@ -67,6 +68,7 @@ class Skill(object):
                  title=None, sanctuary_cycles=0, sanctuary_saves=0, sanctuary_life=0,
                  sanctuary_heal=0, sanctuary_cleanse=False, sanctuary_mp=False,
                  stun=0, kill_cooldown=0, others_break=0, disorient_all=False,
+                 buff_grows=False,
                  aggro=False, defensive=False, dual_wield=False,
                  strike_percent=0, main_enhancement_percent=0, sub_enhancement_percent=0,
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
@@ -216,6 +218,8 @@ class Skill(object):
         self.others_break = others_break
         # Ten: no damage; every opponent is Disoriented until the next Cycle End.
         self.disorient_all = disorient_all
+        # Demonic Advent: buff_stats are Area Level 1 numbers, like the enemy's own.
+        self.buff_grows = buff_grows
         self.aggro = aggro                    # makes enemies focus on the user
         self.defensive = defensive            # a defensive skill (none exist yet)
         # Dual Wield skills: only while dual wielding. weapon_type None = any
@@ -1754,6 +1758,16 @@ SKILLS = {
         "You will Submit!", ENEMY_SKILL, mp_cost=0,
         description="Braka, Son of Idatenmystar. Deal 500% MATK to a target in range.",
         damage_type="magical", damage_percent=500),
+    "Demonic Advent": Skill(
+        "Demonic Advent", ENEMY_SKILL, mp_cost=0,
+        description="Idatenmystar. +400 MATK, +200 PDEF and +200 MDEF (at Area Level 1) for the "
+                    "rest of the battle.",
+        buff_cycles=REST_OF_BATTLE, buff_grows=True,
+        buff_stats={"magical_damage": 400, "physical_defense": 200, "magical_defense": 200}),
+    "Hyper Demonic Devastation": Skill(
+        "Hyper Demonic Devastation", ENEMY_SKILL, mp_cost=0,
+        description="Idatenmystar. Deal 500% MATK to all enemies.",
+        damage_type="magical", damage_percent=500, all_enemies=True),
     "Mys": Skill(
         "Mys", ENEMY_SKILL, mp_cost=0,
         description="Ascended Cultist Mage. Deal 300% MATK to a target in range, then apply Armor "

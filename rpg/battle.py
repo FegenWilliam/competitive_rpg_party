@@ -37,7 +37,7 @@ from .skills import (ALL_BATTLE, BASIC_ATTACK, SKILLS, SPELL, WATERLOGGED_HIT, W
                      area_tiles, can_target, gear_skill_boost,
                      centered_area_tiles, get_skill, is_innate, skill_ticks,
                      skill_mp_cost)
-from .strategies import (ENEMY_SKILL_EVERY, SUPPORT_MP_FLOOR_PERCENT, EnemySkillTimer, Option, aggressive_choice,
+from .strategies import (ENEMY_SKILL_EVERY, SUPPORT_MP_FLOOR_PERCENT, EnemySkillTimer, Option, SkillClock, aggressive_choice,
                          aggressive_moves_after, guardian_skill_priority, is_low_hp,
                          kiting_uses_skill, low_hp_target, support_may_spend_mp,
                          turtle_skill_priority)
@@ -319,7 +319,9 @@ class Unit(object):
         # The World's Time: can't be revived, for the rest of the run.
         self.no_revive = getattr(character, "no_revive", False)
         cut = getattr(enemy, "skill_every_cut", 0) if enemy is not None else 0
-        self.skill_timer = EnemySkillTimer(every=ENEMY_SKILL_EVERY - cut)
+        self.skill_timer = (SkillClock(enemy.skill_clock, sooner=cut)
+                            if getattr(enemy, "skill_clock", None)
+                            else EnemySkillTimer(every=ENEMY_SKILL_EVERY - cut))
         self.skill_turn = False     # enemies: this turn uses the skill
         self.poison = []            # [(amount, source uid)] - one tick each
         self.stunned = 0
@@ -660,7 +662,7 @@ class Unit(object):
 
     def work_out_usable_skills(self):
         if self.enemy is not None:
-            name = self.enemy.skill
+            name = self.skill_timer.skill or self.enemy.skill
             if self.skill_turn and name in SKILLS:
                 return [SKILLS[name]]     # enemies have no MP
             return []
@@ -4212,12 +4214,23 @@ class Battle(object):
         finally:
             self.memo = None
 
+    def skill_despite_aggro(self, unit):
+        """Aggro doesn't cancel the skills Idatenmystar has at set Cycles: they
+        hit everyone (the taunter too) or are cast on the way to the taunter."""
+        return bool(unit.enemy is not None and unit.skill_turn and unit.enemy.skill_clock)
+
     def strategy_plan(self, unit):
         strategy = unit.strategy
         opponents = self.opponents(unit)
         if not opponents:
             return None
         forced = getattr(unit, "forced", None)
+        if forced is not None and forced.alive and self.skill_despite_aggro(unit):
+            lock, unit.lock = unit.lock, forced
+            try:
+                return self._heat_seeking(unit, opponents)
+            finally:
+                unit.lock = lock
         if forced is not None and forced.alive:   # under Aggro: move and attack it
             plans = [p for p in self.plans(unit) if p.target is forced]
             if not plans:
@@ -5366,7 +5379,10 @@ class Battle(object):
             return 0
         if skill is not None and skill.buff_cycles:
             before = unit.stats().get("movement", 0)
-            unit.buffs[skill.name] = (dict(skill.buff_stats), TURN_BUFF if skill.buff_until_turn
+            gains = dict(skill.buff_stats)
+            if skill.buff_grows:              # Demonic Advent: with the Area Level
+                gains = dict((k, v * unit.enemy.power // 100) for k, v in gains.items())
+            unit.buffs[skill.name] = (gains, TURN_BUFF if skill.buff_until_turn
                                        else self.cycles + skill.buff_cycles)
             # Its Movement counts right away (a refresh gives nothing extra).
             unit.movement.left += max(0, unit.stats().get("movement", 0) - before)
@@ -5743,7 +5759,7 @@ class Battle(object):
         unit.moved_by_choice = False
         unit.killed_next_to = False
         if unit.enemy is not None:
-            unit.skill_turn = unit.skill_timer.next_turn_uses_skill()
+            unit.skill_turn = unit.skill_timer.next_turn_uses_skill(self.cycles)
         actions = unit.stats().get("attacks_per_turn", 1)
         extra = 0                             # Extra Attacks earned this turn
         chained = 0                           # Extra Attacks in a row (cap)

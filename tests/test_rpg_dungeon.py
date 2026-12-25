@@ -890,6 +890,61 @@ class GoblinBenchmarkTest(unittest.TestCase):
         with self.assertRaises(ValueError):   # floor 100 is the Leader's
             pick(DIFFICULTY_1_BOSSES, 100, random.Random(1))
 
+    def test_idatenmystar(self):
+        from rpg.battle import Battle
+        from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES, DIFFICULTY_1_FINAL_BOSS
+        from rpg.strategies import SkillClock
+        d = Dungeon("D", 1, DIFFICULTY_1_ENEMIES, DIFFICULTY_1_BOSSES,
+                    final_boss=DIFFICULTY_1_FINAL_BOSS)
+        boss, = d.lineup(100, True, random.Random(1))
+        self.assertTrue(boss.final_boss)
+        keys = ("hp", "magical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        self.assertEqual([boss.stats[k] for k in keys], [517500, 2760, 1725, 1725, 6, 3, 15])
+        again = Enemy.from_dict(boss.to_dict())
+        self.assertEqual((again.skill_clock, again.power), (boss.skill_clock, 345))
+        b = Battle([(Character(n), t, None, None) for n, t in zip("AB", [(3, 2), (4, 7)])],
+                   [(boss, (1, 2))], random.Random(1))
+        foe, mdef, seen = b.units[-1], b.units[0].stats()["magical_defense"], {}
+        for b.cycles in range(1, 27):
+            for u in b.units[:-1]:
+                u.hp = 10 ** 6
+            foe.hp = foe.max_hp
+            b.memo = None
+            b.take_turn(foe)
+            seen[b.cycles] = [10 ** 6 - u.hp for u in b.units[:-1]]
+            if b.cycles in (4, 5, 26):        # Demonic Advent stays
+                grown = b.cycles > 4
+                self.assertEqual([foe.stats()[k] for k in keys[1:4]],
+                                 [4140, 2415, 2415] if grown else [2760, 1725, 1725])
+        self.assertEqual(seen[5], [0, 0])     # the buff is that turn's action
+        self.assertEqual([c for c in seen if min(seen[c]) > 0], [15, 20, 25])
+        self.assertEqual(seen[15], [20700 - mdef] * 2)
+        # Aggro doesn't cancel them, and it still goes for the taunter on the other turns.
+        b = Battle([(Character(n), t, None, None) for n, t in zip("AB", [(3, 2), (4, 7)])],
+                   [(DIFFICULTY_1_FINAL_BOSS.create(final_boss=True, area_level=50), (1, 2))],
+                   random.Random(1))
+        foe, seen = b.units[-1], {}
+        for b.cycles in range(1, 17):
+            for u in b.units[:-1]:
+                u.hp = 10 ** 6
+            b.units[0].hp -= 1                # its own target would be A
+            foe.aggro_on, foe.aggro_turns, b.memo = b.units[1].uid, 1, None
+            before = [u.hp for u in b.units[:-1]]
+            b.take_turn(foe)
+            seen[b.cycles] = [x > u.hp for x, u in zip(before, b.units)]
+        self.assertEqual((seen[1], seen[5], seen[6], seen[15]),
+                         ([False, True], [False] * 2, [False, True], [True] * 2))
+        self.assertEqual(foe.stats()["magical_damage"], 4140)
+        # A Cycle spent Stunned: the skill comes on the next turn, the rest stay on time.
+        clock = SkillClock((("X", 5, 0), ("Y", 15, 5)))
+        self.assertEqual([c for c in range(1, 32) if c not in (5, 15)
+                          and clock.next_turn_uses_skill(c)], [6, 16, 20, 25, 30])
+        clock = SkillClock((("X", 5, 0),))    # Windswept: 1 Cycle later
+        clock.delay()
+        clock.delay()
+        self.assertEqual([c for c in range(1, 9) if clock.next_turn_uses_skill(c)], [6])
+
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick
         name = "Daemian, the Cultist's Spy and Looter"
