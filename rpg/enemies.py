@@ -118,7 +118,7 @@ TEMPLATES = {
                             magical_defense=15, speed="normal", evasion="normal",
                             attack_range="melee", skill="Hard Stab", growth=5),
     # --- bosses ---
-    # (designer, 2026-12-25.) Growth 5 assumed, as the Goblin's.
+    # Locked in (designer, 2026-12-25).
     "Goblin General": EnemyTemplate("Goblin General", "physical", attack=80, hp=600,
                                     physical_defense=25, magical_defense=25, speed="normal",
                                     evasion="normal", attack_range="melee", boss=True,
