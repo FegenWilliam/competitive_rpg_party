@@ -3176,6 +3176,14 @@ specializes in:
   after 600): 1 clear in 144 runs. Any gear, 32 runs each way: always the rarest Trial 0 clears (median floor 81);
   the least dangerous Trials that still reach 600: 1 clear (median floor 84). Without Trials it was 18 of 24.
   46-57 gear, 8 runs each way: 0 clears (median 66 / 81). *Assumed:* how dangerous each Trial is = my own scores.
+- **+35 for 2 tokens, +50 for 3 tokens** (2026-12-25, same setup):
+  - The designer expected Any +35 to do 600 cleanly. It cleared 5 of 23 picking careful Trials (all Front line, 5 of 6;
+    the other parties 0), 0 of 16 always taking the rarest.
+  - **700 needs Challenger:** without it the rarest picks stop at 699 (300 simulated runs); total Challenger 4
+    reaches 700 in 47%, 8 in 91%. The 700 tests use 4 Rare helmets with Challenger 2.
+  - Any +50 at 700, Mastery 19 / 20: 0 of 61 (median floor 84-88). Level 75 +50 with 1-2 Dungeon Reward Chest items
+    each (Mage and Cleric 1): 1 of 45 (Front line, Mastery 20, 3 tokens).
+  - The Any set is level 100 and already had some chest items, so level 75 is not a step up from it.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1
