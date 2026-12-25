@@ -2861,14 +2861,15 @@ specializes in:
   - Full runs with everything, floors 1-20, +5 gear (40 runs): clears without Trials
     Classic 82%, Front line 97%, Back line and No tank 100%; with a random Trial every
     floor 10 / 30 / 22 / 75%. With Trials, 53 of 105 wipes were to the Shaman.
-- **Giant Spider** (designer, 2026-12-25, being tuned): floors 21-40. **400 HP, 80 ATK, 35
-  PDEF, 35 MDEF** at Area Level 1 (600 / 120 / 52 / 52 on floor 21, Area Level 11; was 500 /
-  120 / 50 / 50), Fast, no evasion. **Shoot Web:** 120% ATK and Stun. *Assumed:* PATK, melee
-  range, no element, +5% per Area Level, chance 4 (the only floor 21-40 enemy so far).
-  - Goal (designer): **Set 2 should reach about floor 30 comfortably against 3 of them.**
-  - 3 per battle, 4 battles a floor, no boss, no Trials, 5% minimum damage (40 runs): Set 2
-    wipes around floor 21-26. 200 HP / 50 ATK gets there: past floor 30 in 66% (Classic)
-    and 100% (the others) of 24 runs.
+- **Giant Spider** (designer, 2026-12-25, being tuned): floors 21-40. **350 HP, 70 ATK, 35
+  PDEF, 35 MDEF** at Area Level 1 (525 / 105 / 52 / 52 on floor 21, Area Level 11; before:
+  500 / 120 / 50 / 50, then 400 / 80 / 35 / 35, both Fast), **Normal speed**, no evasion.
+  **Shoot Web:** 120% ATK and Stun. *Assumed:* PATK, melee range, no element, +5% per Area
+  Level, chance 4 (the only floor 21-40 enemy so far).
+  - Goal (designer): **Set 2 should reach about floor 30 comfortably with 3 of them per floor.**
+  - Set 2, no boss, no Trials, 40 runs, past floor 30 (Classic / Front line / Back line / No
+    tank): one battle of 3 per floor 80 / 100 / 87 / 100%; the full 4 battles per floor
+    0 / 0 / 60 / 100%.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2
