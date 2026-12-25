@@ -3128,7 +3128,9 @@ specializes in:
     battle, even when Trials add enemies (`EnemyTemplate.alone`, `pick_alone`). It has no attack skill.
   - **0.5% chance.** *Assumed:* of **normal battles** (not of each enemy, as the other Mimics'
     1% is), so about 1 run in 3 meets one on floors 81-100.
-  - **LOOT NOTE:** a Mimic, so its point is its loot; what it drops isn't decided.
+  - **LOOT NOTE (designer): always drops a Legendary Bundle.** That's why it's hard: it's a
+    **DPS check**. For the loot chat.
+  - Next (designer): **2 normal bosses for floors 81-99**; floor 100 is the Leader's.
   - Killed before it runs, full-HP party, floor 81: Sets 2 and 4 never; Set 5 0 / 100 / 18 / 75%.
     If it never ran: Set 2 62 / 75 / 93 / 62% in 21-33 Cycles, Sets 4 and 5 always.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare

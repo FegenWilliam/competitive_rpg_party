@@ -298,7 +298,8 @@ TEMPLATES = {
         magical_defense=400, speed="normal", evasion="normal", attack_range="mage",
         skill="Ten", growth=5, save_me=50),
     # Locked in (designer, 2026-12-25). Its skill "The Legendary Mimic": it's always the only
-    # enemy of its battle. Runs away like the Mimic.
+    # enemy of its battle. Runs away like the Mimic. Loot (later): always a Legendary
+    # Bundle, so it is a DPS check.
     "Legendary Mimic": EnemyTemplate(
         "Legendary Mimic", "physical", attack=500, hp=100000, physical_defense=500,
         magical_defense=500, speed="normal", evasion="normal", attack_range="melee",
