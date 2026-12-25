@@ -3992,13 +3992,12 @@ specializes in:
     and item level: up to +5 at +50 with every step a buff. On top of the
     base Movement fixed by item level. Massive Movement is fine if it's
     invested in. (Mod steps don't count toward it.)
-  - **Reforge:** 1 Reforging Crystal **and a lot of gold**. The player
+  - **Reforge:** **1 Reforging Crystal and nothing else** (designer, 2026-12-25: no
+    gold, the crystal is just rare). The player
     picks the slot; the new mod isn't one the item already has.
   - **How much an improvement adds:** see Mods (a new roll, or the mod's own
     rule if Exceptional).
   - **Gold has no limit.** Inventory and its limits come later.
-- **Drafts in the code:** step cost, reforge gold (10x the next step's
-  gold).
 - **Subweapon buffs (confirmed 2026-12-17):** dagger: its ATK. Quiver:
   its ATK to the bow. Orb: its MP. **Aggression / Turtle marks:** their
   stack bonus as a small **passive** (Aggression +PATK and +PDEF, Turtle

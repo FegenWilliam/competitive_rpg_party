@@ -7,7 +7,7 @@ from rpg.enhancement import (MAX_ENHANCEMENT, MOD_POOL, MOD_RARITY_WEIGHTS, PATK
                              PoolMod, Purse, boots_steps_per_movement, roll_mod,
                              shifted_ranges,
                              buff_range, buff_stats, buff_steps_taken, enhance,
-                             enhancement_cost, item_level_for, reforge, reforge_cost)
+                             enhancement_cost, item_level_for, reforge)
 from rpg.equipment import (Equipment, Modifier, Subweapon, Weapon, item_from_dict,
                            max_mod_rarity)
 
@@ -1013,20 +1013,17 @@ class ReforgeTest(unittest.TestCase):
         self.assertEqual(spear.display_name, "Bone Spear+1")
         self.assertEqual(purse.reforging_crystals, 99)
 
-    def test_costs_a_lot_of_gold(self):
-        spear = create_item("Bone Spear+2")
-        gold, crystals = reforge_cost(spear)
-        self.assertEqual(crystals, 1)
-        self.assertGreater(gold, enhancement_cost(spear)[0])
-        purse = Purse(gold=gold - 1, reforging_crystals=1)
-        with self.assertRaises(ValueError):
-            reforge(spear, 0, purse, random.Random(8))
-        self.assertEqual(spear.mods[0].stat, "extra_attack")
+    def test_costs_one_crystal_and_no_gold(self):
+        spear = Weapon("S", "spear", attack=10)
+        spear.enhance_with_mod(Modifier("STR", 3))
+        purse = Purse(reforging_crystals=1)
+        reforge(spear, 0, purse, random.Random(8))
+        self.assertEqual((purse.gold, purse.reforging_crystals), (0, 0))
 
     def test_needs_a_reforging_crystal(self):
         spear = create_item("Bone Spear+2")
         with self.assertRaises(ValueError):
-            reforge(spear, 0, Purse(), random.Random(8))
+            reforge(spear, 0, Purse(gold=10 ** 9), random.Random(8))
         self.assertEqual(spear.mods[0].stat, "extra_attack")
 
 

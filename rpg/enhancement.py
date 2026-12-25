@@ -21,7 +21,7 @@ picks one of two steps, and both add 1 to +N:
   With every slot full, a random existing mod is improved instead.
 
 Mods have an internal level (a new mod is 1, each improvement +1). A
-Reforging Crystal (rare) plus a lot of gold swaps a mod for another random
+Reforging Crystal (rare; no gold) swaps a mod for another random
 one at level 1, which lowers +N by the old mod's level - 1.
 
 Max +50. No failure: the cost just keeps going up with +N (rarity and
@@ -841,13 +841,7 @@ def enhance(item, step, purse, rng=None, pool=None):
     return item.mods[index]
 
 
-REFORGE_CRYSTALS = 1
-REFORGE_GOLD_TIMES = 10   # DRAFT: "a lot" = 10x the item's next step's gold
-
-
-def reforge_cost(item):
-    """(gold, reforging crystals)."""
-    return enhancement_cost(item)[0] * REFORGE_GOLD_TIMES, REFORGE_CRYSTALS
+REFORGE_CRYSTALS = 1      # and no gold: the crystal is just rare (designer, 2026-12-25)
 
 
 def reforge(item, index, purse, rng=None, pool=None):
@@ -863,8 +857,7 @@ def reforge(item, index, purse, rng=None, pool=None):
     have = [m for m in item.mods if m is not None]
     if not any(not any(p.matches(m) for m in have) for p in mod_pool_for(item, pool)):
         raise ValueError("No other mod can roll on {}.".format(item.name))
-    gold, crystals = reforge_cost(item)
-    purse.pay(gold=gold, reforging_crystals=crystals)
+    purse.pay(reforging_crystals=REFORGE_CRYSTALS)
     new = roll_mod(item, rng, pool, exclude=have)
     item.mods[index] = new
     item.enhancement -= old.level - 1
