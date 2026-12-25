@@ -2942,14 +2942,14 @@ specializes in:
     (`BattleResult.fled`).
 - **Lesser Demon** (designer, 2026-12-25, **locked in**): **boss, floors 35-40, meant to be way
   stronger than the others. 3000 HP, 350 ATK, 60 PDEF, 60 MDEF** at Area Level 1 (5550 / 647 /
-  111 / 111 on floor 35), **Fast**, no evasion. **Claw Swipe:** 200% ATK to one target. From
-  floor 35 the boss is the Rock Golem, the Archmage or the Demon, equally likely. PATK, melee
-  range, no element, +5% per Area Level.
+  111 / 111 on floor 35), **Fast**, no evasion. **Claw Swipe:** 200% ATK to one target. **The
+  rarest of the 3 bosses, on floors 35+ too** (designer): half as common as the others (chance
+  1 vs 2 vs 2 = 20%; the exact number is *assumed*). PATK, melee range, no element, +5% per Area Level.
   - Alone against a full-HP party on floor 40, wins (Classic / Front line / Back line / No
     tank): Set 2 10 / 0 / 100 / 6%, +5 weapon and +3 the rest 33 / 23 / 90 / 33%, +10 and +5
     60 / 86 / 100 / 80%.
   - Floors 35-40 with random bosses, +10 and +5 gear: 3 / 3 / 8 / 13% clears (level 21
-    parties; retest with a proper floor 40 party).
+    parties, all 3 bosses equally likely; the level 35 parties below do far better).
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2
@@ -2968,6 +2968,23 @@ specializes in:
     Leather / Rope / Chain Belt, the Archer's Beast Hide Gloves (9) and Finger Amulet (1).
   - Tried and dropped (designer): the same gear at +5, weapon +10; against the floor 1-20
     enemies grown to Area Levels 11-20 it cleared 97-100% without Trials.
+- **Test gear sets for floors 41-60** (designer, 2026-12-25), numbered from 1 again: Character
+  Level 35, level 31-40 area. **Set 1:** all +0. **Set 2: all +5 - the real benchmark.**
+  **Set 3:** weapon +15, the rest +10 (parties that grind; the unrealistic check).
+  - *Assumed:* 270 Attribute Points (each build's split about kept), Normal items of Item
+    Level 2 that a level 35 character can wear, class rank 5 (no Intermediate class yet),
+    Mastery 8, Skill Level 1. +5 / +10 / +15 items start with 1-2 random mods.
+  - Melee: Junassi Helmet, Plate Armor, Spiky Gloves, Steel Greaves, Steel Belt, Layered Pants,
+    2 Vigor Rings, Sword / Axe Amulet (Spearman: 7 Colored), Mark of Aggression (Beating) I;
+    Disanium Sword / Vantanium Axe / Bone Spear. Tank: Mythril-Ianium Alloy Plate, 7 Colored
+    Amulet, Turtle (Beating) I. Archer: Thick Hood, Enchanted Nimble Garb and Shorts, Fast Hide
+    Gloves, Harusian's Threads, Belt of Evasion, Attacker's + Vigor Ring, Bow Amulet, Nikalium
+    Quiver, Disanium Bow. Mage and Cleric: Student Hat, Robes, Gloves, Shoes and Staff (Fire),
+    Top Student Pants, Belt of Mana, Staff Amulet, Cyan Orb, Vigor + Wizard's Ring (Cleric:
+    Healer Ring). Lower ones, as nothing nearer fits: Plate Armor (10), Thick Hood (19).
+  - Floors 31-40, real spawns and bosses, no Trials, 24 runs, clears (Classic / Front line /
+    Back line / No tank): Set 1 0 / 0 / 8 / 25%, Set 2 20 / 62 / 66 / 91%, Set 3 95 / 100 / 83 /
+    95%.
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
   cut to 600: its ATK makes most of the difficulty), Normal

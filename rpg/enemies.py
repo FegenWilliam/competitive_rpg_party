@@ -240,6 +240,6 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
                        Spawn(TEMPLATES["Orc Shaman"], 10, 20),
-                       Spawn(TEMPLATES["Rock Golem"], 21, 40),
-                       Spawn(TEMPLATES["Skeleton Archmage"], 28, 40),
-                       Spawn(TEMPLATES["Lesser Demon"], 35, 40)]
+                       Spawn(TEMPLATES["Rock Golem"], 21, 40, chance=2),
+                       Spawn(TEMPLATES["Skeleton Archmage"], 28, 40, chance=2),
+                       Spawn(TEMPLATES["Lesser Demon"], 35, 40, chance=1)]    # the rarest

@@ -586,6 +586,8 @@ class GoblinBenchmarkTest(unittest.TestCase):
             self.assertEqual([stats[k] for k in keys], numbers)
         spawn, = [s for s in DIFFICULTY_1_BOSSES if s.template is t]
         self.assertEqual((spawn.first, spawn.last, t.boss), (35, 40, True))
+        others = [s.chance for s in DIFFICULTY_1_BOSSES if s.open_on(35) and s is not spawn]
+        self.assertEqual(others, [spawn.chance * 2] * 2)      # the rarest of the 3
         b, foe, lost = self.skill_turn("Lesser Demon", [(3, 2), (3, 3)], (1, 2))
         self.assertEqual(lost, [700 - b.units[0].stats()["physical_defense"], 0])
 
