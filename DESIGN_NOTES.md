@@ -3015,7 +3015,7 @@ specializes in:
   - 4 of them, 4 battles a floor, no boss, 24 runs, clears of floors 61-80 (Classic / Front line /
     Back line / No tank): Set 2 16 / 37 / 0 / 37% (wipes around 71 / 71 / 72 / 75), Set 3 87 /
     100 / 95 / 100%.
-- **Lesser Demon as a normal enemy** (designer, 2026-12-25, being tuned): floors 61-80, **4x rarer
+- **Lesser Demon as a normal enemy** (designer, 2026-12-25, **locked in**): floors 61-80, **4x rarer
   than the Demon-Controlled Cultist** (chance 4). **200 ATK** (the boss has 350); everything else
   is the boss's: 3000 HP, 60 PDEF, 60 MDEF, Fast, no evasion, Claw Swipe (7500 / 500 / 150 / 150
   on floor 61). No boss flag (`EnemyTemplate.as_normal(attack=200)`). The boss is unchanged.
