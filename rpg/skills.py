@@ -1724,6 +1724,14 @@ SKILLS = {
         description="Demon Cultist Mage, Demon Cultist Archmage. Deal 200% MATK to a "
                     "target in range and apply Shatter 30.",
         damage_type="magical", damage_percent=200, after_shatter=30),
+    "Demonic Barrage!": Skill(
+        "Demonic Barrage!", ENEMY_SKILL, mp_cost=0,
+        description="Demonic Bow Cultist. Deal 120% MATK to a target in range 3 times.",
+        damage_type="magical", strikes=(120, 120, 120)),
+    "This is our great POWER!": Skill(
+        "This is our great POWER!", ENEMY_SKILL, mp_cost=0,
+        description="Crandro. Deal 400% MATK to a target in range.",
+        damage_type="magical", damage_percent=400),
     "Agonizing Scream": Skill(
         "Agonizing Scream", ENEMY_SKILL, mp_cost=0,
         description="Bird of Hell. Deal 150% MATK to all enemies.",

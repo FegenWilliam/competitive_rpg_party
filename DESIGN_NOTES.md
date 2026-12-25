@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1266 tests (with the old prototype's), all
+**Status (2026-12-25):** 1267 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -166,7 +166,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   special cases set aside ("base game first").
 - **All enhancement numbers are placeholders** (buff ranges, costs, boots
   steps per Movement, mark/implicit buffs, reforge gold).
-- **Loot doesn't drop yet:** rewards are 0 (the Mimic's and Daemian's special loot wait for this too). Bundles and the party's
+- **Loot doesn't drop yet:** rewards are 0 (the Mimics' and Daemian's special loot wait for this too). Bundles and the party's
   60-slot Inventory exist (`rpg/loot.py`, economy chat 2026-12-18).
 - **Stat order:** flats first (weapon ATK included), then one additive %
   pool per stat. Old notes saying "class perks before gear" are outdated.
@@ -3059,6 +3059,28 @@ specializes in:
     tank): Set 1 37 / 17 / 92 / 45% -> 12 / 2 / 72 / 27%, Set 2 40 / 25 / 97 / 67% -> 32 / 5 / 87
     / 50%, Set 3 100% -> 100 / 95 / 100 / 97%, Set 4 100%.
   - Floors 61-80 with real spawns and both bosses, 24 runs: Set 3 0%, Set 4 50 / 41 / 58 / 62%.
+- **Demonic Bow Cultist** (designer, 2026-12-25, being tuned): floors 61-80, **2x rarer than the
+  Demon-Controlled Cultist** (chance 8). **800 HP, 110 MATK, 40 PDEF, 40 MDEF** at Area Level 1
+  (2000 / 275 / 100 / 100 on floor 61), Normal speed, Normal evasion, bow range. A bow that deals
+  **MATK**: a plain Basic Attack at 100% MATK, not a Bolt.
+  - Skill every 3rd turn: **Demonic Barrage!** - 120% of its MATK to one target **3 times** (own
+    evasion and MDEF on each).
+- **Epic Mimic** (designer, 2026-12-25, being tuned): **2500 HP, 150 ATK, 100 PDEF, 100 MDEF** at
+  Area Level 1 (6250 / 375 / 250 / 250 on floor 61), Normal speed, Normal evasion; the rest is
+  the Mimic's: exactly 1% of spawns, no skill, runs away at the end of Cycle 3. *Assumed:* floors
+  61-80.
+  - **LOOT NOTE (designer): always drops an Epic Bundle.** For the loot chat.
+  - 1 with 2 Demon-Controlled Cultists: killed in time 90-100% of the time by Set 2, 100% by
+    Sets 3 and 4.
+- **Crandro, Leader's Right Hand Man** (designer, 2026-12-25, being tuned): the hard boss of floors
+  61-80, a one-shotter; not many are expected to beat him without grinding. **Exactly 5% of boss
+  rooms.** **10000 HP, 600 MATK, 130 PDEF, 130 MDEF** at Area Level 1 (25000 / 1500 / 325 / 325
+  on floor 61), Slow, Nimble evasion (15%). *Assumed:* mage range (casts Bolt).
+  - Skill every 3rd turn: **This is our great POWER!** - 400% of his MATK to one target.
+  - Alone against a full HP party, floor 61 -> 80 wins (Classic / Front line / Back line / No
+    tank): Set 1 6 / 0 / 93 / 80% -> 0 / 0 / 86 / 70%, Set 2 20 / 6 / 90 / 93% -> 6 / 6 / 86 /
+    93%, Set 3 90 / 100 / 100 / 100% -> 80 / 83 / 100 / 100%, Set 4 100%.
+  - With all three added, Set 4's real run of floors 1-80 without Trials: 52 / 35 / 47 / 70%.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1

@@ -240,6 +240,17 @@ TEMPLATES = {
         "Armored and Reinforced Flesh Golem", "physical", attack=70, hp=3000,
         physical_defense=100, magical_defense=100, speed="slow", evasion="normal",
         attack_range="melee", skill="Body Slam", growth=5),
+    # Being tuned (designer, 2026-12-25): a bow that deals MATK.
+    "Demonic Bow Cultist": EnemyTemplate(
+        "Demonic Bow Cultist", "magical", attack=110, hp=800, physical_defense=40,
+        magical_defense=40, speed="normal", evasion="normal", attack_range="ranged",
+        skill="Demonic Barrage!", growth=5),
+    # Being tuned (designer, 2026-12-25). Runs away like the Mimic. Loot (later): always an
+    # Epic Bundle.
+    "Epic Mimic": EnemyTemplate(
+        "Epic Mimic", "physical", attack=150, hp=2500, physical_defense=100,
+        magical_defense=100, speed="normal", evasion="normal", attack_range="melee",
+        growth=5, flees_after=3),
     # --- bosses ---
     # Locked in (designer, 2026-12-25): the hard, rare boss of floors 41-60.
     # Its point is its loot (later: a massive loot bonus or guaranteed loot).
@@ -253,6 +264,11 @@ TEMPLATES = {
         "Bird of Hell", "magical", attack=350, hp=7500, physical_defense=120,
         magical_defense=120, speed="fast", evasion="nimble", attack_range="mage",
         boss=True, skill="Agonizing Scream", growth=5),
+    # Being tuned (designer, 2026-12-25): the hard boss of floors 61-80.
+    "Crandro, Leader's Right Hand Man": EnemyTemplate(
+        "Crandro, Leader's Right Hand Man", "magical", attack=600, hp=10000,
+        physical_defense=130, magical_defense=130, speed="slow", evasion="nimble",
+        attack_range="mage", boss=True, skill="This is our great POWER!", growth=5),
     "Daemian, the Cultist's Spy and Looter": EnemyTemplate(
         "Daemian, the Cultist's Spy and Looter", "physical", attack=450, hp=5000,
         physical_defense=150, magical_defense=150, speed="normal", evasion="normal",
@@ -325,6 +341,8 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Demon-Controlled Cultist"], 61, 80, chance=16),
                         Spawn(TEMPLATES["Demonic Mage"], 61, 80, chance=8),
                         Spawn(TEMPLATES["Armored and Reinforced Flesh Golem"], 61, 80, chance=8),
+                        Spawn(TEMPLATES["Demonic Bow Cultist"], 61, 80, chance=8),
+                        Spawn(TEMPLATES["Epic Mimic"], 61, 80, percent=1),
                         Spawn(TEMPLATES["Lesser Demon"].as_normal(attack=200), 61, 80, chance=4)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
@@ -337,4 +355,5 @@ DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Demon Cultist Archmage"], 45, 60, chance=3),
                        Spawn(TEMPLATES["Demon"], 61, 80),
                        Spawn(TEMPLATES["Bird of Hell"], 61, 80),
+                       Spawn(TEMPLATES["Crandro, Leader's Right Hand Man"], 61, 80, percent=5),
                        Spawn(TEMPLATES["Daemian, the Cultist's Spy and Looter"], 41, 60, percent=1)]

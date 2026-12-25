@@ -622,8 +622,8 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual((t.skill, t.attack_range, t.boss),
                          (basic.skill, basic.attack_range, False))
         spawns = dict((s.template.name, s) for s in DIFFICULTY_1_ENEMIES if s.open_on(61))
-        self.assertEqual(dict((n, s.chance) for n, s in spawns.items()),
-                         {"Demon-Controlled Cultist": 16, "Demonic Mage": 8, "Lesser Demon": 4,
+        self.assertEqual(dict((n, s.chance) for n, s in spawns.items() if not s.percent),
+                         {"Demonic Bow Cultist": 8, "Demon-Controlled Cultist": 16, "Demonic Mage": 8, "Lesser Demon": 4,
                           "Armored and Reinforced Flesh Golem": 8})
         demon = spawns["Lesser Demon"].template.create(area_level=31)
         boss = TEMPLATES["Lesser Demon"].create(area_level=31)
@@ -679,7 +679,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual([stats[k] for k in keys], [12500, 1250, 375, 375, 6, 3, 15])
         for floor in (61, 80):
             self.assertEqual([s.template.name for s in DIFFICULTY_1_BOSSES if s.open_on(floor)],
-                             ["Demon", "Bird of Hell"])
+                             ["Demon", "Bird of Hell", "Crandro, Leader's Right Hand Man"])
         # 2 tiles away on any side: out of reach for its basic attack only.
         for spot in ((4, 3), (0, 3), (2, 5), (2, 1)):
             b = Battle([(Character("A"), spot, None, None)],
@@ -712,6 +712,39 @@ class GoblinBenchmarkTest(unittest.TestCase):
         for tiles in ([(4, 0), (4, 7), (2, 3), (3, 5)], [(4, 7), (4, 6), (3, 7), (4, 5)]):
             b, foe, lost = self.skill_turn("Bird of Hell", tiles, (0, 0))
             self.assertEqual(lost, [525 - mdef] * 4)
+
+    def test_demonic_bow_cultist_epic_mimic_and_crandro(self):
+        from rpg.battle import Battle
+        from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES
+        crandro = "Crandro, Leader's Right Hand Man"
+        keys = ("hp", "physical_defense", "magical_defense", "movement", "initiative", "evasion")
+        for name, stat, numbers in (
+                ("Demonic Bow Cultist", "magical_damage", [2000, 100, 100, 4, 2, 0, 275]),
+                ("Epic Mimic", "physical_damage", [6250, 250, 250, 4, 2, 0, 375]),
+                (crandro, "magical_damage", [25000, 325, 325, 3, 1, 15, 1500])):
+            stats = TEMPLATES[name].create(area_level=31).stats
+            self.assertEqual([stats[k] for k in keys + (stat,)], numbers)
+        mdef = Character("A").stats()["magical_defense"]
+        b, foe, lost = self.skill_turn("Demonic Bow Cultist", [(3, 2), (3, 3)], (1, 2))
+        self.assertEqual(lost, [(132 - mdef) * 3, 0])          # MDEF on every arrow
+        b, foe, lost = self.skill_turn(crandro, [(3, 2), (3, 3)], (1, 2))
+        self.assertEqual(lost, [2400 - mdef, 0])
+
+        class Roll:
+            def __init__(self, x):
+                self.x = x
+
+            def random(self):
+                return self.x
+        for pool, name, share in ((DIFFICULTY_1_ENEMIES, "Epic Mimic", 0.01),
+                                  (DIFFICULTY_1_BOSSES, crandro, 0.05)):
+            got = [pick(pool, 61, Roll(x)).name for x in (0.0, share - 0.0001, share, 0.999)]
+            self.assertEqual([n == name for n in got], [True, True, False, False])
+        b = Battle([(Character("A"), (4, 0), None, None)],
+                   [(TEMPLATES["Epic Mimic"].create(), (0, 7))], random.Random(1))
+        self.assertEqual(TEMPLATES["Epic Mimic"].flees_after, 3)
+        b.units[0].hp = 10 ** 6
+        self.assertEqual(len(b.run().fled), 1)
 
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick
