@@ -135,7 +135,7 @@ TEMPLATES = {
                                     physical_defense=25, magical_defense=25, speed="normal",
                                     evasion="normal", attack_range="melee", boss=True,
                                     skill="Hard Stab", growth=5),
-    # (designer, 2026-12-25.) Growth 5 assumed, as the General's.
+    # Locked in (designer, 2026-12-25). Floors 6-20.
     "Skeleton Horseman": EnemyTemplate("Skeleton Horseman", "physical", attack=75, hp=900,
                                        physical_defense=35, magical_defense=35,
                                        speed="normal", evasion="normal",

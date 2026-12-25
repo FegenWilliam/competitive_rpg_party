@@ -103,8 +103,7 @@ wins (temporary).
 **NEXT (designer, 2026-12-24): ENEMIES. Then the economy** - enemies come first
 because they also dictate EXP, gold and loot.
 - **Now:** the **Goblin**, **Goblin Mage**, **Skeleton**, **Skeleton Shielder** and the
-  boss **Goblin General** (floors 1-20) are locked in; the boss **Skeleton Horseman**
-  (6-20) is being tuned. More enemies for 1-20 are coming. The Goblin: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
+  bosses **Goblin General** (floors 1-20) and **Skeleton Horseman** (6-20) are locked in. More enemies for 1-20 are coming. The Goblin: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
   Level 1, +5% per Area Level** (confirmed 2026-12-25; `rpg/enemies.py`). **It's the
   benchmark for every other enemy.** Its rules are done: see "Enemies and spawns" and "Area
   Level" (monster numbers will scale with it).
@@ -2825,11 +2824,11 @@ specializes in:
     clear without Trials; with a random Trial every floor Classic 72%, Front line 97%,
     Back line 92%, No tank 100%. Shield Up is used in 0-21% of battles (26-54% with
     Trials): many still end before the 3rd turn.
-- **Skeleton Horseman** (designer, 2026-12-25, being tuned): **boss, floors 6-20. 900 HP,
+- **Skeleton Horseman** (designer, **locked in** 2026-12-25): **boss, floors 6-20. 900 HP,
   75 ATK, 35 PDEF, 35 MDEF** at Area Level 1 (so 990 / 82 / 38 on floor 6; was 800-1000 HP,
   90 ATK, 30 / 30),
   Normal speed, no evasion. **Swipe:** 200% ATK (was 120%) to everyone within 1 tile, diagonals
-  included (the first enemy AoE). *Assumed:* PATK, melee, no element, +5% per Area Level,
+  included (the first enemy AoE). PATK, melee, no element, +5% per Area Level,
   as likely as the Goblin General from floor 6; it Swipes from the tile that catches the
   most characters, its target among them.
   - Swipe on floor 20 against average +5 gear: Tank 1, melee 28-45, Archer 131, Cleric 153,
