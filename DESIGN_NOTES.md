@@ -4725,6 +4725,11 @@ specializes in:
   - 16 of the 24 Dungeon Reward Chest bases need level 77+.
   - **EXP penalty by Area Level (designer, 2026-12-25; numbers being tested):** within 10 levels of the floor's Area
     Level = normal EXP (Area Level 20: levels 10-30), beyond that -10% per level, 20% if that isn't harsh enough.
+    - Tested, both ways (too high and too low). 10% with a cheaper **DRAFT curve, 600 EXP and +8% per level** (replaces
+      450 / 13% if the penalty is kept): level 16 / 33 / 45 / 55 / 69 after each 20 floors, 50% more runs 20 / 35 / 46
+      / 56 / 69, no Trials 13 / 28 / 39 / 49 / 63. A level 40 gets nothing from floors 1-40.
+    - It is also the cap: 0 EXP at Area Level + 20, so floor 100 stops at level 70 and 71-75 can't be reached.
+    - 20% stops floor 100 at level 65 (best curve found: 17 / 32 / 43 / 54 / 65): too harsh for the targets.
 - **Loot**: Unique items only drop as rare loot and have no duplicates (`UniqueRegistry`).
 - **Example items**: armor examples optional (slot roles are set).
 - **Helmet and accessory special mods**: what they are (modifiers session).
