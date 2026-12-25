@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1269 tests (with the old prototype's), all
+**Status (2026-12-25):** 1271 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3102,6 +3102,23 @@ specializes in:
     Cycle's end). *Assumed:* only if the hit lands.
   - 160 fresh fights (2 Cultists + 1 Mage, floor 81, Set 2): 45 Bolts and 1 Mys at 60 PDEF, 102
     and 5 at 150, 115 and 9 at 250. (First try, 2500 HP / 60 MDEF / Slow: 3 Bolts, no Mys.)
+- **Demon-Possessed Golem** (designer, 2026-12-25, being tuned): floors 81-100. **10000 HP, 150
+  ATK, 250 PDEF, 250 MDEF** at Area Level 1 (30000 / 450 / 750 / 750 on floor 81), Slow, Normal
+  evasion, melee. *Assumed:* "2x of Ascended Cultist" = **2x rarer** (chance 8).
+  - Skill every 3rd turn: **Tar** - 300% of its ATK to one target, then **Stagger 3**.
+- **Ascended Cultist Shaman** (designer, 2026-12-25, being tuned): floors 81-100. **3000 HP, 150
+  MATK, 100 PDEF, 400 MDEF** at Area Level 1 (9000 / 450 / 300 / 1200 on floor 81), Normal speed
+  and evasion. **2x rarer than the Mage** (chance 2). *Assumed:* mage range (casts Bolt).
+  - Skill every 3rd turn: **Ten** - **Disoriented** (deal 50% damage) on **all enemies until the
+    end of the next Cycle** (like Mys). No damage, any range, *assumed:* can't be evaded
+    (`Skill.disorient_all`).
+  - Passive: **Save Me!** - **Immortality**: fatal damage leaves it at 1 HP and it can't die for
+    the rest of the Cycle; at the next **Cycle Start it heals 50% of its max HP**. *Assumed:*
+    **once per battle** (the players' is once per floor). (`Enemy.save_me`)
+  - **Seen, not decided:** Save Me! worked in every test fight; Ten never came out (it dies
+    before its 3rd turn).
+  - All four floors 81-100 enemies, no boss, 16 runs: Set 2 0% (wipes around 84 / 82 / 85 / 82),
+    Set 4 6 / 6 / 6 / 12%, Set 5 100%.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1

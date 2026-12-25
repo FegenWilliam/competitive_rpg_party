@@ -315,6 +315,7 @@ class Unit(object):
                      if mark_type in ("aggression", "turtle") else None)
         self.lock = None            # target kept until it dies (focus, heat-seeking)
         self.immortal_cycle = None  # Immortality: can't die during this Cycle
+        self.save_me_ready = True   # Save Me! (enemies): once a battle
         # The World's Time: can't be revived, for the rest of the run.
         self.no_revive = getattr(character, "no_revive", False)
         cut = getattr(enemy, "skill_every_cut", 0) if enemy is not None else 0
@@ -325,6 +326,7 @@ class Unit(object):
         self.skill_chain = (None, 0)   # (skill name, uses in a row) - Spinning Strike
         self.unarmored = False         # Unarmored: PDEF 0 until Cycle End
         self.disoriented = False       # Disoriented: deals 50% damage until Cycle End
+        self.disoriented_until = 0     # Ten: until this Cycle's end instead
         # By an Aggro skill: at least until its taunted turn is over.
         self.taunt_disoriented = self.taunt_sluggish = False
         self.slowed = False            # Slowness: -50 EVA until Cycle End
@@ -1688,7 +1690,8 @@ class Battle(object):
             u.unarmored = False
             # An Aggro skill's stays while the enemy's taunted turn is still to come.
             u.taunt_disoriented = u.taunt_disoriented and u.aggro_turns > 0
-            u.disoriented = u.disoriented and u.taunt_disoriented
+            u.disoriented = u.disoriented and (u.taunt_disoriented
+                                               or self.cycles < u.disoriented_until)
             u.slowed = False
             u.barrierless = False
             u.taunt_sluggish = u.taunt_sluggish and u.aggro_turns > 0
@@ -3027,6 +3030,8 @@ class Battle(object):
         if name in FLAG_DEBUFFS:
             attr, off = FLAG_DEBUFFS[name]
             setattr(unit, attr, off)
+            if name == "disoriented":
+                unit.disoriented_until = 0
         elif name == "poison":
             unit.poison = []
         elif name == "burn":
@@ -3312,16 +3317,28 @@ class Battle(object):
         """Immortality: fatal damage leaves the wearer at 1 HP, and it can't
         die for the rest of the Cycle. Cooldown 1 floor: the character's
         immortality_ready is spent here and refreshed by the dungeon run
-        when the next floor starts."""
-        if unit.character is None:
-            return
+        when the next floor starts. Enemies: the passive Save Me!, once a
+        battle."""
         if unit.immortal_cycle == self.cycles:
             unit.hp = 1
+        elif unit.character is None:
+            if unit.enemy is not None and unit.enemy.save_me and unit.save_me_ready:
+                unit.save_me_ready = False
+                unit.immortal_cycle = self.cycles
+                unit.hp = 1
         elif (getattr(unit.character, "immortality_ready", True)
               and self.has_gear_effect(unit, "immortality")):
             unit.character.immortality_ready = False
             unit.immortal_cycle = self.cycles
             unit.hp = 1
+
+    def save_me(self):
+        """Cycle Start: Save Me! heals whoever it kept alive last Cycle."""
+        for unit in self.units:
+            if (unit.alive and unit.enemy is not None and unit.enemy.save_me
+                    and unit.immortal_cycle is not None
+                    and unit.immortal_cycle == self.cycles - 1):
+                unit.hp = min(unit.max_hp, unit.hp + unit.max_hp * unit.enemy.save_me // 100)
 
     def finisher(self, attacker, target):
         """Finisher: after a hit from a character with it, an enemy (bosses
@@ -4757,10 +4774,10 @@ class Battle(object):
     def _heat_seeking(self, unit, opponents):
         if unit.lock is None or not unit.lock.alive:
             unit.lock = min(opponents, key=lambda o: (o.hp, -o.tile[1]))
-        buffs = [s for s in unit.usable_skills() if s.buff_cycles]
+        buffs = [s for s in unit.usable_skills() if s.buff_cycles or s.disorient_all]
         if buffs and buffs[0].buff_stats.get("movement"):
             return Plan(buffs[0], unit.tile, [])     # Run: it moves once it has the Movement
-        if buffs:                             # Shield Up: this turn's action, on the move
+        if buffs:                             # Shield Up, Ten: this turn's action, on the move
             closer = self.move_closer(unit, unit.lock)
             return Plan(buffs[0], unit.tile if closer is None else closer.tile,
                         [] if closer is None else closer.path)
@@ -5341,6 +5358,12 @@ class Battle(object):
         if skill is not None and skill.blessing_attacks:
             unit.character.divine_barrage = (skill, skill.blessing_attacks, self.floor)
             return 0
+        if skill is not None and skill.disorient_all:
+            for foe in self.opponents(unit):
+                if foe.alive:
+                    foe.disoriented = True
+                    foe.disoriented_until = self.cycles + 1
+            return 0
         if skill is not None and skill.buff_cycles:
             before = unit.stats().get("movement", 0)
             unit.buffs[skill.name] = (dict(skill.buff_stats), TURN_BUFF if skill.buff_until_turn
@@ -5780,7 +5803,8 @@ class Battle(object):
         quiet = 0
         while winner is None and self.cycles < MAX_CYCLES:
             self.cycles += 1
-            self.lords_presence()                 # Cycle Start
+            self.save_me()                        # Cycle Start
+            self.lords_presence()
             self.conduit()
             self.heros_power()
             hits_before = self.real_hits

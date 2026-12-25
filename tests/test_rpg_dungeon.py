@@ -799,6 +799,47 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual(b.units[1].stats()["physical_defense"],
                          Character("B").stats()["physical_defense"])
 
+    def test_demon_possessed_golem(self):
+        stats = TEMPLATES["Demon-Possessed Golem"].create(area_level=41).stats
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        self.assertEqual([stats[k] for k in keys], [30000, 450, 750, 750, 3, 1, 0])
+        pdef = Character("A").stats()["physical_defense"]
+        b, foe, lost = self.skill_turn("Demon-Possessed Golem", [(4, 1)], (3, 1))
+        self.assertEqual(lost, [450 - pdef])
+        self.assertEqual(b.units[0].movement.staggered, 3)
+
+    def test_ascended_cultist_shaman(self):
+        stats = TEMPLATES["Ascended Cultist Shaman"].create(area_level=41).stats
+        keys = ("hp", "magical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        self.assertEqual([stats[k] for k in keys], [9000, 450, 300, 1200, 4, 2, 0])
+        # Ten: nobody loses HP, everyone is Disoriented until the next Cycle End.
+        b, foe, lost = self.skill_turn("Ascended Cultist Shaman",
+                                       [(3, 2), (3, 3), (4, 7), (4, 0)], (0, 2))
+        party = b.units[:-1]
+        self.assertEqual(lost, [0, 0, 0, 0])
+        self.assertEqual([u.disoriented for u in party], [True] * 4)
+        b.cure(party[0], "disoriented")
+        for expected in ([False, True, True, True], [False] * 4):
+            b.cycle_end_debuffs()
+            self.assertEqual([u.disoriented for u in party], expected)
+            b.cycles += 1
+        # Save Me!: 1 HP and no death this Cycle, half its HP at Cycle Start, once.
+        foe.max_hp = foe.hp = 3000
+        for _ in range(3):
+            b.damage(party[0], foe, 99999, "test")
+            self.assertEqual(foe.hp, 1)
+        b.save_me()
+        self.assertEqual(foe.hp, 1)           # not in the same Cycle
+        b.cycles += 1
+        b.save_me()
+        self.assertEqual(foe.hp, 1501)
+        b.damage(party[0], foe, 99999, "test")
+        self.assertFalse(foe.alive)
+        again = Enemy.from_dict(TEMPLATES["Ascended Cultist Shaman"].create().to_dict())
+        self.assertEqual(again.save_me, 50)
+
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick
         name = "Daemian, the Cultist's Spy and Looter"

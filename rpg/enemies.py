@@ -37,9 +37,12 @@ ENEMY_HARD_CAP = 8
 class EnemyTemplate(object):
     def __init__(self, name, damage_type, attack, hp, physical_defense=0,
                  magical_defense=0, speed="normal", evasion="normal", attack_range="melee",
-                 element=None, skill=None, boss=False, growth=0, flees_after=0):
+                 element=None, skill=None, boss=False, growth=0, flees_after=0,
+                 save_me=0):
         """growth: + this % of HP, ATK, PDEF and MDEF per Area Level above 1.
-        flees_after: it runs away at the end of this Cycle (0 = never)."""
+        flees_after: it runs away at the end of this Cycle (0 = never).
+        save_me: the passive "Save Me!" - Immortality once a battle, and it
+        heals this % of its max HP at the next Cycle Start (0 = none)."""
         if damage_type not in DAMAGE_STATS:
             raise ValueError("An enemy deals physical (PATK) or magical (MATK) damage.")
         for value, table, what in ((speed, SPEEDS, "speed"), (evasion, EVASIONS, "evasion"),
@@ -60,6 +63,7 @@ class EnemyTemplate(object):
         self.boss = boss
         self.growth = growth
         self.flees_after = flees_after
+        self.save_me = save_me
 
     def stats(self, area_level=1):
         percent = 100 + self.growth * (area_level - 1)
@@ -86,7 +90,8 @@ class EnemyTemplate(object):
     def create(self, final_boss=False, area_level=1):
         return Enemy(self.name, self.stats(area_level), RANGES[self.attack_range], self.damage_type,
                      boss=self.boss or final_boss, skill=self.skill, element=self.element,
-                     final_boss=final_boss, flees_after=self.flees_after)
+                     final_boss=final_boss, flees_after=self.flees_after,
+                     save_me=self.save_me)
 
 
 class Spawn(object):
@@ -262,6 +267,16 @@ TEMPLATES = {
         "Ascended Cultist Mage", "magical", attack=400, hp=4000, physical_defense=110,
         magical_defense=250, speed="normal", evasion="nimble", attack_range="mage",
         skill="Mys", growth=5),
+    # Being tuned (designer, 2026-12-25)
+    "Demon-Possessed Golem": EnemyTemplate(
+        "Demon-Possessed Golem", "physical", attack=150, hp=10000, physical_defense=250,
+        magical_defense=250, speed="slow", evasion="normal", attack_range="melee",
+        skill="Tar", growth=5),
+    # Being tuned (designer, 2026-12-25)
+    "Ascended Cultist Shaman": EnemyTemplate(
+        "Ascended Cultist Shaman", "magical", attack=150, hp=3000, physical_defense=100,
+        magical_defense=400, speed="normal", evasion="normal", attack_range="mage",
+        skill="Ten", growth=5, save_me=50),
     # --- bosses ---
     # Locked in (designer, 2026-12-25): the hard, rare boss of floors 41-60.
     # Its point is its loot (later: a massive loot bonus or guaranteed loot).
@@ -356,7 +371,9 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Epic Mimic"], 61, 80, percent=1),
                         Spawn(TEMPLATES["Lesser Demon"].as_normal(attack=200), 61, 80, chance=4),
                         Spawn(TEMPLATES["Ascended Cultist"], 81, 100, chance=16),
-                        Spawn(TEMPLATES["Ascended Cultist Mage"], 81, 100, chance=4)]
+                        Spawn(TEMPLATES["Ascended Cultist Mage"], 81, 100, chance=4),
+                        Spawn(TEMPLATES["Demon-Possessed Golem"], 81, 100, chance=8),
+                        Spawn(TEMPLATES["Ascended Cultist Shaman"], 81, 100, chance=2)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
                        Spawn(TEMPLATES["Orc Shaman"], 10, 20),
