@@ -141,6 +141,11 @@ TEMPLATES = {
     "Orc": EnemyTemplate("Orc", "physical", attack=50, hp=250, physical_defense=20,
                          magical_defense=20, speed="slow", evasion="normal",
                          attack_range="melee", skill="Club Hit", growth=5),
+    # Floors 21-40's common enemy, an upgraded Skeleton (designer, 2026-12-25; being tuned).
+    "Skeleton Knight": EnemyTemplate("Skeleton Knight", "physical", attack=80, hp=200,
+                                     physical_defense=10, magical_defense=10, speed="normal",
+                                     evasion="normal", attack_range="melee",
+                                     skill="Hard Strike", growth=5),
     # Floors 21-40. Locked in (designer, 2026-12-25).
     "Giant Spider": EnemyTemplate("Giant Spider", "physical", attack=70, hp=350,
                                   physical_defense=35, magical_defense=35, speed="normal",
@@ -176,6 +181,7 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Goblin Scout"], 1, 20, chance=2),
                         Spawn(TEMPLATES["Skeleton Archer"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Orc"], 1, 20, chance=1),
+                        Spawn(TEMPLATES["Skeleton Knight"], 21, 40, chance=16),
                         Spawn(TEMPLATES["Giant Spider"], 21, 40, chance=4),
                         Spawn(TEMPLATES["Lost Soul"], 21, 40, chance=2)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),

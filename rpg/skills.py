@@ -1660,7 +1660,7 @@ SKILLS = {
         damage_type="magical", damage_percent=180),
     "Hard Strike": Skill(
         "Hard Strike", ENEMY_SKILL, mp_cost=0,
-        description="Skeleton. Deal 140% ATK to a target in range.",
+        description="Skeleton, Skeleton Knight. Deal 140% ATK to a target in range.",
         damage_type="physical", damage_percent=140),
     "Shield Up": Skill(
         "Shield Up", ENEMY_SKILL, mp_cost=0,

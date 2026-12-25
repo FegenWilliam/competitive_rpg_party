@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1247 tests (with the old prototype's), all
+**Status (2026-12-25):** 1248 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2861,6 +2861,16 @@ specializes in:
   - Full runs with everything, floors 1-20, +5 gear (40 runs): clears without Trials
     Classic 82%, Front line 97%, Back line and No tank 100%; with a random Trial every
     floor 10 / 30 / 22 / 75%. With Trials, 53 of 105 wipes were to the Shaman.
+- **Skeleton Knight** (designer, 2026-12-25, being tuned): the common floor 21-40 enemy, an
+  upgraded Skeleton. **200 HP, 80 ATK, 10 PDEF, 10 MDEF** at Area Level 1 (300 / 120 / 15 /
+  15 on floor 21), **Hard Strike** (140%). The Giant Spider is 4x rarer (chance 16 to 4).
+  *Assumed:* Normal speed, no evasion, PATK, melee range, no element, +5% per Area Level.
+  - Goal (designer): **Set 2 barely beats 4 of them per battle up to floor 40**; more
+    enhancements fix it.
+  - Clears of floors 21-40, 4 per battle, 4 battles a floor, 40 runs (Classic / Front line /
+    Back line / No tank): Set 2 0 / 0 / 0 / 0% (one battle a floor 0 / 100 / 0 / 100%). Set 2's
+    gear with +5 weapon and +3 the rest 7 / 70 / 32 / 97%; +10 and +5 20 / 87 / 62 / 100%. At 50
+    ATK, Set 2 clears 0 / 72 / 95 / 100%.
 - **Giant Spider** (designer, 2026-12-25, **locked in**): floors 21-40. **350 HP, 70 ATK, 35
   PDEF, 35 MDEF** at Area Level 1 (525 / 105 / 52 / 52 on floor 21, Area Level 11; before:
   500 / 120 / 50 / 50, then 400 / 80 / 35 / 35, both Fast), **Normal speed**, no evasion.
@@ -2880,8 +2890,7 @@ specializes in:
     Front line / Back line / No tank): 0 / 7 / 0 / 32% (3 Spiders: 80 / 100 / 87 / 100%).
     One alone on floor 21 dies in under 2 Cycles and rarely kills anyone.
   - **The Giant Spider and the Lost Soul are both on the rare side** (designer): the common
-    floor 21-40 enemies are still to come and get a higher chance than the Spider's 4. Until
-    then, spawns of only these two are much harder than the real floors will be.
+    floor 21-40 enemies (the Skeleton Knight first) get a higher chance than the Spider's 4.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2
