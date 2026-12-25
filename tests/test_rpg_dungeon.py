@@ -586,6 +586,29 @@ class GoblinBenchmarkTest(unittest.TestCase):
         spawn, = [s for s in DIFFICULTY_1_ENEMIES if s.template is t]
         self.assertEqual((spawn.first, spawn.last, t.skill, t.boss), (41, 60, "Claw Swipe", False))
 
+    def test_demon_cultists(self):
+        from rpg.enemies import DIFFICULTY_1_ENEMIES
+        keys = ("hp", "physical_damage", "magical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        for name, one, floor_41 in (
+                ("Demon Cultist", [400, 80, 0, 40, 40, 4, 2, 15], [800, 160, 0, 80, 80, 4, 2, 15]),
+                ("Demon Cultist Mage", [250, 0, 170, 30, 70, 4, 2, 0],
+                 [500, 0, 340, 60, 140, 4, 2, 0])):
+            for level, numbers in ((1, one), (21, floor_41)):
+                stats = TEMPLATES[name].create(area_level=level).stats
+                self.assertEqual([stats.get(k, 0) for k in keys], numbers)
+        self.assertTrue(TEMPLATES["Demon Cultist Mage"].create().casts_bolt)
+        self.assertEqual(dict((s.template.name, s.chance) for s in DIFFICULTY_1_ENEMIES
+                              if s.open_on(41)),
+                         {"Demon Cultist": 16, "Demon Cultist Mage": 4, "Imp": 4})
+        stats = Character("A").stats()
+        b, foe, lost = self.skill_turn("Demon Cultist", [(3, 2)], (1, 2))
+        self.assertEqual(lost, [160 - stats["physical_defense"]])
+        self.assertEqual((b.units[0].armor_broken, b.units[0].shattered), (30, 0))
+        b, foe, lost = self.skill_turn("Demon Cultist Mage", [(3, 2)], (1, 2))
+        self.assertEqual(lost, [340 - stats["magical_defense"]])
+        self.assertEqual((b.units[0].armor_broken, b.units[0].shattered), (0, 30))
+
     def test_lesser_demon(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES
         t = TEMPLATES["Lesser Demon"]

@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1255 tests (with the old prototype's), all
+**Status (2026-12-25):** 1256 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2952,13 +2952,27 @@ specializes in:
     parties, all 3 bosses equally likely; the level 35 parties below do far better).
 - **Imp** (designer, 2026-12-25, **locked in**): the first enemy of floors 41-60. **300 HP, 140 ATK,
   50 PDEF, 50 MDEF** at Area Level 1 (600 / 280 / 100 / 100 on floor 41), **Fast**, no
-  evasion. **Skill: Claw Swipe** (200%), like the Lesser Demon. *Assumed:* melee range, +5% per
-  Area Level, chance 16 (its rarity isn't decided).
+  evasion. **Skill: Claw Swipe** (200%), like the Lesser Demon. **As rare
+  as the Demon Cultist Mage** (chance 4). *Assumed:* melee range, +5% per Area Level.
   - 4 of them, 4 battles a floor, no boss, clears of floors 41-60 (Classic / Front line / Back
     line / No tank), 24 runs: Set 1 4 / 4 / 4 / 12%, Set 2 0 / 12 / 0 / 20%, Set 3 16 / 45 / 8 /
     50%. Set 2 wipes around 42 / 46 / 45 / 48. The Cleric goes first, on floor 41-42.
   - Its speed makes it deadly: at Normal speed Set 2 clears 0 / 23 / 6 / 63%; 110 ATK or 200 HP
     change little. Only-Imp floors are a worst case.
+- **Demon Cultist** (designer, 2026-12-25, being tuned): **the baseline of floors 41-60** (chance
+  16). **400 HP, 80 ATK, 40 PDEF, 40 MDEF** at Area Level 1 (800 / 160 / 80 / 80 on floor 41),
+  Normal speed, Nimble evasion (15%). **Skill: Leader's Power Slash!** 200% ATK, then Armor
+  Break 30. *Assumed:* melee range, one target, +5% per Area Level.
+  - 4 of them, 4 battles a floor, no boss, clears of floors 41-60 (Classic / Front line / Back
+    line / No tank), 16 runs: Set 1 12 / 12 / 18 / 75%, Set 2 6 / 31 / 12 / 81%, Set 3 75 /
+    100 / 87 / 100%.
+- **Demon Cultist Mage** (designer, 2026-12-25, being tuned): floors 41-60, **4x rarer than the
+  Demon Cultist** (chance 4). **250 HP, 170 MATK, 30 PDEF, 70 MDEF** at Area Level 1 (500 / 340 /
+  60 / 140 on floor 41), Normal speed, no evasion. **Skill: Leader's Great Magic!** 200% MATK,
+  then Shatter 30. *Assumed:* casts Bolt from mage range, one target, +5% per Area Level.
+  - Real spawns (Cultist 67%, Cultist Mage 17%, Imp 17%), no boss, 30 runs: Set 1 3 / 13 / 26 /
+    63%, Set 2 3 / 23 / 56 / 76%, Set 3 43 / 90 / 93 / 100%. Without the Mage Set 2 10 / 33 /
+    56 / 70%, without the Imp 23 / 63 / 60 / 93%.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2

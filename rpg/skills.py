@@ -1701,6 +1701,16 @@ SKILLS = {
         "Claw Swipe", ENEMY_SKILL, mp_cost=0,
         description="Lesser Demon, Imp. Deal 200% ATK to a target in range.",
         damage_type="physical", damage_percent=200),
+    "Leader's Power Slash!": Skill(
+        "Leader's Power Slash!", ENEMY_SKILL, mp_cost=0,
+        description="Demon Cultist. Deal 200% ATK to a target in range and apply "
+                    "Armor Break 30.",
+        damage_type="physical", damage_percent=200, after_break=30),
+    "Leader's Great Magic!": Skill(
+        "Leader's Great Magic!", ENEMY_SKILL, mp_cost=0,
+        description="Demon Cultist Mage. Deal 200% MATK to a target in range and apply "
+                    "Shatter 30.",
+        damage_type="magical", damage_percent=200, after_shatter=30),
     "Energy Blast": Skill(
         "Energy Blast", ENEMY_SKILL, mp_cost=0,
         description="Skeleton Mage. Deal 180% MATK to a target in range.",

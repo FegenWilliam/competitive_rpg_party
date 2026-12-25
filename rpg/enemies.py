@@ -189,6 +189,16 @@ TEMPLATES = {
                            magical_defense=50, speed="fast", evasion="nimble",
                            attack_range="melee", growth=5, flees_after=3),
     # --- floors 41-60 ---
+    # Being tuned (designer, 2026-12-25): the baseline of these floors.
+    "Demon Cultist": EnemyTemplate("Demon Cultist", "physical", attack=80, hp=400,
+                                   physical_defense=40, magical_defense=40, speed="normal",
+                                   evasion="nimble", attack_range="melee",
+                                   skill="Leader's Power Slash!", growth=5),
+    # Being tuned (designer, 2026-12-25).
+    "Demon Cultist Mage": EnemyTemplate("Demon Cultist Mage", "magical", attack=170, hp=250,
+                                        physical_defense=30, magical_defense=70,
+                                        speed="normal", evasion="normal", attack_range="mage",
+                                        skill="Leader's Great Magic!", growth=5),
     # Locked in (designer, 2026-12-25).
     "Imp": EnemyTemplate("Imp", "physical", attack=140, hp=300, physical_defense=50,
                          magical_defense=50, speed="fast", evasion="normal",
@@ -242,7 +252,9 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         # 30% rarer than the Knight
                         Spawn(TEMPLATES["Skeleton Sharpshooter"], 21, 40, chance=11.2),
                         Spawn(TEMPLATES["Mimic"], 21, 40, percent=1),
-                        Spawn(TEMPLATES["Imp"], 41, 60, chance=16)]
+                        Spawn(TEMPLATES["Demon Cultist"], 41, 60, chance=16),
+                        Spawn(TEMPLATES["Demon Cultist Mage"], 41, 60, chance=4),
+                        Spawn(TEMPLATES["Imp"], 41, 60, chance=4)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
                        Spawn(TEMPLATES["Orc Shaman"], 10, 20),
