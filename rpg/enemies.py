@@ -267,12 +267,12 @@ TEMPLATES = {
         "Ascended Cultist Mage", "magical", attack=400, hp=4000, physical_defense=110,
         magical_defense=250, speed="normal", evasion="nimble", attack_range="mage",
         skill="Mys", growth=5),
-    # Being tuned (designer, 2026-12-25)
+    # Locked in (designer, 2026-12-25)
     "Demon-Possessed Golem": EnemyTemplate(
         "Demon-Possessed Golem", "physical", attack=150, hp=10000, physical_defense=250,
         magical_defense=250, speed="slow", evasion="normal", attack_range="melee",
         skill="Tar", growth=5),
-    # Being tuned (designer, 2026-12-25)
+    # Locked in (designer, 2026-12-25)
     "Ascended Cultist Shaman": EnemyTemplate(
         "Ascended Cultist Shaman", "magical", attack=150, hp=3000, physical_defense=250,
         magical_defense=400, speed="normal", evasion="normal", attack_range="mage",

@@ -3102,11 +3102,11 @@ specializes in:
     Cycle's end). *Assumed:* only if the hit lands.
   - 160 fresh fights (2 Cultists + 1 Mage, floor 81, Set 2): 45 Bolts and 1 Mys at 60 PDEF, 102
     and 5 at 150, 115 and 9 at 250. (First try, 2500 HP / 60 MDEF / Slow: 3 Bolts, no Mys.)
-- **Demon-Possessed Golem** (designer, 2026-12-25, being tuned): floors 81-100. **10000 HP, 150
+- **Demon-Possessed Golem** (designer, 2026-12-25, **locked in**): floors 81-100. **10000 HP, 150
   ATK, 250 PDEF, 250 MDEF** at Area Level 1 (30000 / 450 / 750 / 750 on floor 81), Slow, Normal
   evasion, melee. *Assumed:* "2x of Ascended Cultist" = **2x rarer** (chance 8).
   - Skill every 3rd turn: **Tar** - 300% of its ATK to one target, then **Stagger 3**.
-- **Ascended Cultist Shaman** (designer, 2026-12-25, being tuned): floors 81-100. **3000 HP, 150
+- **Ascended Cultist Shaman** (designer, 2026-12-25, **locked in**): floors 81-100. **3000 HP, 150
   MATK, 250 PDEF, 400 MDEF** at Area Level 1 (9000 / 450 / 750 / 1200 on floor 81), Normal speed
   and evasion. **2x rarer than the Mage** (chance 2). *Assumed:* mage range (casts Bolt).
   - Skill every 3rd turn: **Ten** - **Disoriented** (deal 50% damage) on **all enemies until the
@@ -3115,7 +3115,7 @@ specializes in:
   - Passive: **Save Me!** - **Immortality**: fatal damage leaves it at 1 HP and it can't die for
     the rest of the Cycle; at the next **Cycle Start it heals 50% of its max HP**. *Assumed:*
     **once per battle** (the players' is once per floor). (`Enemy.save_me`)
-  - **Seen, not decided:** Save Me! worked in every test fight; Ten is rare (it dies before its
+  - **Ten stays rare on purpose** (designer: it's annoying). Save Me! worked in every test fight; Ten is rare (it dies before its
     3rd turn): 5 casts in 192 fresh fights with Set 2, 8 at 300 PDEF, 11 at 400; none at the
     first 100 PDEF.
   - All four floors 81-100 enemies, no boss, 16 runs: Set 2 0% (wipes around 84 / 82 / 85 / 82),
