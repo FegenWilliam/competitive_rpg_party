@@ -575,6 +575,17 @@ class GoblinBenchmarkTest(unittest.TestCase):
         run.fight_next()
         self.assertEqual(seen, [[]])
 
+    def test_imp(self):
+        from rpg.enemies import DIFFICULTY_1_ENEMIES
+        t = TEMPLATES["Imp"]
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        for level, numbers in ((1, [300, 140, 50, 50, 6, 3, 0]), (21, [600, 280, 100, 100, 6, 3, 0])):
+            stats = t.create(area_level=level).stats
+            self.assertEqual([stats[k] for k in keys], numbers)
+        spawn, = [s for s in DIFFICULTY_1_ENEMIES if s.template is t]
+        self.assertEqual((spawn.first, spawn.last, t.skill, t.boss), (41, 60, "Claw Swipe", False))
+
     def test_lesser_demon(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES
         t = TEMPLATES["Lesser Demon"]

@@ -1699,7 +1699,7 @@ SKILLS = {
         damage_type="physical", damage_percent=100, stagger=2),
     "Claw Swipe": Skill(
         "Claw Swipe", ENEMY_SKILL, mp_cost=0,
-        description="Lesser Demon. Deal 200% ATK to a target in range.",
+        description="Lesser Demon, Imp. Deal 200% ATK to a target in range.",
         damage_type="physical", damage_percent=200),
     "Energy Blast": Skill(
         "Energy Blast", ENEMY_SKILL, mp_cost=0,

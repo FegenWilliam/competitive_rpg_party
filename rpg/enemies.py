@@ -188,6 +188,11 @@ TEMPLATES = {
     "Mimic": EnemyTemplate("Mimic", "physical", attack=80, hp=1000, physical_defense=50,
                            magical_defense=50, speed="fast", evasion="nimble",
                            attack_range="melee", growth=5, flees_after=3),
+    # --- floors 41-60 ---
+    # Being tuned (designer, 2026-12-25).
+    "Imp": EnemyTemplate("Imp", "physical", attack=140, hp=300, physical_defense=50,
+                         magical_defense=50, speed="fast", evasion="normal",
+                         attack_range="melee", skill="Claw Swipe", growth=5),
     # --- bosses ---
     # Locked in (designer, 2026-12-25).
     "Lesser Demon": EnemyTemplate("Lesser Demon", "physical", attack=350, hp=3000,
@@ -236,7 +241,8 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Skeleton Mage"], 21, 40, chance=8),
                         # 30% rarer than the Knight
                         Spawn(TEMPLATES["Skeleton Sharpshooter"], 21, 40, chance=11.2),
-                        Spawn(TEMPLATES["Mimic"], 21, 40, percent=1)]
+                        Spawn(TEMPLATES["Mimic"], 21, 40, percent=1),
+                        Spawn(TEMPLATES["Imp"], 41, 60, chance=16)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
                        Spawn(TEMPLATES["Orc Shaman"], 10, 20),

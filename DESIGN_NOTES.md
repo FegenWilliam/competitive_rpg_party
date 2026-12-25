@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1254 tests (with the old prototype's), all
+**Status (2026-12-25):** 1255 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2950,6 +2950,13 @@ specializes in:
     60 / 86 / 100 / 80%.
   - Floors 35-40 with random bosses, +10 and +5 gear: 3 / 3 / 8 / 13% clears (level 21
     parties, all 3 bosses equally likely; the level 35 parties below do far better).
+- **Imp** (designer, 2026-12-25, being tuned): the first enemy of floors 41-60. **300 HP, 140 ATK,
+  50 PDEF, 50 MDEF** at Area Level 1 (600 / 280 / 100 / 100 on floor 41), **Fast**, no
+  evasion. **Skill: Claw Swipe** (200%), like the Lesser Demon. *Assumed:* melee range, +5% per
+  Area Level, chance 16 (its rarity isn't decided).
+  - 4 of them, 4 battles a floor, no boss, clears of floors 41-60 (Classic / Front line / Back
+    line / No tank), 24 runs: Set 1 4 / 4 / 4 / 12%, Set 2 0 / 12 / 0 / 20%, Set 3 16 / 45 / 8 /
+    50%. Set 2 wipes around 42 / 46 / 45 / 48. The Cleric goes first, on floor 41-42.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2
