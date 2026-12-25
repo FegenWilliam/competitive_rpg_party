@@ -178,13 +178,13 @@ TEMPLATES = {
                                    physical_defense=15, magical_defense=35, speed="normal",
                                    evasion="normal", attack_range="mage", skill="Energy Blast",
                                    growth=5),
-    # Being tuned (designer, 2026-12-25): an upgraded Skeleton Archer.
+    # Locked in (designer, 2026-12-25): an upgraded Skeleton Archer.
     "Skeleton Sharpshooter": EnemyTemplate("Skeleton Sharpshooter", "physical", attack=80, hp=150,
                                            physical_defense=10, magical_defense=10,
                                            speed="normal", evasion="normal",
                                            attack_range="ranged", skill="Aimed Shot (Enemy)",
                                            growth=5),
-    # Being tuned (designer, 2026-12-25). Runs away; its point is its loot (later).
+    # Locked in (designer, 2026-12-25). Runs away; its point is its loot (later).
     "Mimic": EnemyTemplate("Mimic", "physical", attack=80, hp=1000, physical_defense=50,
                            magical_defense=50, speed="fast", evasion="nimble",
                            attack_range="melee", growth=5, flees_after=3),

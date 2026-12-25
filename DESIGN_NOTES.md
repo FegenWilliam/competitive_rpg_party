@@ -2925,14 +2925,14 @@ specializes in:
   the Rock Golem or the Archmage, equally likely. *Assumed:* as the Skeleton Mage.
   - Alone against a full-HP Set 2 party, floor 28 / 40: Classic wins 90 / 56%, Front line 90 /
     36%, Back line 100 / 100%, No tank 100 / 96%. With +5 weapon and +3 the rest 96-100%.
-- **Skeleton Sharpshooter** (designer, 2026-12-25, being tuned): floors 21-40, tentatively 30%
+- **Skeleton Sharpshooter** (designer, 2026-12-25, **locked in**): floors 21-40, 30%
   rarer than the Skeleton Knight (chance 11.2). **150 HP, 80 ATK, 10 PDEF, 10 MDEF** at Area
   Level 1 (225 / 120 / 15 / 15 on floor 21); the rest is the Skeleton Archer's: Normal speed,
-  no evasion, bow range, Aimed Shot (150%, Armor Break 20). The ATK may be toned down.
+  no evasion, bow range, Aimed Shot (150%, Armor Break 20). 80 ATK stays (70 was offered).
   - 2 of them with 2 Skeleton Knights, 4 battles a floor, no boss, gear at +5 weapon and +3 the
     rest, clears of floors 21-40 (Classic / Front line / Back line / No tank): 80 ATK 0 / 62 /
     41 / 95%, 70 ATK 8 / 79 / 45 / 95%; 4 Knights 25 / 79 / 45 / 100%.
-- **Mimic** (designer, 2026-12-25, being tuned): **1000 HP, 80 ATK, 50 PDEF, 50 MDEF** at Area
+- **Mimic** (designer, 2026-12-25, **locked in**): **1000 HP, 80 ATK, 50 PDEF, 50 MDEF** at Area
   Level 1 (1500 / 120 / 75 / 75 on floor 21), Fast, Nimble evasion (15%). **Exactly 1% of
   spawns** (`Spawn(percent=1)`: the others share the rest). **Runs away at the end of Cycle
   3**: no kill, no rewards; if it was the last enemy, the party wins.
