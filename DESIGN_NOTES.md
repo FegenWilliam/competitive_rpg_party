@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1258 tests (with the old prototype's), all
+**Status (2026-12-25):** 1259 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2992,6 +2992,19 @@ specializes in:
     2 / 2%.
   - Alone against a full-HP party none is a threat to Set 2 (98-100% wins on floor 60), and
     there the Archmage takes more HP (16%) than the Lesser Demon (8%) and the Devout (4%).
+- **Demon Cultist Dagger Thrower** (designer, 2026-12-25, being tuned): floors 41-60. **300 HP, 120
+  ATK, 20 PDEF, 20 MDEF** at Area Level 1 (600 / 240 / 40 / 40 on floor 41), Normal speed,
+  Nimble evasion (15%). **Skill: Leader's Fast Dagger Combo!** 130% ATK to one target, **twice**:
+  PDEF, the 5% minimum and evasion count on each dagger. *Assumed:* bow range, +5% per Area
+  Level, as rare as the Cultist Mage (chance 4).
+- **Flesh Golem** (designer, 2026-12-25, being tuned): floors 41-60. **1200 HP, 70 ATK, 100 PDEF, 100
+  MDEF** at Area Level 1 (2400 / 140 / 200 / 200 on floor 41), Slow, no evasion. **Skill: Body
+  Slam** (100%, Stagger 2). *Assumed:* melee range, +5% per Area Level, as rare as the Cultist
+  Mage (chance 4).
+  - With both, real spawns, no boss, floors 41-60, 24 runs, clears (Classic / Front line / Back
+    line / No tank): Set 1 0 / 4 / 29 / 83%, Set 2 4 / 16 / 66 / 87%, Set 3 58 / 79 / 95 / 100%.
+    Set 2 against 2 Demon Cultists + 2 Throwers 8 / 33 / 20 / 62%, + 2 Flesh Golems 20 / 70 /
+    87 / 100%.
 - **The Leader** the Demon Cultists shout about in their skill names **is the floor 100 boss**
   (designer, 2026-12-25). Numbers and skills not designed yet.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.

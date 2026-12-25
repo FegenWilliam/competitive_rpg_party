@@ -2848,11 +2848,32 @@ class Battle(object):
         if skill.divine_form and unit.character is not None:
             unit.character.divine_form_floor = self.floor
 
+    def enemy_strike_parts(self, skill):
+        """An enemy's multi-hit skill as one plain skill per hit."""
+        parts = []
+        for percent in skill.strikes * skill.strike_pairs:
+            part = self.combo_part(skill, percent)
+            part.strikes = None
+            parts.append(part)
+        return parts
+
+    def enemy_strikes(self, unit, target, skill, name):
+        """Each hit on its own: evasion and defense. Earthen (Trial): Staggers
+        once if any hit landed."""
+        landed = False
+        for part in self.enemy_strike_parts(skill):
+            if target.alive and unit.alive and self.strike(unit, target, part, name) > 0:
+                landed = True
+        if landed and target.alive and getattr(unit.enemy, "skill_stagger", 0):
+            target.movement.stagger(unit.enemy.skill_stagger)
+
     def multi_strike_estimate(self, unit, target, skill):
         return self.remember("multi_strike", unit, target, skill, None,
                              lambda: self._multi_strike_estimate(unit, target, skill))
 
     def _multi_strike_estimate(self, unit, target, skill, crit_pct=None):
+        if unit.character is None:
+            return sum(self.hit_amount(unit, target, p) for p in self.enemy_strike_parts(skill))
         return sum(sum(self.strike_amount(unit, target, skill, p, crit_pct,
                                           broken=(skill.after_break * i
                                                   + skill.strike_break_before * (i + 1))))
@@ -5422,6 +5443,8 @@ class Battle(object):
             self.rolled_hits(unit, target, skill, name)
         elif skill.strikes and unit.character is not None:
             self.multi_strike(unit, [v for v, _ in plan.hits], skill, name)
+        elif skill.strikes:
+            self.enemy_strikes(unit, target, skill, name)
         else:
             if unit.character is not None and unit.weapon_type == "bow":
                 gain, cap, save = unit.barrage_stats()

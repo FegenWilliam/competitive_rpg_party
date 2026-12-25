@@ -1694,8 +1694,8 @@ SKILLS = {
         damage_type="magical", damage_percent=150),
     "Body Slam": Skill(
         "Body Slam", ENEMY_SKILL, mp_cost=0,
-        description="Lesser Cracked Golem, Rock Golem. Deal 100% ATK to a target in range "
-                    "and Stagger it 2.",
+        description="Lesser Cracked Golem, Rock Golem, Flesh Golem. Deal 100% ATK to a target "
+                    "in range and Stagger it 2.",
         damage_type="physical", damage_percent=100, stagger=2),
     "Claw Swipe": Skill(
         "Claw Swipe", ENEMY_SKILL, mp_cost=0,
@@ -1706,6 +1706,10 @@ SKILLS = {
         description="Demon Cultist, Demon Cultist Devout. Deal 200% ATK to a target in range and apply "
                     "Armor Break 30.",
         damage_type="physical", damage_percent=200, after_break=30),
+    "Leader's Fast Dagger Combo!": Skill(
+        "Leader's Fast Dagger Combo!", ENEMY_SKILL, mp_cost=0,
+        description="Demon Cultist Dagger Thrower. Deal 130% ATK to a target in range twice.",
+        damage_type="physical", strikes=(130, 130)),
     "Leader's Great Magic!": Skill(
         "Leader's Great Magic!", ENEMY_SKILL, mp_cost=0,
         description="Demon Cultist Mage, Demon Cultist Archmage. Deal 200% MATK to a "

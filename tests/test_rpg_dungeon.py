@@ -600,7 +600,8 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertTrue(TEMPLATES["Demon Cultist Mage"].create().casts_bolt)
         self.assertEqual(dict((s.template.name, s.chance) for s in DIFFICULTY_1_ENEMIES
                               if s.open_on(41)),
-                         {"Demon Cultist": 16, "Demon Cultist Mage": 4, "Imp": 4})
+                         {"Demon Cultist": 16, "Demon Cultist Mage": 4, "Imp": 4,
+                          "Demon Cultist Dagger Thrower": 4, "Flesh Golem": 4})
         stats = Character("A").stats()
         b, foe, lost = self.skill_turn("Demon Cultist", [(3, 2)], (1, 2))
         self.assertEqual(lost, [160 - stats["physical_defense"]])
@@ -608,6 +609,23 @@ class GoblinBenchmarkTest(unittest.TestCase):
         b, foe, lost = self.skill_turn("Demon Cultist Mage", [(3, 2)], (1, 2))
         self.assertEqual(lost, [340 - stats["magical_defense"]])
         self.assertEqual((b.units[0].armor_broken, b.units[0].shattered), (0, 30))
+
+    def test_dagger_thrower_and_flesh_golem(self):
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        for name, one, floor_41 in (
+                ("Demon Cultist Dagger Thrower", [300, 120, 20, 20, 4, 2, 15],
+                 [600, 240, 40, 40, 4, 2, 15]),
+                ("Flesh Golem", [1200, 70, 100, 100, 3, 1, 0], [2400, 140, 200, 200, 3, 1, 0])):
+            for level, numbers in ((1, one), (21, floor_41)):
+                stats = TEMPLATES[name].create(area_level=level).stats
+                self.assertEqual([stats[k] for k in keys], numbers)
+        self.assertEqual(TEMPLATES["Flesh Golem"].skill, "Body Slam")
+        self.assertEqual(TEMPLATES["Demon Cultist Dagger Thrower"].attack_range, "ranged")
+        pdef = Character("A").stats()["physical_defense"]
+        b, foe, lost = self.skill_turn("Demon Cultist Dagger Thrower", [(3, 2), (3, 3)], (1, 2))
+        self.assertEqual(lost, [2 * (156 - pdef), 0])       # PDEF counts on each dagger
+        self.assertEqual(b.real_hits, 2)
 
     def test_demon_cultist_bosses(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES
