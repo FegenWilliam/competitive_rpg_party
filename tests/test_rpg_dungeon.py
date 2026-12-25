@@ -890,6 +890,31 @@ class GoblinBenchmarkTest(unittest.TestCase):
         with self.assertRaises(ValueError):   # floor 100 is the Leader's
             pick(DIFFICULTY_1_BOSSES, 100, random.Random(1))
 
+    def test_aggro_does_not_cancel_buffs_and_whole_map_skills(self):
+        from rpg.battle import Battle
+
+        def taunted(name):
+            """Its skill turn under B's Aggro, its own target being A."""
+            b = Battle([(Character("A"), (4, 0), None, None), (Character("B"), (4, 7), None, None)],
+                       [(TEMPLATES[name].create(), (0, 0))], random.Random(1))
+            foe = b.units[-1]
+            for u in b.units[:-1]:
+                u.hp = 10 ** 6
+            b.units[0].hp -= 1
+            foe.aggro_on, foe.aggro_turns = b.units[1].uid, 1
+            b.cycles, foe.skill_timer.left = 1, 1
+            before = [u.hp for u in b.units[:-1]]
+            b.take_turn(foe)
+            return b, foe, [x > u.hp for x, u in zip(before, b.units)]
+        for name in ("Higher Demon", "Bird of Hell"):
+            self.assertEqual(taunted(name)[2], [True, True], name)
+        b, foe, lost = taunted("Ascended Cultist Shaman")
+        self.assertEqual([u.disoriented for u in b.units[:-1]], [True, True])
+        for name, buff in (("Goblin Scout", "Run"), ("Skeleton Shielder", "Shield Up")):
+            b, foe, lost = taunted(name)
+            self.assertTrue(foe.has_buff(buff), name)
+            self.assertGreater(foe.tile[1], 3 if buff == "Run" else 0, name)     # towards B
+
     def test_idatenmystar(self):
         from rpg.battle import Battle
         from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES, DIFFICULTY_1_FINAL_BOSS

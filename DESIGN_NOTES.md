@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1274 tests (with the old prototype's), all
+**Status (2026-12-25):** 1275 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3160,10 +3160,7 @@ specializes in:
       enemies** (20700 on floor 100).
     - *Assumed:* Stunned on that Cycle = it comes on his next turn; Windswept = 1 Cycle later;
       Trials that make skills more often take 1 Cycle off each number.
-  - **Aggro doesn't cancel them** (the Aggro rule: skill on its skill turns). *Open:* other
-    enemies' skills that hit everyone, an area or themselves are still lost on a taunted turn
-    (Higher Demon, Bird of Hell, Shaman...). Fixing it for all changes little for Set 5 on floors
-    81-99: 37 / 68 / 43 / 68% clears instead of 31 / 68 / 62 / 68%.
+  - Aggro doesn't cancel them (see Aggro).
   - **The goal (designer): Set 5 beats him cleanly, Set 4 at most 10% of the time.** After floor
     100's 4 battles, 32 runs: Set 4 3 / 9 / 3 / 0%, Set 5 81 / 100 / 100 / 93%. (At the first
     150000 HP Set 4 won 9 / 28 / 31 / 0%.)
@@ -3587,6 +3584,12 @@ specializes in:
   Attack). If it can't reach, it moves as close as it can (**the bare
   minimum**, designer 2026-12-24; it only stays put if nothing brings it closer).
   **Always 1 turn**, unless anything else adds to it.
+  - **Aggro doesn't cancel an enemy's buffs or skills that reach the whole map** (designer,
+    2026-12-25): Run, Shield Up, Ten, Demonic Advent, Agonizing Scream and both Demonic
+    Devastations happen even on a taunted turn (they used to be lost). Buffs are cast on the way
+    to the taunter. Smaller areas (Swipe, Dark Hex...) are aimed at the taunter.
+    (`Battle.skill_despite_aggro`) Set 5's clears of floors 81-99, 24 runs: 37 / 66 / 58 / 58%
+    before, 37 / 66 / 33 / 58% after; no real change on floors 1-20 and 61-80.
 - **Taunt** (redone 2026-12-24; was 20 MP, 2 tiles, no diagonals) - MP 18:
   target an enemy **within 3 tiles** of you, **diagonals included** (the 7x7
   square, as Provoking Cry's ring), and apply Aggro.

@@ -4215,9 +4215,10 @@ class Battle(object):
             self.memo = None
 
     def skill_despite_aggro(self, unit):
-        """Aggro doesn't cancel the skills Idatenmystar has at set Cycles: they
-        hit everyone (the taunter too) or are cast on the way to the taunter."""
-        return bool(unit.enemy is not None and unit.skill_turn and unit.enemy.skill_clock)
+        """Aggro doesn't cancel an enemy's buffs (cast on the way to the
+        taunter) or skills that reach the whole map (the taunter too)."""
+        return unit.enemy is not None and any(
+            s.buff_cycles or s.disorient_all or s.all_enemies for s in unit.usable_skills())
 
     def strategy_plan(self, unit):
         strategy = unit.strategy
@@ -5387,7 +5388,9 @@ class Battle(object):
             # Its Movement counts right away (a refresh gives nothing extra).
             unit.movement.left += max(0, unit.stats().get("movement", 0) - before)
             if unit.enemy is not None and skill.buff_stats.get("movement"):     # Run
-                closer = self.move_closer(unit, unit.lock)
+                goal = (unit.forced if unit.forced is not None and unit.forced.alive
+                        else unit.lock)       # under Aggro: to the taunter
+                closer = self.move_closer(unit, goal)
                 if closer is not None:
                     self.move(unit, closer.path)
             return 0
