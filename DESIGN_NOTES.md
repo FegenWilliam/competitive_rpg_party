@@ -2940,15 +2940,14 @@ specializes in:
   - **LOOT NOTE (designer): the Mimic's mechanics are about loot.** What it drops when killed
     is for the loot chat. A battle's rewards already leave out enemies that ran away
     (`BattleResult.fled`).
-- **Lesser Demon** (designer, 2026-12-25, being tuned): **boss, floors 35-40. 2500 HP, 300 ATK,
-  40 PDEF, 40 MDEF** at Area Level 1 (4625 / 555 / 74 / 74 on floor 35), Normal speed, no
-  evasion. **Claw Swipe:** 200% ATK to one target. From floor 35 the boss is the Rock Golem,
-  the Archmage or the Demon, equally likely. *Assumed:* PATK, melee range, no element, +5% per
-  Area Level.
-  - Alone against a full-HP party, floor 35 / 40 wins: Set 2 Classic 63 / 46%, Front line 86 /
-    70%, Back line 100 / 100%, No tank 76 / 70%; with +5 weapon and +3 the rest 93-100%.
-  - A Claw Swipe (1110 on floor 35) kills anyone in Set 2 from full HP; with +3 on the other
-    slots an average Tank just survives it.
+- **Lesser Demon** (designer, 2026-12-25, being tuned): **boss, floors 35-40, meant to be way
+  stronger than the others. 3000 HP, 400 ATK, 60 PDEF, 60 MDEF** at Area Level 1 (5550 / 740 /
+  111 / 111 on floor 35; was 2500 / 300 / 40 / 40), Normal speed, no evasion. **Claw Swipe:**
+  200% ATK to one target. From floor 35 the boss is the Rock Golem, the Archmage or the
+  Demon, equally likely. *Assumed:* PATK, melee range, no element, +5% per Area Level.
+  - Alone against a full-HP party on floor 40, wins (Classic / Front line / Back line / No
+    tank): Set 2 30 / 0 / 96 / 60%, +5 weapon and +3 the rest 70 / 46 / 100 / 93%, +10 and +5
+    83 / 86 / 100 / 100%. The Archmage: 56 / 36 / 100 / 96%, 100 / 96 / 100 / 100%, 100%.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2

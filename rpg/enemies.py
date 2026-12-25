@@ -190,8 +190,8 @@ TEMPLATES = {
                            attack_range="melee", growth=5, flees_after=3),
     # --- bosses ---
     # Being tuned (designer, 2026-12-25).
-    "Lesser Demon": EnemyTemplate("Lesser Demon", "physical", attack=300, hp=2500,
-                                  physical_defense=40, magical_defense=40, speed="normal",
+    "Lesser Demon": EnemyTemplate("Lesser Demon", "physical", attack=400, hp=3000,
+                                  physical_defense=60, magical_defense=60, speed="normal",
                                   evasion="normal", attack_range="melee", boss=True,
                                   skill="Claw Swipe", growth=5),
     # Locked in (designer, 2026-12-25).
