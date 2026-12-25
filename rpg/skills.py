@@ -1710,6 +1710,10 @@ SKILLS = {
         "Leader's Fast Dagger Combo!", ENEMY_SKILL, mp_cost=0,
         description="Demon Cultist Dagger Thrower. Deal 130% ATK to a target in range twice.",
         damage_type="physical", strikes=(130, 130)),
+    "See ya!": Skill(
+        "See ya!", ENEMY_SKILL, mp_cost=0,
+        description="Daemian. Deal 250% ATK to a target in range.",
+        damage_type="physical", damage_percent=250),
     "Leader's Great Magic!": Skill(
         "Leader's Great Magic!", ENEMY_SKILL, mp_cost=0,
         description="Demon Cultist Mage, Demon Cultist Archmage. Deal 200% MATK to a "

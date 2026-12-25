@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1259 tests (with the old prototype's), all
+**Status (2026-12-25):** 1260 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -166,7 +166,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   special cases set aside ("base game first").
 - **All enhancement numbers are placeholders** (buff ranges, costs, boots
   steps per Movement, mark/implicit buffs, reforge gold).
-- **Loot doesn't drop yet:** rewards are 0 (the Mimic's special loot waits for this too). Bundles and the party's
+- **Loot doesn't drop yet:** rewards are 0 (the Mimic's and Daemian's special loot wait for this too). Bundles and the party's
   60-slot Inventory exist (`rpg/loot.py`, economy chat 2026-12-18).
 - **Stat order:** flats first (weapon ATK included), then one additive %
   pool per stat. Old notes saying "class perks before gear" are outdated.
@@ -3008,6 +3008,17 @@ specializes in:
     line / No tank): Set 1 0 / 4 / 29 / 83%, Set 2 4 / 16 / 66 / 87%, Set 3 58 / 79 / 95 / 100%.
     Set 2 against 2 Demon Cultists + 2 Throwers 8 / 33 / 20 / 62%, + 2 Flesh Golems 20 / 70 /
     87 / 100%.
+- **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, being tuned): **the hard, rare
+  boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
+  through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1
+  (10000 / 900 / 300 / 300 on floor 41). **Skill: See ya!** 250% ATK to one target.
+  *Assumed:* Normal speed, no evasion, melee range, +5% per Area Level, he doesn't run away.
+  - **LOOT NOTE (designer): beating him gives a massive loot bonus, or guaranteed loot.** Which
+    one is for the loot chat.
+  - Alone against a full-HP party on floor 41 / 60, 30 runs, wins: Set 1 Classic 40 / 10%, Front
+    line 63 / 20%, Back line 100 / 93%, No tank 96 / 100%; Set 2 86 / 60%, 56 / 30%, 100 / 100%,
+    100 / 96%; Set 3 100 / 80%, 100 / 96%, 100 / 100%, 100 / 100%. The Lesser Demon and the
+    Cultist Archmage lose to Set 2 every time.
 - **The Leader** the Demon Cultists shout about in their skill names **is the floor 100 boss**
   (designer, 2026-12-25). Numbers and skills not designed yet.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.

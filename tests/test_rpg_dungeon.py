@@ -610,6 +610,24 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual(lost, [340 - stats["magical_defense"]])
         self.assertEqual((b.units[0].armor_broken, b.units[0].shattered), (0, 30))
 
+    def test_daemian(self):
+        from rpg.enemies import DIFFICULTY_1_BOSSES, pick
+        name = "Daemian, the Cultist's Spy and Looter"
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        for level, numbers in ((1, [5000, 450, 150, 150, 4, 2, 0]),
+                               (21, [10000, 900, 300, 300, 4, 2, 0])):
+            stats = TEMPLATES[name].create(area_level=level).stats
+            self.assertEqual([stats[k] for k in keys], numbers)
+        roll = lambda x, floor: pick(DIFFICULTY_1_BOSSES, floor,
+                                     type("R", (), {"random": lambda s: x})()).name
+        for floor in (41, 60):                    # exactly 1%
+            self.assertEqual([roll(x, floor) == name for x in (0.0, 0.0099, 0.01, 0.999)],
+                             [True, True, False, False])
+        self.assertNotEqual(roll(0.0, 40), name)
+        b, foe, lost = self.skill_turn(name, [(3, 2), (3, 3)], (1, 2))
+        self.assertEqual(lost, [1125 - b.units[0].stats()["physical_defense"], 0])
+
     def test_dagger_thrower_and_flesh_golem(self):
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
                 "movement", "initiative", "evasion")

@@ -214,6 +214,12 @@ TEMPLATES = {
                                  evasion="normal", attack_range="melee", skill="Body Slam",
                                  growth=5),
     # --- bosses ---
+    # Being tuned (designer, 2026-12-25): the hard, rare boss of floors 41-60.
+    # Its point is its loot (later: a massive loot bonus or guaranteed loot).
+    "Daemian, the Cultist's Spy and Looter": EnemyTemplate(
+        "Daemian, the Cultist's Spy and Looter", "physical", attack=450, hp=5000,
+        physical_defense=150, magical_defense=150, speed="normal", evasion="normal",
+        attack_range="melee", boss=True, skill="See ya!", growth=5),
     # Locked in (designer, 2026-12-25): both harder than the Rock Golem,
     # slightly easier than the Lesser Demon.
     "Demon Cultist Devout": EnemyTemplate("Demon Cultist Devout", "physical", attack=240,
@@ -287,4 +293,5 @@ DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Lesser Demon"], 35, 40, chance=1),   # the rarest
                        Spawn(TEMPLATES["Demon Cultist Devout"], 41, 60, chance=4),
                        # slightly rarer than the Devout
-                       Spawn(TEMPLATES["Demon Cultist Archmage"], 45, 60, chance=3)]
+                       Spawn(TEMPLATES["Demon Cultist Archmage"], 45, 60, chance=3),
+                       Spawn(TEMPLATES["Daemian, the Cultist's Spy and Looter"], 41, 60, percent=1)]
