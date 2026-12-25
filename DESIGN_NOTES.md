@@ -2861,7 +2861,7 @@ specializes in:
   - Full runs with everything, floors 1-20, +5 gear (40 runs): clears without Trials
     Classic 82%, Front line 97%, Back line and No tank 100%; with a random Trial every
     floor 10 / 30 / 22 / 75%. With Trials, 53 of 105 wipes were to the Shaman.
-- **Skeleton Knight** (designer, 2026-12-25, being tuned): the common floor 21-40 enemy, an
+- **Skeleton Knight** (designer, 2026-12-25, **locked in**): the common floor 21-40 enemy, an
   upgraded Skeleton. **150 HP, 75 ATK, 10 PDEF, 10 MDEF** at Area Level 1 (225 / 112 / 15 /
   15 on floor 21; was 200 HP, 80 ATK), **Hard Strike** (140%). The Giant Spider is 4x rarer
   (chance 16 to 4). *Assumed:* Normal speed, no evasion, PATK, melee range, no element, +5%
@@ -2892,6 +2892,9 @@ specializes in:
     One alone on floor 21 dies in under 2 Cycles and rarely kills anyone.
   - **The Giant Spider and the Lost Soul are both on the rare side** (designer): the common
     floor 21-40 enemies (the Skeleton Knight first) get a higher chance than the Spider's 4.
+  - **Seen, not decided:** with the Knight in the pool (Soul 9% of spawns, about one a floor),
+    Souls still cause most wipes: +10 weapon / +5 rest clears real mixed floors 21-40 in 0 / 5 /
+    2 / 27%, and 45 / 97 / 87 / 100% without Souls. Retest as the pool grows.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2
