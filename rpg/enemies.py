@@ -129,7 +129,7 @@ TEMPLATES = {
                                        physical_defense=70, magical_defense=10,
                                        speed="normal", evasion="normal",
                                        attack_range="melee", skill="Shield Up", growth=5),
-    # (designer, 2026-12-25.) Growth 5 assumed for these three and the Orc Shaman.
+    # Locked in, the Orc Shaman too (designer, 2026-12-25).
     "Goblin Scout": EnemyTemplate("Goblin Scout", "physical", attack=35, hp=70,
                                   physical_defense=10, magical_defense=10, speed="fast",
                                   evasion="nimble", attack_range="melee", skill="Run",

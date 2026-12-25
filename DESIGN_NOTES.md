@@ -103,9 +103,8 @@ wins (temporary).
 **NEXT (designer, 2026-12-24): ENEMIES. Then the economy** - enemies come first
 because they also dictate EXP, gold and loot.
 - **Now:** the **Goblin**, **Goblin Mage**, **Skeleton**, **Skeleton Shielder** and the
-  bosses **Goblin General** (floors 1-20) and **Skeleton Horseman** (6-20) are locked in;
-  **Goblin Scout**, **Skeleton Archer**, **Orc** and the boss **Orc Shaman** (10-20) are
-  being tuned. More enemies for 1-20 are coming. The Goblin: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
+  bosses **Goblin General** (floors 1-20) and **Skeleton Horseman** (6-20) are locked in, and
+  so are **Goblin Scout**, **Skeleton Archer**, **Orc** and the boss **Orc Shaman** (10-20). More enemies for 1-20 are coming. The Goblin: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
   Level 1, +5% per Area Level** (confirmed 2026-12-25; `rpg/enemies.py`). **It's the
   benchmark for every other enemy.** Its rules are done: see "Enemies and spawns" and "Area
   Level" (monster numbers will scale with it).
@@ -2839,11 +2838,11 @@ specializes in:
 - **All the normal enemies with real spawns**, floors 1-20, +5 gear, level 1 characters (40
   runs): all 4 parties always clear without Trials; with a random Trial every floor
   Classic 57%, Front line 75%, Back line 57%, No tank 90%.
-- **Goblin Scout, Skeleton Archer, Orc** (designer, 2026-12-25, being tuned), numbers at
-  Area Level 1. *Assumed:* floors 1-20, PATK, no element, +5% per Area Level.
+- **Goblin Scout, Skeleton Archer, Orc** (designer, **locked in** 2026-12-25), numbers at
+  Area Level 1. Floors 1-20, PATK, no element, +5% per Area Level.
   - **Goblin Scout: 70 HP, 35 ATK, 10 PDEF, 10 MDEF, Fast, Nimble (15% EVA)**, melee, 2x
     rarer than a Goblin. **Run:** +2 Movement this turn, +15 EVA until its next Turn
-    Start. *Assumed:* Run is the turn's action (like Shield Up): it moves, doesn't attack.
+    Start. Run is the turn's action (like Shield Up): it moves, doesn't attack.
   - **Skeleton Archer: 60 HP, 55 ATK, 5 PDEF, 5 MDEF**, Normal, no evasion, bow range, as
     common as a Goblin. **Aimed Shot (Enemy):** 150% ATK, then Armor Break 20 (after the
     hit, until Cycle End, as every Armor Break).
@@ -2851,10 +2850,10 @@ specializes in:
     Goblin Mage. **Club Hit:** 200% ATK.
   - **Spawn weights now:** Goblin 4, Skeleton 4, Skeleton Archer 4, Shielder 2, Scout 2,
     Goblin Mage 1, Orc 1.
-- **Orc Shaman** (designer, 2026-12-25, being tuned): **boss, floors 10-20. 500 HP, 100
+- **Orc Shaman** (designer, **locked in** 2026-12-25): **boss, floors 10-20. 500 HP, 100
   MATK, 30 PDEF, 60 MDEF**, Slow, no evasion, Mage range (so Bolt). **Dark Hex:** 150%
   MATK to a 3x3 area in range, aimed where it catches the most with its target among
-  them. *Assumed:* no element, +5% per Area Level, as likely as the other bosses.
+  them. No element, +5% per Area Level, as likely as the other bosses.
   - Full runs with everything, floors 1-20, +5 gear (40 runs): clears without Trials
     Classic 82%, Front line 97%, Back line and No tank 100%; with a random Trial every
     floor 10 / 30 / 22 / 75%. With Trials, 53 of 105 wipes were to the Shaman.
