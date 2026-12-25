@@ -20,7 +20,7 @@ and every +% stat bonus (Character.stats). That number is the
 
 Bonus Damage (Heavy Hitter, Backstab, Elven) is its own tick of the same
 hit: its own number, % Damage and the target's debuffs apply, then its
-own defense (it can be 0). It doesn't crit unless its rule says so.
+own defense (the same 5% minimum). It doesn't crit unless its rule says so.
 True damage ignores all of it: nothing buffs true damage.
 
 Weapon effect mods: "defense_bypass" ignores that much defense (not below
@@ -28,7 +28,46 @@ Weapon effect mods: "defense_bypass" ignores that much defense (not below
 """
 
 MIN_DAMAGE = 1
-MIN_DAMAGE_PERCENT = 5    # of the main tick before defense (designer, 2026-12-25)
+MIN_DAMAGE_PERCENT = 5    # of the damage before defense (designer, 2026-12-25)
+
+
+class Tick(int):
+    """Damage after defense that remembers its floor: the least it can
+    deal, so Block, Parry, Taunt... can't take it lower either."""
+
+    def __new__(cls, amount, floor=0):
+        tick = int.__new__(cls, amount)
+        tick.floor = floor
+        return tick
+
+    def __getnewargs__(self):
+        return int(self), self.floor
+
+
+def after_defense(amount, defense):
+    """THE defense rule, for everything defense reduces (hits, Bonus Damage,
+    Burn, Bleed, Drowning, Explosive Attacks): amount - defense, but at
+    least 5% of the amount (rounded down, never below 1)."""
+    floor = max(MIN_DAMAGE, int(amount * MIN_DAMAGE_PERCENT // 100))
+    return Tick(max(floor, int(amount - defense)), floor)
+
+
+def scale_tick(tick, percent):
+    """percent% of a tick, its floor too (Wind Arrow, Suppression). A hit
+    never rounds down to 0."""
+    if tick <= 0:
+        return 0
+    floor = max(MIN_DAMAGE, getattr(tick, "floor", 0) * percent // 100)
+    return Tick(max(floor, tick * percent // 100), floor)
+
+
+def reduce_tick(tick, percent):
+    """% damage reduction (Block, Parry, Taunt...), never below the floor.
+    0 stays 0 (Suppression)."""
+    if tick <= 0:
+        return 0
+    floor = max(MIN_DAMAGE, getattr(tick, "floor", 0))
+    return Tick(max(floor, tick * (100 - percent) // 100), floor)
 
 
 def true_damage(amount):
@@ -71,13 +110,13 @@ def boost(amount, attacker_stats, defender_stats, damage_boost=0):
 def bonus_tick(amount, attacker_stats, defender_stats, damage_type, weapon=None,
                damage_boost=0, crit_damage_percent=None):
     """One Bonus Damage tick: % Damage, debuffs, (crit if its rule says),
-    its own defense. Can be 0."""
+    its own defense (after_defense). 0 only if there's no Bonus Damage."""
     if amount <= 0:
         return 0
     amount = boost(amount, attacker_stats, defender_stats, damage_boost)
     if crit_damage_percent is not None:
         amount = crit_multiply(amount, crit_damage_percent)
-    return max(0, int(amount - defense_of(defender_stats, damage_type, weapon, attacker_stats)))
+    return after_defense(amount, defense_of(defender_stats, damage_type, weapon, attacker_stats))
 
 
 def hit_ticks(attacker_stats, defender_stats, damage_type, weapon=None,
@@ -102,8 +141,8 @@ def hit_ticks(attacker_stats, defender_stats, damage_type, weapon=None,
     damage = damage * damage_multiplier // 100
     if crit_damage_percent is not None:
         damage = crit_multiply(damage, crit_damage_percent)
-    ticks = [max(MIN_DAMAGE, int(damage * MIN_DAMAGE_PERCENT // 100),
-                 int(damage - defense_of(defender_stats, damage_type, weapon, attacker_stats)))]
+    ticks = [after_defense(damage, defense_of(defender_stats, damage_type, weapon,
+                                              attacker_stats))]
     if damage_type == "physical":
         # Heavy Hitter Bonus mods: + % on the skill's own % (100% basic).
         bonus_pct = attacker_stats.get("heavy_hitter_bonus", 0)
@@ -133,7 +172,7 @@ def suppress(ticks, defender_stats, damage_type):
         return ticks
     if immune in (damage_type, "both"):        # Dual Suppression: immune to both
         return [0 for _ in ticks]
-    return [t * (100 + SUPPRESSION_MORE_PERCENT) // 100 for t in ticks]
+    return [scale_tick(t, 100 + SUPPRESSION_MORE_PERCENT) for t in ticks]
 
 
 def hit_damage(*args, **kwargs):
@@ -149,7 +188,7 @@ def elven_bonus_damage(attacker_stats, defender_stats, weapon, element, attack_b
         bonus = X% of ATK (weapon ATK included, see total_attack)
                 - enemy MDEF (weapon defense bypass applies)
 
-    Never negative; 0 when the hit isn't Elven or the weapon has no bonus."""
+    At least 5% of the bonus; 0 when the hit isn't Elven or the weapon has no bonus."""
     if weapon is None or element != "elven":
         return 0
     percents = weapon.effects("elven_bonus_damage")

@@ -439,6 +439,42 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual(hit(180, 170), [10])
         self.assertEqual(hit(10, 509), [1])                       # never below 1
 
+    def test_everything_else_deals_at_least_5_percent_too(self):
+        from rpg.damage import Tick, hit_ticks, reduce_tick, scale_tick
+        from rpg.elements import BurnTracker
+        wall = {"physical_defense": 9999, "magical_defense": 9999}
+        patk = {"physical_damage": 200, "heavy_hitter_damage": 400}
+        # main hit, Heavy Hitter, Backstab
+        self.assertEqual(hit_ticks(patk, wall, "physical", bonus_damage=600), [10, 20, 30])
+        self.assertEqual(hit_ticks(patk, dict(wall, suppressed="physical"), "physical"), [0, 0])
+        self.assertEqual(hit_ticks(patk, dict(wall, suppressed="magical"), "physical"), [30, 60])
+        burn = BurnTracker()
+        burn.fire_hit(1, 5000)
+        self.assertEqual(burn.start_turn(1, 9999), 50)
+        # Block, Parry, Taunt... stop at the hit's own 5%
+        self.assertEqual(reduce_tick(Tick(100, 10), 50), 50)
+        self.assertEqual(reduce_tick(Tick(100, 10), 95), 10)
+        self.assertEqual(reduce_tick(0, 50), 0)
+        self.assertEqual(scale_tick(Tick(1, 1), 25), 1)           # Wind Arrow
+        # in a battle: Bleed, a Blocked hit, an explosion
+        from tests.test_rpg_classes import BlockTest
+        from rpg.battle import Battle
+        from rpg.combat import Enemy
+        b = Battle([(BlockTest().blocker(rank=3), (2, 3), None, None)],
+                   [(Enemy("Ogre", {"hp": 10 ** 6, "physical_damage": 1000,
+                                    "physical_defense": 9999}), (1, 3))],
+                   type("D", (), {"random": lambda self: 0.0})())
+        u, ogre = b.units
+        u.max_hp = u.hp = 10 ** 5
+        u.stat_mods["physical_defense"] = 9999
+        u.stat_mods["block_reduction"] = 90
+        b.strike(ogre, u, None, "Basic Attack", dodgeable=False)
+        self.assertEqual(b.blocks[u.uid], 1)
+        self.assertEqual(10 ** 5 - u.hp, 50)
+        ogre.bleed, ogre.bleeder = 100 * 1000, u.uid
+        b.take_turn(ogre)
+        self.assertEqual(10 ** 6 - ogre.hp, 50)
+
     def test_giant_spider_webs_and_stuns(self):
         from rpg.enemies import DIFFICULTY_1_ENEMIES
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",

@@ -614,8 +614,9 @@ class DuelistClassTest(unittest.TestCase):
             self.assertEqual((s.mp_cost, s.parry_ranged), (mp, ranged))
             self.assertEqual(u in b.sanctified, blessed)
             full, hp = b.hit_amount(e, u, None), u.hp
+            floor = e.stats()["physical_damage"] * 5 // 100      # Parry can't go below 5%
             b.strike(e, u, None, "Basic Attack")
-            self.assertEqual(hp - u.hp, max(1, full * (100 - melee) // 100))
+            self.assertEqual(hp - u.hp, max(1, floor, full * (100 - melee) // 100))
             self.assertEqual(e.armor_broken, broken)
             patk = u.stats()["physical_damage"]          # the counter gets the Armor Break
             self.assertEqual(10 ** 6 - e.hp, patk * counter // 100 - (100 - broken))

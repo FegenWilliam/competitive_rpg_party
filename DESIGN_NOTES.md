@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1245 tests (with the old prototype's), all
+**Status (2026-12-25):** 1246 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -792,7 +792,7 @@ any of the 4 directions.
   2026-12-16, it used to exclude it), reduced by the enemy's MDEF; the 20
   bypass applies to both sides. 150 PATK -> the hit deals N + 150 MATK.
 - **Elven** is an element unique to this bow (for now).
-- **Bonus damage can be 0.** The only real minimum is 1 per hit.
+- **Bonus Damage has the 5% minimum too** (2026-12-25; it used to go down to 0).
 - **Tome of Volcano** - the first tome: 100 STR / 200 INT, ATK 60, innate
   skill Volcano, Fire, main weapon slot, Unique. Mods: Innate Spell costs
   half the MP · deals double damage · ignores enemy defense · gain +100
@@ -1424,7 +1424,7 @@ specializes in:
   characters dealing 150 each to one enemy -> one tick of 60. Unlike
   Poison (Mythril Dagger: one tick per hit). Rounded down. **The tick is
   magical damage (MATK): the burning unit's MDEF reduces it normally**
-  (at least 1, like any hit). It used to be true damage. **Fire damage = fire spells, every
+  (at least 5%, like any hit). It used to be true damage. **Fire damage = fire spells, every
   bow attack with a fire quiver** (a fire quiver makes all bow attacks
   fire, skills too) **and True Meteor** (Meteor Strike at 20). **Bolt never has an element**, even from a fire
   staff. Burn hits the party too: **enemy skills can have an element.**
@@ -1475,7 +1475,7 @@ specializes in:
   need a Wind staff).
 - **Skills in general: a stronger attack with effects, costing MP.**
 - **Skill damage = X% of PATK or MATK (weapon ATK included) - defense**,
-  rounded down, min 1 (see Damage).
+  rounded down, at least 5% (see Damage).
 - **A skill's range is the weapon's range** unless it says otherwise (Spear
   Throw).
 - **"100% PATK"** = basic attack damage (weapon ATK + PATK).
@@ -2074,7 +2074,7 @@ specializes in:
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next
   Turn Start** it takes the pool as one tick, then it empties. **Physical:
-  PDEF reduces it** (at least 1). Purify removes it. (`Unit.bleed`)
+  PDEF reduces it** (at least 5%). Purify removes it. (`Unit.bleed`)
 - **Barrierless** (debuff, 2026-12-21): **MDEF 0** - Unarmored's MDEF
   twin; after the hit, until Cycle End, Purify removes it.
   (`Unit.barrierless`)
@@ -2320,7 +2320,7 @@ specializes in:
   `Skill(concussion=True)`.)
 - **Drowning** (debuff, 2026-12-23) - **1% of the target's max HP as magical
   damage at the cast and at every Cycle Start** (3 times per Ocean); MDEF
-  reduces it (at least 1), no CRIT, can't be evaded. Only from Summon Ocean.
+  reduces it (at least 5%), no CRIT, can't be evaded. Only from Summon Ocean.
 - **Waterlogged** (debuff, 2026-12-23) - **when a push can't move the target
   the full distance, it takes 80% of the pusher's MATK per missing tile** (a
   unit or the edge in the way). **No limit** ("that's the fantasy"). Water magical damage, MDEF once per push; no
@@ -2795,9 +2795,12 @@ specializes in:
   - 20 battles of 3 Goblins in a row, no healing between: all 4 always clear, with
     0-1 deaths. At 40 ATK Back line never clears; at 30 nobody ever dies.
   - **Minimum damage: 5%** (designer, 2026-12-25; it was 1, and a 20% minimum was rejected
-    at first): every hit's main tick deals at least 5% of its damage before defense
-    (rounded down, never below 1), both sides. PDEF isn't absolute, and fights where neither
-    side could hurt the other end sooner. Bonus Damage ticks can still be 0.
+    at first), **for everything defense reduces, no exceptions**, both sides: hits, Bonus
+    Damage (Heavy Hitter, Backstab, Elven, Holy Sword, Spin Slash), Burn, Bleed, Drowning,
+    Explosive Attacks. At least 5% of its own damage before defense, rounded down, never
+    below 1. Block, Parry, Taunt and every other % reduction can't take a hit below its 5%
+    either. Still 0: evades and Suppression (immune). True damage has no defense, so the
+    rule doesn't touch it. One rule in code: `damage.after_defense`.
   - **Seen, not decided:** a rank 1 Blocker does 1 damage to it (12 PATK). STR / DEX builds
     start with 0 MP.
 - **Goblin Mage** (designer, **locked in** 2026-12-25): floors 1-20, **4x rarer than a
@@ -3274,8 +3277,8 @@ specializes in:
 - Confirmed: Block is rolled on any hit that lands (Basic Attacks, skills,
   Special Attacks), not on Burn, Poison or stall damage; after Parry's
   reduction (no class has both so far, but kept possible).
-- **A Block isn't an evade: a Blocked hit still deals at least 1.** (Same
-  for Parry's -80% and the ranged -50%.)
+- **A Block isn't an evade: a Blocked hit still deals at least 5%** of its damage before
+  defense (2026-12-25; was 1). (Same for Parry's -80% and the ranged -50%.)
 
 ### Thief (beginner) -> Assassin (intermediate)
 - **Thief:**
@@ -3484,13 +3487,13 @@ specializes in:
   Multiplicative: the step-4 example (300) on a marked enemy = 330.
 - **Bonus Damage** (Heavy Hitter, Backstab, Elven) is **its own tick of
   the same hit**: its own number and mods, % Damage and debuffs apply, its
-  own defense, can be 0. **Doesn't crit** unless its rule says so
+  own defense, at least 5%. **Doesn't crit** unless its rule says so
   (`heavy_hitter_crits` keeps the option). Backstab: the main hit crits,
   the bonus doesn't.
 - **8. Evasion** is rolled before defense: an evaded hit deals nothing
   (bonus ticks included - they're part of the hit).
-- **9. Defense:** flat, on every tick. The main tick deals at least 5% of what it was
-  before defense (2026-12-25), and 1.
+- **9. Defense:** flat, on every tick. **Every tick deals at least 5% of what it was
+  before defense** (2026-12-25), rounded down, never below 1.
 - **10. % reductions** after defense, **multiplicative, always**: Parry,
   Disoriented (the attacker's), then Block, on every tick (bonus ticks too).
 - **11. Deep Wounds:** its own tick of true damage, 10% of the main tick
@@ -4087,7 +4090,7 @@ specializes in:
         | Bloody Self | 20-25 | **Blood Sacrifice**, +2-3 Extra Attack | 150 DEX, 100 INT | 85 (Chest) |
         - **Explosive Attacks** (2026-12-20): each hit with the weapon also
           deals **25% of the damage dealt as physical damage to the target and
-          to the attacker**; each side's PDEF reduces its part (at least 1).
+          to the attacker**; each side's PDEF reduces its part (at least 5%).
           Not on its own blasts (no chain).
         - **Blood Sacrifice** (2026-12-20): a setting picked before going in:
           give up **a % of max HP for the run**; the weapon gets **+5% of its

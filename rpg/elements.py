@@ -13,7 +13,7 @@ nothing by itself: it's only a check that the item's own effects look for
 (see damage.elven_bonus_damage).
 """
 
-from .damage import MIN_DAMAGE
+from .damage import after_defense
 
 BASE_ELEMENTS = ("fire", "wind", "water", "earth")
 UNIQUE_ELEMENTS = ("elven",)
@@ -25,7 +25,7 @@ ELEMENTS = BASE_ELEMENTS + UNIQUE_ELEMENTS
 # tick, then the pool empties. Unlike Poison (Mythril Dagger)
 # (one tick per hit), burn is pooled: two 150 fire hits -> 1 tick of 60.
 # The tick is MAGICAL damage (it "deals MATK"): the burning unit's MDEF
-# reduces it normally (at least 1). Rounded down.
+# reduces it normally (at least 5% of the tick). Rounded down.
 BURN_PERCENT = 20
 
 # Scorch (debuff, 2026-12-22): the target takes this % more from fire hits
@@ -60,11 +60,11 @@ class BurnTracker(object):
         burn = (pooled - sum(parts.values())) * BURN_PERCENT // 100
         burn += sum(amount * pct // 100 for pct, amount in parts.items())
         burn += more * percent // 100
-        return max(MIN_DAMAGE, burn * (100 + boost) // 100 - max(0, magical_defense))
+        return after_defense(burn * (100 + boost) // 100, max(0, magical_defense))
 
     def start_turn(self, unit, magical_defense=0, boost=0):
         """The unit's own turn starts: returns the Burn damage it takes now
-        (20% of the pool, minus its MDEF, at least 1) and empties the pool.
+        (20% of the pool, minus its MDEF, at least 5% of it) and empties the pool.
         0 if it took no fire damage."""
         burn = self.tick(unit, magical_defense, boost)
         self.pooled.pop(unit, None)

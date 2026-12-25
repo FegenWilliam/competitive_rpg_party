@@ -361,7 +361,7 @@ class ElvenBonusTest(unittest.TestCase):
         # 100% of ATK = 45 bow ATK + 225; MDEF 50 - 20 bypass = 30
         self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 50}, bow, "elven"), 240)
         self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 10}, bow, "elven"), 270)
-        self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 999}, bow, "elven"), 0)
+        self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 999}, bow, "elven"), 13)  # 5%
         self.assertEqual(elven_bonus_damage(attacker, {"magical_defense": 0}, bow, "fire"), 0)
 
     def test_full_archer(self):

@@ -30,8 +30,8 @@ from .combat import (CRIT_STAGGER, Movement, evaded_damage, evades, first_side,
                      is_crit, knockback, push_side)
 from .character import Golem
 from .constants import ATTRIBUTES
-from .damage import (MIN_DAMAGE, bonus_tick, defense_of, elven_bonus_damage, hit_ticks,
-                     suppress, total_attack, true_damage)
+from .damage import (Tick, after_defense, bonus_tick, defense_of, elven_bonus_damage, hit_ticks,
+                     reduce_tick, scale_tick, suppress, total_attack, true_damage)
 from .elements import BURN_PERCENT, SCORCH_PERCENT, BurnTracker
 from .skills import (ALL_BATTLE, BASIC_ATTACK, SKILLS, SPELL, WATERLOGGED_HIT, WATERLOGGED_PERCENT,
                      area_tiles, can_target, gear_skill_boost,
@@ -1980,9 +1980,9 @@ class Battle(object):
         for u in self.units:
             if u.alive and u.side != side:
                 dstats = u.stats()
-                amount = (u.max_hp * best.skill.drowning_percent // 100
-                          - dstats.get("magical_defense", 0))
-                tick = suppress([max(MIN_DAMAGE, int(amount))], dstats, "magical")[0]
+                tick = suppress([after_defense(u.max_hp * best.skill.drowning_percent // 100,
+                                               dstats.get("magical_defense", 0))],
+                                dstats, "magical")[0]
                 if tick > 0:
                     self.damage(best.caster, u, tick, "Drowning")
 
@@ -2786,9 +2786,9 @@ class Battle(object):
                     self.damage(unit, v, lost, name)
                 continue
             # Bonus Damage: already-final damage, so only defense applies.
-            amount = max(0, int(pool - defense_of(v.stats(), "physical", unit.weapon, stats)))
-            if amount > 0:
-                self.damage(unit, v, amount, name)
+            if pool > 0:
+                self.damage(unit, v, after_defense(pool, defense_of(
+                    v.stats(), "physical", unit.weapon, stats)), name)
 
     def combo_cone(self, skill, tile, target_tile, opponents):
         area = set(area_tiles(skill, tile, target_tile))
@@ -3624,6 +3624,12 @@ class Battle(object):
         from .classes import FOCUSED_SLASH_PERCENT
         return amount * FOCUSED_SLASH_PERCENT * min(cap, excess) // 100
 
+    def with_focused_slash(self, unit, victims, tick):
+        """The tick with Focused Slash's extra; its 5% floor grows with it."""
+        floor = getattr(tick, "floor", 0)
+        return Tick(tick + self.focused_slash(unit, victims, tick),
+                    floor + self.focused_slash(unit, victims, floor))
+
     # --- plans -----------------------------------------------------------
     def plans(self, unit, tiles=None, divine_only=False):
         """Every attack plan from the tiles it can get to (or `tiles`).
@@ -4273,7 +4279,9 @@ class Battle(object):
         pool = plan.total_damage * skill.pool_bonus_percent // 100
         odds = min(1.0, float(skill.pool_bonus_targets) / len(plan.hits))
         stats = unit.stats()
-        return sum(max(0, pool - defense_of(v.stats(), "physical", unit.weapon, stats))
+        if pool <= 0:
+            return 0
+        return sum(after_defense(pool, defense_of(v.stats(), "physical", unit.weapon, stats))
                    for v, _ in plan.hits) * odds
 
     def full_chain_skill(self, unit, skill):
@@ -4911,7 +4919,9 @@ class Battle(object):
         if not target.alive:
             return
         if target.charge is not None and amount > 0:     # Primordial Launcher
-            amount = max(1, amount * (100 + target.charge[0].charge_taken) // 100)
+            taken = target.charge[0].charge_taken
+            amount = (reduce_tick(amount, -taken) if taken < 0
+                      else amount * (100 + taken) // 100)
         target.hp = max(0, target.hp - amount)
         if target.hp == 0 and target.immortal_cycle != self.cycles and self.sanctuaries:
             self.sanctuary_save(target)       # before Immortality spends its own save
@@ -4944,7 +4954,7 @@ class Battle(object):
         """One real hit: evasion, crit (Stagger 1), damage, on-hit effects.
         amount: the hit's ticks ([main, Bonus Damage...]) or one number.
         Evasion takes the whole hit. % reductions (Parry, then Block)
-        multiply every tick; the main tick keeps at least 1. Deep Wounds
+        multiply every tick, each down to its 5% floor. Deep Wounds
         adds its own tick of true damage. Returns the damage dealt."""
         if not target.alive:
             return 0
@@ -5012,9 +5022,7 @@ class Battle(object):
         if skill is not None and skill.true_conversion:
             reductions, immune = [], False    # True Damage: nothing reduces it
         for pct in reductions:                # multiplicative, always
-            ticks = [t * (100 - pct) // 100 for t in ticks]
-        if not immune:
-            ticks[0] = max(MIN_DAMAGE, ticks[0])  # a reduced hit still deals 1
+            ticks = [reduce_tick(t, pct) for t in ticks]
         if (skill is not None and skill.backstab_percent and attacker.character is not None
                 and attacker.character.class_info().has(
                     "deep_wounds", attacker.character.class_rank())
@@ -5095,7 +5103,7 @@ class Battle(object):
     def explode(self, attacker, target, amount, weapon=None):
         """Explosive Attacks (the main weapon): 25% of the damage dealt, as
         physical damage, to the target and to the attacker. Each side's PDEF
-        reduces its part (at least 1)."""
+        reduces its part (at least 5%)."""
         if attacker.character is None or weapon is not None:
             return
         main = attacker.character.equipment.get("weapon")
@@ -5106,7 +5114,7 @@ class Battle(object):
             return
         for unit in (target, attacker):
             if unit.alive:
-                hit = max(MIN_DAMAGE, blast - unit.stats().get("physical_defense", 0))
+                hit = after_defense(blast, unit.stats().get("physical_defense", 0))
                 self.damage(attacker, unit, hit, EXPLOSION)
 
     def conduit_booster(self, attacker, stats):
@@ -5181,7 +5189,7 @@ class Battle(object):
             if other is not None and other.side == target.side and other is not target:
                 crit_pct = self.roll_crit(attacker, other)
                 ticks = self.hit_ticks(attacker, other, None, crit_pct, echo=False)
-                ticks = [t * WIND_ARROW_PERCENT // 100 for t in ticks]
+                ticks = [scale_tick(t, WIND_ARROW_PERCENT) for t in ticks]
                 self.strike(attacker, other, None, WIND_ARROW, dodgeable=False,
                             amount=ticks, crit=crit_pct is not None)
                 return
@@ -5353,8 +5361,8 @@ class Battle(object):
                 crit_pct = self.roll_crit(unit, target, skill)
                 ticks = self.hit_ticks(unit, target, skill, crit_pct)
                 victims = self.cleave_victims(unit, target) if skill is None else []
-                slash = self.focused_slash(unit, victims, ticks[0]) if skill is None else 0
-                ticks = [ticks[0] + slash] + ticks[1:]
+                if skill is None:
+                    ticks[0] = self.with_focused_slash(unit, victims, ticks[0])
                 evaded = self.evades(target)
                 if evaded:
                     if evaded_damage(sum(ticks)):
@@ -5370,7 +5378,7 @@ class Battle(object):
                         continue
                     v_crit = self.roll_crit(unit, v)
                     v_ticks = self.hit_ticks(unit, v, None, v_crit)
-                    v_ticks[0] += self.focused_slash(unit, victims, v_ticks[0])
+                    v_ticks[0] = self.with_focused_slash(unit, victims, v_ticks[0])
                     self.strike(unit, v, None, "Cleave", dodgeable=False, amount=v_ticks,
                                 crit=v_crit is not None)
             if (unit.character is not None and uses_extra_attack_meter(unit.weapon_type)
@@ -5614,7 +5622,7 @@ class Battle(object):
             self.damage(self._unit(self.burner.get(unit.uid)), unit, burned, "Burn")
         if unit.bleed and unit.alive:         # Bleed: like Burn, PDEF reduces it
             pooled, unit.bleed = unit.bleed // 100, 0
-            tick = max(MIN_DAMAGE, pooled - max(0, unit.stats().get("physical_defense", 0)))
+            tick = after_defense(pooled, max(0, unit.stats().get("physical_defense", 0)))
             self.damage(self._unit(unit.bleeder), unit, tick, "Bleed")
         if not unit.alive:
             return

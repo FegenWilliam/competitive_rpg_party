@@ -806,7 +806,7 @@ class SpinSlashTest(unittest.TestCase):
         per = b.hit_amount(ann, [u for u in b.units if u.enemy][0], spin)
         b.spin_slash(ann, spin, self.NAME)
         ogre = [u for u in b.units if u.enemy][0]
-        self.assertEqual(10 ** 6 - ogre.hp, per + max(0, per * 25 // 100 - 20))
+        self.assertEqual(10 ** 6 - ogre.hp, per + max(1, per * 25 // 100 - 20))
 
     def test_aggressive_counts_the_bonus_for_damage_only(self):
         from rpg.battle import Plan
@@ -1113,7 +1113,7 @@ class HolySwordTest(unittest.TestCase):
         ea = ann.stats().get("extra_attack", 0)
         self.cast(b, ann, holy)
         patk = ann.stats()["physical_damage"]
-        bonus = max(0, patk * 20 // 100 - 20)       # its own tick (the ignore covers it too)
+        bonus = max(1, patk * 20 // 100 - 20)       # its own tick (the ignore covers it too)
         self.assertEqual(b.hit_amount(ann, ogre, part), at_20 + bonus)
         self.assertEqual(b.unit_cleave(ann), 3)
         self.assertEqual(ann.stats()["extra_attack"], ea + 5)
