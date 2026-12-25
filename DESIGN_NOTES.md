@@ -4710,7 +4710,19 @@ specializes in:
   assumed. An orb-tome's base stats are MP / magical defense like any orb;
   its mods can be anything.
 - **Quiver requirements**: example uses DEX; not limited yet.
-- **Exp curve**: placeholder `100 x level` (progression).
+- **Exp curve targets (designer, 2026-12-25):** floors 1-20 -> about level 16; 21-40 -> about 30 (36 with some
+  grinding); 41-60 -> 46-48; 61-80 -> about 55; 81-100 -> up to 70, falling off a cliff around 75. **76+ is an EXP
+  desert:** players shouldn't reach it yet, it's for later.
+  - **DRAFT curve, not in the code yet** (still `100 x level`): 450 EXP for level 1 -> 2, each level 13% more, x10 from
+    level 75 on.
+  - **DRAFT enemy EXP:** a normal enemy 10 / 20 / 35 / 55 / 80 by floor section, a boss 5x that, +5% of base per
+    Area Level like stats.
+  - Simulated with a random Trial every floor, 6 runs per 20 floors and 10 floor-100 clears: level 15 / 32 / 45 / 55 /
+    70; half again as many: 18 / 36 / 49 / 59 / 73; 40 clears: 75. Without Trials: 13 / 26 / 36 / 43 / 54.
+    *Assumed:* the run counts, nobody dies, no personal EXP bonuses.
+  - Trials' EXP bonuses add up to about +1000% by floor 100 (random picks), so the curve has to count on them.
+  - Level 70 party, no Trials, no chest items, 16 runs each: +15 0, +25 10, +35 15 floor-100 clears. (The "Any" tests used level 100.)
+  - 16 of the 24 Dungeon Reward Chest bases need level 77+.
 - **Loot**: Unique items only drop as rare loot and have no duplicates (`UniqueRegistry`).
 - **Example items**: armor examples optional (slot roles are set).
 - **Helmet and accessory special mods**: what they are (modifiers session).
