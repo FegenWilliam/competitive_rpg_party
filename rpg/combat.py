@@ -39,7 +39,7 @@ How a battle flows (designer's rules):
 
 from .attributes import BASE_STATS
 from .damage import crit_multiply
-from .battlefield import COLUMNS, ENEMY_ROW, PARTY_ROW, ROWS, UNARMED_RANGE
+from .battlefield import COLUMNS, ENEMY_ROW, PARTY_ROW, ROWS, UNARMED_RANGE, WEAPON_RANGE
 
 # --- Strategies ---------------------------------------------------------
 # Picked per character during prep. Behaviour comes later; only the names
@@ -287,6 +287,12 @@ class Enemy(object):
         self.damage_type = damage_type
         self.boss = boss
         self.strategy = strategy   # most enemies are heat-seeking missiles
+
+    @property
+    def casts_bolt(self):
+        """Mage enemies (staff range, MATK): their Basic Attack is Bolt, as
+        for a staff."""
+        return self.damage_type == "magical" and self.attack_range == tuple(WEAPON_RANGE["staff"])
 
     def to_dict(self):
         return {"name": self.name, "stats": dict(self.stats), "attack_range": list(self.attack_range),

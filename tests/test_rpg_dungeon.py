@@ -266,6 +266,34 @@ class DungeonRunTest(unittest.TestCase):
 
 
 class GoblinBenchmarkTest(unittest.TestCase):
+    def test_goblin_mage(self):
+        from rpg.battle import Battle
+        from rpg.enemies import DIFFICULTY_1_ENEMIES
+        from rpg.skills import SKILLS
+        t = TEMPLATES["Goblin Mage"]
+        keys = ("hp", "magical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        self.assertEqual([t.create().stats[k] for k in keys], [80, 70, 5, 30, 3, 1, 0])
+        self.assertEqual([t.create(area_level=10).stats[k] for k in keys],
+                         [116, 101, 7, 43, 3, 1, 0])
+        d = Dungeon("Cave", 1, DIFFICULTY_1_ENEMIES)
+        rng = random.Random(1)
+        names = [e.name for _ in range(1000) for e in d.lineup(5, False, rng)]
+        self.assertAlmostEqual(names.count("Goblin Mage") / len(names), 0.2, delta=0.03)
+
+        mage = t.create()
+        mage.skill_damage_bonus = 100              # Trials: Green Hex only, never Bolt
+        b = Battle([(Character("Ann"), (3, 3), None, None)], [(mage, (1, 3))], random.Random(1))
+        ann, foe = b.units
+        self.assertEqual(foe.basic_skill().name, "Bolt")
+        self.assertEqual(b.hit_amount(foe, ann, foe.basic_skill()), 72)          # 77 - 5
+        self.assertEqual(b.hit_amount(foe, ann, SKILLS["Green Hex"]), 247)       # 252 - 5
+        mage.skill_damage_bonus = 0
+        self.assertEqual(b.hit_amount(foe, ann, SKILLS["Green Hex"]), 121)       # 126 - 5
+        goblin = TEMPLATES["Goblin"].create()
+        b = Battle([(Character("Ann"), (3, 3), None, None)], [(goblin, (1, 3))], random.Random(1))
+        self.assertIsNone(b.units[1].basic_skill())
+
     def test_goblin_general_is_the_boss_of_floors_1_to_20(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES
         d = Dungeon("Cave", 1, DIFFICULTY_1_ENEMIES, boss=DIFFICULTY_1_BOSSES)

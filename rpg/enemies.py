@@ -117,6 +117,11 @@ TEMPLATES = {
     "Goblin": EnemyTemplate("Goblin", "physical", attack=35, hp=100, physical_defense=15,
                             magical_defense=15, speed="normal", evasion="normal",
                             attack_range="melee", skill="Hard Stab", growth=5),
+    # (designer, 2026-12-25.) Mage range + MATK: its Basic Attack is Bolt. Growth 5
+    # assumed, as the Goblin's.
+    "Goblin Mage": EnemyTemplate("Goblin Mage", "magical", attack=70, hp=80, physical_defense=5,
+                                 magical_defense=30, speed="slow", evasion="normal",
+                                 attack_range="mage", skill="Green Hex", growth=5),
     # --- bosses ---
     # Locked in (designer, 2026-12-25).
     "Goblin General": EnemyTemplate("Goblin General", "physical", attack=80, hp=600,
@@ -126,5 +131,6 @@ TEMPLATES = {
 }
 
 # What spawns in the difficulty 1 dungeon.
-DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20)]
+DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
+                        Spawn(TEMPLATES["Goblin Mage"], 1, 20, chance=1)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20)]

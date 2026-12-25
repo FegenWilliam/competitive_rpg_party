@@ -636,7 +636,9 @@ class Unit(object):
 
     # --- actions --------------------------------------------------------
     def basic_skill(self):
-        """Bolt for a staff, else None (the plain Basic Attack)."""
+        """Bolt for a staff or a mage enemy, else None (the plain Basic Attack)."""
+        if self.enemy is not None and self.enemy.casts_bolt:
+            return SKILLS["Bolt"]
         if self.character is not None and self.character.basic_attack() == "Bolt":
             return self.character.leveled_skill("Bolt")
         return None
@@ -1206,8 +1208,10 @@ class Battle(object):
             stats = attacker.stats()
             damage_boost += getattr(enemy, "damage_bonus", 0)   # Floor Trials
             if skill is not None and skill.damage_type is not None:
+                boost = 0 if skill.category == BASIC_ATTACK else getattr(
+                    enemy, "skill_damage_bonus", 0)           # Trials: not a mage's Bolt
                 return skill_ticks(skill, stats, dstats, None, crit_damage_percent=crit_pct,
-                                   skill_boost=getattr(enemy, "skill_damage_bonus", 0),
+                                   skill_boost=boost,
                                    damage_boost=damage_boost)
             return hit_ticks(stats, dstats, enemy.damage_type, crit_damage_percent=crit_pct,
                              damage_boost=damage_boost)
@@ -5420,6 +5424,7 @@ class Battle(object):
                     victim.movement.stagger(skill.stagger)
                     self.earth_affinity(unit, victim, skill)
                 if (unit.enemy is not None and getattr(unit.enemy, "skill_stagger", 0)
+                        and skill.category != BASIC_ATTACK      # not a mage's Bolt
                         and victim.uid in landed):
                     victim.movement.stagger(unit.enemy.skill_stagger)   # Trial: Earthen
                 if skill.stun and victim.uid in landed:

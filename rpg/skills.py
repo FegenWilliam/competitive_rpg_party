@@ -1652,6 +1652,10 @@ SKILLS = {
         "Hard Stab", ENEMY_SKILL, mp_cost=0,
         description="Goblin, Goblin General. Deal 130% ATK: a stronger basic attack.",
         damage_type="physical", damage_percent=130),
+    "Green Hex": Skill(
+        "Green Hex", ENEMY_SKILL, mp_cost=0,
+        description="Goblin Mage. Deal 180% MATK to a target in range.",
+        damage_type="magical", damage_percent=180),
 }
 
 BASIC_ATTACK_SKILLS = ("Bolt",)   # basic attacks, not listed as skills

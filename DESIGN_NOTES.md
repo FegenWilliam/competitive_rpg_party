@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1234 tests (with the old prototype's), all
+**Status (2026-12-25):** 1235 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2798,6 +2798,15 @@ specializes in:
     35 ATK doing 1 damage to melee (60-75 PDEF; back line 25-35) is fine.
   - **Seen, not decided:** a rank 1 Blocker does 1 damage to it (12 PATK). STR / DEX builds
     start with 0 MP.
+- **Goblin Mage** (designer, 2026-12-25, being tuned): floors 1-20, **4x rarer than a
+  Goblin** (weights 4 : 1). **80 HP, 70 MATK, 5 PDEF, 30 MDEF** at Area Level 1, Slow, no
+  evasion, Mage range, no element. **Skill: Green Hex** - 180% MATK, single target.
+  *Assumed:* +5% per Area Level like the Goblin.
+  - **Every mage enemy (Mage range + MATK) has Bolt as its Basic Attack** (110% MATK).
+    Trial effects on enemy skills don't touch Bolt.
+  - Fixed battles of 3 Goblins + 1 Goblin Mage, floors 1-20 with the General (40 runs):
+    clears without Trials Classic 65%, Front line 92%, Back line 60%, No tank 100%; with
+    a random Trial every floor 17 / 40 / 15 / 35%.
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
   cut to 600: its ATK makes most of the difficulty), Normal
