@@ -235,6 +235,11 @@ TEMPLATES = {
         "Demonic Mage", "magical", attack=150, hp=600, physical_defense=30,
         magical_defense=100, speed="normal", evasion="normal", attack_range="mage",
         skill="Demon Magic #33!", growth=5),
+    # Being tuned (designer, 2026-12-25)
+    "Armored and Reinforced Flesh Golem": EnemyTemplate(
+        "Armored and Reinforced Flesh Golem", "physical", attack=70, hp=3000,
+        physical_defense=100, magical_defense=100, speed="slow", evasion="normal",
+        attack_range="melee", skill="Body Slam", growth=5),
     # --- bosses ---
     # Locked in (designer, 2026-12-25): the hard, rare boss of floors 41-60.
     # Its point is its loot (later: a massive loot bonus or guaranteed loot).
@@ -314,6 +319,7 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Flesh Golem"], 41, 60, chance=4),
                         Spawn(TEMPLATES["Demon-Controlled Cultist"], 61, 80, chance=16),
                         Spawn(TEMPLATES["Demonic Mage"], 61, 80, chance=8),
+                        Spawn(TEMPLATES["Armored and Reinforced Flesh Golem"], 61, 80, chance=8),
                         Spawn(TEMPLATES["Lesser Demon"].as_normal(attack=200), 61, 80, chance=4)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),

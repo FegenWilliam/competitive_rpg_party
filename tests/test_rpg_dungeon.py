@@ -623,7 +623,8 @@ class GoblinBenchmarkTest(unittest.TestCase):
                          (basic.skill, basic.attack_range, False))
         spawns = dict((s.template.name, s) for s in DIFFICULTY_1_ENEMIES if s.open_on(61))
         self.assertEqual(dict((n, s.chance) for n, s in spawns.items()),
-                         {"Demon-Controlled Cultist": 16, "Demonic Mage": 8, "Lesser Demon": 4})
+                         {"Demon-Controlled Cultist": 16, "Demonic Mage": 8, "Lesser Demon": 4,
+                          "Armored and Reinforced Flesh Golem": 8})
         demon = spawns["Lesser Demon"].template.create(area_level=31)
         boss = TEMPLATES["Lesser Demon"].create(area_level=31)
         self.assertEqual((demon.boss, boss.boss), (False, True))
@@ -692,6 +693,14 @@ class GoblinBenchmarkTest(unittest.TestCase):
             b.execute(foe, plans[0])
             self.assertEqual(5000 - target.hp,
                              1000 - Character("A").stats()["physical_defense"])
+
+    def test_armored_flesh_golem_is_a_flesh_golem_with_3000_hp(self):
+        big = TEMPLATES["Armored and Reinforced Flesh Golem"].create(area_level=31)
+        golem = TEMPLATES["Flesh Golem"].create(area_level=31)
+        self.assertEqual(big.stats, dict(golem.stats, hp=7500))
+        self.assertEqual((big.stats["physical_damage"], big.stats["physical_defense"]), (175, 250))
+        self.assertEqual((big.skill, big.attack_range, big.boss),
+                         ("Body Slam", golem.attack_range, False))
 
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick

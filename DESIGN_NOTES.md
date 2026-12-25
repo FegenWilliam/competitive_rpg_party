@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1264 tests (with the old prototype's), all
+**Status (2026-12-25):** 1265 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3042,6 +3042,13 @@ specializes in:
   - Alone against a full HP party, floor 61 -> 80 wins (Classic / Front line / Back line / No
     tank): Set 1 93 / 80 / 100 / 95% -> 76 / 43 / 100 / 88%, Set 2 100% -> 88 / 78 / 100 / 95%,
     Set 3 100%. After the 4 battles of floor 61: Set 2 81 / 83 / 93 / 86%.
+- **Armored and Reinforced Flesh Golem** (designer, 2026-12-25, being tuned): floors 61-80, **2x
+  rarer than the Demon-Controlled Cultist** (chance 8). **3000 HP, 70 ATK, 100 PDEF, 100 MDEF** at
+  Area Level 1 (7500 / 175 / 250 / 250 on floor 61); the rest is the Flesh Golem's: Slow, no
+  evasion, melee, Body Slam (100%, Stagger 2).
+  - Spawns with the 4 enemies: Cultist 44%, Demonic Mage 22%, this golem 22%, Lesser Demon 11%.
+    No boss, no Trials, 30 runs, clears of floors 61-80 (Classic / Front line / Back line / No
+    tank): Set 2 0 / 13 / 0 / 0% (wipes around 66 / 68 / 67 / 66), Set 3 70 / 73 / 60 / 70%.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1
