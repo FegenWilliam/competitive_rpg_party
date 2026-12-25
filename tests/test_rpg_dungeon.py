@@ -609,6 +609,26 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual(lost, [340 - stats["magical_defense"]])
         self.assertEqual((b.units[0].armor_broken, b.units[0].shattered), (0, 30))
 
+    def test_demon_cultist_bosses(self):
+        from rpg.enemies import DIFFICULTY_1_BOSSES
+        keys = ("hp", "physical_damage", "magical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        for name, one, floor_41, basic in (
+                ("Demon Cultist Devout", [3500, 240, 0, 70, 70, 4, 2, 0],
+                 [7000, 480, 0, 140, 140, 4, 2, 0], "Demon Cultist"),
+                ("Demon Cultist Archmage", [2500, 0, 300, 40, 100, 4, 2, 0],
+                 [5000, 0, 600, 80, 200, 4, 2, 0], "Demon Cultist Mage")):
+            t = TEMPLATES[name]
+            for level, numbers in ((1, one), (21, floor_41)):
+                stats = t.create(area_level=level).stats
+                self.assertEqual([stats.get(k, 0) for k in keys], numbers)
+            self.assertEqual((t.boss, t.skill, t.attack_range),
+                             (True, TEMPLATES[basic].skill, TEMPLATES[basic].attack_range))
+        spawns = dict((s.template.name, s) for s in DIFFICULTY_1_BOSSES if s.last == 60)
+        devout, archmage = (spawns["Demon Cultist " + n] for n in ("Devout", "Archmage"))
+        self.assertEqual((devout.first, archmage.first), (41, 45))
+        self.assertLess(archmage.chance, devout.chance)
+
     def test_lesser_demon(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES
         t = TEMPLATES["Lesser Demon"]

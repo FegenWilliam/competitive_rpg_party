@@ -204,6 +204,18 @@ TEMPLATES = {
                          magical_defense=50, speed="fast", evasion="normal",
                          attack_range="melee", skill="Claw Swipe", growth=5),
     # --- bosses ---
+    # Being tuned (designer, 2026-12-25): both harder than the Rock Golem,
+    # slightly easier than the Lesser Demon.
+    "Demon Cultist Devout": EnemyTemplate("Demon Cultist Devout", "physical", attack=240,
+                                          hp=3500, physical_defense=70, magical_defense=70,
+                                          speed="normal", evasion="normal",
+                                          attack_range="melee", boss=True,
+                                          skill="Leader's Power Slash!", growth=5),
+    "Demon Cultist Archmage": EnemyTemplate("Demon Cultist Archmage", "magical", attack=300,
+                                            hp=2500, physical_defense=40, magical_defense=100,
+                                            speed="normal", evasion="normal",
+                                            attack_range="mage", boss=True,
+                                            skill="Leader's Great Magic!", growth=5),
     # Locked in (designer, 2026-12-25).
     "Lesser Demon": EnemyTemplate("Lesser Demon", "physical", attack=350, hp=3000,
                                   physical_defense=60, magical_defense=60, speed="fast",
@@ -260,4 +272,7 @@ DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Orc Shaman"], 10, 20),
                        Spawn(TEMPLATES["Rock Golem"], 21, 40, chance=2),
                        Spawn(TEMPLATES["Skeleton Archmage"], 28, 40, chance=2),
-                       Spawn(TEMPLATES["Lesser Demon"], 35, 40, chance=1)]    # the rarest
+                       Spawn(TEMPLATES["Lesser Demon"], 35, 40, chance=1),   # the rarest
+                       Spawn(TEMPLATES["Demon Cultist Devout"], 41, 60, chance=4),
+                       # slightly rarer than the Devout
+                       Spawn(TEMPLATES["Demon Cultist Archmage"], 45, 60, chance=3)]

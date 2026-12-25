@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1257 tests (with the old prototype's), all
+**Status (2026-12-25):** 1258 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2978,6 +2978,20 @@ specializes in:
   - Real spawns (Cultist 67%, Cultist Mage 17%, Imp 17%), no boss, 30 runs: Set 1 3 / 13 / 26 /
     63%, Set 2 3 / 23 / 56 / 76%, Set 3 43 / 90 / 93 / 100%. Without the Mage Set 2 10 / 33 /
     56 / 70%, without the Imp 23 / 63 / 60 / 93%.
+- **Demon Cultist Devout** (designer, 2026-12-25, being tuned): **boss, floors 41-60. 3500 HP, 240
+  ATK, 70 PDEF, 70 MDEF** at Area Level 1 (7000 / 480 / 140 / 140 on floor 41), Normal speed,
+  no evasion. **Skill: Leader's Power Slash!** like the Demon Cultist.
+- **Demon Cultist Archmage** (designer, 2026-12-25, being tuned): **boss, floors 45-60, slightly
+  rarer than the Devout** (*assumed* chance 3 vs 4 = 43%). **2500 HP, 300 MATK, 40 PDEF, 100
+  MDEF** at Area Level 1 (5500 / 660 / 88 / 220 on floor 45), Normal speed, no evasion. **Skill:
+  Leader's Great Magic!** like the Demon Cultist Mage; Bolt from mage range (*assumed*).
+  - Goal for both (designer): **harder than the Rock Golem, slightly easier than the Lesser
+    Demon.** Floors 45-60, Set 2, real spawns, the same boss every floor, 40 runs, clears
+    (Classic / Front line / Back line / No tank): no boss 10 / 32 / 47 / 77%, Rock Golem 2 /
+    27 / 37 / 65%, **Devout 0 / 10 / 20 / 27%, Archmage 0 / 0 / 0 / 12%**, Lesser Demon 0 / 0 /
+    2 / 2%.
+  - Alone against a full-HP party none is a threat to Set 2 (98-100% wins on floor 60), and
+    there the Archmage takes more HP (16%) than the Lesser Demon (8%) and the Devout (4%).
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2
