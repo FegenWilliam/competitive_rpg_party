@@ -2969,12 +2969,14 @@ specializes in:
   - Tried and dropped (designer): the same gear at +5, weapon +10; against the floor 1-20
     enemies grown to Area Levels 11-20 it cleared 97-100% without Trials.
 - **Test gear sets for floors 41-60** (designer, 2026-12-25), numbered from 1 again: Character
-  Level 35, level 31-40 area. **Set 1:** all +0. **Set 2: all +5 - the real benchmark.**
+  Level 35, level 31-40 area. **Set 1:** the level 10-21
+  gear of floors 21-40 (its Set 2) with **everything +5**: a party that just passed floor 40
+  and enters 41. **Set 2: level 35 gear, all +5 - the real benchmark.**
   **Set 3:** weapon +15, the rest +10 (parties that grind; the unrealistic check).
   - *Assumed:* 270 Attribute Points (each build's split about kept), Normal items of Item
-    Level 2 that a level 35 character can wear, class rank 5 (no Intermediate class yet),
+    Level 2 (Set 1: Item Level 1) that a level 35 character can wear, class rank 5 (no Intermediate class yet),
     Mastery 8, Skill Level 1. +5 / +10 / +15 items start with 1-2 random mods.
-  - Melee: Junassi Helmet, Plate Armor, Spiky Gloves, Steel Greaves, Steel Belt, Layered Pants,
+  - Sets 2 and 3. Melee: Junassi Helmet, Plate Armor, Spiky Gloves, Steel Greaves, Steel Belt, Layered Pants,
     2 Vigor Rings, Sword / Axe Amulet (Spearman: 7 Colored), Mark of Aggression (Beating) I;
     Disanium Sword / Vantanium Axe / Bone Spear. Tank: Mythril-Ianium Alloy Plate, 7 Colored
     Amulet, Turtle (Beating) I. Archer: Thick Hood, Enchanted Nimble Garb and Shorts, Fast Hide
@@ -2983,7 +2985,7 @@ specializes in:
     Top Student Pants, Belt of Mana, Staff Amulet, Cyan Orb, Vigor + Wizard's Ring (Cleric:
     Healer Ring). Lower ones, as nothing nearer fits: Plate Armor (10), Thick Hood (19).
   - Floors 31-40, real spawns and bosses, no Trials, 24 runs, clears (Classic / Front line /
-    Back line / No tank): Set 1 0 / 0 / 8 / 25%, Set 2 20 / 62 / 66 / 91%, Set 3 95 / 100 / 83 /
+    Back line / No tank): Set 1 0 / 8 / 8 / 37%, Set 2 20 / 62 / 66 / 91%, Set 3 95 / 100 / 83 /
     95%.
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
