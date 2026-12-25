@@ -2862,15 +2862,16 @@ specializes in:
     Classic 82%, Front line 97%, Back line and No tank 100%; with a random Trial every
     floor 10 / 30 / 22 / 75%. With Trials, 53 of 105 wipes were to the Shaman.
 - **Skeleton Knight** (designer, 2026-12-25, being tuned): the common floor 21-40 enemy, an
-  upgraded Skeleton. **200 HP, 80 ATK, 10 PDEF, 10 MDEF** at Area Level 1 (300 / 120 / 15 /
-  15 on floor 21), **Hard Strike** (140%). The Giant Spider is 4x rarer (chance 16 to 4).
-  *Assumed:* Normal speed, no evasion, PATK, melee range, no element, +5% per Area Level.
+  upgraded Skeleton. **150 HP, 75 ATK, 10 PDEF, 10 MDEF** at Area Level 1 (225 / 112 / 15 /
+  15 on floor 21; was 200 HP, 80 ATK), **Hard Strike** (140%). The Giant Spider is 4x rarer
+  (chance 16 to 4). *Assumed:* Normal speed, no evasion, PATK, melee range, no element, +5%
+  per Area Level.
   - Goal (designer): **Set 2 barely beats 4 of them per battle up to floor 40**; more
     enhancements fix it.
-  - Clears of floors 21-40, 4 per battle, 4 battles a floor, 40 runs (Classic / Front line /
-    Back line / No tank): Set 2 0 / 0 / 0 / 0% (one battle a floor 0 / 100 / 0 / 100%). Set 2's
-    gear with +5 weapon and +3 the rest 7 / 70 / 32 / 97%; +10 and +5 20 / 87 / 62 / 100%. At 50
-    ATK, Set 2 clears 0 / 72 / 95 / 100%.
+  - Clears of floors 21-40, 4 per battle, 40 runs (Classic / Front line / Back line / No tank):
+    Set 2 with one battle a floor 42 / 100 / 0 / 100%, with 4 battles a floor 0% (wipes around
+    24 / 27 / 25 / 35). 4 battles a floor, Set 2's gear with +5 weapon and +3 the rest 15 / 80 /
+    45 / 100%; +10 and +5 27 / 97 / 80 / 100%.
 - **Giant Spider** (designer, 2026-12-25, **locked in**): floors 21-40. **350 HP, 70 ATK, 35
   PDEF, 35 MDEF** at Area Level 1 (525 / 105 / 52 / 52 on floor 21, Area Level 11; before:
   500 / 120 / 50 / 50, then 400 / 80 / 35 / 35, both Fast), **Normal speed**, no evasion.

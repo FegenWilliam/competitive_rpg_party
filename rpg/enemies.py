@@ -142,7 +142,7 @@ TEMPLATES = {
                          magical_defense=20, speed="slow", evasion="normal",
                          attack_range="melee", skill="Club Hit", growth=5),
     # Floors 21-40's common enemy, an upgraded Skeleton (designer, 2026-12-25; being tuned).
-    "Skeleton Knight": EnemyTemplate("Skeleton Knight", "physical", attack=80, hp=200,
+    "Skeleton Knight": EnemyTemplate("Skeleton Knight", "physical", attack=75, hp=150,
                                      physical_defense=10, magical_defense=10, speed="normal",
                                      evasion="normal", attack_range="melee",
                                      skill="Hard Strike", growth=5),

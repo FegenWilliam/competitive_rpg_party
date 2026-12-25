@@ -480,7 +480,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
                 "movement", "initiative", "evasion")
         t = TEMPLATES["Skeleton Knight"]
-        for level, numbers in ((1, [200, 80, 10, 10, 4, 2, 0]), (11, [300, 120, 15, 15, 4, 2, 0])):
+        for level, numbers in ((1, [150, 75, 10, 10, 4, 2, 0]), (11, [225, 112, 15, 15, 4, 2, 0])):
             stats = t.create(area_level=level).stats
             self.assertEqual([stats[k] for k in keys], numbers)
         spawns = dict((s.template.name, s) for s in DIFFICULTY_1_ENEMIES)
@@ -488,7 +488,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual((knight.first, knight.last, knight.chance),
                          (21, 40, spawns["Giant Spider"].chance * 4))
         b, foe, lost = self.skill_turn("Skeleton Knight", [(3, 2)], (1, 2))
-        self.assertEqual(lost, [112 - b.units[0].stats()["physical_defense"]])
+        self.assertEqual(lost, [105 - b.units[0].stats()["physical_defense"]])
 
     def test_lost_soul_possesses(self):
         from rpg.enemies import DIFFICULTY_1_ENEMIES
