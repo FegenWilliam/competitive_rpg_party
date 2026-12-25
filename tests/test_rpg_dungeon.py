@@ -871,7 +871,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick
         keys = ("hp", "physical_defense", "magical_defense", "movement", "initiative", "evasion")
         for name, stat, numbers in (
-                ("Higher Demon", "physical_damage", [180000, 999, 999, 4, 2, 0, 1800]),
+                ("Higher Demon", "physical_damage", [180000, 999, 999, 4, 2, 0, 1500]),
                 ("Braka, Son of Idatenmystar", "magical_damage",
                  [225000, 1200, 1800, 4, 2, 15, 1800])):
             stats = TEMPLATES[name].create(area_level=41).stats
@@ -879,7 +879,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
             self.assertTrue(TEMPLATES[name].boss)
         sheet = Character("A").stats()
         b, foe, lost = self.skill_turn("Higher Demon", [(3, 2), (3, 3), (4, 7), (4, 0)], (1, 2))
-        self.assertEqual(lost, [1200 - sheet["physical_defense"]] * 4)       # wherever they are
+        self.assertEqual(lost, [600 - sheet["physical_defense"]] * 4)       # wherever they are
         b, foe, lost = self.skill_turn("Braka, Son of Idatenmystar", [(3, 2), (3, 3)], (1, 2))
         self.assertEqual(lost, [3000 - sheet["magical_defense"], 0])
         for floor in (81, 99):

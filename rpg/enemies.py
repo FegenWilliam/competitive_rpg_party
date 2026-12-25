@@ -370,7 +370,7 @@ TEMPLATES = {
                                 skill="Dark Hex", growth=5),
     # Being tuned (designer, 2026-12-25): the usual boss of floors 81-99.
     "Higher Demon": EnemyTemplate(
-        "Higher Demon", "physical", attack=600, hp=60000, physical_defense=333,
+        "Higher Demon", "physical", attack=500, hp=60000, physical_defense=333,
         magical_defense=333, speed="normal", evasion="normal", attack_range="melee",
         skill="Demonic Devastation", boss=True, growth=5),
     # Being tuned (designer, 2026-12-25): the rare, harder one.
