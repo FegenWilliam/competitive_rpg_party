@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1272 tests (with the old prototype's), all
+**Status (2026-12-25):** 1273 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3133,6 +3133,19 @@ specializes in:
   - Next (designer): **2 normal bosses for floors 81-99**; floor 100 is the Leader's.
   - Killed before it runs, full-HP party, floor 81: Sets 2 and 4 never; Set 5 0 / 100 / 18 / 75%.
     If it never ran: Set 2 62 / 75 / 93 / 62% in 21-33 Cycles, Sets 4 and 5 always.
+- **Bosses of floors 81-99** (designer, 2026-12-25, being tuned). **The goal: Set 2 can beat 1-2,
+  Set 5 a bunch.**
+  - **Higher Demon**: **60000 HP, 600 ATK, 333 PDEF, 333 MDEF** at Area Level 1 (180000 / 1800 /
+    999 / 999 on floor 81), Normal speed and evasion, *assumed* melee. Skill every 3rd turn:
+    **Demonic Devastation** - 200% of its ATK to **all enemies**.
+  - **Braka, Son of Idatenmystar**: **75000 HP, 600 MATK, 400 PDEF, 600 MDEF** at Area Level 1
+    (225000 / 1800 / 1200 / 1800 on floor 81), Normal speed, Nimble evasion (15%), *assumed* mage
+    range (casts Bolt). Skill every 3rd turn: **You will Submit!** - 500% of its MATK to one
+    target. **4x rarer** than the Higher Demon (chance 1 to 4; "could change").
+  - Alone, full-HP Set 2 on floor 81: Higher Demon 68 / 87 / 81 / 0% wins, Braka 75 / 100 / 93 /
+    62%. Sets 4 and 5: 93% and 100%, and 100% and 100% on average.
+  - Floors 81-99 with every enemy and boss, 16 runs: Set 2 wipes around 82 / 81 / 82 / 81, Set 4
+    83 / 83 / 84 / 82, Set 5 clears 6 / 31 / 18 / 12% (wipes around 93 / 92 / 90 / 88).
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1

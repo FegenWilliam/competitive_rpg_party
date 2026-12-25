@@ -867,6 +867,29 @@ class GoblinBenchmarkTest(unittest.TestCase):
                 found += 1
         self.assertTrue(8 <= found <= 35, found)
 
+    def test_higher_demon_and_braka(self):
+        from rpg.enemies import DIFFICULTY_1_BOSSES, pick
+        keys = ("hp", "physical_defense", "magical_defense", "movement", "initiative", "evasion")
+        for name, stat, numbers in (
+                ("Higher Demon", "physical_damage", [180000, 999, 999, 4, 2, 0, 1800]),
+                ("Braka, Son of Idatenmystar", "magical_damage",
+                 [225000, 1200, 1800, 4, 2, 15, 1800])):
+            stats = TEMPLATES[name].create(area_level=41).stats
+            self.assertEqual([stats[k] for k in keys + (stat,)], numbers)
+            self.assertTrue(TEMPLATES[name].boss)
+        sheet = Character("A").stats()
+        b, foe, lost = self.skill_turn("Higher Demon", [(3, 2), (3, 3), (4, 7), (4, 0)], (1, 2))
+        self.assertEqual(lost, [1200 - sheet["physical_defense"]] * 4)       # wherever they are
+        b, foe, lost = self.skill_turn("Braka, Son of Idatenmystar", [(3, 2), (3, 3)], (1, 2))
+        self.assertEqual(lost, [3000 - sheet["magical_defense"], 0])
+        for floor in (81, 99):
+            rng = random.Random(1)
+            got = [pick(DIFFICULTY_1_BOSSES, floor, rng).name for _ in range(2000)]
+            self.assertEqual(set(got), {"Higher Demon", "Braka, Son of Idatenmystar"})
+            self.assertTrue(340 <= got.count("Braka, Son of Idatenmystar") <= 460)
+        with self.assertRaises(ValueError):   # floor 100 is the Leader's
+            pick(DIFFICULTY_1_BOSSES, 100, random.Random(1))
+
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick
         name = "Daemian, the Cultist's Spy and Looter"

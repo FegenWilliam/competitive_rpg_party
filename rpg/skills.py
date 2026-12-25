@@ -1746,6 +1746,14 @@ SKILLS = {
         description="Ascended Cultist Shaman. Apply Disoriented to all enemies until the next "
                     "Cycle End.",
         disorient_all=True),
+    "Demonic Devastation": Skill(
+        "Demonic Devastation", ENEMY_SKILL, mp_cost=0,
+        description="Higher Demon. Deal 200% ATK to all enemies.",
+        damage_type="physical", damage_percent=200, all_enemies=True),
+    "You will Submit!": Skill(
+        "You will Submit!", ENEMY_SKILL, mp_cost=0,
+        description="Braka, Son of Idatenmystar. Deal 500% MATK to a target in range.",
+        damage_type="magical", damage_percent=500),
     "Mys": Skill(
         "Mys", ENEMY_SKILL, mp_cost=0,
         description="Ascended Cultist Mage. Deal 300% MATK to a target in range, then apply Armor "

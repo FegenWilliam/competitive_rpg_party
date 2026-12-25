@@ -368,6 +368,16 @@ TEMPLATES = {
                                 physical_defense=30, magical_defense=60, speed="slow",
                                 evasion="normal", attack_range="mage", boss=True,
                                 skill="Dark Hex", growth=5),
+    # Being tuned (designer, 2026-12-25): the usual boss of floors 81-99.
+    "Higher Demon": EnemyTemplate(
+        "Higher Demon", "physical", attack=600, hp=60000, physical_defense=333,
+        magical_defense=333, speed="normal", evasion="normal", attack_range="melee",
+        skill="Demonic Devastation", boss=True, growth=5),
+    # Being tuned (designer, 2026-12-25): the rare, harder one.
+    "Braka, Son of Idatenmystar": EnemyTemplate(
+        "Braka, Son of Idatenmystar", "magical", attack=600, hp=75000, physical_defense=400,
+        magical_defense=600, speed="normal", evasion="nimble", attack_range="mage",
+        skill="You will Submit!", boss=True, growth=5),
 }
 
 # What spawns in the difficulty 1 dungeon.
@@ -414,4 +424,6 @@ DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Demon"], 61, 80),
                        Spawn(TEMPLATES["Bird of Hell"], 61, 80),
                        Spawn(TEMPLATES["Crandro, Leader's Right Hand Man"], 61, 80, percent=5),
+                       Spawn(TEMPLATES["Higher Demon"], 81, 99, chance=4),
+                       Spawn(TEMPLATES["Braka, Son of Idatenmystar"], 81, 99, chance=1),
                        Spawn(TEMPLATES["Daemian, the Cultist's Spy and Looter"], 41, 60, percent=1)]
