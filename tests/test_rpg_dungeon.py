@@ -750,7 +750,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         stats = TEMPLATES["Ascended Cultist"].create(area_level=41).stats
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
                 "movement", "initiative", "evasion")
-        self.assertEqual([stats[k] for k in keys], [18000, 750, 600, 600, 6, 3, 15])
+        self.assertEqual([stats[k] for k in keys], [15000, 600, 360, 360, 6, 3, 15])
         from rpg.battle import Battle
         pdef = Character("A").stats()["physical_defense"]
 
@@ -772,7 +772,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
                 seen.append((before - sum(max(0, u.hp) for u in b.units[:-1]),
                              foe.skill_timer.left))
             return seen
-        ida, basic = 1000 - pdef, 250 - pdef
+        ida, basic = 500 - pdef, 200 - pdef
         # No kill: every 3rd turn, as usual.
         self.assertEqual(turns([5000, 6000, 6000, 6000]),
                          [(ida, 3), (basic, 2), (basic, 1), (ida, 3)])

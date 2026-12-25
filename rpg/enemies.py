@@ -254,8 +254,8 @@ TEMPLATES = {
     # --- floors 81-100 ---
     # Being tuned (designer, 2026-12-25): the baseline of these floors.
     "Ascended Cultist": EnemyTemplate(
-        "Ascended Cultist", "physical", attack=250, hp=6000, physical_defense=200,
-        magical_defense=200, speed="fast", evasion="nimble", attack_range="melee",
+        "Ascended Cultist", "physical", attack=200, hp=5000, physical_defense=120,
+        magical_defense=120, speed="fast", evasion="nimble", attack_range="melee",
         skill="Ida", growth=5),
     # --- bosses ---
     # Locked in (designer, 2026-12-25): the hard, rare boss of floors 41-60.
