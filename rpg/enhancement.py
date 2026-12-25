@@ -24,8 +24,8 @@ Mods have an internal level (a new mod is 1, each improvement +1). A
 Reforging Crystal (rare) plus a lot of gold swaps a mod for another random
 one at level 1, which lowers +N by the old mod's level - 1.
 
-Max +50. No failure: the cost just keeps going up with +N and rarity
-(item level doesn't change the cost). Unique items are fixed as they are.
+Max +50. No failure: the cost just keeps going up with +N (rarity and
+item level don't change it). Unique items are fixed as they are.
 
 Item level is a hidden stat: the floor section the item comes from
 (1-20 = 1, 21-40 = 2, ... 81-100 = 5) times the dungeon's difficulty.
@@ -56,20 +56,16 @@ def item_level_for(floor, difficulty):
 
 
 # --- Cost -------------------------------------------------------------------
-# Going to +N costs N x 1000 gold and N crystals (designer, 2026-12-25), not
-# more with item level. DRAFT: the rarity percents.
+# Going to +N costs N x 1000 gold and N crystals (designer, 2026-12-25), the
+# same for every rarity and item level.
 GOLD_PER_STEP = 1000
 CRYSTALS_PER_STEP = 1
-RARITY_COST_PERCENT = {"normal": 100, "rare": 150, "epic": 200, "legendary": 300}
 
 
 def enhancement_cost(item):
     """(gold, enhancement crystals) for the item's next step."""
     n = item.enhancement
-    pct = RARITY_COST_PERCENT[item.rarity]
-    gold = GOLD_PER_STEP * (n + 1) * pct // 100
-    crystals = CRYSTALS_PER_STEP * (n + 1) * pct // 100
-    return gold, crystals
+    return GOLD_PER_STEP * (n + 1), CRYSTALS_PER_STEP * (n + 1)
 
 
 class Purse(object):

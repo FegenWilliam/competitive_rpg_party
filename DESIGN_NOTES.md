@@ -3957,10 +3957,10 @@ specializes in:
 - **Confirmed 2026-12-17, built in `rpg/enhancement.py`:**
   - **Cost:** gold **and Enhancement Crystals** (part of loot). **Going to +N costs N x 1,000 gold
     and N crystals** (designer, 2026-12-25: +1 = 1,000 and 1, +2 = 2,000 and 2, +3 = 3,000 and 3). In total +10
-    55,000 / 55, +25 325,000 / 325, +50 1,275,000 / 1,275. Rarity multipliers (Rare 1.5x, Epic 2x, Legendary
-    3x) are still a DRAFT. No failure
-    ("not a Korean MMO"): the cost just goes up. **+N and rarity set the
-    cost; item level doesn't.**
+    55,000 / 55, +25 325,000 / 325, +50 1,275,000 / 1,275. **No rarity multiplier:** every rarity costs
+    the same. No failure
+    ("not a Korean MMO"): the cost just goes up. **Only +N sets the cost;
+    rarity and item level don't.**
   - **Item level** (hidden): floor section 1-20 = 1, 21-40 = 2, 41-60 = 3,
     61-80 = 4, 81-100 = 5, **times the dungeon's difficulty**. "Going to
     change a lot." Items keep it (`item_level`, default 1).

@@ -52,15 +52,14 @@ class ModLevelTest(unittest.TestCase):
 
 
 class CostTest(unittest.TestCase):
-    def test_goes_up_with_plus_n_and_rarity_not_item_level(self):
-        a = Weapon("A", "sword", attack=10)
-        b = Weapon("B", "sword", attack=10, item_level=5)
-        self.assertEqual(enhancement_cost(a), enhancement_cost(b))
-        before = enhancement_cost(a)
-        a.enhance_attack(1)
-        self.assertGreater(enhancement_cost(a)[0], before[0])
-        rare = Weapon("C", "sword", attack=10, rarity="rare")
-        self.assertGreater(enhancement_cost(rare), before)
+    def test_only_plus_n_sets_the_cost(self):
+        for rarity in ("normal", "rare", "epic", "legendary"):
+            sword = Weapon("A", "sword", attack=10, rarity=rarity, item_level=5)
+            costs = []
+            for _ in range(3):
+                costs.append(enhancement_cost(sword))
+                sword.enhance_attack(1)
+            self.assertEqual(costs, [(1000, 1), (2000, 2), (3000, 3)])
 
     def test_paid_from_purse(self):
         sword = Weapon("A", "sword", attack=10)
