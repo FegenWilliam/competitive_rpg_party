@@ -3092,10 +3092,10 @@ specializes in:
     skill comes on the enemy's next turn at the earliest.
   - Only this enemy (2-4 a battle), no boss, 24 runs, floors 81-100: Set 2 0 / 4 / 0 / 0% (wipes
     around 85 / 83 / 86 / 82), Set 4 33 / 16 / 16 / 16% (93 / 89 / 92 / 86), Set 5 100%.
-- **Ascended Cultist Mage** (designer, 2026-12-25, being tuned): floors 81-100. **4000 HP, 400
-  MATK, 60 PDEF, 250 MDEF** at Area Level 1 (12000 / 1200 / 180 / 750 on floor 81), Normal
-  speed, Nimble evasion (15%), mage range (casts Bolt). *Assumed:* 2x rarer than the Ascended
-  Cultist (chance 8).
+- **Ascended Cultist Mage** (designer, 2026-12-25, **locked in**): floors 81-100. **4000 HP, 400
+  MATK, 110 PDEF, 250 MDEF** at Area Level 1 (12000 / 1200 / 330 / 750 on floor 81), Normal
+  speed, Nimble evasion (15%), mage range (casts Bolt). **4x rarer** than the Ascended
+  Cultist (chance 4).
   - Skill every 3rd turn: **Mys** - 300% of its MATK to one target, then **Armor Break 50 and
     Shatter 50 on every other enemy** (everyone it did not target; `Skill.others_break`), **until
     the end of the next Cycle** (the exception: every other Armor Break and Shatter ends at this

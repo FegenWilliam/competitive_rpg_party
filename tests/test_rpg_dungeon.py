@@ -784,7 +784,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         stats = TEMPLATES["Ascended Cultist Mage"].create(area_level=41).stats
         keys = ("hp", "magical_damage", "physical_defense", "magical_defense",
                 "movement", "initiative", "evasion")
-        self.assertEqual([stats[k] for k in keys], [12000, 1200, 180, 750, 4, 2, 15])
+        self.assertEqual([stats[k] for k in keys], [12000, 1200, 330, 750, 4, 2, 15])
         mdef = Character("A").stats()["magical_defense"]
         b, foe, lost = self.skill_turn("Ascended Cultist Mage",
                                        [(3, 2), (3, 3), (4, 7), (4, 0)], (1, 2))

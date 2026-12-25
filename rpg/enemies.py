@@ -257,9 +257,9 @@ TEMPLATES = {
         "Ascended Cultist", "physical", attack=200, hp=5000, physical_defense=120,
         magical_defense=120, speed="fast", evasion="nimble", attack_range="melee",
         skill="Ida", growth=5),
-    # Being tuned (designer, 2026-12-25)
+    # Locked in (designer, 2026-12-25)
     "Ascended Cultist Mage": EnemyTemplate(
-        "Ascended Cultist Mage", "magical", attack=400, hp=4000, physical_defense=60,
+        "Ascended Cultist Mage", "magical", attack=400, hp=4000, physical_defense=110,
         magical_defense=250, speed="normal", evasion="nimble", attack_range="mage",
         skill="Mys", growth=5),
     # --- bosses ---
@@ -356,7 +356,7 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Epic Mimic"], 61, 80, percent=1),
                         Spawn(TEMPLATES["Lesser Demon"].as_normal(attack=200), 61, 80, chance=4),
                         Spawn(TEMPLATES["Ascended Cultist"], 81, 100, chance=16),
-                        Spawn(TEMPLATES["Ascended Cultist Mage"], 81, 100, chance=8)]
+                        Spawn(TEMPLATES["Ascended Cultist Mage"], 81, 100, chance=4)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
                        Spawn(TEMPLATES["Orc Shaman"], 10, 20),
