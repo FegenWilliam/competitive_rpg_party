@@ -3184,6 +3184,18 @@ specializes in:
   - Any +50 at 700, Mastery 19 / 20: 0 of 61 (median floor 84-88). Level 75 +50 with 1-2 Dungeon Reward Chest items
     each (Mage and Cleric 1): 1 of 45 (Front line, Mastery 20, 3 tokens).
   - The Any set is level 100 and already had some chest items, so level 75 is not a step up from it.
+- **Minmaxed mods at 700** (2026-12-25). **Intended (designer): 700 is for high-end gear, Legendary +40 or more with
+  minmaxed mods;** 600 is a challenge that late-game gear barely edges out. Mods will be swappable. Test: Any set
+  (level 100, some chest items), Mastery 20, Challenger 2 on every helmet, always the rarest Trial:
+  - Legendary +50 minmaxed: 23 of 24. Legendary +40 minmaxed: 15 of 20 (Front line 0 of 5, the others 15 of 15;
+    13 runs got 3 tokens, 2 got 2). Normal +50 minmaxed (Rare helmets): 19 of 20. Legendary +50 random mods: 3 of 20.
+  - Without evasion mods 16 of 16, without % Damage mods 13 of 16 (Legendary +50).
+  - Idatenmystar (4.1-6.4 million HP with those Trials) died in 1 Cycle in the 3 fights checked: Fireball hit for 5.3 million. No bug:
+    ~24,700 MATK x % Damage (+152%) x spell % x CRIT DMG (~+1500%, ~330% each from weapon, orb and 2 rings: every
+    improvement rolls 20-40% again).
+  - Normal keeps up because its 3 mods share the +50; Legendary spreads it over 6.
+  - *Assumed:* best mod types per role by my own score, highest Mod Rarity the item allows, values and improvements
+    rolled normally, improvements spread evenly.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1
