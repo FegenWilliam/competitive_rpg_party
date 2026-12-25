@@ -104,7 +104,7 @@ wins (temporary).
 because they also dictate EXP, gold and loot.
 - **Now:** the **Goblin**, **Goblin Mage**, **Skeleton**, **Skeleton Shielder** and the
   bosses **Goblin General** (floors 1-20) and **Skeleton Horseman** (6-20) are locked in, and
-  so are **Goblin Scout**, **Skeleton Archer**, **Orc** and the boss **Orc Shaman** (10-20). More enemies for 1-20 are coming. The Goblin: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
+  so are **Goblin Scout**, **Skeleton Archer**, **Orc** and the boss **Orc Shaman** (10-20). **Next: floors 21-40.** More enemies for 1-20 are coming. The Goblin: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
   Level 1, +5% per Area Level** (confirmed 2026-12-25; `rpg/enemies.py`). **It's the
   benchmark for every other enemy.** Its rules are done: see "Enemies and spawns" and "Area
   Level" (monster numbers will scale with it).
@@ -2857,6 +2857,15 @@ specializes in:
   - Full runs with everything, floors 1-20, +5 gear (40 runs): clears without Trials
     Classic 82%, Front line 97%, Back line and No tank 100%; with a random Trial every
     floor 10 / 30 / 22 / 75%. With Trials, 53 of 105 wipes were to the Shaman.
+- **Test parties for floors 21-40** (designer, 2026-12-25: level 10-21 gear, every item +5,
+  the weapon +10): the 4 parties, Normal items of Item Level 1 with 1-2 random mods, then
+  random buff / mod steps. *Assumed:* Character Level 21 (200 Attribute Points, each
+  build's split kept), class rank 3, Weapon / Element Mastery 5, Skill Level 1, a fresh
+  start on floor 21; the best lower item where no level 10-21 one fits.
+  - Average PDEF / MDEF / HP: Tank 591 / 118 / 649, melee 361-405 / 40-48 / 577-656,
+    Archer 125 / 31 / 315, Mage 67 / 181 / 311, Cleric 87 / 176 / 351.
+  - Against the floor 1-20 enemies grown to Area Levels 11-20 (40 runs, floors 21-40):
+    97-100% clears without Trials, 60 / 92 / 45 / 87% with a random Trial every floor.
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
   cut to 600: its ATK makes most of the difficulty), Normal
