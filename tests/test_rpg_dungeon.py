@@ -601,7 +601,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual(dict((s.template.name, s.chance) for s in DIFFICULTY_1_ENEMIES
                               if s.open_on(41)),
                          {"Demon Cultist": 16, "Demon Cultist Mage": 4, "Imp": 4,
-                          "Demon Cultist Dagger Thrower": 4, "Flesh Golem": 4})
+                          "Demon Cultist Dagger Thrower": 8, "Flesh Golem": 4})
         stats = Character("A").stats()
         b, foe, lost = self.skill_turn("Demon Cultist", [(3, 2)], (1, 2))
         self.assertEqual(lost, [160 - stats["physical_defense"]])
@@ -616,7 +616,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         for name, one, floor_41 in (
                 ("Demon Cultist Dagger Thrower", [300, 120, 20, 20, 4, 2, 15],
                  [600, 240, 40, 40, 4, 2, 15]),
-                ("Flesh Golem", [1200, 70, 100, 100, 3, 1, 0], [2400, 140, 200, 200, 3, 1, 0])):
+                ("Flesh Golem", [1500, 70, 100, 100, 3, 1, 0], [3000, 140, 200, 200, 3, 1, 0])):
             for level, numbers in ((1, one), (21, floor_41)):
                 stats = TEMPLATES[name].create(area_level=level).stats
                 self.assertEqual([stats[k] for k in keys], numbers)

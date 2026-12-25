@@ -2992,16 +2992,19 @@ specializes in:
     2 / 2%.
   - Alone against a full-HP party none is a threat to Set 2 (98-100% wins on floor 60), and
     there the Archmage takes more HP (16%) than the Lesser Demon (8%) and the Devout (4%).
-- **Demon Cultist Dagger Thrower** (designer, 2026-12-25, being tuned): floors 41-60. **300 HP, 120
+- **Demon Cultist Dagger Thrower** (designer, 2026-12-25, **locked in**): floors 41-60. **300 HP, 120
   ATK, 20 PDEF, 20 MDEF** at Area Level 1 (600 / 240 / 40 / 40 on floor 41), Normal speed,
   Nimble evasion (15%). **Skill: Leader's Fast Dagger Combo!** 130% ATK to one target, **twice**:
-  PDEF, the 5% minimum and evasion count on each dagger. *Assumed:* bow range, +5% per Area
-  Level, as rare as the Cultist Mage (chance 4).
-- **Flesh Golem** (designer, 2026-12-25, being tuned): floors 41-60. **1200 HP, 70 ATK, 100 PDEF, 100
-  MDEF** at Area Level 1 (2400 / 140 / 200 / 200 on floor 41), Slow, no evasion. **Skill: Body
+  PDEF, the 5% minimum and evasion count on each dagger. **Half as common as
+  the Demon Cultist** (chance 8). *Assumed:* bow range, +5% per Area Level.
+- **Flesh Golem** (designer, 2026-12-25, **locked in**): floors 41-60. **1500 HP, 70 ATK, 100 PDEF, 100
+  MDEF** at Area Level 1 (3000 / 140 / 200 / 200 on floor 41), Slow, no evasion. **Skill: Body
   Slam** (100%, Stagger 2). *Assumed:* melee range, +5% per Area Level, as rare as the Cultist
   Mage (chance 4).
-  - With both, real spawns, no boss, floors 41-60, 24 runs, clears (Classic / Front line / Back
+  - All of floors 41-60, real spawns and bosses, no Trials, 40 runs, clears: Set 1 0 / 0 / 0 / 0%,
+    Set 2 0 / 0 / 5 / 5% (wipes around 44 / 47 / 49 / 49), Set 3 2 / 12 / 17 / 57%. The parties
+    stay level 35 with the same gear for all 20 floors.
+  - Before the last change (Golem 1200 HP, Thrower chance 4), with both, real spawns, no boss, floors 41-60, 24 runs, clears (Classic / Front line / Back
     line / No tank): Set 1 0 / 4 / 29 / 83%, Set 2 4 / 16 / 66 / 87%, Set 3 58 / 79 / 95 / 100%.
     Set 2 against 2 Demon Cultists + 2 Throwers 8 / 33 / 20 / 62%, + 2 Flesh Golems 20 / 70 /
     87 / 100%.

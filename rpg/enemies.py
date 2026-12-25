@@ -203,13 +203,13 @@ TEMPLATES = {
     "Imp": EnemyTemplate("Imp", "physical", attack=140, hp=300, physical_defense=50,
                          magical_defense=50, speed="fast", evasion="normal",
                          attack_range="melee", skill="Claw Swipe", growth=5),
-    # Being tuned (designer, 2026-12-25).
+    # Locked in (designer, 2026-12-25).
     "Demon Cultist Dagger Thrower": EnemyTemplate(
         "Demon Cultist Dagger Thrower", "physical", attack=120, hp=300, physical_defense=20,
         magical_defense=20, speed="normal", evasion="nimble", attack_range="ranged",
         skill="Leader's Fast Dagger Combo!", growth=5),
-    # Being tuned (designer, 2026-12-25).
-    "Flesh Golem": EnemyTemplate("Flesh Golem", "physical", attack=70, hp=1200,
+    # Locked in (designer, 2026-12-25).
+    "Flesh Golem": EnemyTemplate("Flesh Golem", "physical", attack=70, hp=1500,
                                  physical_defense=100, magical_defense=100, speed="slow",
                                  evasion="normal", attack_range="melee", skill="Body Slam",
                                  growth=5),
@@ -277,7 +277,7 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Demon Cultist"], 41, 60, chance=16),
                         Spawn(TEMPLATES["Demon Cultist Mage"], 41, 60, chance=4),
                         Spawn(TEMPLATES["Imp"], 41, 60, chance=4),
-                        Spawn(TEMPLATES["Demon Cultist Dagger Thrower"], 41, 60, chance=4),
+                        Spawn(TEMPLATES["Demon Cultist Dagger Thrower"], 41, 60, chance=8),
                         Spawn(TEMPLATES["Flesh Golem"], 41, 60, chance=4)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
