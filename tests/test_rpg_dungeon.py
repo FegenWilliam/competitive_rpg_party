@@ -580,8 +580,8 @@ class GoblinBenchmarkTest(unittest.TestCase):
         t = TEMPLATES["Lesser Demon"]
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
                 "movement", "initiative", "evasion")
-        for level, numbers in ((1, [3000, 400, 60, 60, 4, 2, 0]),
-                               (18, [5550, 740, 111, 111, 4, 2, 0])):
+        for level, numbers in ((1, [3000, 400, 60, 60, 6, 3, 0]),
+                               (18, [5550, 740, 111, 111, 6, 3, 0])):
             stats = t.create(area_level=level).stats
             self.assertEqual([stats[k] for k in keys], numbers)
         spawn, = [s for s in DIFFICULTY_1_BOSSES if s.template is t]

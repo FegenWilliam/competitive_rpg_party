@@ -191,7 +191,7 @@ TEMPLATES = {
     # --- bosses ---
     # Being tuned (designer, 2026-12-25).
     "Lesser Demon": EnemyTemplate("Lesser Demon", "physical", attack=400, hp=3000,
-                                  physical_defense=60, magical_defense=60, speed="normal",
+                                  physical_defense=60, magical_defense=60, speed="fast",
                                   evasion="normal", attack_range="melee", boss=True,
                                   skill="Claw Swipe", growth=5),
     # Locked in (designer, 2026-12-25).
