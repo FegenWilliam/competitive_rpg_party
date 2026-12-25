@@ -214,7 +214,7 @@ TEMPLATES = {
                                  evasion="normal", attack_range="melee", skill="Body Slam",
                                  growth=5),
     # --- bosses ---
-    # Being tuned (designer, 2026-12-25): the hard, rare boss of floors 41-60.
+    # Locked in (designer, 2026-12-25): the hard, rare boss of floors 41-60.
     # Its point is its loot (later: a massive loot bonus or guaranteed loot).
     "Daemian, the Cultist's Spy and Looter": EnemyTemplate(
         "Daemian, the Cultist's Spy and Looter", "physical", attack=450, hp=5000,

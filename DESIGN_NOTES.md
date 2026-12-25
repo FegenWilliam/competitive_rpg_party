@@ -3008,11 +3008,11 @@ specializes in:
     line / No tank): Set 1 0 / 4 / 29 / 83%, Set 2 4 / 16 / 66 / 87%, Set 3 58 / 79 / 95 / 100%.
     Set 2 against 2 Demon Cultists + 2 Throwers 8 / 33 / 20 / 62%, + 2 Flesh Golems 20 / 70 /
     87 / 100%.
-- **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, being tuned): **the hard, rare
+- **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1
   (10000 / 900 / 300 / 300 on floor 41). **Skill: See ya!** 250% ATK to one target.
-  *Assumed:* Normal speed, no evasion, melee range, +5% per Area Level, he doesn't run away.
+  Normal speed, no evasion, melee range, +5% per Area Level; he doesn't run away.
   - **LOOT NOTE (designer): beating him gives a massive loot bonus, or guaranteed loot.** Which
     one is for the loot chat.
   - Alone against a full-HP party on floor 41 / 60, 30 runs, wins: Set 1 Classic 40 / 10%, Front
