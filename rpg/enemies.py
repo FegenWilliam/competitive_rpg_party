@@ -146,7 +146,7 @@ TEMPLATES = {
                                   physical_defense=35, magical_defense=35, speed="normal",
                                   evasion="normal", attack_range="melee", skill="Shoot Web",
                                   growth=5),
-    # Being tuned (designer, 2026-12-25). Mage range + MATK: its Basic Attack is Bolt.
+    # Locked in (designer, 2026-12-25). Mage range + MATK: its Basic Attack is Bolt.
     "Lost Soul": EnemyTemplate("Lost Soul", "magical", attack=200, hp=50, physical_defense=0,
                                magical_defense=0, speed="slow", evasion="ghastly",
                                attack_range="mage", skill="Possess", growth=5),

@@ -2871,7 +2871,7 @@ specializes in:
     tank): one battle of 3 per floor 80 / 100 / 87 / 100%; the full 4 battles per floor
     0 / 0 / 60 / 100%. Only-Spider floors are a worst case: real floors will mix
     enemies (designer).
-- **Lost Soul** (designer, 2026-12-25, being tuned): floors 21-40, a glass cannon that barely
+- **Lost Soul** (designer, 2026-12-25, **locked in**): floors 21-40, a glass cannon that barely
   gets hit. **50 HP, 200 MATK, 0 PDEF, 0 MDEF** at Area Level 1 (75 / 300 / 0 / 0 on floor
   21), Slow, **Ghastly evasion (75%)**, 2x rarer than the Giant Spider (chance 2).
   **Possess:** 150% MATK. *Assumed:* Bolt as its Basic Attack and mage range (like every
@@ -2879,6 +2879,9 @@ specializes in:
   - Set 2, one battle per floor of 2 Giant Spiders + 1 Lost Soul, past floor 30 (Classic /
     Front line / Back line / No tank): 0 / 7 / 0 / 32% (3 Spiders: 80 / 100 / 87 / 100%).
     One alone on floor 21 dies in under 2 Cycles and rarely kills anyone.
+  - **The Giant Spider and the Lost Soul are both on the rare side** (designer): the common
+    floor 21-40 enemies are still to come and get a higher chance than the Spider's 4. Until
+    then, spawns of only these two are much harder than the real floors will be.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2
