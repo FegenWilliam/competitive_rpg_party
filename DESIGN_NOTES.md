@@ -2807,6 +2807,10 @@ specializes in:
   - Fixed battles of 3 Goblins + 1 Goblin Mage, floors 1-20 with the General (40 runs):
     clears without Trials Classic 65%, Front line 92%, Back line 60%, No tank 100%; with
     a random Trial every floor 17 / 40 / 15 / 35%.
+  - **Same test with every item at +5** (random buff and mod steps; still level 1
+    characters): all 4 always clear without Trials; with a random Trial every floor 82 /
+    90 / 75 / 90%. The designer: +1-2 gear is too weak for floor 10+, so **test later
+    floors with enhanced gear.**
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
   cut to 600: its ATK makes most of the difficulty), Normal
