@@ -141,6 +141,11 @@ TEMPLATES = {
     "Orc": EnemyTemplate("Orc", "physical", attack=50, hp=250, physical_defense=20,
                          magical_defense=20, speed="slow", evasion="normal",
                          attack_range="melee", skill="Club Hit", growth=5),
+    # Floors 21-40 (designer, 2026-12-25; being tuned). Growth 5 assumed.
+    "Giant Spider": EnemyTemplate("Giant Spider", "physical", attack=120, hp=500,
+                                  physical_defense=50, magical_defense=50, speed="fast",
+                                  evasion="normal", attack_range="melee", skill="Shoot Web",
+                                  growth=5),
     # --- bosses ---
     # Locked in (designer, 2026-12-25).
     "Goblin General": EnemyTemplate("Goblin General", "physical", attack=80, hp=600,
@@ -166,7 +171,8 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Skeleton Shielder"], 1, 20, chance=2),
                         Spawn(TEMPLATES["Goblin Scout"], 1, 20, chance=2),
                         Spawn(TEMPLATES["Skeleton Archer"], 1, 20, chance=4),
-                        Spawn(TEMPLATES["Orc"], 1, 20, chance=1)]
+                        Spawn(TEMPLATES["Orc"], 1, 20, chance=1),
+                        Spawn(TEMPLATES["Giant Spider"], 21, 40, chance=4)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
                        Spawn(TEMPLATES["Orc Shaman"], 10, 20)]

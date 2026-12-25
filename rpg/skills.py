@@ -1684,6 +1684,10 @@ SKILLS = {
         "Club Hit", ENEMY_SKILL, mp_cost=0,
         description="Orc. Deal 200% ATK to a target in range.",
         damage_type="physical", damage_percent=200),
+    "Shoot Web": Skill(
+        "Shoot Web", ENEMY_SKILL, mp_cost=0,
+        description="Giant Spider. Deal 120% ATK to a target in range and Stun it.",
+        damage_type="physical", damage_percent=120, stun=1),
     "Dark Hex": Skill(
         "Dark Hex", ENEMY_SKILL, mp_cost=0,
         description="Orc Shaman. Deal 150% MATK to a 3x3 area in range.",
