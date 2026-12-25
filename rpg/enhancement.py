@@ -56,9 +56,10 @@ def item_level_for(floor, difficulty):
 
 
 # --- Cost -------------------------------------------------------------------
-# DRAFT: goes up with +N and rarity, not with item level.
-GOLD_PER_STEP = 100
-CRYSTALS_PER_STEP = (1, 10)    # 1 crystal, +1 more every 10 levels of +N
+# Going to +N costs N x 1000 gold and N crystals (designer, 2026-12-25), not
+# more with item level. DRAFT: the rarity percents.
+GOLD_PER_STEP = 1000
+CRYSTALS_PER_STEP = 1
 RARITY_COST_PERCENT = {"normal": 100, "rare": 150, "epic": 200, "legendary": 300}
 
 
@@ -67,8 +68,7 @@ def enhancement_cost(item):
     n = item.enhancement
     pct = RARITY_COST_PERCENT[item.rarity]
     gold = GOLD_PER_STEP * (n + 1) * pct // 100
-    base, every = CRYSTALS_PER_STEP
-    crystals = (base + n // every) * pct // 100
+    crystals = CRYSTALS_PER_STEP * (n + 1) * pct // 100
     return gold, crystals
 
 
