@@ -375,7 +375,7 @@ TEMPLATES = {
         skill="Demonic Devastation", boss=True, growth=5),
     # Being tuned (designer, 2026-12-25): the rare, harder one.
     "Braka, Son of Idatenmystar": EnemyTemplate(
-        "Braka, Son of Idatenmystar", "magical", attack=600, hp=75000, physical_defense=400,
+        "Braka, Son of Idatenmystar", "magical", attack=600, hp=100000, physical_defense=400,
         magical_defense=600, speed="normal", evasion="nimble", attack_range="mage",
         skill="You will Submit!", boss=True, growth=5),
 }

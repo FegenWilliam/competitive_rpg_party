@@ -873,7 +873,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         for name, stat, numbers in (
                 ("Higher Demon", "physical_damage", [180000, 999, 999, 4, 2, 0, 1500]),
                 ("Braka, Son of Idatenmystar", "magical_damage",
-                 [225000, 1200, 1800, 4, 2, 15, 1800])):
+                 [300000, 1200, 1800, 4, 2, 15, 1800])):
             stats = TEMPLATES[name].create(area_level=41).stats
             self.assertEqual([stats[k] for k in keys + (stat,)], numbers)
             self.assertTrue(TEMPLATES[name].boss)

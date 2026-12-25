@@ -3139,15 +3139,16 @@ specializes in:
     999 / 999 on floor 81), Normal speed and evasion, *assumed* melee. Skill every 3rd turn:
     **Demonic Devastation** - 120% of its ATK to **all enemies**. (First 600 ATK and 200%:
     "too much".)
-  - **Braka, Son of Idatenmystar**: **75000 HP, 600 MATK, 400 PDEF, 600 MDEF** at Area Level 1
-    (225000 / 1800 / 1200 / 1800 on floor 81), Normal speed, Nimble evasion (15%), *assumed* mage
+  - **Braka, Son of Idatenmystar**: **100000 HP, 600 MATK, 400 PDEF, 600 MDEF** at Area Level 1
+    (300000 / 1800 / 1200 / 1800 on floor 81), Normal speed, Nimble evasion (15%), *assumed* mage
     range (casts Bolt). Skill every 3rd turn: **You will Submit!** - 500% of its MATK to one
     target. **4x rarer** than the Higher Demon (chance 1 to 4; "could change").
-  - Alone, full-HP Set 2 on floor 81: Higher Demon 78 / 96 / 93 / 15% wins, Braka 75 / 100 / 93 /
-    62%. Sets 4 and 5 always win.
+  - Alone, full-HP Set 2 on floor 81: Higher Demon 78 / 96 / 93 / 15% wins, Braka 43 / 81 / 87 /
+    56%. Sets 4 and 5 (almost) always win.
   - Floors 81-99 with every enemy and boss, 16 runs: Set 2 wipes around 82 / 81 / 82 / 81, Set 4
-    83 / 83 / 84 / 82, Set 5 clears 43 / 75 / 50 / 56% (wipes around 94 / 97 / 97 / 91).
-  - Set 5 with only one of the two: both clear 65% on average, so Braka isn't harder yet.
+    83 / 83 / 84 / 82, Set 5 clears 31 / 68 / 62 / 68% (wipes around 95 / 94 / 96 / 92).
+  - Set 5 with only one of the two: Higher Demon 65% clears on average, Braka 57% (65% at the
+    first 75000 HP), so Braka is slightly harder.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1
