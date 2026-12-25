@@ -266,6 +266,20 @@ class DungeonRunTest(unittest.TestCase):
 
 
 class GoblinBenchmarkTest(unittest.TestCase):
+    def test_skeletons(self):
+        from rpg.enemies import DIFFICULTY_1_ENEMIES
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        for name, one, ten in (
+                ("Skeleton", [80, 60, 5, 5, 4, 2, 0], [116, 87, 7, 7, 4, 2, 0]),
+                ("Skeleton Shielder", [90, 30, 45, 10, 4, 2, 0], [130, 43, 65, 14, 4, 2, 0])):
+            t = TEMPLATES[name]
+            self.assertFalse(t.boss)
+            self.assertEqual([t.create().stats[k] for k in keys], one)
+            self.assertEqual([t.create(area_level=10).stats[k] for k in keys], ten)
+            spawn, = [s for s in DIFFICULTY_1_ENEMIES if s.template is t]
+            self.assertEqual((spawn.first, spawn.last), (1, 20))
+
     def test_goblin_mage(self):
         from rpg.battle import Battle
         from rpg.enemies import DIFFICULTY_1_ENEMIES
@@ -279,7 +293,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         d = Dungeon("Cave", 1, DIFFICULTY_1_ENEMIES)
         rng = random.Random(1)
         names = [e.name for _ in range(1000) for e in d.lineup(5, False, rng)]
-        self.assertAlmostEqual(names.count("Goblin Mage") / len(names), 0.2, delta=0.03)
+        self.assertAlmostEqual(names.count("Goblin") / names.count("Goblin Mage"), 4, delta=0.8)
 
         mage = t.create()
         mage.skill_damage_bonus = 100              # Trials: Green Hex only, never Bolt
