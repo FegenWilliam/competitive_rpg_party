@@ -2895,14 +2895,14 @@ specializes in:
   - **Seen, not decided:** with the Knight in the pool (Soul 9% of spawns, about one a floor),
     Souls still cause most wipes: +10 weapon / +5 rest clears real mixed floors 21-40 in 0 / 5 /
     2 / 27%, and 45 / 97 / 87 / 100% without Souls. Retest as the pool grows.
-- **Lesser Cracked Golem** (designer, 2026-12-25, being tuned): floors 21-40. **600 HP, 40
+- **Lesser Cracked Golem** (designer, 2026-12-25, **locked in**): floors 21-40. **600 HP, 40
   ATK, 35 PDEF, 35 MDEF** at Area Level 1 (900 / 60 / 52 / 52 on floor 21), Slow, no evasion.
   **Body Slam:** 100% ATK and Stagger 2. *Assumed:* as common as the Skeleton Knight (chance
   16), PATK, melee range, no element, +5% per Area Level. 35 ATK was the fallback if 40 hit
   too hard: it doesn't.
   - Set 2 clears of floors 21-40, 4 battles a floor, no boss (Classic / Front line / Back line /
     No tank): 4 of them 0 / 100 / 100 / 100%, 2 with 2 Skeleton Knights 0 / 8 / 8 / 100%.
-- **Rock Golem** (designer, 2026-12-25, being tuned): **boss, floors 21-40. 3500 HP, 180 ATK, 60
+- **Rock Golem** (designer, 2026-12-25, **locked in**): **boss, floors 21-40. 3500 HP, 180 ATK, 60
   PDEF, 60 MDEF** at Area Level 1 (5250 / 270 / 90 / 90 on floor 21; was 1500 / 60 / 40 / 40,
   far too weak), Slow, no evasion, Body Slam. *Assumed:* PATK, melee range, no element, +5%
   per Area Level.

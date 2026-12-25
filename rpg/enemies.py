@@ -156,13 +156,13 @@ TEMPLATES = {
     "Lost Soul": EnemyTemplate("Lost Soul", "magical", attack=200, hp=50, physical_defense=0,
                                magical_defense=0, speed="slow", evasion="ghastly",
                                attack_range="mage", skill="Possess", growth=5),
-    # Being tuned (designer, 2026-12-25).
+    # Locked in (designer, 2026-12-25).
     "Lesser Cracked Golem": EnemyTemplate("Lesser Cracked Golem", "physical", attack=40, hp=600,
                                           physical_defense=35, magical_defense=35, speed="slow",
                                           evasion="normal", attack_range="melee",
                                           skill="Body Slam", growth=5),
     # --- bosses ---
-    # Being tuned (designer, 2026-12-25).
+    # Locked in (designer, 2026-12-25).
     "Rock Golem": EnemyTemplate("Rock Golem", "physical", attack=180, hp=3500,
                                 physical_defense=60, magical_defense=60, speed="slow",
                                 evasion="normal", attack_range="melee", boss=True,
