@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1268 tests (with the old prototype's), all
+**Status (2026-12-25):** 1269 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3092,6 +3092,15 @@ specializes in:
     skill comes on the enemy's next turn at the earliest.
   - Only this enemy (2-4 a battle), no boss, 24 runs, floors 81-100: Set 2 0 / 4 / 0 / 0% (wipes
     around 85 / 83 / 86 / 82), Set 4 33 / 16 / 16 / 16% (93 / 89 / 92 / 86), Set 5 100%.
+- **Ascended Cultist Mage** (designer, 2026-12-25, being tuned): floors 81-100. **2500 HP, 400
+  MATK, 60 PDEF, 60 MDEF** at Area Level 1 (7500 / 1200 / 180 / 180 on floor 81), Slow, Normal
+  evasion, mage range (casts Bolt). *Assumed:* 2x rarer than the Ascended Cultist (chance 8).
+  - Skill every 3rd turn: **Mys** - 300% of its MATK to one target, then **Armor Break 50 and
+    Shatter 50 on every other enemy** (everyone it did not target; `Skill.others_break`).
+    *Assumed:* only if the hit lands. Like every Armor Break, it ends at the end of the Cycle.
+  - **Seen, not decided:** it dies before it can cast. In 240 fresh fights (2 Cultists + 1 Mage,
+    Set 2) it attacked 5 times and never cast Mys; Slow also makes it act last, right before the
+    breaks end.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1

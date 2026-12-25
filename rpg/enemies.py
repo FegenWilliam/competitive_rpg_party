@@ -257,6 +257,11 @@ TEMPLATES = {
         "Ascended Cultist", "physical", attack=200, hp=5000, physical_defense=120,
         magical_defense=120, speed="fast", evasion="nimble", attack_range="melee",
         skill="Ida", growth=5),
+    # Being tuned (designer, 2026-12-25)
+    "Ascended Cultist Mage": EnemyTemplate(
+        "Ascended Cultist Mage", "magical", attack=400, hp=2500, physical_defense=60,
+        magical_defense=60, speed="slow", evasion="normal", attack_range="mage",
+        skill="Mys", growth=5),
     # --- bosses ---
     # Locked in (designer, 2026-12-25): the hard, rare boss of floors 41-60.
     # Its point is its loot (later: a massive loot bonus or guaranteed loot).
@@ -350,7 +355,8 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Demonic Bow Cultist"], 61, 80, chance=8),
                         Spawn(TEMPLATES["Epic Mimic"], 61, 80, percent=1),
                         Spawn(TEMPLATES["Lesser Demon"].as_normal(attack=200), 61, 80, chance=4),
-                        Spawn(TEMPLATES["Ascended Cultist"], 81, 100, chance=16)]
+                        Spawn(TEMPLATES["Ascended Cultist"], 81, 100, chance=16),
+                        Spawn(TEMPLATES["Ascended Cultist Mage"], 81, 100, chance=8)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
                        Spawn(TEMPLATES["Orc Shaman"], 10, 20),

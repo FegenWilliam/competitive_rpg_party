@@ -780,6 +780,18 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual(turns([100, 5000, 6000, 7000]),
                          [(100, 2), (basic, 1), (ida, 3), (basic, 2)])
 
+    def test_ascended_cultist_mage_breaks_everyone_else(self):
+        stats = TEMPLATES["Ascended Cultist Mage"].create(area_level=41).stats
+        keys = ("hp", "magical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        self.assertEqual([stats[k] for k in keys], [7500, 1200, 180, 180, 3, 1, 0])
+        mdef = Character("A").stats()["magical_defense"]
+        b, foe, lost = self.skill_turn("Ascended Cultist Mage",
+                                       [(3, 2), (3, 3), (4, 7), (4, 0)], (1, 2))
+        self.assertEqual(lost, [1200 - mdef, 0, 0, 0])
+        self.assertEqual([(u.armor_broken, u.shattered) for u in b.units[:-1]],
+                         [(0, 0)] + [(50, 50)] * 3)
+
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick
         name = "Daemian, the Cultist's Spy and Looter"

@@ -5495,6 +5495,12 @@ class Battle(object):
                                                   self.floor)
             if skill.random_push:             # before what comes after the skill
                 self.tidal_wave(unit, [v for v, _ in hits if v.uid in landed], skill)
+            if skill.others_break and landed:             # Mys: everyone else
+                struck = set(v.uid for v, _ in hits)
+                for other in self.opponents(unit):
+                    if other.alive and other.uid not in struck:
+                        for stat in ("physical_defense", "magical_defense"):
+                            self.apply_break(other, stat, skill.others_break, unit)
             for victim, _ in hits:
                 if not victim.alive:
                     continue
