@@ -252,7 +252,7 @@ TEMPLATES = {
         magical_defense=100, speed="normal", evasion="normal", attack_range="melee",
         growth=5, flees_after=3),
     # --- floors 81-100 ---
-    # Being tuned (designer, 2026-12-25): the baseline of these floors.
+    # Locked in (designer, 2026-12-25): the baseline of these floors.
     "Ascended Cultist": EnemyTemplate(
         "Ascended Cultist", "physical", attack=200, hp=5000, physical_defense=120,
         magical_defense=120, speed="fast", evasion="nimble", attack_range="melee",

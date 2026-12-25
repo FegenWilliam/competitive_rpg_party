@@ -3081,7 +3081,7 @@ specializes in:
     tank): Set 1 6 / 0 / 93 / 80% -> 0 / 0 / 86 / 70%, Set 2 20 / 6 / 90 / 93% -> 6 / 6 / 86 /
     93%, Set 3 90 / 100 / 100 / 100% -> 80 / 83 / 100 / 100%, Set 4 100%.
   - With all three added, Set 4's real run of floors 1-80 without Trials: 52 / 35 / 47 / 70%.
-- **Ascended Cultist** (designer, 2026-12-25, being tuned): **the baseline and benchmark of floors
+- **Ascended Cultist** (designer, 2026-12-25, **locked in**): **the baseline and benchmark of floors
   81-100** (chance 16). **5000 HP, 200 ATK, 120 PDEF, 120 MDEF** at Area Level 1 (15000 / 600 /
   360 / 360 on floor 81), Fast, Nimble evasion (15%). *Assumed:* PATK, melee range.
   - Skill every 3rd turn: **Ida** - 250% of its ATK to one target. **If it kills, its cooldown is
@@ -3187,6 +3187,8 @@ specializes in:
     Plate, Dragon's Blood Amulet, Turtle (Unmoving), Vantanium Sword, the rest as at level 44.
     Archer: Sama's Gloves and Quiver, Disanium Leggings, 2 Rings of Prowess. Mage and Cleric:
     Black Flame Staff, Rainbow Kaleidoscope, Ring(s) of Magic.
+  - **The goal for floors 81-100 (designer): Set 2 gets 2-5 floors in**, farms gear there and
+    grows toward Set 5; **Set 5 should beat them.**
   - The floors 61-80 enemies and bosses scaled to floors 81-100, clears Classic / Front line / Back
     line / No tank (24-30 runs): Set 1 0 / 0 / 0 / 4%, **Set 2 0%** (without bosses 80 / 56 / 66 /
     76%), Set 3 0%, Set 4 37 / 58 / 54 / 58%, Set 5 100%.
