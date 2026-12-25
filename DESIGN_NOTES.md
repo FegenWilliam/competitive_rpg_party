@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1262 tests (with the old prototype's), all
+**Status (2026-12-25):** 1263 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3023,11 +3023,11 @@ specializes in:
     Front line / Back line / No tank): Set 2 0 / 16 / 0 / 0% (wipes around 65 / 66 / 65 / 65; at
     350 ATK 62-64), Set 3 53 / 53 / 36 / 43% (at 350 ATK 16 / 16 / 8 / 4%). At 5% of spawns
     Set 2 wipes around 71. Retest when the pool is bigger.
-- **Demonic Mage** (designer, 2026-12-25, being tuned): floors 61-80, **2x rarer than the
+- **Demonic Mage** (designer, 2026-12-25, **locked in**): floors 61-80, **2x rarer than the
   Demon-Controlled Cultist** (chance 8). **600 HP, 150 MATK, 30 PDEF, 100 MDEF** at Area Level 1
   (1500 / 375 / 75 / 250 on floor 61), Normal speed, Normal evasion, mage range (casts Bolt).
   - Skill every 3rd turn: **Demon Magic #33!** - 180% of its MATK to everyone in a **straight
-    line of 3 tiles in front of it**, up, down, left or right (no diagonal), only those 3 tiles.
+    line of 3 tiles in front of it**, up, down, left or right (it turns around freely; no diagonal), only those 3 tiles.
     Like the other enemy area skills, it lines up as many as it can with its target among them;
     it can aim at someone 3 tiles away, past its Bolt range. (`Skill.straight_line`.)
   - Spawns with the 3 enemies: Cultist 57%, Demonic Mage 29%, Lesser Demon 14%. No boss, no

@@ -651,6 +651,24 @@ class GoblinBenchmarkTest(unittest.TestCase):
                      for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1))]
             self.assertTrue(any(line.issuperset(hit) for line in lines))
 
+    def test_demonic_mage_turns_to_any_side(self):
+        from rpg.battle import Battle
+        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):      # front, back, right, left
+            for away in ((1, 2) if dr else (1, 2, 3)):         # (5 rows: 2 fit)
+                spot = (2 + dr * away, 3 + dc * away)
+                b = Battle([(Character("A"), spot, None, None)],
+                           [(TEMPLATES["Demonic Mage"].create(), (2, 3))], random.Random(1))
+                target, foe = b.units
+                target.hp = 5000
+                foe.movement.left = 0                  # it can only turn, not walk
+                foe.skill_turn = True
+                plans = [p for p in b.plans(foe, tiles=[(2, 3)]) if not p.is_basic]
+                self.assertEqual([(p.skill.name, p.target) for p in plans],
+                                 [("Demon Magic #33!", target)])
+                b.execute(foe, plans[0])
+                self.assertEqual((foe.tile, 5000 - target.hp),
+                                 ((2, 3), 270 - Character("A").stats()["magical_defense"]))
+
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick
         name = "Daemian, the Cultist's Spy and Looter"

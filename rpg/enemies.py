@@ -230,7 +230,7 @@ TEMPLATES = {
         "Demon-Controlled Cultist", "physical", attack=90, hp=1000, physical_defense=60,
         magical_defense=60, speed="normal", evasion="nimble", attack_range="melee",
         skill="Leader's Power Slash!", growth=5),
-    # Being tuned (designer, 2026-12-25)
+    # Locked in (designer, 2026-12-25)
     "Demonic Mage": EnemyTemplate(
         "Demonic Mage", "magical", attack=150, hp=600, physical_defense=30,
         magical_defense=100, speed="normal", evasion="normal", attack_range="mage",
