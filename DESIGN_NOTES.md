@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1275 tests (with the old prototype's), all
+**Status (2026-12-25):** 1277 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -4713,24 +4713,28 @@ specializes in:
 - **Exp curve targets (designer, 2026-12-25):** floors 1-20 -> about level 16; 21-40 -> about 30 (36 with some
   grinding); 41-60 -> 46-48; 61-80 -> about 55; 81-100 -> up to 70, falling off a cliff around 75. **76+ is an EXP
   desert:** players shouldn't reach it yet, it's for later.
-  - **DRAFT curve, not in the code yet** (still `100 x level`): 450 EXP for level 1 -> 2, each level 13% more, x10 from
-    level 75 on.
-  - **DRAFT enemy EXP:** a normal enemy 10 / 20 / 35 / 55 / 80 by floor section, a boss 5x that, +5% of base per
-    Area Level like stats.
+  - **The curve (approved 2026-12-25, in the game):** 600 EXP for level 1 -> 2, each level 8% more, **x10 from level
+    75 on** (the desert; floors 95-100 have no penalty, so the penalty alone doesn't make one). (`exp_to_next`)
+  - **Enemy EXP (in the game, my numbers, the curve was tested with them):** a normal enemy 10 / 20 / 35 / 55 / 80 by
+    floor section, a boss 5x that, +5% of base per Area Level like stats. Mimics, Daemian and Crandro count as normal
+    enemies / bosses for now. (`rpg/dungeon.py`: `enemy_exp`, `default_rewards`)
+  - **EXP penalty (approved 2026-12-25, in the game):** within 10 levels of the floor's Area Level, both ways, full EXP;
+    beyond that -10% per level, **minimum 5%**. **Floors 95-100: no penalty (TEMPORARY).** Per member. (`exp_percent`)
+    A party that is stuck gets out with better gear and mods, not levels (designer).
+  - *Earlier drafts, kept for their test results (450 EXP / 13%, no penalty):*
   - Simulated with a random Trial every floor, 6 runs per 20 floors and 10 floor-100 clears: level 15 / 32 / 45 / 55 /
     70; half again as many: 18 / 36 / 49 / 59 / 73; 40 clears: 75. Without Trials: 13 / 26 / 36 / 43 / 54.
     *Assumed:* the run counts, nobody dies, no personal EXP bonuses.
   - Trials' EXP bonuses add up to about +1000% by floor 100 (random picks), so the curve has to count on them.
   - Level 70 party, no Trials, no chest items, 16 runs each: +15 0, +25 10, +35 15 floor-100 clears. (The "Any" tests used level 100.)
   - 16 of the 24 Dungeon Reward Chest bases need level 77+.
-  - **EXP penalty by Area Level (designer, 2026-12-25; numbers being tested):** within 10 levels of the floor's Area
+  - **EXP penalty by Area Level (designer, 2026-12-25; now approved, see above):** within 10 levels of the floor's Area
     Level = normal EXP (Area Level 20: levels 10-30), beyond that -10% per level, 20% if that isn't harsh enough.
-    - Tested, both ways (too high and too low). 10% with a cheaper **DRAFT curve, 600 EXP and +8% per level** (replaces
-      450 / 13% if the penalty is kept): level 16 / 33 / 45 / 55 / 69 after each 20 floors, 50% more runs 20 / 35 / 46
+    - Tested, both ways (too high and too low). 10% with a cheaper **curve, 600 EXP and +8% per level**: level 16 / 33 / 45 / 55 / 69 after each 20 floors, 50% more runs 20 / 35 / 46
       / 56 / 69, no Trials 13 / 28 / 39 / 49 / 63. A level 40 gets nothing from floors 1-40.
     - It is also the cap: 0 EXP at Area Level + 20, so floor 100 stops at level 70 and 71-75 can't be reached.
     - 20% stops floor 100 at level 65 (best curve found: 17 / 32 / 43 / 54 / 65): too harsh for the targets.
-    - **Floors 95-100 have no EXP penalty (designer, TEMPORARY).** The rest "seems fine", **not locked in yet**.
+    - **Floors 95-100 have no EXP penalty (designer, TEMPORARY).** The rest is approved.
     - **Level 1 -> 75 with real runs** (one career per party, the game's own EXP handout): best gear wearable at
       the current level, a new gear range starts at +5, +15 after 4 runs, +25 after 8.
       Level = 3 of the 4 members have it. **Without Trials, runs to reach** 16 / 30 / 47 / 55 / 70 / 75:

@@ -970,6 +970,26 @@ class GoblinBenchmarkTest(unittest.TestCase):
         clock.delay()
         self.assertEqual([c for c in range(1, 9) if clock.next_turn_uses_skill(c)], [6])
 
+    def test_exp_curve_and_penalty(self):
+        from rpg.character import exp_to_next
+        from rpg.dungeon import default_rewards, enemy_exp, exp_percent
+        self.assertEqual([exp_to_next(n) for n in (1, 2, 3)], [600, 648, 700])
+        self.assertGreater(exp_to_next(75), 10 * exp_to_next(74))     # the desert
+        self.assertEqual([enemy_exp(f) for f in (1, 21, 41, 61, 81)], [10, 30, 70, 137, 240])
+        self.assertEqual(enemy_exp(1, boss=True), 50)
+        self.assertEqual(default_rewards([1, 2, 3], 1, False)[0], 30)
+        # Area Level 20 (floor 40): levels 10-30 get full exp
+        self.assertEqual([exp_percent(n, 40) for n in (10, 30, 31, 35, 39, 40, 60, 9, 1)],
+                         [100, 100, 90, 50, 10, 5, 5, 90, 10])
+        self.assertEqual([exp_percent(75, f) for f in (94, 95, 100)], [5, 100, 100])
+
+    def test_exp_penalty_is_per_member(self):
+        low, high = hero("Ann"), hero("Bob")
+        high.level = 60
+        run = DungeonRun([low, high], Dungeon("t", 1, []), rng=random.Random(4))
+        run.add_exp(100, 1)
+        self.assertEqual((low.exp, high.exp), (100, 5))
+
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick
         name = "Daemian, the Cultist's Spy and Looter"

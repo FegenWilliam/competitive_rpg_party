@@ -14,10 +14,17 @@ from .equipment import mark_stack_bonus, BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SL
 DUAL_WIELD_PENALTY = {"movement": 1, "initiative": 1}
 
 
+# The exp curve (designer, 2026-12-25): each level costs 8% more. 76+ is an
+# exp desert in playtest 1: from level 75 on a level costs 10x as much.
+EXP_FIRST_LEVEL = 600
+EXP_GROWTH = 1.08
+EXP_DESERT_LEVEL, EXP_DESERT_TIMES = 75, 10
+
+
 def exp_to_next(level):
-    """Exp needed to go from `level` to `level + 1`.
-    PLACEHOLDER curve until we design it."""
-    return 100 * level
+    """Exp needed to go from `level` to `level + 1`."""
+    need = int(round(EXP_FIRST_LEVEL * EXP_GROWTH ** (level - 1)))
+    return need * EXP_DESERT_TIMES if level >= EXP_DESERT_LEVEL else need
 
 
 EQUIPPED = object()   # Character.stats: use the equipped weapon

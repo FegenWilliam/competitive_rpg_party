@@ -97,9 +97,38 @@ def always_take(offered, run):
     return offered[0] if offered else None
 
 
-def no_rewards(enemies, floor, boss):
-    """Placeholder until the rewards session: (exp, gold, loot)."""
-    return 0, 0, []
+# Exp per enemy (2026-12-25): a normal enemy's exp by floor section (1-20,
+# 21-40...), a boss 5x that, +5% of it per Area Level above 1 (like stats).
+ENEMY_EXP = (10, 20, 35, 55, 80)
+BOSS_EXP_TIMES = 5
+EXP_GROWTH_PERCENT = 5
+# Exp penalty by Area Level (designer, 2026-12-25): full exp within 10 levels
+# of it, both ways; -10% per level beyond that, never below 5%.
+EXP_FULL_WITHIN = 10
+EXP_PENALTY_PERCENT = 10
+EXP_MIN_PERCENT = 5
+# TEMPORARY (playtest 1): these floors have no penalty.
+EXP_NO_PENALTY_FLOORS = range(95, 101)
+
+
+def enemy_exp(floor, boss=False):
+    """Exp of one enemy on this floor, before bonuses and the penalty."""
+    base = ENEMY_EXP[min((floor - 1) // 20, len(ENEMY_EXP) - 1)]
+    exp = base * (BOSS_EXP_TIMES if boss else 1)
+    return exp * (100 + EXP_GROWTH_PERCENT * (area_level(floor) - 1)) // 100
+
+
+def exp_percent(level, floor):
+    """% of a floor's exp a character of this level gets."""
+    if floor in EXP_NO_PENALTY_FLOORS:
+        return 100
+    beyond = max(0, abs(level - area_level(floor)) - EXP_FULL_WITHIN)
+    return max(EXP_MIN_PERCENT, 100 - EXP_PENALTY_PERCENT * beyond)
+
+
+def default_rewards(enemies, floor, boss):
+    """(exp, gold, loot). Gold and loot: still to be designed."""
+    return len(enemies) * enemy_exp(floor, boss), 0, []
 
 
 class Dungeon(object):
@@ -111,7 +140,7 @@ class Dungeon(object):
         or Enemy); stall damage can't kill it. Without one the boss pool is
         used. lineup(dungeon, floor, boss_room, rng) -> [Enemy] and
         rewards(enemies, floor, boss_room) -> (exp, gold, loot) can replace
-        the defaults (rewards are placeholders). clear_reward: the special
+        the defaults (default_rewards: exp only so far). clear_reward: the special
         reward for clearing the last floor (not designed yet). difficulty
         feeds stall damage and Floor Trials."""
         self.name = name
@@ -124,7 +153,7 @@ class Dungeon(object):
         self.bosses = [_spawn(b) for b in boss]
         self.final_boss = final_boss
         self.lineup_rule = lineup
-        self.rewards_rule = rewards or no_rewards
+        self.rewards_rule = rewards or default_rewards
         self.clear_reward = clear_reward
         self.floors = floors
 
@@ -312,7 +341,7 @@ class DungeonRun(object):
             record.loot_bonus = bonus.get("loot", 0) + sum(c.loot_bonus() for c in self.alive())
             record.lucky_roll = bonus.get("lucky_roll", 0)     # party's, for loot later
             record.rewards = (exp, gold, list(loot))
-            self.add_exp(exp)
+            self.add_exp(exp, floor)
             self.add_rewards(gold, loot)
         if result.winner != ALLY:
             self.levels_gained = self.finish()
@@ -377,12 +406,15 @@ class DungeonRun(object):
         self.gold += gold
         self.loot.extend(loot)
 
-    def add_exp(self, amount):
+    def add_exp(self, amount, floor=None):
         """Exp earned in a battle: every member still alive gets it right
-        away (with their personal exp bonus). The dead get nothing."""
+        away (with their personal exp bonus). The dead get nothing. floor:
+        where it was earned, for the exp penalty (None = no penalty)."""
         self.exp_earned += amount
         for c in self.alive():
-            self.levels[c.name] += c.gain_exp(c.character_exp_with_bonus(amount))
+            percent = 100 if floor is None else exp_percent(c.level, floor)
+            self.levels[c.name] += c.gain_exp(
+                c.character_exp_with_bonus(amount * percent // 100))
 
     def finish(self):
         """The run is over (wipe or clear). Returns {character name: levels
