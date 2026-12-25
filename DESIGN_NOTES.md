@@ -4744,7 +4744,13 @@ specializes in:
     Mastery 20 at about level 46 with 2x, 50 with 1.5x, 55 with no bonus. Levels up right away. Cap 50.
     (`Character.gain_mastery_exp`, `mastery_exp_to_next`)
     *Assumed:* dual wielding trains only the main weapon's type; a Rainbow Staff trains all elements in full.
-    *Open:* floors 61-100 were tuned with Mastery 10 / 15, parties will now be near 20: retest.
+    **Retested floors 61-100 with it (2026-12-25)**, real spawns and bosses, no Trials, starting at full HP on floor 61 / 81;
+    clears before -> after (96 runs a set on 61-80, 56 on 81-100): 61-80 Set 2 0 -> 0%, Set 3 0 -> 1%, Set 4 52 -> 65%;
+    81-100 (Idatenmystar on 100) Sets 2-4 0 -> 0%, Set 5 23 -> 39%. Mean end floor +0.4 to +5. Small change: gear matters
+    much more than Mastery.
+    *Open (found in this retest):* **leveling skills makes parties weaker**, because MP costs grow faster than damage
+    (Volcano, level 10: 100 -> 190 MP, 350 -> 485% MATK). Set 5, floors 81-100, 72 runs each: Skill Level 1 40% clears,
+    all normal skills at 10 27%, the same at the level 1 MP cost 54%.
   - *Earlier drafts, kept for their test results (450 EXP / 13%, no penalty):*
   - Simulated with a random Trial every floor, 6 runs per 20 floors and 10 floor-100 clears: level 15 / 32 / 45 / 55 /
     70; half again as many: 18 / 36 / 49 / 59 / 73; 40 clears: 75. Without Trials: 13 / 26 / 36 / 43 / 54.
