@@ -1688,6 +1688,10 @@ SKILLS = {
         "Shoot Web", ENEMY_SKILL, mp_cost=0,
         description="Giant Spider. Deal 120% ATK to a target in range and Stun it.",
         damage_type="physical", damage_percent=120, stun=1),
+    "Possess": Skill(
+        "Possess", ENEMY_SKILL, mp_cost=0,
+        description="Lost Soul. Deal 150% MATK to a target in range.",
+        damage_type="magical", damage_percent=150),
     "Dark Hex": Skill(
         "Dark Hex", ENEMY_SKILL, mp_cost=0,
         description="Orc Shaman. Deal 150% MATK to a 3x3 area in range.",

@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1246 tests (with the old prototype's), all
+**Status (2026-12-25):** 1247 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2865,12 +2865,20 @@ specializes in:
   PDEF, 35 MDEF** at Area Level 1 (525 / 105 / 52 / 52 on floor 21, Area Level 11; before:
   500 / 120 / 50 / 50, then 400 / 80 / 35 / 35, both Fast), **Normal speed**, no evasion.
   **Shoot Web:** 120% ATK and Stun. *Assumed:* PATK, melee range, no element, +5% per Area
-  Level, chance 4 (the only floor 21-40 enemy so far).
+  Level, chance 4.
   - Goal (designer): **Set 2 should reach about floor 30 comfortably with 3 of them per floor.**
   - Set 2, no boss, no Trials, 40 runs, past floor 30 (Classic / Front line / Back line / No
     tank): one battle of 3 per floor 80 / 100 / 87 / 100%; the full 4 battles per floor
     0 / 0 / 60 / 100%. Only-Spider floors are a worst case: real floors will mix
     enemies (designer).
+- **Lost Soul** (designer, 2026-12-25, being tuned): floors 21-40, a glass cannon that barely
+  gets hit. **50 HP, 200 MATK, 0 PDEF, 0 MDEF** at Area Level 1 (75 / 300 / 0 / 0 on floor
+  21), Slow, **Ghastly evasion (75%)**, 2x rarer than the Giant Spider (chance 2).
+  **Possess:** 150% MATK. *Assumed:* Bolt as its Basic Attack and mage range (like every
+  mage enemy), single target, no element, +5% per Area Level.
+  - Set 2, one battle per floor of 2 Giant Spiders + 1 Lost Soul, past floor 30 (Classic /
+    Front line / Back line / No tank): 0 / 7 / 0 / 32% (3 Spiders: 80 / 100 / 87 / 100%).
+    One alone on floor 21 dies in under 2 Cycles and rarely kills anyone.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2

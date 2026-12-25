@@ -475,6 +475,22 @@ class GoblinBenchmarkTest(unittest.TestCase):
         b.take_turn(ogre)
         self.assertEqual(10 ** 6 - ogre.hp, 50)
 
+    def test_lost_soul_possesses(self):
+        from rpg.enemies import DIFFICULTY_1_ENEMIES
+        keys = ("hp", "magical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        t = TEMPLATES["Lost Soul"]
+        for level, numbers in ((1, [50, 200, 0, 0, 3, 1, 75]), (11, [75, 300, 0, 0, 3, 1, 75])):
+            stats = t.create(area_level=level).stats
+            self.assertEqual([stats[k] for k in keys], numbers)
+        self.assertTrue(t.create().casts_bolt)
+        spawns = dict((s.template.name, s) for s in DIFFICULTY_1_ENEMIES)
+        soul = spawns["Lost Soul"]
+        self.assertEqual((soul.first, soul.last, soul.chance * 2),
+                         (21, 40, spawns["Giant Spider"].chance))
+        b, foe, lost = self.skill_turn("Lost Soul", [(3, 2)], (1, 2))
+        self.assertEqual(lost, [300 - b.units[0].stats()["magical_defense"]])
+
     def test_giant_spider_webs_and_stuns(self):
         from rpg.enemies import DIFFICULTY_1_ENEMIES
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
