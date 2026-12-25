@@ -280,7 +280,8 @@ class GoblinBenchmarkTest(unittest.TestCase):
             spawn, = [s for s in DIFFICULTY_1_ENEMIES if s.template is t]
             self.assertEqual((spawn.first, spawn.last), (1, 20))
         self.assertEqual(dict((s.template.name, s.chance) for s in DIFFICULTY_1_ENEMIES),
-                         {"Goblin": 4, "Goblin Mage": 1, "Skeleton": 4, "Skeleton Shielder": 2})
+                         {"Goblin": 4, "Goblin Mage": 1, "Skeleton": 4, "Skeleton Shielder": 2,
+                          "Goblin Scout": 2, "Skeleton Archer": 4, "Orc": 1})
         self.assertEqual((TEMPLATES["Skeleton"].skill, get_skill("Hard Strike").damage_percent),
                          ("Hard Strike", 140))
 
@@ -335,7 +336,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
 
     def test_goblin_general_is_the_boss_of_floors_1_to_20(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES
-        general, horseman = DIFFICULTY_1_BOSSES
+        general = DIFFICULTY_1_BOSSES[0]
         d = Dungeon("Cave", 1, DIFFICULTY_1_ENEMIES, boss=[general])
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
                 "movement", "initiative", "evasion")
@@ -380,7 +381,59 @@ class GoblinBenchmarkTest(unittest.TestCase):
         met = lambda floor: set(d.lineup(floor, True, rng)[0].name for _ in range(60))
         self.assertEqual(met(5), {"Goblin General"})
         self.assertEqual(met(6), {"Goblin General", "Skeleton Horseman"})
-        self.assertEqual(met(20), {"Goblin General", "Skeleton Horseman"})
+        self.assertEqual(met(9), {"Goblin General", "Skeleton Horseman"})
+        for floor in (10, 20):
+            self.assertEqual(met(floor), {"Goblin General", "Skeleton Horseman", "Orc Shaman"})
+
+    def test_scout_archer_orc_and_shaman(self):
+        keys = ("hp", "physical_damage", "magical_damage", "physical_defense",
+                "magical_defense", "movement", "initiative", "evasion")
+        for name, one, ten in (
+                ("Goblin Scout", [70, 35, 0, 10, 10, 6, 3, 15], [101, 50, 0, 14, 14, 6, 3, 15]),
+                ("Skeleton Archer", [60, 55, 0, 5, 5, 4, 2, 0], [87, 79, 0, 7, 7, 4, 2, 0]),
+                ("Orc", [250, 50, 0, 20, 20, 3, 1, 0], [362, 72, 0, 29, 29, 3, 1, 0]),
+                ("Orc Shaman", [500, 0, 100, 30, 60, 3, 1, 0],
+                 [725, 0, 145, 43, 87, 3, 1, 0])):
+            t = TEMPLATES[name]
+            self.assertEqual(t.boss, name == "Orc Shaman")
+            for level, numbers in ((1, one), (10, ten)):
+                stats = t.create(area_level=level).stats
+                self.assertEqual([stats.get(k, 0) for k in keys], numbers)
+
+    def skill_turn(self, name, tiles, start):
+        """The battle, the enemy and each character's HP lost on its skill turn."""
+        from rpg.battle import Battle
+        b = Battle([(Character(n), t, None, None) for n, t in zip("ABCD", tiles)],
+                   [(TEMPLATES[name].create(), start)], random.Random(1))
+        foe = b.units[-1]
+        for u in b.units[:-1]:
+            u.hp = 5000
+        b.units[0].hp = 4000                  # its target
+        b.cycles, foe.skill_timer.left = 1, 1
+        before = [u.hp for u in b.units[:-1]]
+        b.take_turn(foe)
+        return b, foe, [x - u.hp for x, u in zip(before, b.units)]
+
+    def test_run_moves_further_and_dodges_until_its_next_turn(self):
+        b, foe, lost = self.skill_turn("Goblin Scout", [(4, 7)], (0, 0))
+        self.assertEqual(lost, [0])           # Run is its action
+        self.assertEqual(sum(foe.tile), 8)    # 6 + 2 tiles
+        self.assertEqual((foe.stats()["movement"], foe.stats()["evasion"]), (8, 30))
+        b.take_turn(foe)
+        self.assertEqual((foe.stats()["movement"], foe.stats()["evasion"]), (6, 15))
+
+    def test_archer_aims_and_breaks_armor_after_the_hit(self):
+        pdef = Character("A").stats()["physical_defense"]
+        b, foe, lost = self.skill_turn("Skeleton Archer", [(3, 2)], (1, 2))
+        self.assertEqual(lost, [82 - pdef])
+        self.assertEqual(b.units[0].armor_broken, 20)
+
+    def test_club_hit_and_dark_hex(self):
+        self.assertEqual((get_skill("Club Hit").damage_percent, TEMPLATES["Orc"].skill),
+                         (200, "Club Hit"))
+        b, foe, lost = self.skill_turn("Orc Shaman", [(3, 2), (3, 3), (4, 3), (3, 7)], (1, 2))
+        mdef = b.units[0].stats()["magical_defense"]
+        self.assertEqual(lost, [150 - mdef] * 3 + [0])
 
     def test_goblin_grows_5_percent_per_area_level(self):
         from rpg.enemies import TEMPLATES

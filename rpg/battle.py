@@ -4701,13 +4701,16 @@ class Battle(object):
         if unit.lock is None or not unit.lock.alive:
             unit.lock = min(opponents, key=lambda o: (o.hp, -o.tile[1]))
         buffs = [s for s in unit.usable_skills() if s.buff_cycles]
+        if buffs and buffs[0].buff_stats.get("movement"):
+            return Plan(buffs[0], unit.tile, [])     # Run: it moves once it has the Movement
         if buffs:                             # Shield Up: this turn's action, on the move
             closer = self.move_closer(unit, unit.lock)
             return Plan(buffs[0], unit.tile if closer is None else closer.tile,
                         [] if closer is None else closer.path)
         every = self.plans(unit)
-        # Swipe: from the tile that catches the most, its target among them.
-        rings = [p for p in every if p.skill is not None and p.skill.ring
+        # Swipe, Dark Hex: where they catch the most, its target among them.
+        rings = [p for p in every if p.skill is not None
+                 and (p.skill.ring or p.skill.centered_area)
                  and any(u is unit.lock for u, _ in p.hits)]
         if rings:
             return min(rings, key=lambda p: (-len(p.hits), p.moves, -p.tile[1]))
@@ -5286,6 +5289,10 @@ class Battle(object):
                                        else self.cycles + skill.buff_cycles)
             # Its Movement counts right away (a refresh gives nothing extra).
             unit.movement.left += max(0, unit.stats().get("movement", 0) - before)
+            if unit.enemy is not None and skill.buff_stats.get("movement"):     # Run
+                closer = self.move_closer(unit, unit.lock)
+                if closer is not None:
+                    self.move(unit, closer.path)
             return 0
         if plan.heal_target is not None and skill.cleanse:
             self.cast_purify(unit, plan.heal_target, skill)

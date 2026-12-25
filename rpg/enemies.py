@@ -129,6 +129,18 @@ TEMPLATES = {
                                        physical_defense=70, magical_defense=10,
                                        speed="normal", evasion="normal",
                                        attack_range="melee", skill="Shield Up", growth=5),
+    # (designer, 2026-12-25.) Growth 5 assumed for these three and the Orc Shaman.
+    "Goblin Scout": EnemyTemplate("Goblin Scout", "physical", attack=35, hp=70,
+                                  physical_defense=10, magical_defense=10, speed="fast",
+                                  evasion="nimble", attack_range="melee", skill="Run",
+                                  growth=5),
+    "Skeleton Archer": EnemyTemplate("Skeleton Archer", "physical", attack=55, hp=60,
+                                     physical_defense=5, magical_defense=5, speed="normal",
+                                     evasion="normal", attack_range="ranged",
+                                     skill="Aimed Shot (Enemy)", growth=5),
+    "Orc": EnemyTemplate("Orc", "physical", attack=50, hp=250, physical_defense=20,
+                         magical_defense=20, speed="slow", evasion="normal",
+                         attack_range="melee", skill="Club Hit", growth=5),
     # --- bosses ---
     # Locked in (designer, 2026-12-25).
     "Goblin General": EnemyTemplate("Goblin General", "physical", attack=80, hp=600,
@@ -141,12 +153,20 @@ TEMPLATES = {
                                        speed="normal", evasion="normal",
                                        attack_range="melee", boss=True, skill="Swipe",
                                        growth=5),
+    "Orc Shaman": EnemyTemplate("Orc Shaman", "magical", attack=100, hp=500,
+                                physical_defense=30, magical_defense=60, speed="slow",
+                                evasion="normal", attack_range="mage", boss=True,
+                                skill="Dark Hex", growth=5),
 }
 
 # What spawns in the difficulty 1 dungeon.
 DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Goblin Mage"], 1, 20, chance=1),
                         Spawn(TEMPLATES["Skeleton"], 1, 20, chance=4),
-                        Spawn(TEMPLATES["Skeleton Shielder"], 1, 20, chance=2)]
+                        Spawn(TEMPLATES["Skeleton Shielder"], 1, 20, chance=2),
+                        Spawn(TEMPLATES["Goblin Scout"], 1, 20, chance=2),
+                        Spawn(TEMPLATES["Skeleton Archer"], 1, 20, chance=4),
+                        Spawn(TEMPLATES["Orc"], 1, 20, chance=1)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
-                       Spawn(TEMPLATES["Skeleton Horseman"], 6, 20)]
+                       Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
+                       Spawn(TEMPLATES["Orc Shaman"], 10, 20)]

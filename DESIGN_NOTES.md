@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1239 tests (with the old prototype's), all
+**Status (2026-12-25):** 1243 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -103,7 +103,9 @@ wins (temporary).
 **NEXT (designer, 2026-12-24): ENEMIES. Then the economy** - enemies come first
 because they also dictate EXP, gold and loot.
 - **Now:** the **Goblin**, **Goblin Mage**, **Skeleton**, **Skeleton Shielder** and the
-  bosses **Goblin General** (floors 1-20) and **Skeleton Horseman** (6-20) are locked in. More enemies for 1-20 are coming. The Goblin: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
+  bosses **Goblin General** (floors 1-20) and **Skeleton Horseman** (6-20) are locked in;
+  **Goblin Scout**, **Skeleton Archer**, **Orc** and the boss **Orc Shaman** (10-20) are
+  being tuned. More enemies for 1-20 are coming. The Goblin: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
   Level 1, +5% per Area Level** (confirmed 2026-12-25; `rpg/enemies.py`). **It's the
   benchmark for every other enemy.** Its rules are done: see "Enemies and spawns" and "Area
   Level" (monster numbers will scale with it).
@@ -2813,8 +2815,7 @@ specializes in:
     floors with enhanced gear.**
 - **Skeleton** and **Skeleton Shielder** (designer, **locked in** 2026-12-25): floors 1-20,
   Normal speed, no evasion, not bosses, PATK, melee, no element, +5% per Area Level. The
-  Skeleton is as common as a Goblin, the Shielder half as common (weights Goblin 4,
-  Skeleton 4, Shielder 2, Goblin Mage 1).
+  Skeleton is as common as a Goblin, the Shielder half as common.
   - **Skeleton: 80 HP, 60 ATK, 5 PDEF, 5 MDEF. Hard Strike:** 140% ATK.
   - **Skeleton Shielder: 150 HP, 30 ATK, 70 PDEF, 10 MDEF** (was 90 HP, 45 then 60 PDEF).
     **Shield Up:** +50 PDEF for 1 Cycle (until its next Turn Start); it takes the turn's
@@ -2838,6 +2839,25 @@ specializes in:
 - **All the normal enemies with real spawns**, floors 1-20, +5 gear, level 1 characters (40
   runs): all 4 parties always clear without Trials; with a random Trial every floor
   Classic 57%, Front line 75%, Back line 57%, No tank 90%.
+- **Goblin Scout, Skeleton Archer, Orc** (designer, 2026-12-25, being tuned), numbers at
+  Area Level 1. *Assumed:* floors 1-20, PATK, no element, +5% per Area Level.
+  - **Goblin Scout: 70 HP, 35 ATK, 10 PDEF, 10 MDEF, Fast, Nimble (15% EVA)**, melee, 2x
+    rarer than a Goblin. **Run:** +2 Movement this turn, +15 EVA until its next Turn
+    Start. *Assumed:* Run is the turn's action (like Shield Up): it moves, doesn't attack.
+  - **Skeleton Archer: 60 HP, 55 ATK, 5 PDEF, 5 MDEF**, Normal, no evasion, bow range, as
+    common as a Goblin. **Aimed Shot (Enemy):** 150% ATK, then Armor Break 20 (after the
+    hit, until Cycle End, as every Armor Break).
+  - **Orc: 250 HP, 50 ATK, 20 PDEF, 20 MDEF**, Slow, no evasion, melee, as rare as a
+    Goblin Mage. **Club Hit:** 200% ATK.
+  - **Spawn weights now:** Goblin 4, Skeleton 4, Skeleton Archer 4, Shielder 2, Scout 2,
+    Goblin Mage 1, Orc 1.
+- **Orc Shaman** (designer, 2026-12-25, being tuned): **boss, floors 10-20. 500 HP, 100
+  MATK, 30 PDEF, 60 MDEF**, Slow, no evasion, Mage range (so Bolt). **Dark Hex:** 150%
+  MATK to a 3x3 area in range, aimed where it catches the most with its target among
+  them. *Assumed:* no element, +5% per Area Level, as likely as the other bosses.
+  - Full runs with everything, floors 1-20, +5 gear (40 runs): clears without Trials
+    Classic 82%, Front line 97%, Back line and No tank 100%; with a random Trial every
+    floor 10 / 30 / 22 / 75%. With Trials, 53 of 105 wipes were to the Shaman.
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
   cut to 600: its ATK makes most of the difficulty), Normal

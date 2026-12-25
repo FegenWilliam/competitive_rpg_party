@@ -1671,6 +1671,24 @@ SKILLS = {
         description="Skeleton Horseman. Deal 200% ATK to everyone within 1 tile, "
                     "diagonals included.",
         damage_type="physical", damage_percent=200, ring=1),
+    "Run": Skill(
+        "Run", ENEMY_SKILL, mp_cost=0,
+        description="Goblin Scout. +2 Movement this turn and +15 EVA until its next Turn Start.",
+        buff_cycles=1, buff_until_turn=True, buff_stats={"movement": 2, "evasion": 15}),
+    "Aimed Shot (Enemy)": Skill(
+        "Aimed Shot (Enemy)", ENEMY_SKILL, mp_cost=0,
+        description="Skeleton Archer. Deal 150% ATK to a target in range and apply "
+                    "Armor Break 20.",
+        damage_type="physical", damage_percent=150, after_break=20),
+    "Club Hit": Skill(
+        "Club Hit", ENEMY_SKILL, mp_cost=0,
+        description="Orc. Deal 200% ATK to a target in range.",
+        damage_type="physical", damage_percent=200),
+    "Dark Hex": Skill(
+        "Dark Hex", ENEMY_SKILL, mp_cost=0,
+        description="Orc Shaman. Deal 150% MATK to a 3x3 area in range.",
+        damage_type="magical", damage_percent=150,
+        centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)]),
 }
 
 BASIC_ATTACK_SKILLS = ("Bolt",)   # basic attacks, not listed as skills
