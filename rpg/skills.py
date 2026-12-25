@@ -1703,7 +1703,8 @@ SKILLS = {
         damage_type="physical", damage_percent=200),
     "Leader's Power Slash!": Skill(
         "Leader's Power Slash!", ENEMY_SKILL, mp_cost=0,
-        description="Demon Cultist, Demon Cultist Devout. Deal 200% ATK to a target in range and apply "
+        description="Demon Cultist, Demon Cultist Devout, Demon-Controlled Cultist. Deal 200% "
+                    "ATK to a target in range and apply "
                     "Armor Break 30.",
         damage_type="physical", damage_percent=200, after_break=30),
     "Leader's Fast Dagger Combo!": Skill(

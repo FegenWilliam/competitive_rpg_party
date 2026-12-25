@@ -17,6 +17,8 @@ ATK, PDEF, MDEF) for every Area Level above 1, rounded down, not compounding.
 Speed, evasion and range never grow. The Goblin is the benchmark for the others.
 """
 
+import copy
+
 from .battlefield import WEAPON_RANGE
 from .combat import Enemy
 
@@ -71,6 +73,13 @@ class EnemyTemplate(object):
             "movement": movement, "initiative": initiative,
             "evasion": eva, "evasion_cap": max(50, eva),
         }
+
+    def as_normal(self):
+        """The same enemy as a normal one: a boss that later floors meet in
+        ordinary battles (Lesser Demon)."""
+        normal = copy.copy(self)
+        normal.boss = False
+        return normal
 
     def create(self, final_boss=False, area_level=1):
         return Enemy(self.name, self.stats(area_level), RANGES[self.attack_range], self.damage_type,
@@ -213,6 +222,12 @@ TEMPLATES = {
                                  physical_defense=100, magical_defense=100, speed="slow",
                                  evasion="normal", attack_range="melee", skill="Body Slam",
                                  growth=5),
+    # --- floors 61-80 ---
+    # Being tuned (designer, 2026-12-25): the baseline of these floors.
+    "Demon-Controlled Cultist": EnemyTemplate(
+        "Demon-Controlled Cultist", "physical", attack=90, hp=1000, physical_defense=60,
+        magical_defense=60, speed="normal", evasion="nimble", attack_range="melee",
+        skill="Leader's Power Slash!", growth=5),
     # --- bosses ---
     # Locked in (designer, 2026-12-25): the hard, rare boss of floors 41-60.
     # Its point is its loot (later: a massive loot bonus or guaranteed loot).
@@ -284,7 +299,9 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Demon Cultist Mage"], 41, 60, chance=4),
                         Spawn(TEMPLATES["Imp"], 41, 60, chance=4),
                         Spawn(TEMPLATES["Demon Cultist Dagger Thrower"], 41, 60, chance=8),
-                        Spawn(TEMPLATES["Flesh Golem"], 41, 60, chance=4)]
+                        Spawn(TEMPLATES["Flesh Golem"], 41, 60, chance=4),
+                        Spawn(TEMPLATES["Demon-Controlled Cultist"], 61, 80, chance=16),
+                        Spawn(TEMPLATES["Lesser Demon"].as_normal(), 61, 80, chance=4)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
                        Spawn(TEMPLATES["Orc Shaman"], 10, 20),

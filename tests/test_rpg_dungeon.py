@@ -610,6 +610,25 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual(lost, [340 - stats["magical_defense"]])
         self.assertEqual((b.units[0].armor_broken, b.units[0].shattered), (0, 30))
 
+    def test_demon_controlled_cultist_and_the_normal_lesser_demon(self):
+        from rpg.enemies import DIFFICULTY_1_ENEMIES
+        t, basic = TEMPLATES["Demon-Controlled Cultist"], TEMPLATES["Demon Cultist"]
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        for level, numbers in ((1, [1000, 90, 60, 60, 4, 2, 15]),
+                               (31, [2500, 225, 150, 150, 4, 2, 15])):
+            stats = t.create(area_level=level).stats
+            self.assertEqual([stats[k] for k in keys], numbers)
+        self.assertEqual((t.skill, t.attack_range, t.boss),
+                         (basic.skill, basic.attack_range, False))
+        spawns = dict((s.template.name, s) for s in DIFFICULTY_1_ENEMIES if s.open_on(61))
+        self.assertEqual(dict((n, s.chance) for n, s in spawns.items()),
+                         {"Demon-Controlled Cultist": 16, "Lesser Demon": 4})
+        demon = spawns["Lesser Demon"].template.create(area_level=31)
+        boss = TEMPLATES["Lesser Demon"].create(area_level=31)
+        self.assertEqual((demon.boss, boss.boss), (False, True))
+        self.assertEqual((demon.stats, demon.skill), (boss.stats, boss.skill))
+
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick
         name = "Daemian, the Cultist's Spy and Looter"
