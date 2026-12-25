@@ -3164,6 +3164,13 @@ specializes in:
   - **The goal (designer): Set 5 beats him cleanly, Set 4 at most 10% of the time.** After floor
     100's 4 battles, 32 runs: Set 4 3 / 9 / 3 / 0%, Set 5 81 / 100 / 100 / 93%. (At the first
     150000 HP Set 4 won 9 / 28 / 31 / 0%.)
+- **Full-run gear test, floors 1-100** (designer's sets, 2026-12-25): one gear range by Character Level needed,
+  everything +5 / +15 / +25, real battles, bosses and heals, no Trials, gear never changes, 6 runs per party
+  (24 a set). Median floor a run ends on: 1-11 24 / 30 / 41; 12-21 27 / 36 / 48; 22-34 44 / 61 / 63;
+  35-45 61 / 65 / 81; 46-57 71 / 82 / 95 (0 / 0 / 2 clears); Any 82 / 100 / 100 (0 / 12 / 18 clears).
+  - *Assumed:* the character is at the top Level of the range (Any: 100), Item Level 1 / 1 / 2 / 3 / 4 / 5,
+    Mastery 3 / 5 / 8 / 10 / 15 / 15, Intermediate class from 35-45 up (rank 3, then 5). A slot with nothing usable
+    in the range takes the best lower gear. Battles stop at 50 Cycles and count as a loss (45 of 432 runs).
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1
