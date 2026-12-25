@@ -135,6 +135,11 @@ TEMPLATES = {
                                     physical_defense=25, magical_defense=25, speed="normal",
                                     evasion="normal", attack_range="melee", boss=True,
                                     skill="Hard Stab", growth=5),
+    # (designer, 2026-12-25.) No skill given; growth 5 assumed, as the General's.
+    "Skeleton Horseman": EnemyTemplate("Skeleton Horseman", "physical", attack=90, hp=800,
+                                       physical_defense=30, magical_defense=30,
+                                       speed="normal", evasion="normal",
+                                       attack_range="melee", boss=True, growth=5),
 }
 
 # What spawns in the difficulty 1 dungeon.
@@ -142,4 +147,5 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Goblin Mage"], 1, 20, chance=1),
                         Spawn(TEMPLATES["Skeleton"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Skeleton Shielder"], 1, 20, chance=2)]
-DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20)]
+DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
+                       Spawn(TEMPLATES["Skeleton Horseman"], 6, 20)]

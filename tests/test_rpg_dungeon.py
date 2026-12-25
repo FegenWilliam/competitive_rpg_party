@@ -335,7 +335,8 @@ class GoblinBenchmarkTest(unittest.TestCase):
 
     def test_goblin_general_is_the_boss_of_floors_1_to_20(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES
-        d = Dungeon("Cave", 1, DIFFICULTY_1_ENEMIES, boss=DIFFICULTY_1_BOSSES)
+        general, horseman = DIFFICULTY_1_BOSSES
+        d = Dungeon("Cave", 1, DIFFICULTY_1_ENEMIES, boss=[general])
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
                 "movement", "initiative", "evasion")
         for floor, numbers in ((1, [600, 80, 25, 25, 4, 2, 0]),
@@ -346,6 +347,19 @@ class GoblinBenchmarkTest(unittest.TestCase):
             self.assertEqual([boss.stats[k] for k in keys], numbers)
         with self.assertRaises(ValueError):
             d.lineup(21, True, random.Random(1))
+
+    def test_skeleton_horseman_is_a_boss_from_floor_6(self):
+        from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES, TEMPLATES
+        d = Dungeon("Cave", 1, DIFFICULTY_1_ENEMIES, boss=DIFFICULTY_1_BOSSES)
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        stats = TEMPLATES["Skeleton Horseman"].create().stats
+        self.assertEqual([stats[k] for k in keys], [800, 90, 30, 30, 4, 2, 0])
+        rng = random.Random(1)
+        met = lambda floor: set(d.lineup(floor, True, rng)[0].name for _ in range(60))
+        self.assertEqual(met(5), {"Goblin General"})
+        self.assertEqual(met(6), {"Goblin General", "Skeleton Horseman"})
+        self.assertEqual(met(20), {"Goblin General", "Skeleton Horseman"})
 
     def test_goblin_grows_5_percent_per_area_level(self):
         from rpg.enemies import TEMPLATES

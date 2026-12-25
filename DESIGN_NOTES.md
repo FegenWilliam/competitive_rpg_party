@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1237 tests (with the old prototype's), all
+**Status (2026-12-25):** 1238 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -103,7 +103,8 @@ wins (temporary).
 **NEXT (designer, 2026-12-24): ENEMIES. Then the economy** - enemies come first
 because they also dictate EXP, gold and loot.
 - **Now:** the **Goblin**, **Goblin Mage**, **Skeleton**, **Skeleton Shielder** and the
-  boss **Goblin General** (floors 1-20) are locked in. More enemies for 1-20 are coming. The Goblin: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
+  boss **Goblin General** (floors 1-20) are locked in; the boss **Skeleton Horseman**
+  (6-20) is being tuned. More enemies for 1-20 are coming. The Goblin: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
   Level 1, +5% per Area Level** (confirmed 2026-12-25; `rpg/enemies.py`). **It's the
   benchmark for every other enemy.** Its rules are done: see "Enemies and spawns" and "Area
   Level" (monster numbers will scale with it).
@@ -2824,7 +2825,13 @@ specializes in:
     clear without Trials; with a random Trial every floor Classic 72%, Front line 97%,
     Back line 92%, No tank 100%. Shield Up is used in 0-21% of battles (26-54% with
     Trials): many still end before the 3rd turn.
-- **All of the above with real spawns**, floors 1-20, +5 gear, level 1 characters (40
+- **Skeleton Horseman** (designer, 2026-12-25, being tuned): **boss, floors 6-20. 800 HP,
+  90 ATK, 30 PDEF, 30 MDEF** at Area Level 1 (so 880 / 99 / 33 on floor 6), Normal
+  speed, no evasion. **No skill given yet.** *Assumed:* PATK, melee, no element, +5% per
+  Area Level, as likely as the Goblin General from floor 6.
+  - Floors 13-20, +5 gear, no Trials: fights last 2-4 Cycles and kill 0-0.05 members each
+    (the General 0-0.01); a bit tougher than the General, but not by much.
+- **All the normal enemies with real spawns**, floors 1-20, +5 gear, level 1 characters (40
   runs): all 4 parties always clear without Trials; with a random Trial every floor
   Classic 57%, Front line 75%, Back line 57%, No tank 90%.
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
