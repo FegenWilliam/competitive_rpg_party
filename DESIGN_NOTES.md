@@ -2590,8 +2590,10 @@ specializes in:
     copy (`Character.leveled_skill`).
   - **Skill Level comes from uses:** every use counts
     (`Character.skill_uses`, saved), and a **use threshold** raises the
-    level. Thresholds are **DRAFT** (`SKILL_LEVEL_USES`: 5, 15, 30... 950
-    for level 20; a skill can have its own `level_uses`). Counted when the
+    level: **10 uses for level 2, each level 15% more than the last** (designer,
+    2026-12-25): 50 uses in total for level 5, 168 for 10, 406 for 15, **884 for 20**
+    (`SKILL_LEVEL_USES`; a skill can have its own `level_uses`). *Open:* Revival (~11 uses a
+    run) and the Divine / Primordial skills (once per floor) are too slow on this table. Counted when the
     skill's MP is paid (Extra Attacks too), **right away** (not held).
   - **The designer's skill format** (2026-12-21):
     ```

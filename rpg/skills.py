@@ -49,10 +49,11 @@ ALL_ELEMENTS = "all"     # Rainbow Staff's element: counts as every base element
 
 # Skill Levels (2026-12-21): every skill has its own level, 1 to 20, raised
 # by using it. SKILL_LEVEL_USES[i] = total uses to reach level i + 2.
-# DRAFT numbers (the designer only said "a use threshold"): 5 more uses
-# per level each time - 5, 15, 30, ... 950 uses for level 20.
 MAX_SKILL_LEVEL = 20
-SKILL_LEVEL_USES = tuple(5 * n * (n + 1) // 2 for n in range(1, MAX_SKILL_LEVEL))
+# 10 uses for level 2, each level 15% more than the last: 10, 22, 35, ...
+# 884 uses for level 20 (designer, 2026-12-25).
+SKILL_LEVEL_USES = tuple(sum(int(round(10 * 1.15 ** i)) for i in range(n))
+                         for n in range(1, MAX_SKILL_LEVEL))
 
 class Skill(object):
     def __init__(self, name, category, mp_cost, description, weapon_type=None,
