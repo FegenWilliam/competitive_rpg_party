@@ -142,8 +142,8 @@ TEMPLATES = {
                          magical_defense=20, speed="slow", evasion="normal",
                          attack_range="melee", skill="Club Hit", growth=5),
     # Floors 21-40 (designer, 2026-12-25; being tuned). Growth 5 assumed.
-    "Giant Spider": EnemyTemplate("Giant Spider", "physical", attack=120, hp=500,
-                                  physical_defense=50, magical_defense=50, speed="fast",
+    "Giant Spider": EnemyTemplate("Giant Spider", "physical", attack=80, hp=400,
+                                  physical_defense=35, magical_defense=35, speed="fast",
                                   evasion="normal", attack_range="melee", skill="Shoot Web",
                                   growth=5),
     # --- bosses ---

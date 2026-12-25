@@ -15,7 +15,8 @@ and every +% stat bonus (Character.stats). That number is the
                 x "Deals Double Damage" mods
                 x crit (100 + CRIT DMG)%
                 x (100 + damage taken)%   (debuffs on the target: Earth)
-                - defense                 (at least 1)
+                - defense                 (at least 5% of the damage before
+                                           defense, rounded down, and 1)
 
 Bonus Damage (Heavy Hitter, Backstab, Elven) is its own tick of the same
 hit: its own number, % Damage and the target's debuffs apply, then its
@@ -27,6 +28,7 @@ Weapon effect mods: "defense_bypass" ignores that much defense (not below
 """
 
 MIN_DAMAGE = 1
+MIN_DAMAGE_PERCENT = 5    # of the main tick before defense (designer, 2026-12-25)
 
 
 def true_damage(amount):
@@ -100,8 +102,8 @@ def hit_ticks(attacker_stats, defender_stats, damage_type, weapon=None,
     damage = damage * damage_multiplier // 100
     if crit_damage_percent is not None:
         damage = crit_multiply(damage, crit_damage_percent)
-    ticks = [max(MIN_DAMAGE, int(damage - defense_of(defender_stats, damage_type, weapon,
-                                                     attacker_stats)))]
+    ticks = [max(MIN_DAMAGE, int(damage * MIN_DAMAGE_PERCENT // 100),
+                 int(damage - defense_of(defender_stats, damage_type, weapon, attacker_stats)))]
     if damage_type == "physical":
         # Heavy Hitter Bonus mods: + % on the skill's own % (100% basic).
         bonus_pct = attacker_stats.get("heavy_hitter_bonus", 0)

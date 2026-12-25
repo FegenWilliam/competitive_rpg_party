@@ -448,7 +448,8 @@ class DualWieldSkillTest(unittest.TestCase):
                              (mp, strikes, pairs, ignored))
             self.assertEqual(s.damage_percent, sum(strikes) * pairs)
             patk, pdef = u.stats()["physical_damage"], 200 - 200 * ignored // 100
-            want = sum(max(1, patk * p // 100 - pdef) for p in strikes) * pairs
+            want = sum(max(1, patk * p // 100 * 5 // 100, patk * p // 100 - pdef)
+                       for p in strikes) * pairs      # at least 5% of the hit
             self.assertEqual(b.multi_strike_estimate(u, e, s), want)
             b.multi_strike(u, [e], s, s.name)
             self.assertEqual(10 ** 6 - e.hp, want)

@@ -429,20 +429,30 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual(lost, [82 - pdef])
         self.assertEqual(b.units[0].armor_broken, 20)
 
+    def test_a_hit_deals_at_least_5_percent(self):
+        from rpg.damage import hit_ticks
+        hit = lambda patk, pdef, **k: hit_ticks({"physical_damage": patk},
+                                                {"physical_defense": pdef}, "physical", **k)
+        self.assertEqual(hit(180, 509), [9])
+        self.assertEqual(hit(180, 509, stat_percent=120), [10])   # 216: 10.8
+        self.assertEqual(hit(180, 172), [9])
+        self.assertEqual(hit(180, 170), [10])
+        self.assertEqual(hit(10, 509), [1])                       # never below 1
+
     def test_giant_spider_webs_and_stuns(self):
         from rpg.enemies import DIFFICULTY_1_ENEMIES
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
                 "movement", "initiative", "evasion")
         t = TEMPLATES["Giant Spider"]
-        for level, numbers in ((1, [500, 120, 50, 50, 6, 3, 0]),
-                               (11, [750, 180, 75, 75, 6, 3, 0])):
+        for level, numbers in ((1, [400, 80, 35, 35, 6, 3, 0]),
+                               (11, [600, 120, 52, 52, 6, 3, 0])):
             stats = t.create(area_level=level).stats
             self.assertEqual([stats[k] for k in keys], numbers)
         spawn, = [s for s in DIFFICULTY_1_ENEMIES if s.template is t]
         self.assertEqual((spawn.first, spawn.last), (21, 40))
         pdef = Character("A").stats()["physical_defense"]
         b, foe, lost = self.skill_turn("Giant Spider", [(3, 2)], (1, 2))
-        self.assertEqual((lost, b.units[0].stunned), ([144 - pdef], 1))
+        self.assertEqual((lost, b.units[0].stunned), ([96 - pdef], 1))
 
     def test_club_hit_and_dark_hex(self):
         self.assertEqual((get_skill("Club Hit").damage_percent, TEMPLATES["Orc"].skill),

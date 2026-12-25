@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1244 tests (with the old prototype's), all
+**Status (2026-12-25):** 1245 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2794,9 +2794,10 @@ specializes in:
     Cleric), No tank (Axeman, All-Rounder, Archer, Cleric).
   - 20 battles of 3 Goblins in a row, no healing between: all 4 always clear, with
     0-1 deaths. At 40 ATK Back line never clears; at 30 nobody ever dies.
-  - **Minimum damage stays 1** (designer, 2026-12-24): a minimum of 20% of the attack
-    was suggested by an outside review and **rejected**; don't bring it up again.
-    35 ATK doing 1 damage to melee (60-75 PDEF; back line 25-35) is fine.
+  - **Minimum damage: 5%** (designer, 2026-12-25; it was 1, and a 20% minimum was rejected
+    at first): every hit's main tick deals at least 5% of its damage before defense
+    (rounded down, never below 1), both sides. PDEF isn't absolute, and fights where neither
+    side could hurt the other end sooner. Bonus Damage ticks can still be 0.
   - **Seen, not decided:** a rank 1 Blocker does 1 damage to it (12 PATK). STR / DEX builds
     start with 0 MP.
 - **Goblin Mage** (designer, **locked in** 2026-12-25): floors 1-20, **4x rarer than a
@@ -2857,14 +2858,14 @@ specializes in:
   - Full runs with everything, floors 1-20, +5 gear (40 runs): clears without Trials
     Classic 82%, Front line 97%, Back line and No tank 100%; with a random Trial every
     floor 10 / 30 / 22 / 75%. With Trials, 53 of 105 wipes were to the Shaman.
-- **Giant Spider** (designer, 2026-12-25, being tuned): floors 21-40. **500 HP, 120 ATK, 50
-  PDEF, 50 MDEF** at Area Level 1 (750 / 180 / 75 / 75 on floor 21, which is Area Level
-  11), Fast, no evasion. **Shoot Web:** 120% ATK and Stun. *Assumed:* PATK, melee range, no
-  element, +5% per Area Level, chance 4 (the only floor 21-40 enemy so far).
+- **Giant Spider** (designer, 2026-12-25, being tuned): floors 21-40. **400 HP, 80 ATK, 35
+  PDEF, 35 MDEF** at Area Level 1 (600 / 120 / 52 / 52 on floor 21, Area Level 11; was 500 /
+  120 / 50 / 50), Fast, no evasion. **Shoot Web:** 120% ATK and Stun. *Assumed:* PATK, melee
+  range, no element, +5% per Area Level, chance 4 (the only floor 21-40 enemy so far).
   - Goal (designer): **Set 2 should reach about floor 30 comfortably against 3 of them.**
-  - 3 per battle, 4 battles a floor, no boss, no Trials (24 runs), Set 2: Front line and No
-    tank always pass floor 30 (70% / 66% clear floor 40), Classic wipes around 29, Back
-    line on 21. The back line dies on floor 21 in every party.
+  - 3 per battle, 4 battles a floor, no boss, no Trials, 5% minimum damage (40 runs): Set 2
+    wipes around floor 21-26. 200 HP / 50 ATK gets there: past floor 30 in 66% (Classic)
+    and 100% (the others) of 24 runs.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2
@@ -3488,7 +3489,8 @@ specializes in:
   the bonus doesn't.
 - **8. Evasion** is rolled before defense: an evaded hit deals nothing
   (bonus ticks included - they're part of the hit).
-- **9. Defense:** flat, on every tick. The main tick deals at least 1.
+- **9. Defense:** flat, on every tick. The main tick deals at least 5% of what it was
+  before defense (2026-12-25), and 1.
 - **10. % reductions** after defense, **multiplicative, always**: Parry,
   Disoriented (the attacker's), then Block, on every tick (bonus ticks too).
 - **11. Deep Wounds:** its own tick of true damage, 10% of the main tick
