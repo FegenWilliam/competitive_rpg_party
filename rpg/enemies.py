@@ -297,7 +297,7 @@ TEMPLATES = {
         "Ascended Cultist Shaman", "magical", attack=150, hp=3000, physical_defense=250,
         magical_defense=400, speed="normal", evasion="normal", attack_range="mage",
         skill="Ten", growth=5, save_me=50),
-    # Being tuned (designer, 2026-12-25). Its skill "The Legendary Mimic": it's always the only
+    # Locked in (designer, 2026-12-25). Its skill "The Legendary Mimic": it's always the only
     # enemy of its battle. Runs away like the Mimic.
     "Legendary Mimic": EnemyTemplate(
         "Legendary Mimic", "physical", attack=500, hp=100000, physical_defense=500,

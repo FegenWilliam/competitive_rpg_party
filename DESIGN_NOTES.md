@@ -3120,9 +3120,10 @@ specializes in:
     first 100 PDEF.
   - All four floors 81-100 enemies, no boss, 16 runs: Set 2 0% (wipes around 84 / 82 / 85 / 82),
     Set 4 6 / 6 / 6 / 12%, Set 5 100%.
-- **Legendary Mimic** (designer, 2026-12-25, being tuned): **100000 HP, 500 ATK, 500 PDEF, 500
+- **Legendary Mimic** (designer, 2026-12-25, **locked in**): **100000 HP, 500 ATK, 500 PDEF, 500
   MDEF** at Area Level 1 (300000 / 1500 / 1500 / 1500 on floor 81), Normal speed, Normal
-  evasion. *Assumed:* melee, floors 81-100, runs away at the end of Cycle 3 like the other Mimics.
+  evasion. **Runs away at the end of Cycle 3** like the other Mimics (confirmed).
+  *Assumed:* melee, floors 81-100.
   - Its skill is **The Legendary Mimic**: **it always comes alone** - no other enemy in that
     battle, even when Trials add enemies (`EnemyTemplate.alone`, `pick_alone`). It has no attack skill.
   - **0.5% chance.** *Assumed:* of **normal battles** (not of each enemy, as the other Mimics'
