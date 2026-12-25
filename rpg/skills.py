@@ -92,7 +92,7 @@ class Skill(object):
                  hit_count=0, damage_min=0, damage_max=0, hit_break_min=0,
                  hit_break_max=0, hit_break_before=False,
                  repeat_divisor=0, repeat_max=0, single_double=False,
-                 wave_from=0, disorient=False, slow=False, hit_shatter=0,
+                 wave_from=0, straight_line=False, disorient=False, slow=False, hit_shatter=0,
                  after_break=0, skill_extra_attack=0, attack_range=None, ranged=False,
                  bleed_percent=0, buff_cycles=0, buff_stats=None, buff_until_turn=False,
                  extra_attack_hits=0, crit_per_extra_attack=0, dex_damage_percent=0,
@@ -535,6 +535,9 @@ class Skill(object):
         # On each enemy it lands on: Stagger (stagger), Disoriented, Slowness,
         # Armor Break (hit_break_*) and Shatter (hit_shatter) - after the hit.
         self.wave_from = wave_from
+        # Demon Magic #33!: its `area` is aimed up, down, left or right at
+        # whoever stands in it, whatever the user's own range is.
+        self.straight_line = straight_line
         self.disorient = disorient
         self.slow = slow
         self.hit_shatter = hit_shatter
@@ -1720,6 +1723,12 @@ SKILLS = {
         description="Demon Cultist Mage, Demon Cultist Archmage. Deal 200% MATK to a "
                     "target in range and apply Shatter 30.",
         damage_type="magical", damage_percent=200, after_shatter=30),
+    "Demon Magic #33!": Skill(
+        "Demon Magic #33!", ENEMY_SKILL, mp_cost=0,
+        description="Demonic Mage. Deal 180% MATK to everyone in a straight line of 3 tiles in "
+                    "front of it.",
+        damage_type="magical", damage_percent=180, area=SLAM_LINE,
+        straight_line=True),
     "Energy Blast": Skill(
         "Energy Blast", ENEMY_SKILL, mp_cost=0,
         description="Skeleton Mage. Deal 180% MATK to a target in range.",

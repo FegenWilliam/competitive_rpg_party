@@ -623,13 +623,33 @@ class GoblinBenchmarkTest(unittest.TestCase):
                          (basic.skill, basic.attack_range, False))
         spawns = dict((s.template.name, s) for s in DIFFICULTY_1_ENEMIES if s.open_on(61))
         self.assertEqual(dict((n, s.chance) for n, s in spawns.items()),
-                         {"Demon-Controlled Cultist": 16, "Lesser Demon": 4})
+                         {"Demon-Controlled Cultist": 16, "Demonic Mage": 8, "Lesser Demon": 4})
         demon = spawns["Lesser Demon"].template.create(area_level=31)
         boss = TEMPLATES["Lesser Demon"].create(area_level=31)
         self.assertEqual((demon.boss, boss.boss), (False, True))
         self.assertEqual((demon.stats["physical_damage"], boss.stats["physical_damage"]), (500, 875))
         self.assertEqual(dict(demon.stats, physical_damage=875), boss.stats)    # only the ATK
         self.assertEqual(demon.skill, boss.skill)
+
+    def test_demonic_mage_hits_a_line_of_3_tiles(self):
+        stats = TEMPLATES["Demonic Mage"].create(area_level=31).stats
+        keys = ("hp", "magical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        self.assertEqual([stats[k] for k in keys], [1500, 375, 75, 250, 4, 2, 0])
+        mdef = Character("A").stats()["magical_defense"]
+        # 3 in a row are all hit; the one beside the line is not
+        b, foe, lost = self.skill_turn("Demonic Mage", [(2, 3), (3, 3), (4, 3), (3, 4)], (1, 3))
+        self.assertEqual(lost, [270 - mdef] * 3 + [0])
+        # Never anyone off the line, wherever they stand.
+        rng = random.Random(0)
+        for _ in range(200):
+            tiles = rng.sample([(r, c) for r in (2, 3, 4) for c in range(8)], 4)
+            b, foe, lost = self.skill_turn("Demonic Mage", tiles, (0, rng.randrange(8)))
+            hit = [t for t, x in zip(tiles, lost) if x > 200]    # (less: a Bolt instead)
+            r, c = foe.tile
+            lines = [{(r + dr * n, c + dc * n) for n in (1, 2, 3)}
+                     for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+            self.assertTrue(any(line.issuperset(hit) for line in lines))
 
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick

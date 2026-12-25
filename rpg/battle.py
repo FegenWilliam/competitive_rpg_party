@@ -3935,6 +3935,20 @@ class Battle(object):
                     finally:
                         self.aoe_targets = 1
         for s in skills:
+            if not s.straight_line:
+                continue
+            for step in ((-1, 0), (1, 0), (0, -1), (0, 1)):       # aimed, no diagonal
+                area = set(area_tiles(s, tile, (tile[0] + step[0], tile[1] + step[1])))
+                hit = [o for o in opponents if o.tile in area
+                       and not self.walled(unit, tile, o.tile)]
+                if hit:
+                    self.aoe_targets = len(hit)
+                    try:
+                        plans.append(Plan(s, tile, path, min(hit, key=lambda o: (o.hp, -o.tile[1])),
+                                          hits=[(o, self.hit_amount(unit, o, s)) for o in hit]))
+                    finally:
+                        self.aoe_targets = 1
+        for s in skills:
             if not s.ring:
                 continue
             hit = self.ring_victims(unit, tile, s, opponents)
@@ -3967,7 +3981,8 @@ class Battle(object):
             if hits is not None:
                 plans.append(Plan(basic, tile, path, t, hits=hits))
             for s in skills:
-                if s.all_enemies or s.centered_area or s.ring or s.wave_from or s.attack_range:
+                if (s.all_enemies or s.centered_area or s.ring or s.wave_from or s.attack_range
+                        or s.straight_line):
                     continue
                 if s.is_self and not can_target(s, tile, t.tile):
                     continue
@@ -4750,9 +4765,9 @@ class Battle(object):
             return Plan(buffs[0], unit.tile if closer is None else closer.tile,
                         [] if closer is None else closer.path)
         every = self.plans(unit)
-        # Swipe, Dark Hex: where they catch the most, its target among them.
+        # Swipe, Dark Hex, Demon Magic: where they catch the most, its target among them.
         rings = [p for p in every if p.skill is not None
-                 and (p.skill.ring or p.skill.centered_area)
+                 and (p.skill.ring or p.skill.centered_area or p.skill.straight_line)
                  and any(u is unit.lock for u, _ in p.hits)]
         if rings:
             return min(rings, key=lambda p: (-len(p.hits), p.moves, -p.tile[1]))

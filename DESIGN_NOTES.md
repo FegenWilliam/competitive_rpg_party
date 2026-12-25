@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1261 tests (with the old prototype's), all
+**Status (2026-12-25):** 1262 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3023,6 +3023,17 @@ specializes in:
     Front line / Back line / No tank): Set 2 0 / 16 / 0 / 0% (wipes around 65 / 66 / 65 / 65; at
     350 ATK 62-64), Set 3 53 / 53 / 36 / 43% (at 350 ATK 16 / 16 / 8 / 4%). At 5% of spawns
     Set 2 wipes around 71. Retest when the pool is bigger.
+- **Demonic Mage** (designer, 2026-12-25, being tuned): floors 61-80, **2x rarer than the
+  Demon-Controlled Cultist** (chance 8). **600 HP, 150 MATK, 30 PDEF, 100 MDEF** at Area Level 1
+  (1500 / 375 / 75 / 250 on floor 61), Normal speed, Normal evasion, mage range (casts Bolt).
+  - Skill every 3rd turn: **Demon Magic #33!** - 180% of its MATK to everyone in a **straight
+    line of 3 tiles in front of it**, up, down, left or right (no diagonal), only those 3 tiles.
+    Like the other enemy area skills, it lines up as many as it can with its target among them;
+    it can aim at someone 3 tiles away, past its Bolt range. (`Skill.straight_line`.)
+  - Spawns with the 3 enemies: Cultist 57%, Demonic Mage 29%, Lesser Demon 14%. No boss, no
+    Trials, 30 runs, clears of floors 61-80 (Classic / Front line / Back line / No tank): Set 2
+    0 / 16 / 0 / 3% (wipes around 66 / 66 / 68 / 66), Set 3 46 / 63 / 50 / 43%. 3 Cultists + 1
+    Mage: Set 2 0 / 30 / 0 / 26% (wipes around 73-75).
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1
