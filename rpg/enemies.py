@@ -204,7 +204,7 @@ TEMPLATES = {
                          magical_defense=50, speed="fast", evasion="normal",
                          attack_range="melee", skill="Claw Swipe", growth=5),
     # --- bosses ---
-    # Being tuned (designer, 2026-12-25): both harder than the Rock Golem,
+    # Locked in (designer, 2026-12-25): both harder than the Rock Golem,
     # slightly easier than the Lesser Demon.
     "Demon Cultist Devout": EnemyTemplate("Demon Cultist Devout", "physical", attack=240,
                                           hp=3500, physical_defense=70, magical_defense=70,

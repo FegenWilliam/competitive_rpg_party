@@ -2978,10 +2978,10 @@ specializes in:
   - Real spawns (Cultist 67%, Cultist Mage 17%, Imp 17%), no boss, 30 runs: Set 1 3 / 13 / 26 /
     63%, Set 2 3 / 23 / 56 / 76%, Set 3 43 / 90 / 93 / 100%. Without the Mage Set 2 10 / 33 /
     56 / 70%, without the Imp 23 / 63 / 60 / 93%.
-- **Demon Cultist Devout** (designer, 2026-12-25, being tuned): **boss, floors 41-60. 3500 HP, 240
+- **Demon Cultist Devout** (designer, 2026-12-25, **locked in**): **boss, floors 41-60. 3500 HP, 240
   ATK, 70 PDEF, 70 MDEF** at Area Level 1 (7000 / 480 / 140 / 140 on floor 41), Normal speed,
   no evasion. **Skill: Leader's Power Slash!** like the Demon Cultist.
-- **Demon Cultist Archmage** (designer, 2026-12-25, being tuned): **boss, floors 45-60, slightly
+- **Demon Cultist Archmage** (designer, 2026-12-25, **locked in**): **boss, floors 45-60, slightly
   rarer than the Devout** (*assumed* chance 3 vs 4 = 43%). **2500 HP, 300 MATK, 40 PDEF, 100
   MDEF** at Area Level 1 (5500 / 660 / 88 / 220 on floor 45), Normal speed, no evasion. **Skill:
   Leader's Great Magic!** like the Demon Cultist Mage; Bolt from mage range (*assumed*).
