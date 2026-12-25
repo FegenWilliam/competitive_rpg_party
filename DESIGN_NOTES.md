@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1263 tests (with the old prototype's), all
+**Status (2026-12-25):** 1264 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3034,6 +3034,14 @@ specializes in:
     Trials, 30 runs, clears of floors 61-80 (Classic / Front line / Back line / No tank): Set 2
     0 / 16 / 0 / 3% (wipes around 66 / 66 / 68 / 66), Set 3 46 / 63 / 50 / 43%. 3 Cultists + 1
     Mage: Set 2 0 / 30 / 0 / 26% (wipes around 73-75).
+- **Demon** (designer, 2026-12-25, being tuned): boss of floors 61-80 (the only one so far).
+  **5000 HP, 500 ATK, 130 PDEF, 130 MDEF** at Area Level 1 (12500 / 1250 / 325 / 325 on floor
+  61), Fast, Nimble evasion (15%), melee.
+  - Skill every 3rd turn: **Demonic Hit** - 200% of its ATK to a target **in a staff's range**
+    (its Basic Attack is still melee), any direction.
+  - Alone against a full HP party, floor 61 -> 80 wins (Classic / Front line / Back line / No
+    tank): Set 1 98 / 93 / 100 / 98% -> 80 / 50 / 100 / 93%, Set 2 100% -> 93 / 86 / 100 / 98%,
+    Set 3 100%. After the 4 battles of floor 61: Set 2 80 / 91 / 95 / 86%.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1

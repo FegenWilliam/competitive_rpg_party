@@ -3914,12 +3914,12 @@ class Battle(object):
                    and not self.walled(unit, tile, o.tile)]
         for s in skills:
             if not s.attack_range:
-                continue                      # Spear Throw: its own (bow) range
+                continue                      # Spear Throw, Demonic Hit: its own range
             reach = tiles_around(s.attack_range, tile)
             for t in [o for o in opponents if o.tile in reach
                       and not self.walled(unit, tile, o.tile)]:
-                plans.append(Plan(s, tile, path, t,
-                                  hits=[(t, self.rolled_hits_estimate(unit, t, s))]))
+                amount = (self.rolled_hits_estimate if s.hit_count else self.hit_amount)(unit, t, s)
+                plans.append(Plan(s, tile, path, t, hits=[(t, amount)]))
         for s in skills:
             if not s.wave_from:
                 continue

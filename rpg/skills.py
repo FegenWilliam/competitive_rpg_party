@@ -847,6 +847,7 @@ DIVINE_CONE = tuple((ahead, side) for ahead in (1, 2, 3, 4)
                     for side in range(-(ahead - 1), ahead))
 
 WEAPON_RANGE_BOW = (2, 2)   # battlefield.WEAPON_RANGE['bow'] (Spear Throw)
+WEAPON_RANGE_STAFF = (1, 2)   # battlefield.WEAPON_RANGE["staff"] (Demonic Hit)
 
 def spear_dance(first=0, fourth=50, fifth=0):
     """Irene's Divine Spear Dance's hits; the % PDEF ignored by hits 1-15,
@@ -1723,6 +1724,11 @@ SKILLS = {
         description="Demon Cultist Mage, Demon Cultist Archmage. Deal 200% MATK to a "
                     "target in range and apply Shatter 30.",
         damage_type="magical", damage_percent=200, after_shatter=30),
+    "Demonic Hit": Skill(
+        "Demonic Hit", ENEMY_SKILL, mp_cost=0,
+        description="Demon. Deal 200% ATK to a target with the same range as a staff.",
+        damage_type="physical", damage_percent=200, attack_range=WEAPON_RANGE_STAFF,
+        ranged=True),
     "Demon Magic #33!": Skill(
         "Demon Magic #33!", ENEMY_SKILL, mp_cost=0,
         description="Demonic Mage. Deal 180% MATK to everyone in a straight line of 3 tiles in "

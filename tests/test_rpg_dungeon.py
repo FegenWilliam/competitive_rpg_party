@@ -669,6 +669,30 @@ class GoblinBenchmarkTest(unittest.TestCase):
                 self.assertEqual((foe.tile, 5000 - target.hp),
                                  ((2, 3), 270 - Character("A").stats()["magical_defense"]))
 
+    def test_demon_reaches_like_a_staff_with_its_skill(self):
+        from rpg.battle import Battle
+        from rpg.enemies import DIFFICULTY_1_BOSSES
+        stats = TEMPLATES["Demon"].create(area_level=31).stats
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        self.assertEqual([stats[k] for k in keys], [12500, 1250, 325, 325, 6, 3, 15])
+        for floor in (61, 80):
+            self.assertEqual([s.template.name for s in DIFFICULTY_1_BOSSES if s.open_on(floor)],
+                             ["Demon"])
+        # 2 tiles away on any side: out of reach for its basic attack only.
+        for spot in ((4, 3), (0, 3), (2, 5), (2, 1)):
+            b = Battle([(Character("A"), spot, None, None)],
+                       [(TEMPLATES["Demon"].create(), (2, 3))], random.Random(1))
+            target, foe = b.units
+            target.hp, foe.movement.left = 5000, 0
+            self.assertEqual(b.plans(foe, tiles=[(2, 3)]), [])
+            b.memo, foe.skill_turn = None, True
+            plans = b.plans(foe, tiles=[(2, 3)])
+            self.assertEqual([p.skill.name for p in plans], ["Demonic Hit"])
+            b.execute(foe, plans[0])
+            self.assertEqual(5000 - target.hp,
+                             1000 - Character("A").stats()["physical_defense"])
+
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick
         name = "Daemian, the Cultist's Spy and Looter"
