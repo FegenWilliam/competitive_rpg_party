@@ -3135,6 +3135,10 @@ specializes in:
   - **Set 4** (designer, 2026-12-25): the "party that probably got to floor 100 already": weapon
     +25, the rest +20, everyone a **rank 5 Intermediate** class. *Assumed:* the same Level 44
     characters, gear and Mastery 10 as Sets 2 and 3; the Defender picks Double Block Chance.
+    One real run (`DungeonRun`) from floor 1 to 80, no level ups or new gear on the way: without
+    Trials it clears 55 / 37 / 47 / 57% (Classic / Front line / Back line / No tank, 40 runs each;
+    no wipe before floor 65); with a random Trial every floor 0% (30 runs each; most wipe on
+    floors 50-61).
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
   cut to 600: its ATK makes most of the difficulty), Normal
