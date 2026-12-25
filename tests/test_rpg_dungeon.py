@@ -279,6 +279,8 @@ class GoblinBenchmarkTest(unittest.TestCase):
             self.assertEqual([t.create(area_level=10).stats[k] for k in keys], ten)
             spawn, = [s for s in DIFFICULTY_1_ENEMIES if s.template is t]
             self.assertEqual((spawn.first, spawn.last), (1, 20))
+        self.assertEqual(dict((s.template.name, s.chance) for s in DIFFICULTY_1_ENEMIES),
+                         {"Goblin": 4, "Goblin Mage": 1, "Skeleton": 4, "Skeleton Shielder": 2})
         self.assertEqual((TEMPLATES["Skeleton"].skill, get_skill("Hard Strike").damage_percent),
                          ("Hard Strike", 140))
 

@@ -102,9 +102,8 @@ wins (temporary).
 
 **NEXT (designer, 2026-12-24): ENEMIES. Then the economy** - enemies come first
 because they also dictate EXP, gold and loot.
-- **Now:** the **Goblin**, **Goblin Mage** and the boss **Goblin General** (floors 1-20)
-  are locked in; **Skeleton** and **Skeleton Shielder** are being tuned. More enemies for
-  1-20 are coming. The Goblin: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
+- **Now:** the **Goblin**, **Goblin Mage**, **Skeleton**, **Skeleton Shielder** and the
+  boss **Goblin General** (floors 1-20) are locked in. More enemies for 1-20 are coming. The Goblin: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
   Level 1, +5% per Area Level** (confirmed 2026-12-25; `rpg/enemies.py`). **It's the
   benchmark for every other enemy.** Its rules are done: see "Enemies and spawns" and "Area
   Level" (monster numbers will scale with it).
@@ -2812,10 +2811,10 @@ specializes in:
     characters): all 4 always clear without Trials; with a random Trial every floor 82 /
     90 / 75 / 90%. The designer: +1-2 gear is too weak for floor 10+, so **test later
     floors with enhanced gear.**
-- **Skeleton** and **Skeleton Shielder** (designer, 2026-12-25, being tuned): floors 1-20,
-  Normal speed, no evasion, not bosses. *Assumed:* PATK, melee, no element, +5% per Area
-  Level, each as common as a Goblin (weights Goblin 4, Goblin Mage 1, Skeleton 4,
-  Shielder 4).
+- **Skeleton** and **Skeleton Shielder** (designer, **locked in** 2026-12-25): floors 1-20,
+  Normal speed, no evasion, not bosses, PATK, melee, no element, +5% per Area Level. The
+  Skeleton is as common as a Goblin, the Shielder half as common (weights Goblin 4,
+  Skeleton 4, Shielder 2, Goblin Mage 1).
   - **Skeleton: 80 HP, 60 ATK, 5 PDEF, 5 MDEF. Hard Strike:** 140% ATK.
   - **Skeleton Shielder: 150 HP, 30 ATK, 70 PDEF, 10 MDEF** (was 90 HP, 45 then 60 PDEF).
     **Shield Up:** +50 PDEF for 1 Cycle (until its next Turn Start); it takes the turn's
@@ -2825,6 +2824,9 @@ specializes in:
     clear without Trials; with a random Trial every floor Classic 72%, Front line 97%,
     Back line 92%, No tank 100%. Shield Up is used in 0-21% of battles (26-54% with
     Trials): many still end before the 3rd turn.
+- **All of the above with real spawns**, floors 1-20, +5 gear, level 1 characters (40
+  runs): all 4 parties always clear without Trials; with a random Trial every floor
+  Classic 57%, Front line 75%, Back line 57%, No tank 90%.
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
   cut to 600: its ATK makes most of the difficulty), Normal

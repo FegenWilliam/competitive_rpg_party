@@ -121,7 +121,7 @@ TEMPLATES = {
     "Goblin Mage": EnemyTemplate("Goblin Mage", "magical", attack=70, hp=80, physical_defense=5,
                                  magical_defense=30, speed="slow", evasion="normal",
                                  attack_range="mage", skill="Green Hex", growth=5),
-    # (designer, 2026-12-25.) Growth 5 assumed, as the Goblin's.
+    # Locked in (designer, 2026-12-25).
     "Skeleton": EnemyTemplate("Skeleton", "physical", attack=60, hp=80, physical_defense=5,
                               magical_defense=5, speed="normal", evasion="normal",
                               attack_range="melee", skill="Hard Strike", growth=5),
@@ -137,9 +137,9 @@ TEMPLATES = {
                                     skill="Hard Stab", growth=5),
 }
 
-# What spawns in the difficulty 1 dungeon. (Skeleton chances: DRAFT, as a Goblin.)
+# What spawns in the difficulty 1 dungeon.
 DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Goblin Mage"], 1, 20, chance=1),
                         Spawn(TEMPLATES["Skeleton"], 1, 20, chance=4),
-                        Spawn(TEMPLATES["Skeleton Shielder"], 1, 20, chance=4)]
+                        Spawn(TEMPLATES["Skeleton Shielder"], 1, 20, chance=2)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20)]
