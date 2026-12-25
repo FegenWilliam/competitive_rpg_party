@@ -3061,6 +3061,26 @@ specializes in:
     95%.
   - **20% HP left hardly happens:** a party either wipes or snowballs. Set 1's clears end floor
     40 with 35 / 76 / 73 / 85% HP on average (10% heal per floor, quick wins heal back up).
+- **Test gear sets for floors 61-80** (designer, 2026-12-25), numbered from 1 again: Character
+  Level 44, gear up to level 46. **Set 1:** the level 35 gear, all +10. **Set 2: new gear, all +5 -
+  the benchmark.** **Set 3:** new gear, weapon +15, the rest +10, **the only one with
+  Intermediate classes**.
+  - *Assumed:* 315 Attribute Points, Normal items of Item Level 3 (Set 1: Item Level 2), class rank
+    5, Mastery 10, Skill Level 1; Set 3: the Adept classes, Defender and Generalist at rank 3.
+    Items start with 1-2 random mods. A level 44 character can't wear level 45-46 items, so the
+    gear stops at 44.
+  - Melee puts 45 DEX (Spearman 65) in for the Disanium Greaves and the Belt of Strength. Melee:
+    Junassi Helmet, Plate Armor, Heavy Gloves, Layered Steel Pants, 2 Vigor Rings, Sword / Axe
+    Amulet (Spearman: 7 Colored), Mark of Aggression (Beating) II; Vantanium Sword and Spear,
+    Fortima Alloy Axe. Tank: Mythril-Ianium Alloy Plate, Grounded Boots, Steel Belt, Unmovable
+    Amulet, Turtle (Beating) II. Archer: Watcher's Hood, Enchanted Nimble Garb and Shorts, Fast
+    Hide Gloves, Junassi Boots, Belt of Evasion, Attacker's + Vigor Ring, Bow Amulet, Vantanium
+    Quiver and Bow. Mage and Cleric: Instructor Hat, Gloves, Shoes and Staff (Fire), Top Student
+    Robes and Pants, Belt of Mana, Staff Amulet, Blue Orb, Vigor + Nikalium Ring (Cleric:
+    Cleric's Ring).
+  - Floors 51-60, real spawns and bosses, no Trials, 40 runs, clears (Classic / Front line / Back
+    line / No tank): Set 1 60 / 67 / 100 / 97%, Set 2 70 / 85 / 95 / 95%, Set 3 100% (with or
+    without Intermediate classes).
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
   cut to 600: its ATK makes most of the difficulty), Normal
