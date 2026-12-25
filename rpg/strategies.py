@@ -193,6 +193,11 @@ class EnemySkillTimer(object):
         self.delayed = False
         return True
 
+    def reduce(self, turns):
+        """Cooldown reduction: the skill comes that many turns sooner, on its
+        next turn at the earliest."""
+        self.left = max(1, self.left - turns)
+
     def delay(self, again=False):
         """The skill comes 1 turn later, unless it was already delayed
         (again: even then - Acva's Primordial Stormwinds)."""

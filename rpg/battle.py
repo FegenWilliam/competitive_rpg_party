@@ -5559,6 +5559,9 @@ class Battle(object):
                     for stat, value in gain.items():
                         bucket = unit.attr_buffs if stat in ATTRIBUTES else unit.stat_mods
                         bucket[stat] = bucket.get(stat, 0) + value
+        if (skill is not None and skill.kill_cooldown and unit.enemy is not None
+                and any(not v.alive for v, _ in plan.hits)):
+            unit.skill_timer.reduce(skill.kill_cooldown)      # Ida
         if (skill is not None and unit.character is not None
                 and uses_extra_attack_meter(unit.weapon_type)):
             # Skill Extra Attack: skills fill the meter by this much, an Extra

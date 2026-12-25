@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1267 tests (with the old prototype's), all
+**Status (2026-12-25):** 1268 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3081,6 +3081,16 @@ specializes in:
     tank): Set 1 6 / 0 / 93 / 80% -> 0 / 0 / 86 / 70%, Set 2 20 / 6 / 90 / 93% -> 6 / 6 / 86 /
     93%, Set 3 90 / 100 / 100 / 100% -> 80 / 83 / 100 / 100%, Set 4 100%.
   - With all three added, Set 4's real run of floors 1-80 without Trials: 52 / 35 / 47 / 70%.
+- **Ascended Cultist** (designer, 2026-12-25, being tuned): **the baseline and benchmark of floors
+  81-100** (chance 16). **6000 HP, 250 ATK, 200 PDEF, 200 MDEF** at Area Level 1 (18000 / 750 /
+  600 / 600 on floor 81), Fast, Nimble evasion (15%). *Assumed:* PATK, melee range.
+  - Skill every 3rd turn: **Ida** - 400% of its ATK to one target. **If it kills, its cooldown is
+    2 turns shorter**, so it's ready again on the very next turn.
+  - **New mechanic: cooldown reduction on kill** (`Skill.kill_cooldown`,
+    `EnemySkillTimer.reduce`). Only a kill by the skill itself counts, not a Basic Attack's; the
+    skill comes on the enemy's next turn at the earliest.
+  - Only this enemy (2-4 a battle), no boss, 24 runs, floors 81-100: Sets 1-3 0% (wipes around
+    81-84), Set 4 0% (90 / 87 / 89 / 83), Set 5 100 / 91 / 100 / 100%.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1

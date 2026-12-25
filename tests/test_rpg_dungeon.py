@@ -746,6 +746,40 @@ class GoblinBenchmarkTest(unittest.TestCase):
         b.units[0].hp = 10 ** 6
         self.assertEqual(len(b.run().fled), 1)
 
+    def test_ascended_cultist_ida_comes_back_after_a_kill(self):
+        stats = TEMPLATES["Ascended Cultist"].create(area_level=41).stats
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        self.assertEqual([stats[k] for k in keys], [18000, 750, 600, 600, 6, 3, 15])
+        from rpg.battle import Battle
+        pdef = Character("A").stats()["physical_defense"]
+
+        def turns(hps):
+            """[(HP lost by everyone, turns left until the skill)] of each turn,
+            starting on a skill turn."""
+            b = Battle([(Character(n), t, None, None)
+                        for n, t in zip("ABCD", [(4, 0), (4, 1), (4, 2), (4, 3)])],
+                       [(TEMPLATES["Ascended Cultist"].create(), (3, 1))], random.Random(1))
+            foe = b.units[-1]
+            for u, hp in zip(b.units, hps):
+                u.hp = hp
+            b.cycles, foe.skill_timer.left = 1, 1
+            seen = []
+            for _ in range(4):
+                before = sum(max(0, u.hp) for u in b.units[:-1])
+                b.memo = None
+                b.take_turn(foe)
+                seen.append((before - sum(max(0, u.hp) for u in b.units[:-1]),
+                             foe.skill_timer.left))
+            return seen
+        ida, basic = 1000 - pdef, 250 - pdef
+        # No kill: every 3rd turn, as usual.
+        self.assertEqual(turns([5000, 6000, 6000, 6000]),
+                         [(ida, 3), (basic, 2), (basic, 1), (ida, 3)])
+        # Every kill brings it back on the next turn; the 3rd one doesn't kill.
+        self.assertEqual(turns([100, 200, 5000, 6000]),
+                         [(100, 1), (200, 1), (ida, 3), (basic, 2)])
+
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick
         name = "Daemian, the Cultist's Spy and Looter"

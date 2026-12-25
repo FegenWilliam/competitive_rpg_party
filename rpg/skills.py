@@ -66,7 +66,7 @@ class Skill(object):
                  heal_blesses=False, revives=False, heal_sanctifies=False, revive_damage=0,
                  title=None, sanctuary_cycles=0, sanctuary_saves=0, sanctuary_life=0,
                  sanctuary_heal=0, sanctuary_cleanse=False, sanctuary_mp=False,
-                 stun=0, aggro=False, defensive=False, dual_wield=False,
+                 stun=0, kill_cooldown=0, aggro=False, defensive=False, dual_wield=False,
                  strike_percent=0, main_enhancement_percent=0, sub_enhancement_percent=0,
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
                  defense_ignore_percent=0, strike_pairs=1, strike_break_before=0,
@@ -208,6 +208,8 @@ class Skill(object):
         self.sanctuary_cleanse = sanctuary_cleanse
         self.sanctuary_mp = sanctuary_mp
         self.stun = stun                      # turns the target's turn is skipped
+        # Enemies (Ida): if the skill kills, it comes back this many turns sooner.
+        self.kill_cooldown = kill_cooldown
         self.aggro = aggro                    # makes enemies focus on the user
         self.defensive = defensive            # a defensive skill (none exist yet)
         # Dual Wield skills: only while dual wielding. weapon_type None = any
@@ -1724,6 +1726,11 @@ SKILLS = {
         description="Demon Cultist Mage, Demon Cultist Archmage. Deal 200% MATK to a "
                     "target in range and apply Shatter 30.",
         damage_type="magical", damage_percent=200, after_shatter=30),
+    "Ida": Skill(
+        "Ida", ENEMY_SKILL, mp_cost=0,
+        description="Ascended Cultist. Deal 400% ATK to a target in range. If it kills, its "
+                    "cooldown is 2 turns shorter.",
+        damage_type="physical", damage_percent=400, kill_cooldown=2),
     "Demonic Barrage!": Skill(
         "Demonic Barrage!", ENEMY_SKILL, mp_cost=0,
         description="Demonic Bow Cultist. Deal 120% MATK to a target in range 3 times.",
