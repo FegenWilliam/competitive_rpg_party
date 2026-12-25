@@ -2959,14 +2959,14 @@ specializes in:
     50%. Set 2 wipes around 42 / 46 / 45 / 48. The Cleric goes first, on floor 41-42.
   - Its speed makes it deadly: at Normal speed Set 2 clears 0 / 23 / 6 / 63%; 110 ATK or 200 HP
     change little. Only-Imp floors are a worst case.
-- **Demon Cultist** (designer, 2026-12-25, being tuned): **the baseline of floors 41-60** (chance
+- **Demon Cultist** (designer, 2026-12-25, **locked in**): **the baseline of floors 41-60** (chance
   16). **400 HP, 80 ATK, 40 PDEF, 40 MDEF** at Area Level 1 (800 / 160 / 80 / 80 on floor 41),
   Normal speed, Nimble evasion (15%). **Skill: Leader's Power Slash!** 200% ATK, then Armor
   Break 30. *Assumed:* melee range, one target, +5% per Area Level.
   - 4 of them, 4 battles a floor, no boss, clears of floors 41-60 (Classic / Front line / Back
     line / No tank), 16 runs: Set 1 12 / 12 / 18 / 75%, Set 2 6 / 31 / 12 / 81%, Set 3 75 /
     100 / 87 / 100%.
-- **Demon Cultist Mage** (designer, 2026-12-25, being tuned): floors 41-60, **4x rarer than the
+- **Demon Cultist Mage** (designer, 2026-12-25, **locked in**): floors 41-60, **4x rarer than the
   Demon Cultist** (chance 4). **250 HP, 170 MATK, 30 PDEF, 70 MDEF** at Area Level 1 (500 / 340 /
   60 / 140 on floor 41), Normal speed, no evasion. **Skill: Leader's Great Magic!** 200% MATK,
   then Shatter 30. *Assumed:* casts Bolt from mage range, one target, +5% per Area Level.

@@ -189,12 +189,12 @@ TEMPLATES = {
                            magical_defense=50, speed="fast", evasion="nimble",
                            attack_range="melee", growth=5, flees_after=3),
     # --- floors 41-60 ---
-    # Being tuned (designer, 2026-12-25): the baseline of these floors.
+    # Locked in (designer, 2026-12-25): the baseline of these floors.
     "Demon Cultist": EnemyTemplate("Demon Cultist", "physical", attack=80, hp=400,
                                    physical_defense=40, magical_defense=40, speed="normal",
                                    evasion="nimble", attack_range="melee",
                                    skill="Leader's Power Slash!", growth=5),
-    # Being tuned (designer, 2026-12-25).
+    # Locked in (designer, 2026-12-25).
     "Demon Cultist Mage": EnemyTemplate("Demon Cultist Mage", "magical", attack=170, hp=250,
                                         physical_defense=30, magical_defense=70,
                                         speed="normal", evasion="normal", attack_range="mage",
