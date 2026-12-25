@@ -102,10 +102,10 @@ wins (temporary).
 
 **NEXT (designer, 2026-12-24): ENEMIES. Then the economy** - enemies come first
 because they also dictate EXP, gold and loot.
-- **Now:** only the **Goblin** exists: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
+- **Now:** the **Goblin**, **Goblin Mage** and the boss **Goblin General** (floors 1-20)
+  are locked in. The Goblin: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
   Level 1, +5% per Area Level** (confirmed 2026-12-25; `rpg/enemies.py`). **It's the
-  benchmark for every other enemy.** Its boss is the **Goblin General** (floors 1-20,
-  locked in). Its rules are done: see "Enemies and spawns" and "Area
+  benchmark for every other enemy.** Its rules are done: see "Enemies and spawns" and "Area
   Level" (monster numbers will scale with it).
 - **Needed from the designer:** more enemies per floor range (name, PATK or MATK,
   speed, evasion, range, element, a skill), a boss pool, the unique floor-100
@@ -2798,10 +2798,10 @@ specializes in:
     35 ATK doing 1 damage to melee (60-75 PDEF; back line 25-35) is fine.
   - **Seen, not decided:** a rank 1 Blocker does 1 damage to it (12 PATK). STR / DEX builds
     start with 0 MP.
-- **Goblin Mage** (designer, 2026-12-25, being tuned): floors 1-20, **4x rarer than a
+- **Goblin Mage** (designer, **locked in** 2026-12-25): floors 1-20, **4x rarer than a
   Goblin** (weights 4 : 1). **80 HP, 70 MATK, 5 PDEF, 30 MDEF** at Area Level 1, Slow, no
   evasion, Mage range, no element. **Skill: Green Hex** - 180% MATK, single target.
-  *Assumed:* +5% per Area Level like the Goblin.
+  +5% per Area Level like the Goblin.
   - **Every mage enemy (Mage range + MATK) has Bolt as its Basic Attack** (110% MATK).
     Trial effects on enemy skills don't touch Bolt.
   - Fixed battles of 3 Goblins + 1 Goblin Mage, floors 1-20 with the General (40 runs):
