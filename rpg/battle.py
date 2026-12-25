@@ -4765,9 +4765,10 @@ class Battle(object):
             return Plan(buffs[0], unit.tile if closer is None else closer.tile,
                         [] if closer is None else closer.path)
         every = self.plans(unit)
-        # Swipe, Dark Hex, Demon Magic: where they catch the most, its target among them.
+        # Swipe, Dark Hex, Demon Magic, Agonizing Scream: where they catch the most, its target among them.
         rings = [p for p in every if p.skill is not None
-                 and (p.skill.ring or p.skill.centered_area or p.skill.straight_line)
+                 and (p.skill.ring or p.skill.centered_area or p.skill.straight_line
+                      or p.skill.all_enemies)
                  and any(u is unit.lock for u, _ in p.hits)]
         if rings:
             return min(rings, key=lambda p: (-len(p.hits), p.moves, -p.tile[1]))

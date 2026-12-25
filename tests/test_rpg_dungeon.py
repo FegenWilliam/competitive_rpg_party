@@ -679,7 +679,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual([stats[k] for k in keys], [12500, 1250, 375, 375, 6, 3, 15])
         for floor in (61, 80):
             self.assertEqual([s.template.name for s in DIFFICULTY_1_BOSSES if s.open_on(floor)],
-                             ["Demon"])
+                             ["Demon", "Bird of Hell"])
         # 2 tiles away on any side: out of reach for its basic attack only.
         for spot in ((4, 3), (0, 3), (2, 5), (2, 1)):
             b = Battle([(Character("A"), spot, None, None)],
@@ -701,6 +701,17 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual((big.stats["physical_damage"], big.stats["physical_defense"]), (175, 250))
         self.assertEqual((big.skill, big.attack_range, big.boss),
                          ("Body Slam", golem.attack_range, False))
+
+    def test_bird_of_hell_screams_at_everyone(self):
+        stats = TEMPLATES["Bird of Hell"].create(area_level=31).stats
+        keys = ("hp", "magical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        self.assertEqual([stats[k] for k in keys], [18750, 875, 300, 300, 6, 3, 15])
+        mdef = Character("A").stats()["magical_defense"]
+        # Everyone on the battlefield, near or far.
+        for tiles in ([(4, 0), (4, 7), (2, 3), (3, 5)], [(4, 7), (4, 6), (3, 7), (4, 5)]):
+            b, foe, lost = self.skill_turn("Bird of Hell", tiles, (0, 0))
+            self.assertEqual(lost, [525 - mdef] * 4)
 
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick

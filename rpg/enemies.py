@@ -248,6 +248,11 @@ TEMPLATES = {
         "Demon", "physical", attack=500, hp=5000, physical_defense=150,
         magical_defense=150, speed="fast", evasion="nimble", attack_range="melee",
         boss=True, skill="Demonic Hit", growth=5),
+    # Being tuned (designer, 2026-12-25)
+    "Bird of Hell": EnemyTemplate(
+        "Bird of Hell", "magical", attack=350, hp=7500, physical_defense=120,
+        magical_defense=120, speed="fast", evasion="nimble", attack_range="mage",
+        boss=True, skill="Agonizing Scream", growth=5),
     "Daemian, the Cultist's Spy and Looter": EnemyTemplate(
         "Daemian, the Cultist's Spy and Looter", "physical", attack=450, hp=5000,
         physical_defense=150, magical_defense=150, speed="normal", evasion="normal",
@@ -331,4 +336,5 @@ DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        # slightly rarer than the Devout
                        Spawn(TEMPLATES["Demon Cultist Archmage"], 45, 60, chance=3),
                        Spawn(TEMPLATES["Demon"], 61, 80),
+                       Spawn(TEMPLATES["Bird of Hell"], 61, 80),
                        Spawn(TEMPLATES["Daemian, the Cultist's Spy and Looter"], 41, 60, percent=1)]

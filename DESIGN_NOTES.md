@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1265 tests (with the old prototype's), all
+**Status (2026-12-25):** 1266 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3034,7 +3034,7 @@ specializes in:
     Trials, 30 runs, clears of floors 61-80 (Classic / Front line / Back line / No tank): Set 2
     0 / 16 / 0 / 3% (wipes around 66 / 66 / 68 / 66), Set 3 46 / 63 / 50 / 43%. 3 Cultists + 1
     Mage: Set 2 0 / 30 / 0 / 26% (wipes around 73-75).
-- **Demon** (designer, 2026-12-25, **locked in**): boss of floors 61-80 (the only one so far).
+- **Demon** (designer, 2026-12-25, **locked in**): boss of floors 61-80.
   **5000 HP, 500 ATK, 150 PDEF, 150 MDEF** at Area Level 1 (12500 / 1250 / 375 / 375 on floor
   61), Fast, Nimble evasion (15%), melee.
   - Skill every 3rd turn: **Demonic Hit** - 200% of its ATK to a target **in a staff's range**
@@ -3049,6 +3049,16 @@ specializes in:
   - Spawns with the 4 enemies: Cultist 44%, Demonic Mage 22%, this golem 22%, Lesser Demon 11%.
     No boss, no Trials, 30 runs, clears of floors 61-80 (Classic / Front line / Back line / No
     tank): Set 2 0 / 13 / 0 / 0% (wipes around 66 / 68 / 67 / 66), Set 3 70 / 73 / 60 / 70%.
+- **Bird of Hell** (designer, 2026-12-25, being tuned): boss of floors 61-80, a party wiper; Set 2
+  isn't expected to beat it. **7500 HP, 350 MATK, 120 PDEF, 120 MDEF** at Area Level 1 (18750 /
+  875 / 300 / 300 on floor 61), Fast, Nimble evasion (15%). *Assumed:* mage range (casts Bolt),
+  the same chance as the Demon.
+  - Skill every 3rd turn: **Agonizing Scream** - 150% of its MATK to **all enemies**, at any
+    distance.
+  - Alone against a full HP party, floor 61 -> 80 wins (Classic / Front line / Back line / No
+    tank): Set 1 37 / 17 / 92 / 45% -> 12 / 2 / 72 / 27%, Set 2 40 / 25 / 97 / 67% -> 32 / 5 / 87
+    / 50%, Set 3 100% -> 100 / 95 / 100 / 97%, Set 4 100%.
+  - Floors 61-80 with real spawns and both bosses, 24 runs: Set 3 0%, Set 4 50 / 41 / 58 / 62%.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1

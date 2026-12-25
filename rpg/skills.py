@@ -1724,6 +1724,10 @@ SKILLS = {
         description="Demon Cultist Mage, Demon Cultist Archmage. Deal 200% MATK to a "
                     "target in range and apply Shatter 30.",
         damage_type="magical", damage_percent=200, after_shatter=30),
+    "Agonizing Scream": Skill(
+        "Agonizing Scream", ENEMY_SKILL, mp_cost=0,
+        description="Bird of Hell. Deal 150% MATK to all enemies.",
+        damage_type="magical", damage_percent=150, all_enemies=True),
     "Demonic Hit": Skill(
         "Demonic Hit", ENEMY_SKILL, mp_cost=0,
         description="Demon. Deal 200% ATK to a target with the same range as a staff.",
