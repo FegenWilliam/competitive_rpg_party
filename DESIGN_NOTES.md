@@ -3122,6 +3122,9 @@ specializes in:
   - Floors 51-60, real spawns and bosses, no Trials, 40 runs, clears (Classic / Front line / Back
     line / No tank): Set 1 60 / 67 / 100 / 97%, Set 2 70 / 85 / 95 / 95%, Set 3 100% (with or
     without Intermediate classes).
+  - **Set 4** (designer, 2026-12-25): the "party that probably got to floor 100 already": weapon
+    +25, the rest +20, everyone a **rank 5 Intermediate** class. *Assumed:* the same Level 44
+    characters, gear and Mastery 10 as Sets 2 and 3; the Defender picks Double Block Chance.
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
   cut to 600: its ATK makes most of the difficulty), Normal
