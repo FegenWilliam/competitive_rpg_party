@@ -4723,6 +4723,8 @@ specializes in:
   - Trials' EXP bonuses add up to about +1000% by floor 100 (random picks), so the curve has to count on them.
   - Level 70 party, no Trials, no chest items, 16 runs each: +15 0, +25 10, +35 15 floor-100 clears. (The "Any" tests used level 100.)
   - 16 of the 24 Dungeon Reward Chest bases need level 77+.
+  - **EXP penalty by Area Level (designer, 2026-12-25; numbers being tested):** within 10 levels of the floor's Area
+    Level = normal EXP (Area Level 20: levels 10-30), beyond that -10% per level, 20% if that isn't harsh enough.
 - **Loot**: Unique items only drop as rare loot and have no duplicates (`UniqueRegistry`).
 - **Example items**: armor examples optional (slot roles are set).
 - **Helmet and accessory special mods**: what they are (modifiers session).
