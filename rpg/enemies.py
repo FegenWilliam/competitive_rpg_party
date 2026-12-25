@@ -259,8 +259,8 @@ TEMPLATES = {
         skill="Ida", growth=5),
     # Being tuned (designer, 2026-12-25)
     "Ascended Cultist Mage": EnemyTemplate(
-        "Ascended Cultist Mage", "magical", attack=400, hp=2500, physical_defense=60,
-        magical_defense=60, speed="slow", evasion="normal", attack_range="mage",
+        "Ascended Cultist Mage", "magical", attack=400, hp=4000, physical_defense=60,
+        magical_defense=250, speed="normal", evasion="nimble", attack_range="mage",
         skill="Mys", growth=5),
     # --- bosses ---
     # Locked in (designer, 2026-12-25): the hard, rare boss of floors 41-60.

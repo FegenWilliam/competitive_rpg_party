@@ -212,7 +212,7 @@ class Skill(object):
         # Enemies (Ida): if the skill kills, it comes back this many turns sooner.
         self.kill_cooldown = kill_cooldown
         # Mys: once it lands, this much Armor Break and Shatter on every
-        # opponent it did not target.
+        # opponent it did not target, until the next Cycle End.
         self.others_break = others_break
         self.aggro = aggro                    # makes enemies focus on the user
         self.defensive = defensive            # a defensive skill (none exist yet)
@@ -1738,7 +1738,7 @@ SKILLS = {
     "Mys": Skill(
         "Mys", ENEMY_SKILL, mp_cost=0,
         description="Ascended Cultist Mage. Deal 300% MATK to a target in range, then apply Armor "
-                    "Break 50 and Shatter 50 to every other enemy.",
+                    "Break 50 and Shatter 50 to every other enemy until the next Cycle End.",
         damage_type="magical", damage_percent=300, others_break=50),
     "Demonic Barrage!": Skill(
         "Demonic Barrage!", ENEMY_SKILL, mp_cost=0,

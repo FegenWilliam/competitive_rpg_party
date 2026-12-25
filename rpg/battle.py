@@ -359,7 +359,7 @@ class Unit(object):
         self.earth_marked = 0       # Earth affinity: +% damage taken while Staggered
         self.armor_broken = 0       # PDEF lost to Armor Break (a debuff)
         self.shattered = 0          # MDEF lost to Shatter (a debuff)
-        self.breaks = []            # [(stat, amount, source uid, cycle)] - off at Cycle End
+        self.breaks = []            # [(stat, amount, source uid, last cycle)] - off at its Cycle End
         self.moved_by_choice = False
         self.conduit_stacks = []     # Conduit: [(PATK, last Cycle)] - stack, no refresh
         self.killed_next_to = False
@@ -1683,7 +1683,7 @@ class Battle(object):
 
     def cycle_end_debuffs(self):
         """Armor Break, Shatter and these debuffs end at Cycle End."""
-        self.expire_breaks(lambda e: True)
+        self.expire_breaks(lambda e: e[3] <= self.cycles)      # (Mys: a Cycle longer)
         for u in self.units:
             u.unarmored = False
             # An Aggro skill's stays while the enemy's taunted turn is still to come.
@@ -2948,15 +2948,15 @@ class Battle(object):
                 items.append(gloves)
         return items
 
-    def apply_break(self, target, stat, amount, source):
+    def apply_break(self, target, stat, amount, source, more_cycles=0):
         """One Armor Break (PDEF) or Shatter (MDEF) stack: it lasts until
-        the end of this Cycle."""
+        the end of this Cycle (more_cycles: of a later one, Mys)."""
         target.stat_mods[stat] = target.stat_mods.get(stat, 0) - amount
         if stat == "physical_defense":
             target.armor_broken += amount
         else:
             target.shattered += amount
-        target.breaks.append((stat, amount, source.uid, self.cycles))
+        target.breaks.append((stat, amount, source.uid, self.cycles + more_cycles))
 
     def expire_breaks(self, done):
         """Take off the break stacks `done(entry)` says are over."""
@@ -5500,7 +5500,7 @@ class Battle(object):
                 for other in self.opponents(unit):
                     if other.alive and other.uid not in struck:
                         for stat in ("physical_defense", "magical_defense"):
-                            self.apply_break(other, stat, skill.others_break, unit)
+                            self.apply_break(other, stat, skill.others_break, unit, more_cycles=1)
             for victim, _ in hits:
                 if not victim.alive:
                     continue
