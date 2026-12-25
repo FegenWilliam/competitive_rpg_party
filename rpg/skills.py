@@ -94,7 +94,7 @@ class Skill(object):
                  repeat_divisor=0, repeat_max=0, single_double=False,
                  wave_from=0, disorient=False, slow=False, hit_shatter=0,
                  after_break=0, skill_extra_attack=0, attack_range=None, ranged=False,
-                 bleed_percent=0, buff_cycles=0, buff_stats=None,
+                 bleed_percent=0, buff_cycles=0, buff_stats=None, buff_until_turn=False,
                  extra_attack_hits=0, crit_per_extra_attack=0, dex_damage_percent=0,
                  bleeding_crit_damage=0, stance_max=0,
                  dance=None, favour_min=0, favour_max=0, favour_rate=1, always_crit=False,
@@ -472,6 +472,8 @@ class Skill(object):
         # new dict (it replaces the old one).
         self.buff_cycles = buff_cycles
         self.buff_stats = dict(buff_stats or {})
+        # Shield Up: 1 Cycle, until the user's next Turn Start (buff_cycles 1).
+        self.buff_until_turn = buff_until_turn
         self.crit_rate_bonus = crit_rate_bonus    # +% CRIT for this skill's hits
         # Slam: +% damage scaling on the enemy on the tile directly in front
         # (melee range: next to the user, in the aim's direction).
@@ -1656,6 +1658,14 @@ SKILLS = {
         "Green Hex", ENEMY_SKILL, mp_cost=0,
         description="Goblin Mage. Deal 180% MATK to a target in range.",
         damage_type="magical", damage_percent=180),
+    "Hard Strike": Skill(
+        "Hard Strike", ENEMY_SKILL, mp_cost=0,
+        description="Skeleton. Deal 140% ATK to a target in range.",
+        damage_type="physical", damage_percent=140),
+    "Shield Up": Skill(
+        "Shield Up", ENEMY_SKILL, mp_cost=0,
+        description="Skeleton Shielder. +50 PDEF for 1 Cycle (until its next Turn Start).",
+        buff_cycles=1, buff_until_turn=True, buff_stats={"physical_defense": 50}),
 }
 
 BASIC_ATTACK_SKILLS = ("Bolt",)   # basic attacks, not listed as skills

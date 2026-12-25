@@ -4700,6 +4700,11 @@ class Battle(object):
     def _heat_seeking(self, unit, opponents):
         if unit.lock is None or not unit.lock.alive:
             unit.lock = min(opponents, key=lambda o: (o.hp, -o.tile[1]))
+        buffs = [s for s in unit.usable_skills() if s.buff_cycles]
+        if buffs:                             # Shield Up: this turn's action, on the move
+            closer = self.move_closer(unit, unit.lock)
+            return Plan(buffs[0], unit.tile if closer is None else closer.tile,
+                        [] if closer is None else closer.path)
         every = self.plans(unit)
         plans = [p for p in every if p.target is unit.lock]
         if not plans and every and self.stuck(unit, unit.lock):
@@ -5272,7 +5277,8 @@ class Battle(object):
             return 0
         if skill is not None and skill.buff_cycles:
             before = unit.stats().get("movement", 0)
-            unit.buffs[skill.name] = (dict(skill.buff_stats), self.cycles + skill.buff_cycles)
+            unit.buffs[skill.name] = (dict(skill.buff_stats), TURN_BUFF if skill.buff_until_turn
+                                       else self.cycles + skill.buff_cycles)
             # Its Movement counts right away (a refresh gives nothing extra).
             unit.movement.left += max(0, unit.stats().get("movement", 0) - before)
             return 0

@@ -272,13 +272,36 @@ class GoblinBenchmarkTest(unittest.TestCase):
                 "movement", "initiative", "evasion")
         for name, one, ten in (
                 ("Skeleton", [80, 60, 5, 5, 4, 2, 0], [116, 87, 7, 7, 4, 2, 0]),
-                ("Skeleton Shielder", [90, 30, 45, 10, 4, 2, 0], [130, 43, 65, 14, 4, 2, 0])):
+                ("Skeleton Shielder", [90, 30, 60, 10, 4, 2, 0], [130, 43, 87, 14, 4, 2, 0])):
             t = TEMPLATES[name]
             self.assertFalse(t.boss)
             self.assertEqual([t.create().stats[k] for k in keys], one)
             self.assertEqual([t.create(area_level=10).stats[k] for k in keys], ten)
             spawn, = [s for s in DIFFICULTY_1_ENEMIES if s.template is t]
             self.assertEqual((spawn.first, spawn.last), (1, 20))
+        self.assertEqual((TEMPLATES["Skeleton"].skill, get_skill("Hard Strike").damage_percent),
+                         ("Hard Strike", 140))
+
+    def test_shield_up_lasts_until_its_next_turn_start(self):
+        from rpg.battle import Battle
+        shielder = TEMPLATES["Skeleton Shielder"].create()
+        b = Battle([(Character("Ann"), (3, 3), None, None)], [(shielder, (1, 3))],
+                   random.Random(1))
+        ann, foe = b.units
+        ann.hp = 10 ** 6
+        b.cycles = 1
+        pdef = lambda: foe.stats()["physical_defense"]
+        for _ in range(2):
+            b.take_turn(foe)
+            self.assertEqual(pdef(), 60)
+        hp = ann.hp
+        b.take_turn(foe)                      # its 3rd turn: Shield Up, no attack
+        self.assertEqual((pdef(), ann.hp), (110, hp))
+        b.cycles += 1                         # still up while the party acts next Cycle
+        self.assertEqual(pdef(), 110)
+        b.take_turn(foe)
+        self.assertEqual(pdef(), 60)
+        self.assertLess(ann.hp, hp)
 
     def test_goblin_mage(self):
         from rpg.battle import Battle

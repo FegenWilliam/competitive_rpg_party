@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1236 tests (with the old prototype's), all
+**Status (2026-12-25):** 1237 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2813,13 +2813,16 @@ specializes in:
     90 / 75 / 90%. The designer: +1-2 gear is too weak for floor 10+, so **test later
     floors with enhanced gear.**
 - **Skeleton** and **Skeleton Shielder** (designer, 2026-12-25, being tuned): floors 1-20,
-  Normal speed, no evasion, not bosses. **Skeleton: 80 HP, 60 ATK, 5 PDEF, 5 MDEF.
-  Skeleton Shielder: 90 HP, 30 ATK, 45 PDEF, 10 MDEF.** *Assumed:* PATK, melee, no
-  element, +5% per Area Level, each as common as a Goblin (weights Goblin 4, Goblin
-  Mage 1, Skeleton 4, Shielder 4). **No skills given yet.**
-  - Real spawns, floors 1-20, +5 gear (40 runs): all 4 parties always clear without
-    Trials; with a random Trial every floor Classic 67%, Front line 90%, Back line 70%,
-    No tank 100%. The Shielder's 30 ATK does 1 damage to nearly everyone in gear.
+  Normal speed, no evasion, not bosses. *Assumed:* PATK, melee, no element, +5% per Area
+  Level, each as common as a Goblin (weights Goblin 4, Goblin Mage 1, Skeleton 4,
+  Shielder 4).
+  - **Skeleton: 80 HP, 60 ATK, 5 PDEF, 5 MDEF. Hard Strike:** 140% ATK.
+  - **Skeleton Shielder: 90 HP, 30 ATK, 60 PDEF** (was 45), **10 MDEF. Shield Up:** +50
+    PDEF for 1 Cycle (until its next Turn Start); it takes the turn's action, and it still
+    walks closer. The +50 doesn't grow. (Taunt was considered and dropped.)
+  - Fixed 2 Skeletons + 2 Shielders, floors 1-20, +5 gear (40 runs): all 4 parties always
+    clear without Trials; 95-100% with a random Trial every floor. **Shield Up rarely
+    happens:** battles end before the 3rd turn (used in 1-9% of them; 8-37% with Trials).
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
   cut to 600: its ATK makes most of the difficulty), Normal
