@@ -627,7 +627,9 @@ class GoblinBenchmarkTest(unittest.TestCase):
         demon = spawns["Lesser Demon"].template.create(area_level=31)
         boss = TEMPLATES["Lesser Demon"].create(area_level=31)
         self.assertEqual((demon.boss, boss.boss), (False, True))
-        self.assertEqual((demon.stats, demon.skill), (boss.stats, boss.skill))
+        self.assertEqual((demon.stats["physical_damage"], boss.stats["physical_damage"]), (500, 875))
+        self.assertEqual(dict(demon.stats, physical_damage=875), boss.stats)    # only the ATK
+        self.assertEqual(demon.skill, boss.skill)
 
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick

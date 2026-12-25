@@ -74,11 +74,13 @@ class EnemyTemplate(object):
             "evasion": eva, "evasion_cap": max(50, eva),
         }
 
-    def as_normal(self):
-        """The same enemy as a normal one: a boss that later floors meet in
-        ordinary battles (Lesser Demon)."""
+    def as_normal(self, attack=None):
+        """The same enemy as a normal one, with its own ATK if given: a boss
+        that later floors meet in ordinary battles (Lesser Demon)."""
         normal = copy.copy(self)
         normal.boss = False
+        if attack is not None:
+            normal.attack = attack
         return normal
 
     def create(self, final_boss=False, area_level=1):
@@ -223,7 +225,7 @@ TEMPLATES = {
                                  evasion="normal", attack_range="melee", skill="Body Slam",
                                  growth=5),
     # --- floors 61-80 ---
-    # Being tuned (designer, 2026-12-25): the baseline of these floors.
+    # Locked in (designer, 2026-12-25): the baseline of these floors.
     "Demon-Controlled Cultist": EnemyTemplate(
         "Demon-Controlled Cultist", "physical", attack=90, hp=1000, physical_defense=60,
         magical_defense=60, speed="normal", evasion="nimble", attack_range="melee",
@@ -301,7 +303,7 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Demon Cultist Dagger Thrower"], 41, 60, chance=8),
                         Spawn(TEMPLATES["Flesh Golem"], 41, 60, chance=4),
                         Spawn(TEMPLATES["Demon-Controlled Cultist"], 61, 80, chance=16),
-                        Spawn(TEMPLATES["Lesser Demon"].as_normal(), 61, 80, chance=4)]
+                        Spawn(TEMPLATES["Lesser Demon"].as_normal(attack=200), 61, 80, chance=4)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
                        Spawn(TEMPLATES["Orc Shaman"], 10, 20),

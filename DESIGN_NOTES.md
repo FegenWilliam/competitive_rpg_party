@@ -3008,7 +3008,7 @@ specializes in:
     line / No tank): Set 1 0 / 4 / 29 / 83%, Set 2 4 / 16 / 66 / 87%, Set 3 58 / 79 / 95 / 100%.
     Set 2 against 2 Demon Cultists + 2 Throwers 8 / 33 / 20 / 62%, + 2 Flesh Golems 20 / 70 /
     87 / 100%.
-- **Demon-Controlled Cultist** (designer, 2026-12-25, being tuned): **the baseline and benchmark of
+- **Demon-Controlled Cultist** (designer, 2026-12-25, **locked in**): **the baseline and benchmark of
   floors 61-80** (chance 16). **1000 HP, 90 ATK, 60 PDEF, 60 MDEF** at Area Level 1 (2500 / 225 /
   150 / 150 on floor 61); the rest is the Demon Cultist's: Normal speed, Nimble evasion (15%),
   melee range, Leader's Power Slash! (200%, Armor Break 30).
@@ -3016,11 +3016,13 @@ specializes in:
     Back line / No tank): Set 2 16 / 37 / 0 / 37% (wipes around 71 / 71 / 72 / 75), Set 3 87 /
     100 / 95 / 100%.
 - **Lesser Demon as a normal enemy** (designer, 2026-12-25, being tuned): floors 61-80, **4x rarer
-  than the Demon-Controlled Cultist** (chance 4). The same numbers and skill as the boss
-  (7500 HP / 875 ATK / 150 / 150 on floor 61), only without the boss flag
-  (`EnemyTemplate.as_normal`).
-  - With only these two in the pool he is 20% of spawns and Set 2 wipes around floor 63 (all
-    parties). See how it goes once the pool is bigger.
+  than the Demon-Controlled Cultist** (chance 4). **200 ATK** (the boss has 350); everything else
+  is the boss's: 3000 HP, 60 PDEF, 60 MDEF, Fast, no evasion, Claw Swipe (7500 / 500 / 150 / 150
+  on floor 61). No boss flag (`EnemyTemplate.as_normal(attack=200)`). The boss is unchanged.
+  - Real spawns (only these two, he is 20%), no boss, 30 runs, clears of floors 61-80 (Classic /
+    Front line / Back line / No tank): Set 2 0 / 16 / 0 / 0% (wipes around 65 / 66 / 65 / 65; at
+    350 ATK 62-64), Set 3 53 / 53 / 36 / 43% (at 350 ATK 16 / 16 / 8 / 4%). At 5% of spawns
+    Set 2 wipes around 71. Retest when the pool is bigger.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1
