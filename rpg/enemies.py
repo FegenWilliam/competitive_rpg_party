@@ -38,14 +38,15 @@ class EnemyTemplate(object):
     def __init__(self, name, damage_type, attack, hp, physical_defense=0,
                  magical_defense=0, speed="normal", evasion="normal", attack_range="melee",
                  element=None, skill=None, boss=False, growth=0, flees_after=0,
-                 save_me=0, alone=False, skill_clock=()):
+                 save_me=0, alone=False, skill_clock=(), exp=100):
         """growth: + this % of HP, ATK, PDEF and MDEF per Area Level above 1.
         flees_after: it runs away at the end of this Cycle (0 = never).
         save_me: the passive "Save Me!" - Immortality once a battle, and it
         heals this % of its max HP at the next Cycle Start (0 = none).
         alone: it's the only enemy of its battle (pick_alone).
         skill_clock: skills at set Cycles instead of every 3rd turn,
-        ((name, first Cycle, then every N Cycles; 0 = once), ...)."""
+        ((name, first Cycle, then every N Cycles; 0 = once), ...).
+        exp: % of its floors' normal exp (EXP_PERCENT below)."""
         if damage_type not in DAMAGE_STATS:
             raise ValueError("An enemy deals physical (PATK) or magical (MATK) damage.")
         for value, table, what in ((speed, SPEEDS, "speed"), (evasion, EVASIONS, "evasion"),
@@ -69,6 +70,7 @@ class EnemyTemplate(object):
         self.save_me = save_me
         self.alone = alone
         self.skill_clock = skill_clock
+        self.exp = exp
 
     def stats(self, area_level=1):
         percent = 100 + self.growth * (area_level - 1)
@@ -97,7 +99,7 @@ class EnemyTemplate(object):
                      boss=self.boss or final_boss, skill=self.skill, element=self.element,
                      final_boss=final_boss, flees_after=self.flees_after,
                      save_me=self.save_me, skill_clock=self.skill_clock,
-                     power=100 + self.growth * (area_level - 1))
+                     power=100 + self.growth * (area_level - 1), exp=self.exp)
 
 
 class Spawn(object):
@@ -393,6 +395,29 @@ TEMPLATES = {
 }
 
 # What spawns in the difficulty 1 dungeon.
+# % of the floors' exp per enemy (dungeon.ENEMY_EXP; bosses: of a boss's).
+# Not listed = 100%. (designer, 2026-12-25)
+EXP_PERCENT = {
+    # floors 1-20
+    "Skeleton Archer": 105, "Skeleton Shielder": 110, "Goblin Scout": 80, "Goblin Mage": 120,
+    "Orc": 150, "Skeleton Horseman": 120, "Orc Shaman": 140,
+    # floors 21-40 (Lesser Demon: also as a normal enemy on 61-80)
+    "Lesser Cracked Golem": 130, "Skeleton Mage": 120, "Giant Spider": 130, "Lost Soul": 120,
+    "Mimic": 500, "Skeleton Archmage": 150, "Lesser Demon": 200,
+    # floors 41-60 (Daemian: his reward is gold, not exp)
+    "Demon Cultist Mage": 110, "Imp": 120, "Flesh Golem": 130, "Demon Cultist Archmage": 110,
+    "Daemian, the Cultist's Spy and Looter": 300,
+    # floors 61-80
+    "Armored and Reinforced Flesh Golem": 150, "Demonic Bow Cultist": 120, "Epic Mimic": 300,
+    "Bird of Hell": 130, "Crandro, Leader's Right Hand Man": 300,
+    # floors 81-100
+    "Demon-Possessed Golem": 150, "Ascended Cultist Mage": 120, "Ascended Cultist Shaman": 120,
+    "Legendary Mimic": 1000, "Braka, Son of Idatenmystar": 200,
+    "Idatenmystar, Leader of the Demonic Cult": 500,
+}
+for _name, _percent in EXP_PERCENT.items():
+    TEMPLATES[_name].exp = _percent
+
 DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Goblin Mage"], 1, 20, chance=1),
                         Spawn(TEMPLATES["Skeleton"], 1, 20, chance=4),

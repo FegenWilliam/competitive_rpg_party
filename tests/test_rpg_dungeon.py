@@ -977,7 +977,13 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertGreater(exp_to_next(75), 10 * exp_to_next(74))     # the desert
         self.assertEqual([enemy_exp(f) for f in (1, 21, 41, 61, 81)], [10, 30, 70, 137, 240])
         self.assertEqual(enemy_exp(1, boss=True), 50)
-        self.assertEqual(default_rewards([1, 2, 3], 1, False)[0], 30)
+        # each enemy's own %: 100 + 105 + 105 + 150 of 10
+        some = [TEMPLATES[n].create() for n in ("Goblin", "Skeleton Archer", "Skeleton Archer", "Orc")]
+        self.assertEqual(default_rewards(some, 1, False)[0], 46)
+        self.assertEqual(default_rewards([TEMPLATES["Orc Shaman"].create()], 1, True)[0], 70)
+        demon = TEMPLATES["Lesser Demon"].as_normal(attack=200).create()
+        self.assertEqual(default_rewards([demon], 61, False)[0], 275)
+        self.assertEqual(type(demon).from_dict(demon.to_dict()).exp, 200)
         # Area Level 20 (floor 40): levels 10-30 get full exp
         self.assertEqual([exp_percent(n, 40) for n in (10, 30, 31, 35, 39, 40, 60, 9, 1)],
                          [100, 100, 90, 50, 10, 5, 5, 90, 10])

@@ -262,7 +262,7 @@ class Enemy(object):
     def __init__(self, name, stats=None, attack_range=UNARMED_RANGE, damage_type="physical",
                  boss=False, strategy="heat_seeking", skill=None, element=None,
                  final_boss=False, stun_immune=False, flees_after=0, save_me=0,
-                 skill_clock=(), power=100):
+                 skill_clock=(), power=100, exp=100):
         if strategy not in STRATEGIES:
             raise ValueError("Unknown strategy: {}".format(strategy))
         merged = dict(BASE_STATS)
@@ -283,6 +283,7 @@ class Enemy(object):
         # numbers are this % of the Area Level 1 ones.
         self.skill_clock = tuple(tuple(entry) for entry in skill_clock)
         self.power = power
+        self.exp = exp                 # % of its floors' exp per enemy (dungeon.enemy_exp)
         self.damage_bonus = 0          # Floor Trials (rpg/trials.py)
         self.skill_damage_bonus = 0
         self.skill_every_cut = 0
@@ -308,7 +309,8 @@ class Enemy(object):
                 "element": self.element, "final_boss": self.final_boss,
                 "stun_immune": self.stun_immune, "flees_after": self.flees_after,
                 "save_me": self.save_me,
-                "skill_clock": [list(entry) for entry in self.skill_clock], "power": self.power}
+                "skill_clock": [list(entry) for entry in self.skill_clock], "power": self.power,
+                "exp": self.exp}
 
     @classmethod
     def from_dict(cls, d):
@@ -316,7 +318,7 @@ class Enemy(object):
                    d.get("strategy", "heat_seeking"), d.get("skill"), d.get("element"),
                    d.get("final_boss", False), d.get("stun_immune", False),
                    d.get("flees_after", 0), d.get("save_me", 0),
-                   d.get("skill_clock", ()), d.get("power", 100))
+                   d.get("skill_clock", ()), d.get("power", 100), d.get("exp", 100))
 
 
 class TargetLock(object):

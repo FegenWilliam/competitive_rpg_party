@@ -4716,8 +4716,20 @@ specializes in:
   - **The curve (approved 2026-12-25, in the game):** 600 EXP for level 1 -> 2, each level 8% more, **x10 from level
     75 on** (the desert; floors 95-100 have no penalty, so the penalty alone doesn't make one). (`exp_to_next`)
   - **Enemy EXP (in the game, my numbers, the curve was tested with them):** a normal enemy 10 / 20 / 35 / 55 / 80 by
-    floor section, a boss 5x that, +5% of base per Area Level like stats. Mimics, Daemian and Crandro count as normal
-    enemies / bosses for now. (`rpg/dungeon.py`: `enemy_exp`, `default_rewards`)
+    floor section, a boss 5x that, +5% of base per Area Level like stats. (`rpg/dungeon.py`: `enemy_exp`,
+    `default_rewards`)
+  - **EXP per enemy (designer, 2026-12-25, in the game):** a % of the above, 100% unless listed. (`enemies.EXP_PERCENT`)
+    - 1-20: Skeleton Archer 105, Skeleton Shielder 110, Goblin Scout 80, Goblin Mage 120, Orc 150; bosses Skeleton
+      Horseman 120, Orc Shaman 140.
+    - 21-40: Lesser Cracked Golem 130, Skeleton Mage 120, Giant Spider 130, Lost Soul 120, Mimic 500; bosses
+      Skeleton Archmage 150, Lesser Demon 200.
+    - 41-60: Demon Cultist Mage 110, Imp 120, Flesh Golem 130; bosses Demon Cultist Archmage 110, Daemian 300 (**he
+      has a lot of gold, not EXP**).
+    - 61-80: Armored and Reinforced Flesh Golem 150, Demonic Bow Cultist 120, Lesser Demon 200, Epic Mimic 300;
+      bosses Bird of Hell 130, Crandro 300.
+    - 81-100: Demon-Possessed Golem 150, Ascended Cultist Mage 120, Ascended Cultist Shaman 120, Legendary Mimic 1000;
+      bosses Braka 200, Idatenmystar 500.
+    - Leveling gets slightly faster; the designer is fine with that.
   - **EXP penalty (approved 2026-12-25, in the game):** within 10 levels of the floor's Area Level, both ways, full EXP;
     beyond that -10% per level, **minimum 5%**. **Floors 95-100: no penalty (TEMPORARY).** Per member. (`exp_percent`)
     A party that is stuck gets out with better gear and mods, not levels (designer).

@@ -111,11 +111,13 @@ EXP_MIN_PERCENT = 5
 EXP_NO_PENALTY_FLOORS = range(95, 101)
 
 
-def enemy_exp(floor, boss=False):
-    """Exp of one enemy on this floor, before bonuses and the penalty."""
+def enemy_exp(floor, boss=False, percents=(100,)):
+    """Exp of these enemies on this floor, before bonuses and the penalty.
+    percents: each one's own % (enemies.EXP_PERCENT). Rounded down once, for
+    all of them together."""
     base = ENEMY_EXP[min((floor - 1) // 20, len(ENEMY_EXP) - 1)]
-    exp = base * (BOSS_EXP_TIMES if boss else 1)
-    return exp * (100 + EXP_GROWTH_PERCENT * (area_level(floor) - 1)) // 100
+    exp = base * (BOSS_EXP_TIMES if boss else 1) * sum(percents)
+    return exp * (100 + EXP_GROWTH_PERCENT * (area_level(floor) - 1)) // 10000
 
 
 def exp_percent(level, floor):
@@ -128,7 +130,7 @@ def exp_percent(level, floor):
 
 def default_rewards(enemies, floor, boss):
     """(exp, gold, loot). Gold and loot: still to be designed."""
-    return len(enemies) * enemy_exp(floor, boss), 0, []
+    return enemy_exp(floor, boss, [e.exp for e in enemies]), 0, []
 
 
 class Dungeon(object):
