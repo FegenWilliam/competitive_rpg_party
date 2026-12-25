@@ -38,11 +38,12 @@ class EnemyTemplate(object):
     def __init__(self, name, damage_type, attack, hp, physical_defense=0,
                  magical_defense=0, speed="normal", evasion="normal", attack_range="melee",
                  element=None, skill=None, boss=False, growth=0, flees_after=0,
-                 save_me=0):
+                 save_me=0, alone=False):
         """growth: + this % of HP, ATK, PDEF and MDEF per Area Level above 1.
         flees_after: it runs away at the end of this Cycle (0 = never).
         save_me: the passive "Save Me!" - Immortality once a battle, and it
-        heals this % of its max HP at the next Cycle Start (0 = none)."""
+        heals this % of its max HP at the next Cycle Start (0 = none).
+        alone: it's the only enemy of its battle (pick_alone)."""
         if damage_type not in DAMAGE_STATS:
             raise ValueError("An enemy deals physical (PATK) or magical (MATK) damage.")
         for value, table, what in ((speed, SPEEDS, "speed"), (evasion, EVASIONS, "evasion"),
@@ -64,6 +65,7 @@ class EnemyTemplate(object):
         self.growth = growth
         self.flees_after = flees_after
         self.save_me = save_me
+        self.alone = alone
 
     def stats(self, area_level=1):
         percent = 100 + self.growth * (area_level - 1)
@@ -111,8 +113,9 @@ class Spawn(object):
 
 
 def pick(spawns, floor, rng):
-    """One template from the spawns open on this floor, by chance."""
-    pool = [s for s in spawns if s.open_on(floor)]
+    """One template from the spawns open on this floor, by chance. (The ones
+    that come alone have their own roll: pick_alone.)"""
+    pool = [s for s in spawns if s.open_on(floor) and not is_alone(s)]
     if not pool:
         raise ValueError("Nothing spawns on floor {}.".format(floor))
     fixed = [s for s in pool if s.percent]
@@ -129,6 +132,23 @@ def pick(spawns, floor, rng):
         if roll < 0:
             return s.template
     return pool[-1].template
+
+
+def is_alone(spawn):
+    return getattr(spawn.template, "alone", False)
+
+
+def pick_alone(spawns, floor, rng):
+    """The Legendary Mimic: its percent is of normal battles, and that battle
+    has no other enemy. Its template, or None for an ordinary battle."""
+    pool = [s for s in spawns if s.open_on(floor) and is_alone(s)]
+    if pool:
+        roll = rng.random() * 100
+        for s in pool:
+            roll -= s.percent
+            if roll < 0:
+                return s.template
+    return None
 
 
 def enemy_count(floor, rng, extra_min=0, extra_max=0):
@@ -277,6 +297,12 @@ TEMPLATES = {
         "Ascended Cultist Shaman", "magical", attack=150, hp=3000, physical_defense=250,
         magical_defense=400, speed="normal", evasion="normal", attack_range="mage",
         skill="Ten", growth=5, save_me=50),
+    # Being tuned (designer, 2026-12-25). Its skill "The Legendary Mimic": it's always the only
+    # enemy of its battle. Runs away like the Mimic.
+    "Legendary Mimic": EnemyTemplate(
+        "Legendary Mimic", "physical", attack=500, hp=100000, physical_defense=500,
+        magical_defense=500, speed="normal", evasion="normal", attack_range="melee",
+        growth=5, flees_after=3, alone=True),
     # --- bosses ---
     # Locked in (designer, 2026-12-25): the hard, rare boss of floors 41-60.
     # Its point is its loot (later: a massive loot bonus or guaranteed loot).
@@ -373,7 +399,8 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Ascended Cultist"], 81, 100, chance=16),
                         Spawn(TEMPLATES["Ascended Cultist Mage"], 81, 100, chance=4),
                         Spawn(TEMPLATES["Demon-Possessed Golem"], 81, 100, chance=8),
-                        Spawn(TEMPLATES["Ascended Cultist Shaman"], 81, 100, chance=2)]
+                        Spawn(TEMPLATES["Ascended Cultist Shaman"], 81, 100, chance=2),
+                        Spawn(TEMPLATES["Legendary Mimic"], 81, 100, percent=0.5)]  # of battles
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
                        Spawn(TEMPLATES["Orc Shaman"], 10, 20),

@@ -840,6 +840,33 @@ class GoblinBenchmarkTest(unittest.TestCase):
         again = Enemy.from_dict(TEMPLATES["Ascended Cultist Shaman"].create().to_dict())
         self.assertEqual(again.save_me, 50)
 
+    def test_legendary_mimic_comes_alone(self):
+        from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES, pick_alone
+        stats = TEMPLATES["Legendary Mimic"].create(area_level=41).stats
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        self.assertEqual([stats[k] for k in keys], [300000, 1500, 1500, 1500, 4, 2, 0])
+        self.assertEqual(TEMPLATES["Legendary Mimic"].flees_after, 3)
+
+        class Roll:
+            def __init__(self, x):
+                self.x = x
+
+            def random(self):
+                return self.x
+        self.assertEqual([getattr(pick_alone(DIFFICULTY_1_ENEMIES, 81, Roll(x)), "name", None)
+                          for x in (0.0, 0.0049, 0.005, 0.999)],
+                         ["Legendary Mimic"] * 2 + [None] * 2)       # 0.5% of battles
+        self.assertIsNone(pick_alone(DIFFICULTY_1_ENEMIES, 80, Roll(0.0)))
+        d = Dungeon("D", 1, DIFFICULTY_1_ENEMIES, DIFFICULTY_1_BOSSES)
+        rng, found = random.Random(3), 0
+        for _ in range(4000):                 # Trials adding enemies change nothing
+            names = [e.name for e in d.lineup(90, False, rng, 4, 4)]
+            if "Legendary Mimic" in names:
+                self.assertEqual(len(names), 1)
+                found += 1
+        self.assertTrue(8 <= found <= 35, found)
+
     def test_daemian(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, pick
         name = "Daemian, the Cultist's Spy and Looter"

@@ -23,7 +23,7 @@ from .battle import ALLY, Battle
 from .combat import (check_formation, floor_of, heal_between_floors,
                      is_boss_battle, place_enemies)
 from .constants import MAX_ENEMIES_PER_BATTLE
-from .enemies import EnemyTemplate, Spawn, enemy_count, pick
+from .enemies import EnemyTemplate, Spawn, enemy_count, pick, pick_alone
 from .trials import TRIALS, TrialSet, apply_to_enemy, secret_rewards, weights_for
 
 # TEMPORARY, first playtest only: clearing floor 100 gives Demon Lord's
@@ -140,6 +140,9 @@ class Dungeon(object):
             if not self.bosses:
                 raise ValueError("{} has no boss.".format(self.name))
             return [_create(pick(self.bosses, floor, rng), floor)]
+        alone = pick_alone(self.enemies, floor, rng)
+        if alone is not None:                 # Legendary Mimic: nothing else, Trials or not
+            return [_create(alone, floor)]
         return [_create(pick(self.enemies, floor, rng), floor)
                 for _ in range(enemy_count(floor, rng, extra_min, extra_max))]
 

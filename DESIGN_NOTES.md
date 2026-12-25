@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1271 tests (with the old prototype's), all
+**Status (2026-12-25):** 1272 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3120,6 +3120,16 @@ specializes in:
     first 100 PDEF.
   - All four floors 81-100 enemies, no boss, 16 runs: Set 2 0% (wipes around 84 / 82 / 85 / 82),
     Set 4 6 / 6 / 6 / 12%, Set 5 100%.
+- **Legendary Mimic** (designer, 2026-12-25, being tuned): **100000 HP, 500 ATK, 500 PDEF, 500
+  MDEF** at Area Level 1 (300000 / 1500 / 1500 / 1500 on floor 81), Normal speed, Normal
+  evasion. *Assumed:* melee, floors 81-100, runs away at the end of Cycle 3 like the other Mimics.
+  - Its skill is **The Legendary Mimic**: **it always comes alone** - no other enemy in that
+    battle, even when Trials add enemies (`EnemyTemplate.alone`, `pick_alone`). It has no attack skill.
+  - **0.5% chance.** *Assumed:* of **normal battles** (not of each enemy, as the other Mimics'
+    1% is), so about 1 run in 3 meets one on floors 81-100.
+  - **LOOT NOTE:** a Mimic, so its point is its loot; what it drops isn't decided.
+  - Killed before it runs, full-HP party, floor 81: Sets 2 and 4 never; Set 5 0 / 100 / 18 / 75%.
+    If it never ran: Set 2 62 / 75 / 93 / 62% in 21-33 Cycles, Sets 4 and 5 always.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1
