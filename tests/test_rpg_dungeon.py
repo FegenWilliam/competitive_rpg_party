@@ -271,8 +271,8 @@ class GoblinBenchmarkTest(unittest.TestCase):
         d = Dungeon("Cave", 1, DIFFICULTY_1_ENEMIES, boss=DIFFICULTY_1_BOSSES)
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
                 "movement", "initiative", "evasion")
-        for floor, numbers in ((1, [750, 80, 25, 25, 4, 2, 0]),
-                               (20, [1087, 116, 36, 36, 4, 2, 0])):
+        for floor, numbers in ((1, [600, 80, 25, 25, 4, 2, 0]),
+                               (20, [870, 116, 36, 36, 4, 2, 0])):
             boss, = d.lineup(floor, True, random.Random(1))
             self.assertTrue(boss.boss)
             self.assertEqual((boss.name, boss.skill), ("Goblin General", "Hard Stab"))

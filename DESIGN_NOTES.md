@@ -2797,11 +2797,12 @@ specializes in:
     35 ATK doing 1 damage to melee (60-75 PDEF; back line 25-35) is fine.
   - **Seen, not decided:** a rank 1 Blocker does 1 damage to it (12 PATK). STR / DEX builds
     start with 0 MP.
-- **Goblin General** (designer, 2026-12-25): the **boss of floors 1-20**. **750 HP, 80
-  ATK, 25 PDEF, 25 MDEF** at Area Level 1 (first 500 HP / 50 ATK: too weak), Normal
+- **Goblin General** (designer, 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
+  ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
+  cut to 600: its ATK makes most of the difficulty), Normal
   speed, no evasion. **Skill: Hard Stab.** Full runs of floors 1-20 (same geared
-  level 1 parties, 50 runs each): 98-100% clears without Trials, 50-98% taking a
-  random Trial every floor (Back line 50%, Classic 70%, No tank 96%, Front line 98%). *Assumed:* PATK,
+  level 1 parties, 50 runs each): 100% clears without Trials; taking a random Trial
+  every floor: Back line 62%, Classic 80%, Front line 96%, No tank 100%. *Assumed:* PATK,
   Melee, no element, +5% per Area Level like the Goblin. The spawn
   lists are `DIFFICULTY_1_ENEMIES` / `DIFFICULTY_1_BOSSES` (`rpg/enemies.py`).
 - **Spawning:** each template has a **chance to spawn in a dungeon inside a
