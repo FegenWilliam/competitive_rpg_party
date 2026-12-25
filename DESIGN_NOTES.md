@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1250 tests (with the old prototype's), all
+**Status (2026-12-25):** 1253 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -166,7 +166,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   special cases set aside ("base game first").
 - **All enhancement numbers are placeholders** (buff ranges, costs, boots
   steps per Movement, mark/implicit buffs, reforge gold).
-- **Loot doesn't drop yet:** rewards are 0. Bundles and the party's
+- **Loot doesn't drop yet:** rewards are 0 (the Mimic's special loot waits for this too). Bundles and the party's
   60-slot Inventory exist (`rpg/loot.py`, economy chat 2026-12-18).
 - **Stat order:** flats first (weapon ATK included), then one additive %
   pool per stat. Old notes saying "class perks before gear" are outdated.
@@ -2925,6 +2925,21 @@ specializes in:
   the Rock Golem or the Archmage, equally likely. *Assumed:* as the Skeleton Mage.
   - Alone against a full-HP Set 2 party, floor 28 / 40: Classic wins 90 / 56%, Front line 90 /
     36%, Back line 100 / 100%, No tank 100 / 96%. With +5 weapon and +3 the rest 96-100%.
+- **Skeleton Sharpshooter** (designer, 2026-12-25, being tuned): floors 21-40, tentatively 30%
+  rarer than the Skeleton Knight (chance 11.2). **150 HP, 80 ATK, 10 PDEF, 10 MDEF** at Area
+  Level 1 (225 / 120 / 15 / 15 on floor 21); the rest is the Skeleton Archer's: Normal speed,
+  no evasion, bow range, Aimed Shot (150%, Armor Break 20). The ATK may be toned down.
+  - 2 of them with 2 Skeleton Knights, 4 battles a floor, no boss, gear at +5 weapon and +3 the
+    rest, clears of floors 21-40 (Classic / Front line / Back line / No tank): 80 ATK 0 / 62 /
+    41 / 95%, 70 ATK 8 / 79 / 45 / 95%; 4 Knights 25 / 79 / 45 / 100%.
+- **Mimic** (designer, 2026-12-25, being tuned): **1000 HP, 80 ATK, 50 PDEF, 50 MDEF** at Area
+  Level 1 (1500 / 120 / 75 / 75 on floor 21), Fast, Nimble evasion (15%). **Exactly 1% of
+  spawns** (`Spawn(percent=1)`: the others share the rest). **Runs away at the end of Cycle
+  3**: no kill, no rewards; if it was the last enemy, the party wins.
+  *Assumed:* floors 21-40, PATK, melee range, no skill, +5% per Area Level.
+  - **LOOT NOTE (designer): the Mimic's mechanics are about loot.** What it drops when killed
+    is for the loot chat. A battle's rewards already leave out enemies that ran away
+    (`BattleResult.fled`).
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2

@@ -517,6 +517,64 @@ class GoblinBenchmarkTest(unittest.TestCase):
         mdef = b.units[0].stats()["magical_defense"]
         self.assertEqual(lost, [450 - mdef] * 3 + [0])
 
+    def test_skeleton_sharpshooter(self):
+        from rpg.enemies import DIFFICULTY_1_ENEMIES
+        t, archer = TEMPLATES["Skeleton Sharpshooter"], TEMPLATES["Skeleton Archer"]
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        for level, numbers in ((1, [150, 80, 10, 10, 4, 2, 0]), (11, [225, 120, 15, 15, 4, 2, 0])):
+            stats = t.create(area_level=level).stats
+            self.assertEqual([stats[k] for k in keys], numbers)
+        self.assertEqual((t.skill, t.attack_range), (archer.skill, archer.attack_range))
+        spawns = dict((s.template.name, s) for s in DIFFICULTY_1_ENEMIES)
+        self.assertAlmostEqual(spawns["Skeleton Sharpshooter"].chance,
+                               spawns["Skeleton Knight"].chance * 0.7)
+
+    def test_mimic_spawns_exactly_1_percent(self):
+        from rpg.enemies import DIFFICULTY_1_ENEMIES, pick
+        roll = lambda x: pick(DIFFICULTY_1_ENEMIES, 30, type("R", (), {"random": lambda s: x})()).name
+        self.assertEqual([roll(x) for x in (0.0, 0.0099)], ["Mimic"] * 2)
+        self.assertNotIn("Mimic", [roll(x) for x in (0.01, 0.5, 0.999)])
+        self.assertNotIn("Mimic", [pick(DIFFICULTY_1_ENEMIES, 20, random.Random(i)).name
+                                   for i in range(500)])
+
+    def test_mimic_runs_away_after_3_cycles(self):
+        from rpg.battle import Battle
+        from rpg.combat import Enemy
+        mimic = TEMPLATES["Mimic"].create()
+        self.assertEqual([mimic.stats[k] for k in ("hp", "physical_damage", "physical_defense",
+                          "magical_defense", "movement", "initiative", "evasion")],
+                         [1000, 80, 50, 50, 6, 3, 15])
+        self.assertEqual(Enemy.from_dict(mimic.to_dict()).flees_after, 3)
+        mimic.stats["hp"] = 10 ** 6
+        def battle(*foes):
+            ann = Character("Ann", attributes=dict.fromkeys(("STR", "INT", "DEX", "VIT", "AGI", "LUK"), 10))
+            b = Battle([(ann, (3, 3), None, None)],
+                       [(e, (0, 2 + i)) for i, e in enumerate(foes)], random.Random(1))
+            b.units[0].max_hp = b.units[0].hp = 10 ** 6
+            return b
+        b = battle(mimic)
+        result = b.run()
+        self.assertEqual((result.winner, result.cycles), ("ally", 3))
+        self.assertEqual((result.fled, result.summary.deaths, b.units[1].fled), ([mimic], [], True))
+        b = battle(mimic, Enemy("Rat", {"hp": 10 ** 6, "physical_damage": 1}))   # the rest fight on
+        import rpg.battle as RB
+        cap, RB.MAX_CYCLES = RB.MAX_CYCLES, 5
+        try:
+            result = b.run()
+        finally:
+            RB.MAX_CYCLES = cap
+        self.assertEqual((result.winner, result.fled), ("stalemate", [mimic]))
+        # it gives no rewards: only what was beaten counts
+        seen = []
+        d = Dungeon("Cave", 1, [mimic], boss=ogre(),
+                    rewards=lambda enemies, floor, boss: seen.append(list(enemies)) or (0, 0, []))
+        run = DungeonRun([hero("Ann")], d, {"Ann": 1}, random.Random(1))
+        run.hp["Ann"] = 10 ** 6
+        mimic.stats["physical_damage"] = 1
+        run.fight_next()
+        self.assertEqual(seen, [[]])
+
     def test_golems_slam_and_stagger(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",

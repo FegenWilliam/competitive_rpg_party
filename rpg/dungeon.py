@@ -295,7 +295,8 @@ class DungeonRun(object):
         record = BattleRecord(number, floor, boss_room, result)
         self.battles.append(record)
         if record.reward_counting:
-            exp, gold, loot = self.dungeon.rewards(enemies, floor, boss_room)
+            beaten = [e for e in enemies if not any(e is f for f in result.fled)]
+            exp, gold, loot = self.dungeon.rewards(beaten, floor, boss_room)
             bonus = dict(self.trials.reward_bonus())   # Trials: exp for the party
             for c in self.alive():          # gold / loot gear, like Trials
                 for key, n in c.party_bonus().items():

@@ -35,8 +35,9 @@ ENEMY_HARD_CAP = 8
 class EnemyTemplate(object):
     def __init__(self, name, damage_type, attack, hp, physical_defense=0,
                  magical_defense=0, speed="normal", evasion="normal", attack_range="melee",
-                 element=None, skill=None, boss=False, growth=0):
-        """growth: + this % of HP, ATK, PDEF and MDEF per Area Level above 1."""
+                 element=None, skill=None, boss=False, growth=0, flees_after=0):
+        """growth: + this % of HP, ATK, PDEF and MDEF per Area Level above 1.
+        flees_after: it runs away at the end of this Cycle (0 = never)."""
         if damage_type not in DAMAGE_STATS:
             raise ValueError("An enemy deals physical (PATK) or magical (MATK) damage.")
         for value, table, what in ((speed, SPEEDS, "speed"), (evasion, EVASIONS, "evasion"),
@@ -56,6 +57,7 @@ class EnemyTemplate(object):
         self.skill = skill
         self.boss = boss
         self.growth = growth
+        self.flees_after = flees_after
 
     def stats(self, area_level=1):
         percent = 100 + self.growth * (area_level - 1)
@@ -73,18 +75,20 @@ class EnemyTemplate(object):
     def create(self, final_boss=False, area_level=1):
         return Enemy(self.name, self.stats(area_level), RANGES[self.attack_range], self.damage_type,
                      boss=self.boss or final_boss, skill=self.skill, element=self.element,
-                     final_boss=final_boss)
+                     final_boss=final_boss, flees_after=self.flees_after)
 
 
 class Spawn(object):
     """A template's chance to appear on floors first..last of a dungeon.
-    chance is a weight against the other spawns open on that floor."""
+    chance is a weight against the other spawns open on that floor. percent:
+    exactly this % instead (Mimic); the others share the rest by chance."""
 
-    def __init__(self, template, first=1, last=None, chance=1):
+    def __init__(self, template, first=1, last=None, chance=1, percent=0):
         self.template = template
         self.first = first
         self.last = last
-        self.chance = chance
+        self.chance = 0 if percent else chance
+        self.percent = percent
 
     def open_on(self, floor):
         return self.first <= floor and (self.last is None or floor <= self.last)
@@ -95,6 +99,14 @@ def pick(spawns, floor, rng):
     pool = [s for s in spawns if s.open_on(floor)]
     if not pool:
         raise ValueError("Nothing spawns on floor {}.".format(floor))
+    fixed = [s for s in pool if s.percent]
+    if fixed:
+        roll = rng.random() * 100
+        for s in fixed:
+            roll -= s.percent
+            if roll < 0:
+                return s.template
+        pool = [s for s in pool if not s.percent]
     roll = rng.random() * sum(s.chance for s in pool)
     for s in pool:
         roll -= s.chance
@@ -166,6 +178,16 @@ TEMPLATES = {
                                    physical_defense=15, magical_defense=35, speed="normal",
                                    evasion="normal", attack_range="mage", skill="Energy Blast",
                                    growth=5),
+    # Being tuned (designer, 2026-12-25): an upgraded Skeleton Archer.
+    "Skeleton Sharpshooter": EnemyTemplate("Skeleton Sharpshooter", "physical", attack=80, hp=150,
+                                           physical_defense=10, magical_defense=10,
+                                           speed="normal", evasion="normal",
+                                           attack_range="ranged", skill="Aimed Shot (Enemy)",
+                                           growth=5),
+    # Being tuned (designer, 2026-12-25). Runs away; its point is its loot (later).
+    "Mimic": EnemyTemplate("Mimic", "physical", attack=80, hp=1000, physical_defense=50,
+                           magical_defense=50, speed="fast", evasion="nimble",
+                           attack_range="melee", growth=5, flees_after=3),
     # --- bosses ---
     # Locked in (designer, 2026-12-25).
     "Skeleton Archmage": EnemyTemplate("Skeleton Archmage", "magical", attack=250, hp=1100,
@@ -206,7 +228,10 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Giant Spider"], 21, 40, chance=4),
                         Spawn(TEMPLATES["Lost Soul"], 21, 40, chance=2),
                         Spawn(TEMPLATES["Lesser Cracked Golem"], 21, 40, chance=8),
-                        Spawn(TEMPLATES["Skeleton Mage"], 21, 40, chance=8)]
+                        Spawn(TEMPLATES["Skeleton Mage"], 21, 40, chance=8),
+                        # 30% rarer than the Knight
+                        Spawn(TEMPLATES["Skeleton Sharpshooter"], 21, 40, chance=11.2),
+                        Spawn(TEMPLATES["Mimic"], 21, 40, percent=1)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
                        Spawn(TEMPLATES["Orc Shaman"], 10, 20),

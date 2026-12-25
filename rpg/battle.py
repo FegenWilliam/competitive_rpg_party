@@ -361,6 +361,7 @@ class Unit(object):
         self.moved_by_choice = False
         self.conduit_stacks = []     # Conduit: [(PATK, last Cycle)] - stack, no refresh
         self.killed_next_to = False
+        self.fled = False                 # ran away (Mimic): out, but not killed
 
     # --- who is this --------------------------------------------------
     @property
@@ -916,7 +917,7 @@ class Plan(object):
 
 
 class BattleResult(object):
-    def __init__(self, winner, cycles, summary, allies, enemies_wiped=None):
+    def __init__(self, winner, cycles, summary, allies, enemies_wiped=None, fled=()):
         self.winner = winner          # "ally", "enemy" or "stalemate"
         # Reward Counting: the battle counts for exp, gold and loot when the
         # enemies are wiped - a win, or both sides wiped at once.
@@ -925,6 +926,7 @@ class BattleResult(object):
         self.cycles = cycles
         self.summary = summary
         self.allies = allies          # {uid: (hp, mp)} after the battle
+        self.fled = list(fled)        # Enemy objects that ran away: they give nothing
 
 
 class Battle(object):
@@ -1702,6 +1704,15 @@ class Battle(object):
             for u in self.units:
                 u.stats_changed()
         self.storm_debuffs()
+
+    def flee(self):
+        """Cycle End: enemies whose time is up run away (Mimic). No kill, no
+        death, so no rewards for them. True if any did."""
+        gone = [u for u in self.units if u.alive and u.enemy is not None
+                and u.enemy.flees_after and self.cycles >= u.enemy.flees_after]
+        for u in gone:
+            u.hp, u.fled = 0, True
+        return bool(gone)
 
     def spread_fire(self):
         """Cycle End: primordial fire spreads to the 8 tiles around each of
@@ -5784,6 +5795,10 @@ class Battle(object):
             self.cycle_end_debuffs()
             if self.purifies:
                 self.purify_repeats()
+            if self.flee():
+                winner = self.winner()
+                if winner:
+                    break
             quiet = quiet + 1 if self.real_hits == hits_before else 0
             if quiet >= STALL_CYCLES:
                 self.stall_damage()
@@ -5798,4 +5813,5 @@ class Battle(object):
                 u.character.close_sheet()     # a battle outside a run
         return BattleResult(winner or "stalemate", self.cycles, self.summary,
                             dict((u.uid, (u.hp, u.mp)) for u in allies),
-                            enemies_wiped=not self.side(ENEMY))
+                            enemies_wiped=not self.side(ENEMY),
+                            fled=[u.enemy for u in self.units if u.fled])

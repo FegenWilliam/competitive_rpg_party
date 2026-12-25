@@ -261,7 +261,7 @@ class Enemy(object):
 
     def __init__(self, name, stats=None, attack_range=UNARMED_RANGE, damage_type="physical",
                  boss=False, strategy="heat_seeking", skill=None, element=None,
-                 final_boss=False, stun_immune=False):
+                 final_boss=False, stun_immune=False, flees_after=0):
         if strategy not in STRATEGIES:
             raise ValueError("Unknown strategy: {}".format(strategy))
         merged = dict(BASE_STATS)
@@ -276,6 +276,7 @@ class Enemy(object):
         self.element = element
         self.final_boss = final_boss
         self.stun_immune = stun_immune
+        self.flees_after = flees_after    # Mimic: gone at the end of this Cycle (0 = never)
         self.damage_bonus = 0          # Floor Trials (rpg/trials.py)
         self.skill_damage_bonus = 0
         self.skill_every_cut = 0
@@ -299,13 +300,14 @@ class Enemy(object):
                 "damage_type": self.damage_type, "boss": self.boss,
                 "strategy": self.strategy, "skill": self.skill,
                 "element": self.element, "final_boss": self.final_boss,
-                "stun_immune": self.stun_immune}
+                "stun_immune": self.stun_immune, "flees_after": self.flees_after}
 
     @classmethod
     def from_dict(cls, d):
         return cls(d["name"], d["stats"], d["attack_range"], d["damage_type"], d["boss"],
                    d.get("strategy", "heat_seeking"), d.get("skill"), d.get("element"),
-                   d.get("final_boss", False), d.get("stun_immune", False))
+                   d.get("final_boss", False), d.get("stun_immune", False),
+                   d.get("flees_after", 0))
 
 
 class TargetLock(object):

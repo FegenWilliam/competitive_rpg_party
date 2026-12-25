@@ -1677,7 +1677,7 @@ SKILLS = {
         buff_cycles=1, buff_until_turn=True, buff_stats={"movement": 2, "evasion": 15}),
     "Aimed Shot (Enemy)": Skill(
         "Aimed Shot (Enemy)", ENEMY_SKILL, mp_cost=0,
-        description="Skeleton Archer. Deal 150% ATK to a target in range and apply "
+        description="Skeleton Archer, Skeleton Sharpshooter. Deal 150% ATK to a target in range and apply "
                     "Armor Break 20.",
         damage_type="physical", damage_percent=150, after_break=20),
     "Club Hit": Skill(
