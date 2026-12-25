@@ -813,7 +813,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         stats = TEMPLATES["Ascended Cultist Shaman"].create(area_level=41).stats
         keys = ("hp", "magical_damage", "physical_defense", "magical_defense",
                 "movement", "initiative", "evasion")
-        self.assertEqual([stats[k] for k in keys], [9000, 450, 300, 1200, 4, 2, 0])
+        self.assertEqual([stats[k] for k in keys], [9000, 450, 750, 1200, 4, 2, 0])
         # Ten: nobody loses HP, everyone is Disoriented until the next Cycle End.
         b, foe, lost = self.skill_turn("Ascended Cultist Shaman",
                                        [(3, 2), (3, 3), (4, 7), (4, 0)], (0, 2))

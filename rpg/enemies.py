@@ -274,7 +274,7 @@ TEMPLATES = {
         skill="Tar", growth=5),
     # Being tuned (designer, 2026-12-25)
     "Ascended Cultist Shaman": EnemyTemplate(
-        "Ascended Cultist Shaman", "magical", attack=150, hp=3000, physical_defense=100,
+        "Ascended Cultist Shaman", "magical", attack=150, hp=3000, physical_defense=250,
         magical_defense=400, speed="normal", evasion="normal", attack_range="mage",
         skill="Ten", growth=5, save_me=50),
     # --- bosses ---

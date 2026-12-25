@@ -3107,7 +3107,7 @@ specializes in:
   evasion, melee. *Assumed:* "2x of Ascended Cultist" = **2x rarer** (chance 8).
   - Skill every 3rd turn: **Tar** - 300% of its ATK to one target, then **Stagger 3**.
 - **Ascended Cultist Shaman** (designer, 2026-12-25, being tuned): floors 81-100. **3000 HP, 150
-  MATK, 100 PDEF, 400 MDEF** at Area Level 1 (9000 / 450 / 300 / 1200 on floor 81), Normal speed
+  MATK, 250 PDEF, 400 MDEF** at Area Level 1 (9000 / 450 / 750 / 1200 on floor 81), Normal speed
   and evasion. **2x rarer than the Mage** (chance 2). *Assumed:* mage range (casts Bolt).
   - Skill every 3rd turn: **Ten** - **Disoriented** (deal 50% damage) on **all enemies until the
     end of the next Cycle** (like Mys). No damage, any range, *assumed:* can't be evaded
@@ -3115,8 +3115,9 @@ specializes in:
   - Passive: **Save Me!** - **Immortality**: fatal damage leaves it at 1 HP and it can't die for
     the rest of the Cycle; at the next **Cycle Start it heals 50% of its max HP**. *Assumed:*
     **once per battle** (the players' is once per floor). (`Enemy.save_me`)
-  - **Seen, not decided:** Save Me! worked in every test fight; Ten never came out (it dies
-    before its 3rd turn).
+  - **Seen, not decided:** Save Me! worked in every test fight; Ten is rare (it dies before its
+    3rd turn): 5 casts in 192 fresh fights with Set 2, 8 at 300 PDEF, 11 at 400; none at the
+    first 100 PDEF.
   - All four floors 81-100 enemies, no boss, 16 runs: Set 2 0% (wipes around 84 / 82 / 85 / 82),
     Set 4 6 / 6 / 6 / 12%, Set 5 100%.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
