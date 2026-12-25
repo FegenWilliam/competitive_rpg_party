@@ -575,6 +575,20 @@ class GoblinBenchmarkTest(unittest.TestCase):
         run.fight_next()
         self.assertEqual(seen, [[]])
 
+    def test_lesser_demon(self):
+        from rpg.enemies import DIFFICULTY_1_BOSSES
+        t = TEMPLATES["Lesser Demon"]
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        for level, numbers in ((1, [2500, 300, 40, 40, 4, 2, 0]),
+                               (18, [4625, 555, 74, 74, 4, 2, 0])):
+            stats = t.create(area_level=level).stats
+            self.assertEqual([stats[k] for k in keys], numbers)
+        spawn, = [s for s in DIFFICULTY_1_BOSSES if s.template is t]
+        self.assertEqual((spawn.first, spawn.last, t.boss), (35, 40, True))
+        b, foe, lost = self.skill_turn("Lesser Demon", [(3, 2), (3, 3)], (1, 2))
+        self.assertEqual(lost, [600 - b.units[0].stats()["physical_defense"], 0])
+
     def test_golems_slam_and_stagger(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",

@@ -189,6 +189,11 @@ TEMPLATES = {
                            magical_defense=50, speed="fast", evasion="nimble",
                            attack_range="melee", growth=5, flees_after=3),
     # --- bosses ---
+    # Being tuned (designer, 2026-12-25).
+    "Lesser Demon": EnemyTemplate("Lesser Demon", "physical", attack=300, hp=2500,
+                                  physical_defense=40, magical_defense=40, speed="normal",
+                                  evasion="normal", attack_range="melee", boss=True,
+                                  skill="Claw Swipe", growth=5),
     # Locked in (designer, 2026-12-25).
     "Skeleton Archmage": EnemyTemplate("Skeleton Archmage", "magical", attack=250, hp=1100,
                                        physical_defense=40, magical_defense=90, speed="normal",
@@ -236,4 +241,5 @@ DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
                        Spawn(TEMPLATES["Orc Shaman"], 10, 20),
                        Spawn(TEMPLATES["Rock Golem"], 21, 40),
-                       Spawn(TEMPLATES["Skeleton Archmage"], 28, 40)]
+                       Spawn(TEMPLATES["Skeleton Archmage"], 28, 40),
+                       Spawn(TEMPLATES["Lesser Demon"], 35, 40)]

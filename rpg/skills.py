@@ -1697,6 +1697,10 @@ SKILLS = {
         description="Lesser Cracked Golem, Rock Golem. Deal 100% ATK to a target in range "
                     "and Stagger it 2.",
         damage_type="physical", damage_percent=100, stagger=2),
+    "Claw Swipe": Skill(
+        "Claw Swipe", ENEMY_SKILL, mp_cost=0,
+        description="Lesser Demon. Deal 200% ATK to a target in range.",
+        damage_type="physical", damage_percent=200),
     "Energy Blast": Skill(
         "Energy Blast", ENEMY_SKILL, mp_cost=0,
         description="Skeleton Mage. Deal 180% MATK to a target in range.",

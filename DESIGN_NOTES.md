@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1253 tests (with the old prototype's), all
+**Status (2026-12-25):** 1254 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2940,6 +2940,15 @@ specializes in:
   - **LOOT NOTE (designer): the Mimic's mechanics are about loot.** What it drops when killed
     is for the loot chat. A battle's rewards already leave out enemies that ran away
     (`BattleResult.fled`).
+- **Lesser Demon** (designer, 2026-12-25, being tuned): **boss, floors 35-40. 2500 HP, 300 ATK,
+  40 PDEF, 40 MDEF** at Area Level 1 (4625 / 555 / 74 / 74 on floor 35), Normal speed, no
+  evasion. **Claw Swipe:** 200% ATK to one target. From floor 35 the boss is the Rock Golem,
+  the Archmage or the Demon, equally likely. *Assumed:* PATK, melee range, no element, +5% per
+  Area Level.
+  - Alone against a full-HP party, floor 35 / 40 wins: Set 2 Classic 63 / 46%, Front line 86 /
+    70%, Back line 100 / 100%, No tank 76 / 70%; with +5 weapon and +3 the rest 93-100%.
+  - A Claw Swipe (1110 on floor 35) kills anyone in Set 2 from full HP; with +3 on the other
+    slots an average Tank just survives it.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2
