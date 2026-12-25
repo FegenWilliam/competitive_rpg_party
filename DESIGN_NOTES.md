@@ -2970,8 +2970,8 @@ specializes in:
     enemies grown to Area Levels 11-20 it cleared 97-100% without Trials.
 - **Test gear sets for floors 41-60** (designer, 2026-12-25), numbered from 1 again: Character
   Level 35, level 31-40 area. **Set 1:** the level 10-21
-  gear of floors 21-40 (its Set 2) with **everything +5**: a party that just passed floor 40
-  and enters 41. **Set 2: level 35 gear, all +5 - the real benchmark.**
+  gear of floors 21-40 (its Set 2) with **everything +10** (+5 was too weak): a party that
+  just passed floor 40 and enters 41 (goal: clearly passes 40, with about 20% HP left). **Set 2: level 35 gear, all +5 - the real benchmark.**
   **Set 3:** weapon +15, the rest +10 (parties that grind; the unrealistic check).
   - *Assumed:* 270 Attribute Points (each build's split about kept), Normal items of Item
     Level 2 (Set 1: Item Level 1) that a level 35 character can wear, class rank 5 (no Intermediate class yet),
@@ -2985,8 +2985,11 @@ specializes in:
     Top Student Pants, Belt of Mana, Staff Amulet, Cyan Orb, Vigor + Wizard's Ring (Cleric:
     Healer Ring). Lower ones, as nothing nearer fits: Plate Armor (10), Thick Hood (19).
   - Floors 31-40, real spawns and bosses, no Trials, 24 runs, clears (Classic / Front line /
-    Back line / No tank): Set 1 0 / 8 / 8 / 37%, Set 2 20 / 62 / 66 / 91%, Set 3 95 / 100 / 83 /
+    Back line / No tank): Set 1 10 / 37 / 25 / 65% (40 runs; at +5 0 / 15 / 5 /
+    42%), Set 2 20 / 62 / 66 / 91%, Set 3 95 / 100 / 83 /
     95%.
+  - **20% HP left hardly happens:** a party either wipes or snowballs. Set 1's clears end floor
+    40 with 35 / 76 / 73 / 85% HP on average (10% heal per floor, quick wins heal back up).
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
   cut to 600: its ATK makes most of the difficulty), Normal
