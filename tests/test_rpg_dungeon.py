@@ -272,7 +272,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
                 "movement", "initiative", "evasion")
         for name, one, ten in (
                 ("Skeleton", [80, 60, 5, 5, 4, 2, 0], [116, 87, 7, 7, 4, 2, 0]),
-                ("Skeleton Shielder", [90, 30, 60, 10, 4, 2, 0], [130, 43, 87, 14, 4, 2, 0])):
+                ("Skeleton Shielder", [150, 30, 70, 10, 4, 2, 0], [217, 43, 101, 14, 4, 2, 0])):
             t = TEMPLATES[name]
             self.assertFalse(t.boss)
             self.assertEqual([t.create().stats[k] for k in keys], one)
@@ -293,14 +293,14 @@ class GoblinBenchmarkTest(unittest.TestCase):
         pdef = lambda: foe.stats()["physical_defense"]
         for _ in range(2):
             b.take_turn(foe)
-            self.assertEqual(pdef(), 60)
+            self.assertEqual(pdef(), 70)
         hp = ann.hp
         b.take_turn(foe)                      # its 3rd turn: Shield Up, no attack
-        self.assertEqual((pdef(), ann.hp), (110, hp))
+        self.assertEqual((pdef(), ann.hp), (120, hp))
         b.cycles += 1                         # still up while the party acts next Cycle
-        self.assertEqual(pdef(), 110)
+        self.assertEqual(pdef(), 120)
         b.take_turn(foe)
-        self.assertEqual(pdef(), 60)
+        self.assertEqual(pdef(), 70)
         self.assertLess(ann.hp, hp)
 
     def test_goblin_mage(self):

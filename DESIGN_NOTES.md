@@ -2817,12 +2817,14 @@ specializes in:
   Level, each as common as a Goblin (weights Goblin 4, Goblin Mage 1, Skeleton 4,
   Shielder 4).
   - **Skeleton: 80 HP, 60 ATK, 5 PDEF, 5 MDEF. Hard Strike:** 140% ATK.
-  - **Skeleton Shielder: 90 HP, 30 ATK, 60 PDEF** (was 45), **10 MDEF. Shield Up:** +50
-    PDEF for 1 Cycle (until its next Turn Start); it takes the turn's action, and it still
-    walks closer. The +50 doesn't grow. (Taunt was considered and dropped.)
+  - **Skeleton Shielder: 150 HP, 30 ATK, 70 PDEF, 10 MDEF** (was 90 HP, 45 then 60 PDEF).
+    **Shield Up:** +50 PDEF for 1 Cycle (until its next Turn Start); it takes the turn's
+    action, and it still walks closer. The +50 doesn't grow. (Taunt was considered and
+    dropped.)
   - Fixed 2 Skeletons + 2 Shielders, floors 1-20, +5 gear (40 runs): all 4 parties always
-    clear without Trials; 95-100% with a random Trial every floor. **Shield Up rarely
-    happens:** battles end before the 3rd turn (used in 1-9% of them; 8-37% with Trials).
+    clear without Trials; with a random Trial every floor Classic 72%, Front line 97%,
+    Back line 92%, No tank 100%. Shield Up is used in 0-21% of battles (26-54% with
+    Trials): many still end before the 3rd turn.
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
   cut to 600: its ATK makes most of the difficulty), Normal

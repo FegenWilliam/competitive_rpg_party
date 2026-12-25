@@ -125,8 +125,8 @@ TEMPLATES = {
     "Skeleton": EnemyTemplate("Skeleton", "physical", attack=60, hp=80, physical_defense=5,
                               magical_defense=5, speed="normal", evasion="normal",
                               attack_range="melee", skill="Hard Strike", growth=5),
-    "Skeleton Shielder": EnemyTemplate("Skeleton Shielder", "physical", attack=30, hp=90,
-                                       physical_defense=60, magical_defense=10,
+    "Skeleton Shielder": EnemyTemplate("Skeleton Shielder", "physical", attack=30, hp=150,
+                                       physical_defense=70, magical_defense=10,
                                        speed="normal", evasion="normal",
                                        attack_range="melee", skill="Shield Up", growth=5),
     # --- bosses ---
