@@ -2857,15 +2857,23 @@ specializes in:
   - Full runs with everything, floors 1-20, +5 gear (40 runs): clears without Trials
     Classic 82%, Front line 97%, Back line and No tank 100%; with a random Trial every
     floor 10 / 30 / 22 / 75%. With Trials, 53 of 105 wipes were to the Shaman.
-- **Test parties for floors 21-40** (designer, 2026-12-25: level 10-21 gear, every item +5,
-  the weapon +10): the 4 parties, Normal items of Item Level 1 with 1-2 random mods, then
-  random buff / mod steps. *Assumed:* Character Level 21 (200 Attribute Points, each
-  build's split kept), class rank 3, Weapon / Element Mastery 5, Skill Level 1, a fresh
-  start on floor 21; the best lower item where no level 10-21 one fits.
-  - Average PDEF / MDEF / HP: Tank 591 / 118 / 649, melee 361-405 / 40-48 / 577-656,
-    Archer 125 / 31 / 315, Mage 67 / 181 / 311, Cleric 87 / 176 / 351.
-  - Against the floor 1-20 enemies grown to Area Levels 11-20 (40 runs, floors 21-40):
-    97-100% clears without Trials, 60 / 92 / 45 / 87% with a random Trial every floor.
+- **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
+  All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2
+  random mods, then random inherent / mod steps up to +N.
+  - **Set 1:** level 1 gear, **every item +5** (Character Level 1, 100 Attribute Points).
+  - **Set 2:** level 10-21 gear, **no enhancements** (all +0, no mods).
+  - **Set 3:** level 10-21 gear, **only the weapon +5**, the rest +0.
+  - Sets 2 and 3, *assumed:* Character Level 21 (200 Attribute Points, each build's split
+    kept), class rank 3, Weapon / Element Mastery 5, Skill Level 1.
+  - Level 10-21 gear. Melee and Tank: Steel Helmet, Plate Armor, Plate Gloves, Iron
+    Greaves, Plated Pants, 2 Health Rings, Vigor Amulet, Mark of Aggression (Faint) I (Tank:
+    Turtle), Ianium Sword / Disanium Axe / Disanium Spear. Archer: Thick Hood, Thief's Garb,
+    Hide Boots, Thief's Shorts, Attacker's Ring, Nimble Ring, Junassi Quiver, Junassi Bow.
+    Mage and Cleric: the Apprentice set and Staff (Fire), Magical Amulet, Non-Cracked Orb,
+    Health Ring + Mana Ring (Cleric: Healer Ring). Lower ones, as nothing at 10-21 fits:
+    Leather / Rope / Chain Belt, the Archer's Beast Hide Gloves (9) and Finger Amulet (1).
+  - Tried and dropped (designer): the same gear at +5, weapon +10; against the floor 1-20
+    enemies grown to Area Levels 11-20 it cleared 97-100% without Trials.
 - **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
   ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
   cut to 600: its ATK makes most of the difficulty), Normal
