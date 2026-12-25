@@ -3171,6 +3171,11 @@ specializes in:
   - *Assumed:* the character is at the top Level of the range (Any: 100), Item Level 1 / 1 / 2 / 3 / 4 / 5,
     Mastery 3 / 5 / 8 / 10 / 15 / 15, Intermediate class from 35-45 up (rank 3, then 5). A slot with nothing usable
     in the range takes the best lower gear. Battles stop at 50 Cycles and count as a loss (45 of 432 runs).
+  - The designer: 46-57 at +25 barely clearing floor 100 (2 of 24) "seems fine".
+- **2-token test (600 Trial Difficulty), all +25 sets** (2026-12-25; same setup plus Floor Trials, none taken
+  after 600): 1 clear in 144 runs. Any gear, 32 runs each way: always the rarest Trial 0 clears (median floor 81);
+  the least dangerous Trials that still reach 600: 1 clear (median floor 84). Without Trials it was 18 of 24.
+  46-57 gear, 8 runs each way: 0 clears (median 66 / 81). *Assumed:* how dangerous each Trial is = my own scores.
 - **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
   boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1
