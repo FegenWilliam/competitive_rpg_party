@@ -1697,6 +1697,15 @@ SKILLS = {
         description="Lesser Cracked Golem, Rock Golem. Deal 100% ATK to a target in range "
                     "and Stagger it 2.",
         damage_type="physical", damage_percent=100, stagger=2),
+    "Energy Blast": Skill(
+        "Energy Blast", ENEMY_SKILL, mp_cost=0,
+        description="Skeleton Mage. Deal 180% MATK to a target in range.",
+        damage_type="magical", damage_percent=180),
+    "Energy Blast Cascade": Skill(
+        "Energy Blast Cascade", ENEMY_SKILL, mp_cost=0,
+        description="Skeleton Archmage. Deal 180% MATK to a 3x3 area in range.",
+        damage_type="magical", damage_percent=180,
+        centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)]),
     "Dark Hex": Skill(
         "Dark Hex", ENEMY_SKILL, mp_cost=0,
         description="Orc Shaman. Deal 150% MATK to a 3x3 area in range.",

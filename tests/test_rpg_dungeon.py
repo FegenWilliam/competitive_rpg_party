@@ -490,6 +490,33 @@ class GoblinBenchmarkTest(unittest.TestCase):
         b, foe, lost = self.skill_turn("Skeleton Knight", [(3, 2)], (1, 2))
         self.assertEqual(lost, [105 - b.units[0].stats()["physical_defense"]])
 
+    def test_skeleton_mage_and_archmage(self):
+        from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES
+        keys = ("hp", "magical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        for name, level, first, later in (
+                ("Skeleton Mage", 11, [100, 80, 15, 35, 4, 2, 0], [150, 120, 22, 52, 4, 2, 0]),
+                ("Skeleton Archmage", 14, [1100, 250, 40, 90, 4, 2, 0],
+                 [1815, 412, 66, 148, 4, 2, 0])):
+            t = TEMPLATES[name]
+            for lv, numbers in ((1, first), (level, later)):
+                stats = t.create(area_level=lv).stats
+                self.assertEqual([stats[k] for k in keys], numbers)
+            self.assertTrue(t.create().casts_bolt)
+        spawns = dict((s.template.name, s) for s in DIFFICULTY_1_ENEMIES + DIFFICULTY_1_BOSSES)
+        knight = spawns["Skeleton Knight"].chance
+        for name in ("Skeleton Mage", "Lesser Cracked Golem"):
+            self.assertEqual((spawns[name].first, spawns[name].last, spawns[name].chance * 2),
+                             (21, 40, knight))
+        boss = spawns["Skeleton Archmage"]
+        self.assertEqual((boss.first, boss.last, boss.template.boss), (28, 40, True))
+        b, foe, lost = self.skill_turn("Skeleton Mage", [(3, 2)], (1, 2))
+        self.assertEqual(lost, [144 - b.units[0].stats()["magical_defense"]])
+        b, foe, lost = self.skill_turn("Skeleton Archmage",
+                                       [(3, 2), (3, 3), (4, 3), (3, 7)], (1, 2))
+        mdef = b.units[0].stats()["magical_defense"]
+        self.assertEqual(lost, [450 - mdef] * 3 + [0])
+
     def test_golems_slam_and_stagger(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",

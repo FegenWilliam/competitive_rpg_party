@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1249 tests (with the old prototype's), all
+**Status (2026-12-25):** 1250 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2897,8 +2897,8 @@ specializes in:
     2 / 27%, and 45 / 97 / 87 / 100% without Souls. Retest as the pool grows.
 - **Lesser Cracked Golem** (designer, 2026-12-25, **locked in**): floors 21-40. **600 HP, 40
   ATK, 35 PDEF, 35 MDEF** at Area Level 1 (900 / 60 / 52 / 52 on floor 21), Slow, no evasion.
-  **Body Slam:** 100% ATK and Stagger 2. *Assumed:* as common as the Skeleton Knight (chance
-  16), PATK, melee range, no element, +5% per Area Level. 35 ATK was the fallback if 40 hit
+  **Body Slam:** 100% ATK and Stagger 2. **2x rarer than the Skeleton Knight** (chance
+  8). *Assumed:* PATK, melee range, no element, +5% per Area Level. 35 ATK was the fallback if 40 hit
   too hard: it doesn't.
   - Set 2 clears of floors 21-40, 4 battles a floor, no boss (Classic / Front line / Back line /
     No tank): 4 of them 0 / 100 / 100 / 100%, 2 with 2 Skeleton Knights 0 / 8 / 8 / 100%.
@@ -2912,6 +2912,19 @@ specializes in:
     30%, with +5 weapon and +3 the rest 40 / 100 / 35 / 95%, +10 and +5 40 / 100 / 55 / 100%.
   - **Seen, not decided:** a last-alive Tank's HP Regen can outheal weak 5% hits, so such a
     fight can rarely last hundreds of Cycles.
+- **Skeleton Mage** (designer, 2026-12-25, being tuned): floors 21-40, 2x rarer than the
+  Skeleton Knight (chance 8). **100 HP, 80 MATK, 15 PDEF, 35 MDEF** at Area Level 1 (150 / 120
+  / 22 / 52 on floor 21), Normal speed, no evasion. **Energy Blast:** 180% MATK. *Assumed:*
+  Bolt as its Basic Attack and mage range, no element, +5% per Area Level.
+  - 2 of them with 2 Skeleton Knights, 4 battles a floor, no boss (Classic / Front line / Back
+    line / No tank): Set 2 wipes around floor 21-22; with +5 weapon and +3 the rest it clears
+    floors 21-40 in 25 / 66 / 25 / 79%.
+- **Skeleton Archmage** (designer, 2026-12-25, being tuned): **boss, floors 28-40. 1100 HP, 250
+  MATK, 40 PDEF, 90 MDEF** at Area Level 1 (1815 / 412 / 66 / 148 on floor 28), Normal speed,
+  no evasion. **Energy Blast Cascade:** 180% MATK to a 3x3 area. From floor 28 the boss is
+  the Rock Golem or the Archmage, equally likely. *Assumed:* as the Skeleton Mage.
+  - Alone against a full-HP Set 2 party, floor 28 / 40: Classic wins 90 / 56%, Front line 90 /
+    36%, Back line 100 / 100%, No tank 100 / 96%. With +5 weapon and +3 the rest 96-100%.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2

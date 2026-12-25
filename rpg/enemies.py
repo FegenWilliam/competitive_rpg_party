@@ -161,7 +161,17 @@ TEMPLATES = {
                                           physical_defense=35, magical_defense=35, speed="slow",
                                           evasion="normal", attack_range="melee",
                                           skill="Body Slam", growth=5),
+    # Being tuned (designer, 2026-12-25). Mage range + MATK: its Basic Attack is Bolt.
+    "Skeleton Mage": EnemyTemplate("Skeleton Mage", "magical", attack=80, hp=100,
+                                   physical_defense=15, magical_defense=35, speed="normal",
+                                   evasion="normal", attack_range="mage", skill="Energy Blast",
+                                   growth=5),
     # --- bosses ---
+    # Being tuned (designer, 2026-12-25).
+    "Skeleton Archmage": EnemyTemplate("Skeleton Archmage", "magical", attack=250, hp=1100,
+                                       physical_defense=40, magical_defense=90, speed="normal",
+                                       evasion="normal", attack_range="mage", boss=True,
+                                       skill="Energy Blast Cascade", growth=5),
     # Locked in (designer, 2026-12-25).
     "Rock Golem": EnemyTemplate("Rock Golem", "physical", attack=180, hp=3500,
                                 physical_defense=60, magical_defense=60, speed="slow",
@@ -195,8 +205,10 @@ DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Skeleton Knight"], 21, 40, chance=16),
                         Spawn(TEMPLATES["Giant Spider"], 21, 40, chance=4),
                         Spawn(TEMPLATES["Lost Soul"], 21, 40, chance=2),
-                        Spawn(TEMPLATES["Lesser Cracked Golem"], 21, 40, chance=16)]
+                        Spawn(TEMPLATES["Lesser Cracked Golem"], 21, 40, chance=8),
+                        Spawn(TEMPLATES["Skeleton Mage"], 21, 40, chance=8)]
 DIFFICULTY_1_BOSSES = [Spawn(TEMPLATES["Goblin General"], 1, 20),
                        Spawn(TEMPLATES["Skeleton Horseman"], 6, 20),
                        Spawn(TEMPLATES["Orc Shaman"], 10, 20),
-                       Spawn(TEMPLATES["Rock Golem"], 21, 40)]
+                       Spawn(TEMPLATES["Rock Golem"], 21, 40),
+                       Spawn(TEMPLATES["Skeleton Archmage"], 28, 40)]
