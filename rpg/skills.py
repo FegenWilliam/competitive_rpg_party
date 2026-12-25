@@ -1666,6 +1666,11 @@ SKILLS = {
         "Shield Up", ENEMY_SKILL, mp_cost=0,
         description="Skeleton Shielder. +50 PDEF for 1 Cycle (until its next Turn Start).",
         buff_cycles=1, buff_until_turn=True, buff_stats={"physical_defense": 50}),
+    "Swipe": Skill(
+        "Swipe", ENEMY_SKILL, mp_cost=0,
+        description="Skeleton Horseman. Deal 120% ATK to everyone within 1 tile, "
+                    "diagonals included.",
+        damage_type="physical", damage_percent=120, ring=1),
 }
 
 BASIC_ATTACK_SKILLS = ("Bolt",)   # basic attacks, not listed as skills

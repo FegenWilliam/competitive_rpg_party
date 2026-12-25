@@ -348,13 +348,34 @@ class GoblinBenchmarkTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             d.lineup(21, True, random.Random(1))
 
+    def test_swipe_hits_everyone_around_the_horseman(self):
+        from rpg.battle import Battle
+        boss = TEMPLATES["Skeleton Horseman"].create()
+        names = ("Ann", "Ben", "Cat", "Dan")
+        tiles = ((3, 2), (3, 3), (4, 3), (3, 7))       # Dan is far from the others
+        b = Battle([(Character(n), t, None, None) for n, t in zip(names, tiles)],
+                   [(boss, (1, 2))], random.Random(1))
+        foe = b.units[-1]
+        for u in b.units[:4]:
+            u.hp = 5000
+        b.units[0].hp = 4000                  # its target
+        b.cycles = 1
+        for _ in range(2):
+            b.take_turn(foe)
+        before = [u.hp for u in b.units[:4]]
+        self.assertEqual(before[1:], [5000] * 3)       # basic attacks: one target
+        b.take_turn(foe)
+        lost = [x - u.hp for x, u in zip(before, b.units)]
+        pdef = b.units[0].stats()["physical_defense"]
+        self.assertEqual(lost, [108 - pdef] * 3 + [0])
+
     def test_skeleton_horseman_is_a_boss_from_floor_6(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES, TEMPLATES
         d = Dungeon("Cave", 1, DIFFICULTY_1_ENEMIES, boss=DIFFICULTY_1_BOSSES)
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
                 "movement", "initiative", "evasion")
         stats = TEMPLATES["Skeleton Horseman"].create().stats
-        self.assertEqual([stats[k] for k in keys], [800, 90, 30, 30, 4, 2, 0])
+        self.assertEqual([stats[k] for k in keys], [1000, 90, 30, 30, 4, 2, 0])
         rng = random.Random(1)
         met = lambda floor: set(d.lineup(floor, True, rng)[0].name for _ in range(60))
         self.assertEqual(met(5), {"Goblin General"})

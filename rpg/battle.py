@@ -4706,6 +4706,11 @@ class Battle(object):
             return Plan(buffs[0], unit.tile if closer is None else closer.tile,
                         [] if closer is None else closer.path)
         every = self.plans(unit)
+        # Swipe: from the tile that catches the most, its target among them.
+        rings = [p for p in every if p.skill is not None and p.skill.ring
+                 and any(u is unit.lock for u, _ in p.hits)]
+        if rings:
+            return min(rings, key=lambda p: (-len(p.hits), p.moves, -p.tile[1]))
         plans = [p for p in every if p.target is unit.lock]
         if not plans and every and self.stuck(unit, unit.lock):
             target = min(self.in_order(p.target for p in every),

@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1238 tests (with the old prototype's), all
+**Status (2026-12-25):** 1239 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2825,12 +2825,17 @@ specializes in:
     clear without Trials; with a random Trial every floor Classic 72%, Front line 97%,
     Back line 92%, No tank 100%. Shield Up is used in 0-21% of battles (26-54% with
     Trials): many still end before the 3rd turn.
-- **Skeleton Horseman** (designer, 2026-12-25, being tuned): **boss, floors 6-20. 800 HP,
-  90 ATK, 30 PDEF, 30 MDEF** at Area Level 1 (so 880 / 99 / 33 on floor 6), Normal
-  speed, no evasion. **No skill given yet.** *Assumed:* PATK, melee, no element, +5% per
-  Area Level, as likely as the Goblin General from floor 6.
-  - Floors 13-20, +5 gear, no Trials: fights last 2-4 Cycles and kill 0-0.05 members each
-    (the General 0-0.01); a bit tougher than the General, but not by much.
+- **Skeleton Horseman** (designer, 2026-12-25, being tuned): **boss, floors 6-20. 1000 HP
+  (was 800), 90 ATK, 30 PDEF, 30 MDEF** at Area Level 1 (so 1100 / 99 / 33 on floor 6),
+  Normal speed, no evasion. **Swipe:** 120% ATK to everyone within 1 tile, diagonals
+  included (the first enemy AoE). *Assumed:* PATK, melee, no element, +5% per Area Level,
+  as likely as the Goblin General from floor 6; it Swipes from the tile that catches the
+  most characters, its target among them.
+  - Full runs, both bosses, real spawns, +5 gear (40 runs), 800 / 1000 HP: all 4 parties
+    always clear without Trials; with a random Trial every floor Classic 37 / 52%, Front
+    line 77 / 85%, Back line 47 / 32%, No tank 90 / 82% (mostly luck).
+  - **Swipe is weak as it is:** 156 ATK on floor 20 against 171-188 PDEF melee and 283 PDEF
+    Tank in +5 gear is 1 damage, and fights often end before the 3rd turn.
 - **All the normal enemies with real spawns**, floors 1-20, +5 gear, level 1 characters (40
   runs): all 4 parties always clear without Trials; with a random Trial every floor
   Classic 57%, Front line 75%, Back line 57%, No tank 90%.

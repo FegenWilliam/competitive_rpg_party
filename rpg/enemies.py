@@ -135,11 +135,12 @@ TEMPLATES = {
                                     physical_defense=25, magical_defense=25, speed="normal",
                                     evasion="normal", attack_range="melee", boss=True,
                                     skill="Hard Stab", growth=5),
-    # (designer, 2026-12-25.) No skill given; growth 5 assumed, as the General's.
-    "Skeleton Horseman": EnemyTemplate("Skeleton Horseman", "physical", attack=90, hp=800,
+    # (designer, 2026-12-25.) Growth 5 assumed, as the General's.
+    "Skeleton Horseman": EnemyTemplate("Skeleton Horseman", "physical", attack=90, hp=1000,
                                        physical_defense=30, magical_defense=30,
                                        speed="normal", evasion="normal",
-                                       attack_range="melee", boss=True, growth=5),
+                                       attack_range="melee", boss=True, skill="Swipe",
+                                       growth=5),
 }
 
 # What spawns in the difficulty 1 dungeon.
