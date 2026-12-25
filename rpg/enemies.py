@@ -238,10 +238,10 @@ TEMPLATES = {
     # --- bosses ---
     # Locked in (designer, 2026-12-25): the hard, rare boss of floors 41-60.
     # Its point is its loot (later: a massive loot bonus or guaranteed loot).
-    # Being tuned (designer, 2026-12-25)
+    # Locked in (designer, 2026-12-25)
     "Demon": EnemyTemplate(
-        "Demon", "physical", attack=500, hp=5000, physical_defense=130,
-        magical_defense=130, speed="fast", evasion="nimble", attack_range="melee",
+        "Demon", "physical", attack=500, hp=5000, physical_defense=150,
+        magical_defense=150, speed="fast", evasion="nimble", attack_range="melee",
         boss=True, skill="Demonic Hit", growth=5),
     "Daemian, the Cultist's Spy and Looter": EnemyTemplate(
         "Daemian, the Cultist's Spy and Looter", "physical", attack=450, hp=5000,
