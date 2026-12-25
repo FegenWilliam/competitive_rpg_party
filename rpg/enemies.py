@@ -383,10 +383,10 @@ TEMPLATES = {
         magical_defense=600, speed="normal", evasion="nimble", attack_range="mage",
         skill="You will Submit!", boss=True, growth=5),
     # --- floor 100 ---
-    # Being tuned (designer, 2026-12-25): the Leader. Demonic Advent on Cycle 5, Hyper Demonic
+    # Locked in (designer, 2026-12-25): the Leader. Demonic Advent on Cycle 5, Hyper Demonic
     # Devastation on Cycle 15 and every 5 Cycles after.
     "Idatenmystar, Leader of the Demonic Cult": EnemyTemplate(
-        "Idatenmystar, Leader of the Demonic Cult", "magical", attack=800, hp=150000,
+        "Idatenmystar, Leader of the Demonic Cult", "magical", attack=800, hp=200000,
         physical_defense=500, magical_defense=500, speed="fast", evasion="nimble",
         attack_range="mage", boss=True, growth=5, skill="Demonic Advent",
         skill_clock=(("Demonic Advent", 5, 0), ("Hyper Demonic Devastation", 15, 5))),

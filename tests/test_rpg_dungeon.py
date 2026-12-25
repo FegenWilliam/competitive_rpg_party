@@ -900,7 +900,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertTrue(boss.final_boss)
         keys = ("hp", "magical_damage", "physical_defense", "magical_defense",
                 "movement", "initiative", "evasion")
-        self.assertEqual([boss.stats[k] for k in keys], [517500, 2760, 1725, 1725, 6, 3, 15])
+        self.assertEqual([boss.stats[k] for k in keys], [690000, 2760, 1725, 1725, 6, 3, 15])
         again = Enemy.from_dict(boss.to_dict())
         self.assertEqual((again.skill_clock, again.power), (boss.skill_clock, 345))
         b = Battle([(Character(n), t, None, None) for n, t in zip("AB", [(3, 2), (4, 7)])],
