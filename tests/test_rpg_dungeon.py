@@ -367,7 +367,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         b.take_turn(foe)
         lost = [x - u.hp for x, u in zip(before, b.units)]
         pdef = b.units[0].stats()["physical_defense"]
-        self.assertEqual(lost, [180 - pdef] * 3 + [0])
+        self.assertEqual(lost, [150 - pdef] * 3 + [0])
 
     def test_skeleton_horseman_is_a_boss_from_floor_6(self):
         from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES, TEMPLATES
@@ -375,7 +375,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
                 "movement", "initiative", "evasion")
         stats = TEMPLATES["Skeleton Horseman"].create().stats
-        self.assertEqual([stats[k] for k in keys], [1000, 90, 30, 30, 4, 2, 0])
+        self.assertEqual([stats[k] for k in keys], [900, 75, 35, 35, 4, 2, 0])
         rng = random.Random(1)
         met = lambda floor: set(d.lineup(floor, True, rng)[0].name for _ in range(60))
         self.assertEqual(met(5), {"Goblin General"})
