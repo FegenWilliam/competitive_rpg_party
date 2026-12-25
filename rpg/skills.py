@@ -54,6 +54,9 @@ MAX_SKILL_LEVEL = 20
 # 884 uses for level 20 (designer, 2026-12-25).
 SKILL_LEVEL_USES = tuple(sum(int(round(10 * 1.15 ** i)) for i in range(n))
                          for n in range(1, MAX_SKILL_LEVEL))
+# Divine and Primordial skills (once per floor): a fifth of it - 2, 4, 7, ...
+# 177 uses for level 20 (designer, 2026-12-25).
+DIVINE_LEVEL_USES = tuple(int(round(uses / 5.0)) for uses in SKILL_LEVEL_USES)
 
 class Skill(object):
     def __init__(self, name, category, mp_cost, description, weapon_type=None,
@@ -587,7 +590,7 @@ class Skill(object):
         # is replaced. every_levels = {n: {attribute: amount}} added once per
         # n levels reached ("+1 Stagger every 5 levels": at 5, 10, 15, 20).
         # level_uses: this skill's own use thresholds, if any (else
-        # SKILL_LEVEL_USES).
+        # SKILL_LEVEL_USES, or DIVINE_LEVEL_USES for a divine one).
         self.per_level = dict(per_level or {})
         self.every_levels = dict((n, dict(b)) for n, b in (every_levels or {}).items())
         if any(n < 1 for n in self.every_levels):
@@ -769,7 +772,7 @@ class Skill(object):
 
     def uses_needed(self, skill_level):
         """Total uses needed to reach this Skill Level."""
-        table = self.level_uses or SKILL_LEVEL_USES
+        table = self.level_uses or (DIVINE_LEVEL_USES if self.divine else SKILL_LEVEL_USES)
         return table[skill_level - 2] if skill_level >= 2 else 0
 
     def level_for_uses(self, uses):

@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1277 tests (with the old prototype's), all
+**Status (2026-12-25):** 1278 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2592,8 +2592,10 @@ specializes in:
     (`Character.skill_uses`, saved), and a **use threshold** raises the
     level: **10 uses for level 2, each level 15% more than the last** (designer,
     2026-12-25): 50 uses in total for level 5, 168 for 10, 406 for 15, **884 for 20**
-    (`SKILL_LEVEL_USES`; a skill can have its own `level_uses`). *Open:* Revival (~11 uses a
-    run) and the Divine / Primordial skills (once per floor) are too slow on this table. Counted when the
+    (`SKILL_LEVEL_USES`; a skill can have its own `level_uses`). **Revival keeps this table.
+    Divine and Primordial skills need a fifth** (`DIVINE_LEVEL_USES`, designer 2026-12-25): 2 uses
+    for level 2, 10 in total for 5, 34 for 10, 81 for 15, **177 for 20**. All of these will change
+    in future versions. Counted when the
     skill's MP is paid (Extra Attacks too), **right away** (not held).
   - **The designer's skill format** (2026-12-21):
     ```

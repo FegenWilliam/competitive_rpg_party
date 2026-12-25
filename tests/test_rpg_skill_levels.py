@@ -21,6 +21,12 @@ class Dice(object):
 
 
 class SkillLevelTest(unittest.TestCase):
+    def test_use_thresholds(self):
+        normal, divine = skills_module.SKILLS["Revival"], skills_module.SKILLS["Varusa's Divine Arts"]
+        self.assertEqual([normal.uses_needed(n) for n in (1, 2, 5, 10, 20)], [0, 10, 50, 168, 884])
+        self.assertEqual([divine.uses_needed(n) for n in (1, 2, 5, 10, 20)], [0, 2, 10, 34, 177])
+        self.assertEqual((divine.level_for_uses(1), divine.level_for_uses(177)), (1, 20))
+
     def test_level_one_is_the_skill_itself(self):
         s = strike(per_level={"damage_percent": 5})
         self.assertIs(s.at_level(1), s)
