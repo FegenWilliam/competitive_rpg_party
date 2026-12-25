@@ -2992,6 +2992,8 @@ specializes in:
     2 / 2%.
   - Alone against a full-HP party none is a threat to Set 2 (98-100% wins on floor 60), and
     there the Archmage takes more HP (16%) than the Lesser Demon (8%) and the Devout (4%).
+- **The Leader** the Demon Cultists shout about in their skill names **is the floor 100 boss**
+  (designer, 2026-12-25). Numbers and skills not designed yet.
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2
