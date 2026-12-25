@@ -1692,6 +1692,11 @@ SKILLS = {
         "Possess", ENEMY_SKILL, mp_cost=0,
         description="Lost Soul. Deal 150% MATK to a target in range.",
         damage_type="magical", damage_percent=150),
+    "Body Slam": Skill(
+        "Body Slam", ENEMY_SKILL, mp_cost=0,
+        description="Lesser Cracked Golem, Rock Golem. Deal 100% ATK to a target in range "
+                    "and Stagger it 2.",
+        damage_type="physical", damage_percent=100, stagger=2),
     "Dark Hex": Skill(
         "Dark Hex", ENEMY_SKILL, mp_cost=0,
         description="Orc Shaman. Deal 150% MATK to a 3x3 area in range.",

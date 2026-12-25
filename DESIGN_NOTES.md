@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1248 tests (with the old prototype's), all
+**Status (2026-12-25):** 1249 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -2895,6 +2895,21 @@ specializes in:
   - **Seen, not decided:** with the Knight in the pool (Soul 9% of spawns, about one a floor),
     Souls still cause most wipes: +10 weapon / +5 rest clears real mixed floors 21-40 in 0 / 5 /
     2 / 27%, and 45 / 97 / 87 / 100% without Souls. Retest as the pool grows.
+- **Lesser Cracked Golem** (designer, 2026-12-25, being tuned): floors 21-40. **600 HP, 40
+  ATK, 35 PDEF, 35 MDEF** at Area Level 1 (900 / 60 / 52 / 52 on floor 21), Slow, no evasion.
+  **Body Slam:** 100% ATK and Stagger 2. *Assumed:* as common as the Skeleton Knight (chance
+  16), PATK, melee range, no element, +5% per Area Level. 35 ATK was the fallback if 40 hit
+  too hard: it doesn't.
+  - Set 2 clears of floors 21-40, 4 battles a floor, no boss (Classic / Front line / Back line /
+    No tank): 4 of them 0 / 100 / 100 / 100%, 2 with 2 Skeleton Knights 0 / 8 / 8 / 100%.
+- **Rock Golem** (designer, 2026-12-25, being tuned): **boss, floors 21-40. 1500 HP, 60 ATK, 40
+  PDEF, 40 MDEF** at Area Level 1 (2250 / 90 / 60 / 60 on floor 21), Slow, no evasion, Body
+  Slam. 50 ATK was the fallback if 60 was too high. *Assumed:* PATK, melee range, no element,
+  +5% per Area Level.
+  - Far too weak against a healthy party: Set 2 beats it alone in 2-5 Cycles, losing 0-1% HP on
+    floors 21-40. 2500 HP / 160 ATK: 3-8 Cycles, 1-11% HP.
+  - **Seen, not decided:** a last-alive Tank's HP Regen outheals its 5% hits, so such a fight can
+    last hundreds of Cycles (rarely 1,000+).
 - **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
 - **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
   All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2

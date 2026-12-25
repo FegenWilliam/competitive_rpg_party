@@ -490,6 +490,26 @@ class GoblinBenchmarkTest(unittest.TestCase):
         b, foe, lost = self.skill_turn("Skeleton Knight", [(3, 2)], (1, 2))
         self.assertEqual(lost, [105 - b.units[0].stats()["physical_defense"]])
 
+    def test_golems_slam_and_stagger(self):
+        from rpg.enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES
+        keys = ("hp", "physical_damage", "physical_defense", "magical_defense",
+                "movement", "initiative", "evasion")
+        for name, first, floor21, boss in (
+                ("Lesser Cracked Golem", [600, 40, 35, 35, 3, 1, 0], [900, 60, 52, 52, 3, 1, 0], False),
+                ("Rock Golem", [1500, 60, 40, 40, 3, 1, 0], [2250, 90, 60, 60, 3, 1, 0], True)):
+            t = TEMPLATES[name]
+            for level, numbers in ((1, first), (11, floor21)):
+                stats = t.create(area_level=level).stats
+                self.assertEqual([stats[k] for k in keys], numbers)
+            self.assertEqual((t.boss, t.skill), (boss, "Body Slam"))
+            spawn, = [s for s in (DIFFICULTY_1_BOSSES if boss else DIFFICULTY_1_ENEMIES)
+                      if s.template is t]
+            self.assertEqual((spawn.first, spawn.last), (21, 40))
+            b, foe, lost = self.skill_turn(name, [(3, 2)], (1, 2))
+            u = b.units[0]
+            self.assertEqual(lost, [first[1] - u.stats()["physical_defense"]])
+            self.assertEqual(u.movement.staggered, 2)
+
     def test_lost_soul_possesses(self):
         from rpg.enemies import DIFFICULTY_1_ENEMIES
         keys = ("hp", "magical_damage", "physical_defense", "magical_defense",
