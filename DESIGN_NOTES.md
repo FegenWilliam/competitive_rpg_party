@@ -3059,20 +3059,20 @@ specializes in:
     tank): Set 1 37 / 17 / 92 / 45% -> 12 / 2 / 72 / 27%, Set 2 40 / 25 / 97 / 67% -> 32 / 5 / 87
     / 50%, Set 3 100% -> 100 / 95 / 100 / 97%, Set 4 100%.
   - Floors 61-80 with real spawns and both bosses, 24 runs: Set 3 0%, Set 4 50 / 41 / 58 / 62%.
-- **Demonic Bow Cultist** (designer, 2026-12-25, being tuned): floors 61-80, **2x rarer than the
+- **Demonic Bow Cultist** (designer, 2026-12-25, **locked in**): floors 61-80, **2x rarer than the
   Demon-Controlled Cultist** (chance 8). **800 HP, 110 MATK, 40 PDEF, 40 MDEF** at Area Level 1
   (2000 / 275 / 100 / 100 on floor 61), Normal speed, Normal evasion, bow range. A bow that deals
   **MATK**: a plain Basic Attack at 100% MATK, not a Bolt.
   - Skill every 3rd turn: **Demonic Barrage!** - 120% of its MATK to one target **3 times** (own
     evasion and MDEF on each).
-- **Epic Mimic** (designer, 2026-12-25, being tuned): **2500 HP, 150 ATK, 100 PDEF, 100 MDEF** at
+- **Epic Mimic** (designer, 2026-12-25, **locked in**): **2500 HP, 150 ATK, 100 PDEF, 100 MDEF** at
   Area Level 1 (6250 / 375 / 250 / 250 on floor 61), Normal speed, Normal evasion; the rest is
   the Mimic's: exactly 1% of spawns, no skill, runs away at the end of Cycle 3. *Assumed:* floors
   61-80.
   - **LOOT NOTE (designer): always drops an Epic Bundle.** For the loot chat.
   - 1 with 2 Demon-Controlled Cultists: killed in time 90-100% of the time by Set 2, 100% by
     Sets 3 and 4.
-- **Crandro, Leader's Right Hand Man** (designer, 2026-12-25, being tuned): the hard boss of floors
+- **Crandro, Leader's Right Hand Man** (designer, 2026-12-25, **locked in**): the hard boss of floors
   61-80, a one-shotter; not many are expected to beat him without grinding. **Exactly 5% of boss
   rooms.** **10000 HP, 600 MATK, 130 PDEF, 130 MDEF** at Area Level 1 (25000 / 1500 / 325 / 325
   on floor 61), Slow, Nimble evasion (15%). *Assumed:* mage range (casts Bolt).
