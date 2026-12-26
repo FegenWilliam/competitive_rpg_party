@@ -1036,6 +1036,9 @@ class GoblinBenchmarkTest(unittest.TestCase):
                           default_rewards(rats[:1], 50, True)[1]], [30, 30, 100])
         run = DungeonRun([hero("Ann", attack=500)], Dungeon("t", 1, [rats[0]], [rats[1]], floors=1),
                          rng=random.Random(4))
+        spy = TEMPLATES["Daemian, the Cultist's Spy and Looter"].create(area_level=25)
+        self.assertEqual(default_rewards([spy], 50, True)[1], 5000)
+        self.assertEqual(type(spy).from_dict(spy.to_dict()).gold, 5000)
         run.party[0].gold_bonus = lambda: 50
         run.run()
         killed = sum(len(b.result.summary.deaths) for b in run.battles)

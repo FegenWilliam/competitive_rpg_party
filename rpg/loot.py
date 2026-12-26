@@ -133,6 +133,33 @@ def roll_bundle(floor, difficulty, lucky_roll=0, category=None, rng=random):
                   area_level(floor))
 
 
+# --- Selling and breaking down ------------------------------------------------------
+# Designer, 2026-12-26: a Normal item is worth 200 gold or 1 Enhancement
+# Crystal per item level; better rarities a multiple of that, rounded down.
+SELL_GOLD = 200
+BREAK_DOWN_CRYSTALS = 1
+RARITY_VALUE_PERCENT = {"normal": 100, "rare": 150, "epic": 200, "legendary": 400}
+
+
+def _worth(thing, base):
+    if thing.rarity not in RARITY_VALUE_PERCENT:
+        raise ValueError("{} items have no price.".format(thing.rarity.capitalize()))
+    return base * thing.item_level * RARITY_VALUE_PERCENT[thing.rarity] // 100
+
+
+def sell_price(thing):
+    """Gold for an item or an unopened Bundle. Enhancement doesn't count (not
+    decided)."""
+    return _worth(thing, SELL_GOLD)
+
+
+def break_down_crystals(item):
+    """Enhancement Crystals for an item. A Bundle has to be opened first."""
+    if isinstance(item, Bundle):
+        raise ValueError("Open the Bundle first.")
+    return _worth(item, BREAK_DOWN_CRYSTALS)
+
+
 # --- Inventory ------------------------------------------------------------------
 # The party shares one fixed inventory. Every item and every Bundle takes a
 # whole slot; crystals stack per slot. Gold takes no slot: just a number,
@@ -208,6 +235,22 @@ class Inventory(object):
     def remove(self, thing):
         """Sold, traded, opened, equipped... any way out."""
         self.slots.remove(thing)
+
+    def sell(self, thing):
+        """Sell an item or Bundle (only outside a dungeon: the caller checks).
+        Returns the gold."""
+        gold = sell_price(thing)
+        self.remove(thing)
+        self.gold += gold
+        return gold
+
+    def break_down(self, item):
+        """Turn an item into Enhancement Crystals (only outside a dungeon).
+        Returns how many. They always fit: the item's slot is free."""
+        crystals = break_down_crystals(item)
+        self.remove(item)
+        self.add_crystals("enhancement_crystals", crystals)
+        return crystals
 
     def bundles(self):
         return [t for t in self.slots if isinstance(t, Bundle)]

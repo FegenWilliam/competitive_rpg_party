@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1295 tests (with the old prototype's), all
+**Status (2026-12-26):** 1298 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -4085,7 +4085,15 @@ specializes in:
   - **Gold (designer, 2026-12-26, in the game): 10 per enemy beaten, 100 per boss**, on every floor, times the gold bonus.
     Per full clear: 22,000 without Trials, 48,000 with one on 1 in 3 floors, 139,000 with a random one every floor, 238,000
     with only gold Trials. The Enhancement Crystals of the same clear can use 63,000 / 89,000 / 169,000 / 117,000. The rest
-    comes from **selling or breaking down equipment** (next). (`dungeon.ENEMY_GOLD`, `BOSS_GOLD`)
+    comes from **selling or breaking down equipment**. (`dungeon.ENEMY_GOLD`, `BOSS_GOLD`)
+    - **Daemian drops 5,000 gold** (designer, 2026-12-26; `enemies.GOLD`). *Assumed:* gold bonuses count on it, and it
+      replaces the usual 100.
+  - **Selling and breaking down (designer, 2026-12-26, in the game):** **200 gold** or **1 Enhancement Crystal** per item level
+    for a Normal item; **Rare 1.5x, Epic 2x, Legendary 4x** (Item Level 5 Legendary: 4,000 gold or 20 crystals). The
+    player picks one of the two per item. (`loot.sell_price`, `break_down_crystals`, `Inventory.sell` / `break_down`)
+    - *Assumed:* half crystals round down (Rare at Item Level 1: 1); an unopened Bundle sells like its item and has to be
+      opened to be broken down; Unique items have no price.
+    - *Open:* whether an enhanced item gives anything back (nothing for now).
   - **Drop chance (designer, 2026-12-26, in the game): 0.5% per enemy beaten, 3% per boss**, times the loot bonus.
     (`dungeon.BUNDLE_DROP_PERCENT`, `roll_bundles`) **+11% loot bonus per Area Level** above 1, added to the party's
     (floor 100: +539%; `LOOT_PER_AREA_LEVEL`), for crystals and Bundles.

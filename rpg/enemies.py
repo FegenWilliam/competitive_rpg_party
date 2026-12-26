@@ -38,7 +38,7 @@ class EnemyTemplate(object):
     def __init__(self, name, damage_type, attack, hp, physical_defense=0,
                  magical_defense=0, speed="normal", evasion="normal", attack_range="melee",
                  element=None, skill=None, boss=False, growth=0, flees_after=0,
-                 save_me=0, alone=False, skill_clock=(), exp=100):
+                 save_me=0, alone=False, skill_clock=(), exp=100, gold=None):
         """growth: + this % of HP, ATK, PDEF and MDEF per Area Level above 1.
         flees_after: it runs away at the end of this Cycle (0 = never).
         save_me: the passive "Save Me!" - Immortality once a battle, and it
@@ -46,7 +46,8 @@ class EnemyTemplate(object):
         alone: it's the only enemy of its battle (pick_alone).
         skill_clock: skills at set Cycles instead of every 3rd turn,
         ((name, first Cycle, then every N Cycles; 0 = once), ...).
-        exp: % of its floors' normal exp (EXP_PERCENT below)."""
+        exp: % of its floors' normal exp (EXP_PERCENT below). gold: its own
+        gold (GOLD below); None = the usual."""
         if damage_type not in DAMAGE_STATS:
             raise ValueError("An enemy deals physical (PATK) or magical (MATK) damage.")
         for value, table, what in ((speed, SPEEDS, "speed"), (evasion, EVASIONS, "evasion"),
@@ -71,6 +72,7 @@ class EnemyTemplate(object):
         self.alone = alone
         self.skill_clock = skill_clock
         self.exp = exp
+        self.gold = gold
 
     def stats(self, area_level=1):
         percent = 100 + self.growth * (area_level - 1)
@@ -99,7 +101,8 @@ class EnemyTemplate(object):
                      boss=self.boss or final_boss, skill=self.skill, element=self.element,
                      final_boss=final_boss, flees_after=self.flees_after,
                      save_me=self.save_me, skill_clock=self.skill_clock,
-                     power=100 + self.growth * (area_level - 1), exp=self.exp)
+                     power=100 + self.growth * (area_level - 1), exp=self.exp,
+                     gold=self.gold)
 
 
 class Spawn(object):
@@ -417,6 +420,11 @@ EXP_PERCENT = {
 }
 for _name, _percent in EXP_PERCENT.items():
     TEMPLATES[_name].exp = _percent
+
+# Enemies with their own gold, before gold bonuses (designer, 2026-12-26).
+GOLD = {"Daemian, the Cultist's Spy and Looter": 5000}
+for _name, _gold in GOLD.items():
+    TEMPLATES[_name].gold = _gold
 
 DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Goblin Mage"], 1, 20, chance=1),

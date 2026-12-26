@@ -182,7 +182,8 @@ ENEMY_GOLD, BOSS_GOLD = 10, 100
 def default_rewards(enemies, floor, boss):
     """(exp, gold, loot). Bundles are rolled by the run (roll_bundles): they
     need its loot bonus."""
-    gold = len(enemies) * (BOSS_GOLD if boss else ENEMY_GOLD)
+    usual = BOSS_GOLD if boss else ENEMY_GOLD
+    gold = sum(usual if e.gold is None else e.gold for e in enemies)
     return enemy_exp(floor, boss, [e.exp for e in enemies]), gold, []
 
 

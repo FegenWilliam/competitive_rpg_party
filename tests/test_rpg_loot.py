@@ -123,6 +123,40 @@ class InventoryTests(unittest.TestCase):
         self.assertLess(inv.enhancement_crystals, 5)
 
 
+class SellTests(unittest.TestCase):
+    RARITIES = ("normal", "rare", "epic", "legendary")
+
+    def item(self, rarity, level):
+        return Weapon("Iron Sword", "sword", attack=16, rarity=rarity, item_level=level)
+
+    def test_prices(self):
+        price = lambda lv: [loot.sell_price(self.item(r, lv)) for r in self.RARITIES]
+        self.assertEqual(price(1), [200, 300, 400, 800])
+        self.assertEqual(price(5), [1000, 1500, 2000, 4000])
+        self.assertEqual(loot.sell_price(Bundle("epic", 3)), 1200)
+        crystals = lambda lv: [loot.break_down_crystals(self.item(r, lv)) for r in self.RARITIES]
+        self.assertEqual(crystals(1), [1, 1, 2, 4])          # Rare 1.5, rounded down
+        self.assertEqual(crystals(2), [2, 3, 4, 8])
+        self.assertEqual(crystals(5), [5, 7, 10, 20])
+
+    def test_selling_and_breaking_down(self):
+        inv = Inventory(gold=50, size=2)
+        a, b = self.item("legendary", 5), Bundle("normal", 2)
+        inv.add(a)
+        inv.add(b)
+        with self.assertRaises(ValueError):                  # open it first
+            inv.break_down(b)
+        self.assertEqual((inv.break_down(a), inv.enhancement_crystals), (20, 20))
+        self.assertEqual((inv.sell(b), inv.gold, inv.free_slots), (400, 450, 1))
+        with self.assertRaises(ValueError):                  # not in there any more
+            inv.sell(b)
+        self.assertEqual(inv.gold, 450)
+
+    def test_unique_items_have_no_price(self):
+        with self.assertRaises(ValueError):
+            loot.sell_price(self.item("unique", 5))
+
+
 class LootFilterTests(unittest.TestCase):
     def test_ignored_bundles_are_left(self):
         inv = Inventory()
