@@ -310,7 +310,8 @@ class DungeonRun(object):
     """A run ends in a wipe or by clearing the last floor (there's no
     reason to leave early)."""
 
-    def __init__(self, members, dungeon, formation=None, rng=None, trial_choice=None):
+    def __init__(self, members, dungeon, formation=None, rng=None, trial_choice=None,
+                 inventory=None, loot_filter=None):
         """members: the characters going in, in turn order (set before going
         in). Anyone left out stays home. formation: {name: party-row
         column}; default columns 1, 3, 5, 7. trial_choice(offered names, run)
@@ -348,7 +349,13 @@ class DungeonRun(object):
         for c in self.party:
             c.in_dungeon = True                # no Attribute Points spent inside
         self.gold = 0          # rewards: exp, gold and loot (Bundles, items)
-        self.loot = []
+        # The party's Inventory (60 slots; a new one if none is given): what
+        # drops goes straight in, as its LootFilter says.
+        from .loot import Inventory
+        self.inventory = Inventory() if inventory is None else inventory
+        self.loot_filter = loot_filter
+        self.loot = []         # this run's Bundles and items still carried
+        self.left_behind = []  # ignored, no room, or swapped out
         self.crystals = {}     # {kind: how many dropped this run}
         self.battles = []      # BattleRecord per battle fought
         self.hp = {}           # name -> current HP / MP (None = full)
@@ -433,12 +440,12 @@ class DungeonRun(object):
                 sure_crystals = {}
             record.rewards = (exp, gold, list(loot))
             self.add_exp(exp, floor)
-            self.add_rewards(gold, loot)
             record.crystals = roll_crystals(len(beaten), boss_room, record.loot_bonus, self.rng)
             for kind, n in sure_crystals.items():
                 record.crystals[kind] = record.crystals.get(kind, 0) + n
             for kind, n in record.crystals.items():
-                self.crystals[kind] = self.crystals.get(kind, 0) + n
+                self.add_crystals(kind, n)
+            self.add_rewards(gold, loot)
         if result.winner != ALLY:
             self.levels_gained = self.finish()
         elif boss_room and floor >= self.dungeon.floors:
@@ -513,19 +520,36 @@ class DungeonRun(object):
             raise ValueError("There's no chest to pick.")
         if index not in range(len(self.chests)):
             raise ValueError("Pick one of the chests shown, from 0.")
-        chest, self.chests = self.chests[index], []
+        chest = self.chests[index]
         if chest.item is not None:
+            self.inventory.add(chest.item)     # InventoryFull: make room first
             self.loot.append(chest.item)
         elif chest.currency == "gold":
-            self.gold += chest.amount
+            self.add_rewards(chest.amount)
         else:
-            self.crystals[chest.currency] = self.crystals.get(chest.currency, 0) + chest.amount
+            if not self.inventory.fits_crystals({chest.currency: chest.amount}):
+                from .loot import InventoryFull
+                raise InventoryFull("No room for the crystals.")
+            self.add_crystals(chest.currency, chest.amount)
+        self.chests = []
         return chest
+
+    def add_crystals(self, kind, amount):
+        """Crystals into the Inventory; what doesn't fit is left behind."""
+        kept = amount - self.inventory.add_crystals(kind, amount)
+        if kept:
+            self.crystals[kind] = self.crystals.get(kind, 0) + kept
 
     def add_rewards(self, gold=0, loot=()):
         """Gold and loot (equipment) earned in a battle."""
         self.gold += gold
-        self.loot.extend(loot)
+        self.inventory.gold += gold
+        for thing in loot:
+            took, out = self.inventory.pick_up_or_swap(thing, self.loot_filter)
+            if out is not None:
+                self.left_behind.append(out)
+                self.loot = [t for t in self.loot if t is not out]
+            (self.loot if took else self.left_behind).append(thing)
 
     def add_exp(self, amount, floor=None):
         """Exp earned in a battle: every member still alive gets it right

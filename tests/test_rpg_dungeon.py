@@ -1045,7 +1045,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual(run.gold, (killed - 1) * 15 + 150)
 
     def test_floor_100_gives_one_of_three_chests(self):
-        from rpg.loot import Chest
+        from rpg.loot import Chest, InventoryFull
         weak = EnemyTemplate("Rat", "physical", attack=1, hp=1)     # a new one each fight
         def cleared(floors, secret=()):
             ann = hero("Ann", attack=10 ** 6, VIT=10 ** 5)
@@ -1074,6 +1074,12 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual(run.gold, gold + 50000)
         had = run.crystals.get("polishing_crystals", 0)
         run.chests = [Chest(currency="polishing_crystals", amount=5)]
+        size, run.inventory.size = run.inventory.size, len(run.inventory.slots)
+        if not run.inventory.polishing_crystals:
+            with self.assertRaises(InventoryFull):        # make room, then pick
+                run.pick_chest(0)
+            self.assertEqual(len(run.chests), 1)
+        run.inventory.size = size
         run.pick_chest(0)
         self.assertEqual(run.crystals["polishing_crystals"], had + 5)
 
@@ -1097,6 +1103,31 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual(amounts, {"enhancement_crystals": set(range(10, 21)),
                                    "reforging_crystals": {3, 4, 5}})
         self.assertEqual(guaranteed_drops([TEMPLATES["Goblin"].create()], 1, 1, 0, rng), ([], {}))
+
+    def test_loot_goes_into_the_party_inventory(self):
+        from rpg.loot import Bundle, Inventory, LootFilter
+        weak = EnemyTemplate("Rat", "physical", attack=1, hp=1)
+        def go(inventory, loot_filter=None):
+            return DungeonRun([hero("Ann", attack=500)], Dungeon("t", 1, [weak], [weak], floors=1),
+                              rng=random.Random(4), inventory=inventory, loot_filter=loot_filter)
+        inv = Inventory(gold=7, size=3)
+        old = Bundle("normal", 1)
+        inv.add(old)
+        run = go(inv, LootFilter(["normal"], swap_lower_rarity=True))
+        ignored, a, b, c = (Bundle(r, 1) for r in ("normal", "rare", "epic", "rare"))
+        run.add_rewards(5, [ignored, a, b, c])
+        self.assertEqual(inv.slots, [a, b, c])                 # `old` swapped out for c
+        self.assertEqual((run.loot, run.left_behind, inv.gold), ([a, b, c], [ignored, old], 12))
+        better = Bundle("legendary", 1)
+        run.add_rewards(0, [better])
+        self.assertEqual(run.loot, [b, c, better])
+        run.add_crystals("upgrade_crystals", 4)                 # no room
+        self.assertEqual((run.crystals, inv.upgrade_crystals), ({}, 0))
+        inv = Inventory()
+        run = go(inv)
+        run.run()
+        self.assertEqual((inv.gold, len(inv.bundles())), (run.gold, len(run.loot)))
+        self.assertGreater(run.gold, 0)
 
     def test_bundle_drops(self):
         from rpg.dungeon import roll_bundles

@@ -238,6 +238,33 @@ class LootFilterTests(unittest.TestCase):
         self.assertTrue(inv.pick_up(Bundle("rare", 1)))
         self.assertFalse(inv.pick_up(Bundle("epic", 1)))
 
+    def test_full_inventory_swaps(self):
+        def swap(new, *have, **settings):
+            inv = Inventory(size=len(have))
+            for r, lv in have:
+                inv.add(Bundle(r, 1, level=lv))
+            took, out = inv.pick_up_or_swap(Bundle(new[0], 1, level=new[1]), LootFilter(**settings))
+            self.assertEqual((took, inv.free_slots), (out is not None, 0))
+            return out and (out.rarity, out.level)
+        rarity, level = {"swap_lower_rarity": True}, {"swap_lower_level": True}
+        both = dict(rarity, **level)
+        have = [("rare", 5), ("normal", 9), ("normal", 7), ("epic", 2)]
+        self.assertIsNone(swap(("legendary", 50), *have))                # off
+        self.assertEqual(swap(("rare", 5), *have, **rarity), ("normal", 7))
+        self.assertIsNone(swap(("normal", 50), *have, **rarity))
+        self.assertEqual(swap(("epic", 9), *have, **level), ("epic", 2))
+        self.assertEqual(swap(("normal", 9), *have, **level), ("normal", 7))
+        self.assertIsNone(swap(("normal", 9), ("epic", 2), **both))      # never a better rarity
+        self.assertEqual(swap(("epic", 9), *have, **both), ("normal", 7))
+        self.assertEqual(swap(("rare", 6), ("rare", 5), ("epic", 2), **both), ("rare", 5))
+
+    def test_only_bundles_are_swapped(self):
+        inv = Inventory(size=2)
+        inv.add(Weapon("Iron Sword", "sword", attack=16))
+        inv.add_crystals("upgrade_crystals", 1)
+        f = LootFilter(swap_lower_rarity=True, swap_lower_level=True)
+        self.assertFalse(inv.pick_up(Bundle("legendary", 5, level=50), f))
+
     def test_bad_rarity(self):
         with self.assertRaises(ValueError):
             LootFilter(ignore_bundle_rarities=["unique"])

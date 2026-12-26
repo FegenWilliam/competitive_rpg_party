@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1307 tests (with the old prototype's), all
+**Status (2026-12-26):** 1310 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -4122,7 +4122,6 @@ specializes in:
     - Someone in the party can wear 65-85% of the Bundles from floor 60; a usable weapon is in 3-5%.
     - **Guaranteed drops** (`enemies.DROPS`, on top of the rolls): Mimic a Rare, Epic Mimic an Epic, Legendary Mimic a
       Legendary Bundle; Daemian a Bundle and crystals; some Trials: Bundles from the next boss.
-    - *Not in yet:* the 60-slot Inventory during a run.
 - **Base items** (2026-12-18, `rpg/base_items.py`: `BaseItem`,
   `BASE_ITEMS` - the designer's list; no limit now, probably 200+):
   - **Inherent: a range, rolled once; each item level above 1 adds 20% of
@@ -4719,6 +4718,15 @@ specializes in:
 - **Loot filter** (2026-12-18, `loot.LootFilter`): the party sets what to
   ignore, e.g. a mid-late game party ignores Normal Bundles. Only Bundle
   rarities for now; more rules later.
+  - **Full Inventory: the player's choice, part of the filter** (designer,
+    2026-12-26): two switches, **swap out lower-rarity Bundles** and **swap
+    out lower-level Bundles**. A new Bundle takes the place of the worst one
+    that is lower; both off: it's left behind. (`LootFilter.swap_out`)
+    *Assumed:* level = the Bundle level; a higher level alone never throws
+    away a better rarity; only Bundles are swapped, never items or crystals;
+    a swapped-out Bundle is lost; crystals that don't fit are left behind.
+  - **Loot goes straight into the party's Inventory during a run**
+    (`DungeonRun(inventory=, loot_filter=)`), crystals of a battle first.
 - **Demon Lord's Tokens are not inventory items:** just the playtest's
   score tally (alpha/beta only; may be repurposed later).
 - **Equipment drop rarity by floor** (given 2026-12-17, "about something

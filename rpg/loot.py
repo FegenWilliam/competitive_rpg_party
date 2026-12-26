@@ -256,17 +256,38 @@ class InventoryFull(Exception):
 
 class LootFilter(object):
     """What the party leaves on the floor instead of picking up, e.g. a
-    mid-late game party ignoring Normal Bundles. Only Bundle rarities so
-    far; more rules can come later."""
+    mid-late game party ignoring Normal Bundles, and what it swaps out when
+    the inventory is full (the player's choice, designer 2026-12-26):
+    swap_lower_rarity / swap_lower_level: a new Bundle takes the place of the
+    worst Bundle of a lower rarity / level. Both off: it's left behind."""
 
-    def __init__(self, ignore_bundle_rarities=()):
+    def __init__(self, ignore_bundle_rarities=(), swap_lower_rarity=False,
+                 swap_lower_level=False):
         for r in ignore_bundle_rarities:
             if r not in BUNDLE_RARITIES:
                 raise ValueError("Unknown Bundle rarity: %r" % (r,))
         self.ignore_bundle_rarities = set(ignore_bundle_rarities)
+        self.swap_lower_rarity = swap_lower_rarity
+        self.swap_lower_level = swap_lower_level
 
     def ignores(self, thing):
         return isinstance(thing, Bundle) and thing.rarity in self.ignore_bundle_rarities
+
+    def swap_out(self, new, bundles):
+        """The Bundle to drop so `new` fits, or None. Only Bundles are ever
+        swapped. A lower level alone never costs a better rarity (assumed)."""
+        if not isinstance(new, Bundle):
+            return None
+        rank = BUNDLE_RARITIES.index
+        worse = [b for b in bundles
+                 if (self.swap_lower_rarity and rank(b.rarity) < rank(new.rarity))
+                 or (self.swap_lower_level and b.level < new.level
+                     and rank(b.rarity) <= rank(new.rarity))]
+        if not worse:
+            return None
+        if self.swap_lower_rarity:
+            return min(worse, key=lambda b: (rank(b.rarity), b.level))
+        return min(worse, key=lambda b: (b.level, rank(b.rarity)))
 
 
 class CrystalStack(object):
@@ -304,13 +325,22 @@ class Inventory(object):
 
     def pick_up(self, thing, loot_filter=None):
         """A drop: True if it went in. Filtered or no room: False (left
-        behind)."""
+        behind). Full: the filter may swap out a worse Bundle."""
+        return self.pick_up_or_swap(thing, loot_filter)[0]
+
+    def pick_up_or_swap(self, thing, loot_filter=None):
+        """(did it go in, the Bundle swapped out for it or None)"""
         if loot_filter is not None and loot_filter.ignores(thing):
-            return False
+            return False, None
+        out = None
         if self.free_slots <= 0:
-            return False
+            if loot_filter is not None:
+                out = loot_filter.swap_out(thing, self.bundles())
+            if out is None:
+                return False, None
+            self.remove(out)
         self.add(thing)
-        return True
+        return True, out
 
     def remove(self, thing):
         """Sold, traded, opened, equipped... any way out."""
@@ -330,12 +360,7 @@ class Inventory(object):
         crystals = break_down_crystals(item)
         if item not in self.slots:
             raise ValueError("That item isn't in the inventory.")
-        slots = 0
-        for kind, n in crystals.items():
-            cap = CRYSTAL_STACK_SIZE[kind]
-            over = n - sum(cap - stack.amount for stack in self._stacks(kind))
-            slots += max(0, -(-over // cap))
-        if slots > self.free_slots + 1:          # + 1: the item's own slot
+        if not self.fits_crystals(crystals, 1):          # + the item's own slot
             raise InventoryFull("No room for the crystals.")
         self.remove(item)
         for kind, n in crystals.items():
@@ -351,6 +376,15 @@ class Inventory(object):
 
     def crystals(self, kind):
         return sum(s.amount for s in self._stacks(kind))
+
+    def fits_crystals(self, crystals, extra_slots=0):
+        """Would all of {kind: amount} fit?"""
+        slots = 0
+        for kind, n in crystals.items():
+            cap = CRYSTAL_STACK_SIZE[kind]
+            over = n - sum(cap - stack.amount for stack in self._stacks(kind))
+            slots += max(0, -(-over // cap))
+        return slots <= self.free_slots + extra_slots
 
     def add_crystals(self, kind, amount):
         """Fills existing stacks, then new slots. Returns how many didn't fit
