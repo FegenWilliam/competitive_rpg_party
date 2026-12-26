@@ -53,11 +53,11 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1335 tests (with the old prototype's), all
+**Status (2026-12-26):** 1352 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
-placeholders. The main game loop is in (`rpg/game.py`). Not yet: menus, AI parties, a save file for a whole
+placeholders. The main game loop (`rpg/game.py`) and the menus (`rpg/menus.py`) are in: **run `play.py` to play**. Not yet: AI parties, a save file for a whole
 game.
 
 | File | What's in it |
@@ -81,6 +81,7 @@ game.
 | `rpg/classes.py` | classes, perks, ranks 1-5, inheritance (`effective_class`, `replaces`), class skills, perk choices; every beginner and intermediate class |
 | `rpg/enhancement.py` | enhancement: item level, cost (gold + Enhancement Crystals), buff and mod steps, mod pool, Reforging, Purse |
 | `rpg/game.py` | the main game loop: parties, turns and rounds, dungeon list, leaderboard, token race, buying the token ring |
+| `rpg/menus.py`, `rpg/ui.py`, `play.py` | the menus: making a party, prep, crafting, item filter, Trials, watching a run, the race; text helpers; the file to run |
 | `rpg/loot.py` | Bundles (equipment drops: rarity + item level until opened), Bundle rolls |
 | `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp handed out right away |
 
@@ -516,6 +517,10 @@ Confirmed 2026-12-16. Code names follow these where it matters
   *Assumed:* the turn order is the order the parties were created in (it barely matters); leaderboard ties go to the deepest floor, then to who got there in fewer runs; floor 100's
   chest has to be picked before that party's next run; the token ring is Normal, +0, Item Level 5. A party that can't
   enter (gear it can't use) keeps its turn. Menus, AI and tests all use `Game.start_run` / `end_turn` / `take_turn`.
+- **The menus (2026-12-26, `rpg/menus.py`, run `play.py`):** text menus for 1-2 players on one computer. They hold no
+  rules: they ask, call the rules and print any refusal. A run prints one line per floor (boss, HP, loot, level ups,
+  Trial taken), then the last battle's highlights. *Assumed:* the **first 100 points can be redone** until the player
+  confirms, and the starting weapon has to be usable (points are final after that, and there's nothing else to wear yet).
 - **Prep before entering is the whole game.** Combat is auto-battle.
   Stats and gearing are the core.
 - Everything is saved in a JSON file; save and load are required.

@@ -7,6 +7,15 @@ gear, party composition, and which dungeon to dive into.
 
 Python 3.6+, standard library only.
 
+## The rebuild (play this one)
+
+Run `play.py`: right-click it in PyCharm and pick Run, or `python play.py`.
+1 or 2 players make a party of 4, prep, and take turns in the dungeon. The
+first to 10 Demon Lord's Tokens wins. The rules live in `rpg/` and are written
+down in `DESIGN_NOTES.md`. Not in yet: saving, and AI parties.
+
+Everything below describes the **old prototype** (`main.py`, `game/`).
+
 ## Running
 
 - **PyCharm:** open the folder, right-click `main.py` → Run.
