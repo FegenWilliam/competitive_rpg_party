@@ -523,7 +523,7 @@ Confirmed 2026-12-16. Code names follow these where it matters
   enter (gear it can't use) keeps its turn. Menus, AI and tests all use `Game.start_run` / `end_turn` / `take_turn`.
 - **Stuck on floor 1 (designer, 2026-12-26):** a party whose runs end on floor 1 more than 5 times in a row gets 1 Rare
   Bundle, 1 Normal Bundle and 1,000 gold (`Party.help_if_stuck`): a way out of a too fragile first build, whose dead
-  characters earn no EXP. *Assumed:* AI rivals too; after the 6th run, then the count starts over, so it can come again.
+  characters earn no EXP. **Only once a race** (designer). *Assumed:* AI rivals too; after the 6th such run.
 - **The menus (2026-12-26, `rpg/menus.py`, run `play.py`):** text menus for 1-4 players on one computer. They hold no
   rules: they ask, call the rules and print any refusal. A run prints one line per floor (boss, HP, loot, level ups,
   Trial taken), then the last battle's highlights. *Assumed:* the **first 100 points can be redone** until the player

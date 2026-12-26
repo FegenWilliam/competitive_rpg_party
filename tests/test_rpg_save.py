@@ -111,8 +111,10 @@ class ExactTest(SaveCase):
         for best, stuck in ((1, 7), (2, 0)):
             p.runs, p.best_floor = 7, best
             d = through_json(save.party_to_dict(p))
-            del d["stuck_runs"]
+            del d["stuck_runs"], d["helped"]
             self.assertEqual(save.party_from_dict(d).stuck_runs, stuck)
+        p.helped = True                       # and it stays used up
+        self.assertTrue(save.party_from_dict(through_json(save.party_to_dict(p))).helped)
 
     def test_every_base_item(self):
         rng = random.Random(1)

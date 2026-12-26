@@ -156,13 +156,13 @@ class StuckTest(unittest.TestCase):
         for m in self.p.members:
             m.allocate("STR", 100)
 
-    def test_help_after_more_than_5_runs_in_a_row(self):
+    def test_help_once_after_more_than_5_runs_in_a_row(self):
         ogre = EnemyTemplate("Ogre", "physical", attack=10 ** 7, hp=10 ** 7)
         g = Game([self.p], [Dungeon("Cave", 1, [ogre], [ogre], floors=2)], seed=1)
         helped = [g.take_turn().helped for _ in range(12)]
-        self.assertEqual(helped, ([False] * 5 + [True]) * 2)
+        self.assertEqual(helped, [False] * 5 + [True] + [False] * 6)
         self.assertEqual((self.p.inventory.gold, [b.rarity for b in self.p.inventory.slots]),
-                         (2000, ["rare", "normal"] * 2))
+                         (1000, ["rare", "normal"]))
 
     def test_a_deeper_run_starts_the_count_over(self):
         rng = random.Random(1)

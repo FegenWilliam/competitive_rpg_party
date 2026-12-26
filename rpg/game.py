@@ -28,7 +28,7 @@ from .trials import TrialPreference
 MAX_PARTIES = 4
 TOKEN_RING_COST = 1
 # A way out for a party too weak to earn anything (designer, 2026-12-26): more
-# than this many runs in a row that end on floor 1, and it gets these.
+# than this many runs in a row that end on floor 1, and it gets these, once a race.
 STUCK_RUNS = 5
 STUCK_BUNDLES = ("rare", "normal")
 STUCK_GOLD = 1000
@@ -62,7 +62,8 @@ class Party(object):
         self.clears = 0
         self.best_floor = 0           # the deepest floor reached, and the run it was
         self.best_floor_run = 0
-        self.stuck_runs = 0           # in a row that ended on floor 1, since the last help
+        self.stuck_runs = 0           # in a row that ended on floor 1
+        self.helped = False           # got the help for that: only once a race
         self.chests = []              # Dungeon Reward Chests still waiting for a pick
 
     def pick_chest(self, index):
@@ -77,16 +78,15 @@ class Party(object):
         return chest
 
     def help_if_stuck(self, floor, difficulty, rng):
-        """After a run that ended on this floor. True if it got the help; the
-        count starts over then, so it can come again. No room in the bag: it
-        comes after a later run."""
+        """After a run that ended on this floor. True if it got the help, which
+        comes only once. No room in the bag: it comes after a later run."""
         self.stuck_runs = self.stuck_runs + 1 if floor == 1 else 0
-        if self.stuck_runs <= STUCK_RUNS or self.inventory.free_slots < len(STUCK_BUNDLES):
+        if self.helped or self.stuck_runs <= STUCK_RUNS or self.inventory.free_slots < len(STUCK_BUNDLES):
             return False
         for rarity in STUCK_BUNDLES:
             self.inventory.add(roll_bundle(floor, difficulty, rng=rng, rarity=rarity))
         self.inventory.gold += STUCK_GOLD
-        self.stuck_runs = 0
+        self.helped = True
         return True
 
     def buy_token_ring(self, rng=random):
