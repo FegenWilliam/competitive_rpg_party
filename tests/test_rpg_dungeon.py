@@ -1046,11 +1046,13 @@ class GoblinBenchmarkTest(unittest.TestCase):
 
     def test_floor_100_gives_one_of_three_chests(self):
         from rpg.loot import Chest
-        weak = Enemy("Rat", {"hp": 1, "physical_damage": 1})
-        def cleared(floors):
+        weak = EnemyTemplate("Rat", "physical", attack=1, hp=1)     # a new one each fight
+        def cleared(floors, secret=()):
             ann = hero("Ann", attack=10 ** 6, VIT=10 ** 5)
             run = DungeonRun([ann], Dungeon("t", 1, [weak], [weak], floors=floors),
                              rng=random.Random(4), trial_choice=lambda offered, run: None)
+            for name in secret:
+                run.trials.grades[name] = 5
             run.run()
             self.assertTrue(run.cleared)
             return run
@@ -1058,6 +1060,7 @@ class GoblinBenchmarkTest(unittest.TestCase):
             cleared(3).pick_chest(0)
         run = cleared(100)
         self.assertEqual(len(run.chests), 3)
+        self.assertEqual(len(cleared(100, ("Overlord", "Titan")).chests), 4)
         with self.assertRaises(ValueError):
             run.pick_chest(3)
         item, loot_before = run.chests[0].item, len(run.loot)
@@ -1073,6 +1076,27 @@ class GoblinBenchmarkTest(unittest.TestCase):
         run.chests = [Chest(currency="polishing_crystals", amount=5)]
         run.pick_chest(0)
         self.assertEqual(run.crystals["polishing_crystals"], had + 5)
+
+    def test_mimics_and_daemian_always_drop_loot(self):
+        from rpg.dungeon import guaranteed_drops
+        rng = random.Random(2)
+        for name, rarity in (("Mimic", "rare"), ("Epic Mimic", "epic"),
+                             ("Legendary Mimic", "legendary")):
+            bundles, crystals = guaranteed_drops([TEMPLATES[name].create()], 90, 1, 0, rng)
+            self.assertEqual(([b.rarity for b in bundles], crystals), ([rarity], {}))
+        spy = TEMPLATES["Daemian, the Cultist's Spy and Looter"].create()
+        self.assertEqual(type(spy).from_dict(spy.to_dict()).drops, spy.drops)
+        rarities, amounts = set(), {"enhancement_crystals": set(), "reforging_crystals": set()}
+        for _ in range(500):
+            bundles, crystals = guaranteed_drops([spy], 50, 1, 0, rng)
+            self.assertEqual((len(bundles), bundles[0].level), (1, 25))
+            rarities.add(bundles[0].rarity)
+            for kind, n in crystals.items():
+                amounts[kind].add(n)
+        self.assertEqual(rarities, {"normal", "rare", "epic", "legendary"})
+        self.assertEqual(amounts, {"enhancement_crystals": set(range(10, 21)),
+                                   "reforging_crystals": {3, 4, 5}})
+        self.assertEqual(guaranteed_drops([TEMPLATES["Goblin"].create()], 1, 1, 0, rng), ([], {}))
 
     def test_bundle_drops(self):
         from rpg.dungeon import roll_bundles

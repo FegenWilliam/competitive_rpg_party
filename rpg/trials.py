@@ -98,6 +98,11 @@ def _five(enemy, reward, guarantee=None):
 
 RARE, EPIC, LEGENDARY = ("rare item from the next boss", "epic item from the next boss",
                          "legendary item from the next boss")
+LEGENDARY_2, LEGENDARY_3 = ("2 legendary items from the next boss",
+                            "3 legendary items from the next boss")
+# What the next boss drops for each: (Bundle rarity, how many).
+GUARANTEED_BUNDLES = {RARE: ("rare", 1), EPIC: ("epic", 1), LEGENDARY: ("legendary", 1),
+                      LEGENDARY_2: ("legendary", 2), LEGENDARY_3: ("legendary", 3)}
 
 TRIALS = dict((t.name, t) for t in [
     # --- staples (every tier) ---
@@ -195,7 +200,7 @@ TRIALS = dict((t.name, t) for t in [
                  "pdef": (20, 35, 50, 65, 80), "mdef": (20, 35, 50, 65, 80)},
                 {"exp": (50, 100, 150, 200, 200), "gold": (50, 100, 150, 200, 200),
                  "loot": (50, 100, 150, 200, 200)},
-                {3: LEGENDARY, 5: "3 legendary items from the next boss"}),
+                {3: LEGENDARY, 5: LEGENDARY_3}),
           target=BOSS),
     Trial("Bloodlust", "Enemies deal far more damage.",
           _five({"damage": (20, 35, 50, 70, 100)}, {"exp": (40, 70, 100, 140, 200)})),
@@ -204,7 +209,7 @@ TRIALS = dict((t.name, t) for t in [
                  "mdef": (25, 50, 75, 100, 150)},
                 {"exp": (20, 40, 60, 80, 100), "gold": (20, 40, 60, 80, 100),
                  "loot": (20, 40, 60, 80, 100)},
-                {5: "2 legendary items from the next boss"}), target=BOSS),
+                {5: LEGENDARY_2}), target=BOSS),
     Trial("Glass Body", "Enemies drop all defense: PDEF and MDEF become PATK or MATK "
           "(by enemy type), and they deal much more damage.",
           _five({"glass": 1, "damage": (30, 60, 90, 120, 150)},
@@ -214,20 +219,6 @@ TRIALS = dict((t.name, t) for t in [
                  "damage": (15, 25, 35, 50, 65)},
                 {"exp": (35, 60, 90, 120, 160), "gold": (20, 40, 60, 80, 110)})),
 ])
-
-
-# Secret rewards: clear the dungeon's floor-100 boss with these Trials
-# active (grade at least) for a guaranteed extra reward.
-# {difficulty: [(name, {Trial: grade}, reward)]}
-SECRETS = {
-    1: [("Hell Crowned", {"Overlord": 5, "Titan": 5}, "a unique item (guaranteed)")],
-}
-
-
-def secret_rewards(difficulty, grades):
-    """[(name, reward)] for every secret met by these Trial grades."""
-    return [(name, reward) for name, needs, reward in SECRETS.get(difficulty, [])
-            if all(grades.get(t, 0) >= g for t, g in needs.items())]
 
 # Rarity: {difficulty: [{Trial: weight} for floors 1-20, 21-40, 41-60,
 # 61-80, 81-100]}. A Trial's weight is its chance to be one of the 3
@@ -327,8 +318,9 @@ POOLS = dict((d, [list(bucket) for bucket in buckets]) for d, buckets in WEIGHTS
 # Secret rewards: clear the dungeon's floor-100 boss with these Trials
 # active (grade at least) for a guaranteed extra reward.
 # {difficulty: [(name, {Trial: grade}, reward)]}
+FOURTH_CHEST = "a 4th Dungeon Reward Chest"     # an item or currency, like the 3rd
 SECRETS = {
-    1: [("Hell Crowned", {"Overlord": 5, "Titan": 5}, "a unique item (guaranteed)")],
+    1: [("Hell Crowned", {"Overlord": 5, "Titan": 5}, FOURTH_CHEST)],
 }
 
 

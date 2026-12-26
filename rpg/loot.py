@@ -125,10 +125,12 @@ def roll_rarity(weights, rng=random):
     return rarities[-1]
 
 
-def roll_bundle(floor, difficulty, lucky_roll=0, category=None, rng=random):
+def roll_bundle(floor, difficulty, lucky_roll=0, category=None, rng=random, rarity=None):
     """An equipment drop: only its rarity (floor table + Lucky Roll), item
-    level (floor, difficulty) and level (the floor's Area Level)."""
-    rarity = roll_rarity(drop_rarity_weights(floor, lucky_roll), rng)
+    level (floor, difficulty) and level (the floor's Area Level). rarity:
+    a guaranteed one instead of a roll."""
+    if rarity is None:
+        rarity = roll_rarity(drop_rarity_weights(floor, lucky_roll), rng)
     return Bundle(rarity, item_level_for(floor, difficulty), category, difficulty,
                   area_level(floor))
 
@@ -164,11 +166,17 @@ def currency_chest(rng=random):
     return Chest(currency=kind, amount=CHEST_CURRENCY[kind])
 
 
-def roll_chests(floor, difficulty, lucky_roll=0, rng=random):
-    """[item, currency, either (even odds, assumed)]"""
-    def item():
+def either_chest(floor, difficulty, lucky_roll=0, rng=random):
+    """An item or a currency reward (even odds, assumed)."""
+    if rng.random() < 0.5:
         return item_chest(floor, difficulty, lucky_roll, rng)
-    return [item(), currency_chest(rng), item() if rng.random() < 0.5 else currency_chest(rng)]
+    return currency_chest(rng)
+
+
+def roll_chests(floor, difficulty, lucky_roll=0, rng=random):
+    """[item, currency, either]"""
+    return [item_chest(floor, difficulty, lucky_roll, rng), currency_chest(rng),
+            either_chest(floor, difficulty, lucky_roll, rng)]
 
 
 # --- Selling and breaking down ------------------------------------------------------

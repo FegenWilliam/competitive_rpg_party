@@ -24,7 +24,8 @@ from .combat import (check_formation, floor_of, heal_between_floors,
                      is_boss_battle, place_enemies)
 from .constants import MAX_ENEMIES_PER_BATTLE
 from .enemies import EnemyTemplate, Spawn, enemy_count, pick, pick_alone
-from .trials import TRIALS, TrialSet, apply_to_enemy, secret_rewards, weights_for
+from .trials import (FOURTH_CHEST, GUARANTEED_BUNDLES, TRIALS, TrialSet, apply_to_enemy,
+                     secret_rewards, weights_for)
 
 # TEMPORARY, first playtest only: clearing floor 100 gives Demon Lord's
 # Tokens - 1, or 2 / 3 with enough Trial Difficulty (600 / 700, confirmed
@@ -177,6 +178,21 @@ def roll_bundles(count, floor, difficulty, boss, loot_bonus, lucky_roll, rng):
 
 # Gold per enemy beaten, any floor (designer, 2026-12-26), before bonuses.
 ENEMY_GOLD, BOSS_GOLD = 10, 100
+
+
+def guaranteed_drops(enemies, floor, difficulty, lucky_roll, rng):
+    """([Bundle], {crystal kind: amount}) these beaten enemies always drop
+    (enemies.DROPS), on top of the rolls."""
+    from .loot import roll_bundle
+    bundles, crystals = [], {}
+    for enemy in enemies:
+        for kind, what in enemy.drops.items():
+            if kind == "bundle":
+                bundles.append(roll_bundle(floor, difficulty, lucky_roll, rng=rng,
+                                           rarity=None if what == "floor" else what))
+            else:
+                crystals[kind] = crystals.get(kind, 0) + rng.randint(*what)
+    return bundles, crystals
 
 
 def default_rewards(enemies, floor, boss):
@@ -341,9 +357,10 @@ class DungeonRun(object):
         self.levels_gained = None
         self.trials = TrialSet()
         self.trial_choice = trial_choice or always_take
+        self.next_boss_bundles = None   # (rarity, how many) a Trial guarantees
         self.cleared = False   # cleared all floors
         self.clear_reward = None
-        self.chests = []       # floor 100's three Dungeon Reward Chests: pick_chest
+        self.chests = []       # floor 100's Dungeon Reward Chests (3, a secret adds 1): pick_chest
         self.secret_rewards = []   # [(secret name, reward)] earned on a clear
         self.tokens = 0            # Demon Lord's Tokens (temporary playtest item)
 
@@ -403,10 +420,23 @@ class DungeonRun(object):
                 loot = list(loot) + roll_bundles(len(beaten), floor, self.dungeon.difficulty,
                                                  boss_room, record.loot_bonus,
                                                  record.lucky_roll, self.rng)
+                sure, sure_crystals = guaranteed_drops(
+                    beaten, floor, self.dungeon.difficulty, record.lucky_roll, self.rng)
+                loot += sure
+                if boss_room and self.next_boss_bundles:
+                    from .loot import roll_bundle
+                    rarity, count = self.next_boss_bundles
+                    loot += [roll_bundle(floor, self.dungeon.difficulty, rng=self.rng,
+                                         rarity=rarity) for _ in range(count)]
+                    self.next_boss_bundles = None
+            else:
+                sure_crystals = {}
             record.rewards = (exp, gold, list(loot))
             self.add_exp(exp, floor)
             self.add_rewards(gold, loot)
             record.crystals = roll_crystals(len(beaten), boss_room, record.loot_bonus, self.rng)
+            for kind, n in sure_crystals.items():
+                record.crystals[kind] = record.crystals.get(kind, 0) + n
             for kind, n in record.crystals.items():
                 self.crystals[kind] = self.crystals.get(kind, 0) + n
         if result.winner != ALLY:
@@ -415,10 +445,13 @@ class DungeonRun(object):
             self.cleared = True
             self.clear_reward = self.dungeon.clear_reward
             if floor == FLOORS_PER_DUNGEON and self.dungeon.rewards_rule is default_rewards:
-                from .loot import roll_chests
+                from .loot import either_chest, roll_chests
                 self.chests = roll_chests(floor, self.dungeon.difficulty, record.lucky_roll,
                                           self.rng)
             self.secret_rewards = secret_rewards(self.dungeon.difficulty, self.trials.grades)
+            if self.chests and FOURTH_CHEST in [reward for _, reward in self.secret_rewards]:
+                self.chests.append(either_chest(floor, self.dungeon.difficulty,
+                                                record.lucky_roll, self.rng))
             self.tokens = tokens_for(self.trials.difficulty)
             self.levels_gained = self.finish()
         elif boss_room:
@@ -444,7 +477,9 @@ class DungeonRun(object):
         if name is not None:
             taken = TRIALS[name].title(self.trials.next_grade(name))
             weight = weights_for(self.dungeon.difficulty, next_floor)[name]
-            self.trials.take(name, weight)
+            grade = self.trials.take(name, weight)
+            text = TRIALS[name].grade(grade)["reward"].get("guarantee")
+            self.next_boss_bundles = GUARANTEED_BUNDLES[text] if text else None
         self.trials.history.append((next_floor - 1, titles, taken))
         return name
 
@@ -472,12 +507,12 @@ class DungeonRun(object):
         return sum(1 for b in self.battles if b.boss_room and b.result.winner == ALLY)
 
     def pick_chest(self, index):
-        """Take one of the three Dungeon Reward Chests; the others are gone.
+        """Take one of the Dungeon Reward Chests; the others are gone.
         Its reward joins the run's. Gold bonuses don't count (assumed)."""
         if not self.chests:
             raise ValueError("There's no chest to pick.")
         if index not in range(len(self.chests)):
-            raise ValueError("Pick chest 0, 1 or 2.")
+            raise ValueError("Pick one of the chests shown, from 0.")
         chest, self.chests = self.chests[index], []
         if chest.item is not None:
             self.loot.append(chest.item)

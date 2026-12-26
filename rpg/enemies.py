@@ -73,6 +73,7 @@ class EnemyTemplate(object):
         self.skill_clock = skill_clock
         self.exp = exp
         self.gold = gold
+        self.drops = {}                # guaranteed drops (DROPS below)
 
     def stats(self, area_level=1):
         percent = 100 + self.growth * (area_level - 1)
@@ -102,7 +103,7 @@ class EnemyTemplate(object):
                      final_boss=final_boss, flees_after=self.flees_after,
                      save_me=self.save_me, skill_clock=self.skill_clock,
                      power=100 + self.growth * (area_level - 1), exp=self.exp,
-                     gold=self.gold)
+                     gold=self.gold, drops=self.drops)
 
 
 class Spawn(object):
@@ -315,7 +316,7 @@ TEMPLATES = {
         growth=5, flees_after=3, alone=True),
     # --- bosses ---
     # Locked in (designer, 2026-12-25): the hard, rare boss of floors 41-60.
-    # Its point is its loot (later: a massive loot bonus or guaranteed loot).
+    # Its point is its loot (GOLD and DROPS below).
     # Locked in (designer, 2026-12-25)
     "Demon": EnemyTemplate(
         "Demon", "physical", attack=500, hp=5000, physical_defense=150,
@@ -425,6 +426,19 @@ for _name, _percent in EXP_PERCENT.items():
 GOLD = {"Daemian, the Cultist's Spy and Looter": 5000}
 for _name, _gold in GOLD.items():
     TEMPLATES[_name].gold = _gold
+
+# What an enemy always drops when beaten, on top of the usual chances
+# (designer, 2026-12-26). bundle: its rarity, or "floor" for the floor's
+# rarity chances. Crystals: (min, max).
+DROPS = {
+    "Mimic": {"bundle": "rare"},
+    "Epic Mimic": {"bundle": "epic"},
+    "Legendary Mimic": {"bundle": "legendary"},
+    "Daemian, the Cultist's Spy and Looter": {
+        "bundle": "floor", "enhancement_crystals": (10, 20), "reforging_crystals": (3, 5)},
+}
+for _name, _drops in DROPS.items():
+    TEMPLATES[_name].drops = _drops
 
 DIFFICULTY_1_ENEMIES = [Spawn(TEMPLATES["Goblin"], 1, 20, chance=4),
                         Spawn(TEMPLATES["Goblin Mage"], 1, 20, chance=1),

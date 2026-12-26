@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1303 tests (with the old prototype's), all
+**Status (2026-12-26):** 1306 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -166,7 +166,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   special cases set aside ("base game first").
 - **All enhancement numbers are placeholders** (buff ranges, costs, boots
   steps per Movement, mark/implicit buffs, reforge gold).
-- **Bundles and Enhancement Crystals drop** (2026-12-26), gold too; the Mimics' and Daemian's special loot waits. Bundles and the party's
+- **Bundles and Enhancement Crystals drop** (2026-12-26), gold too; the Mimics' and Daemian's special loot is in. Bundles and the party's
   60-slot Inventory exist (`rpg/loot.py`, economy chat 2026-12-18).
 - **Stat order:** flats first (weapon ATK included), then one additive %
   pool per stat. Old notes saying "class perks before gear" are outdated.
@@ -2955,8 +2955,8 @@ specializes in:
   spawns** (`Spawn(percent=1)`: the others share the rest). **Runs away at the end of Cycle
   3**: no kill, no rewards; if it was the last enemy, the party wins.
   *Assumed:* floors 21-40, PATK, melee range, no skill, +5% per Area Level.
-  - **LOOT NOTE (designer): the Mimic's mechanics are about loot.** What it drops when killed
-    is for the loot chat. A battle's rewards already leave out enemies that ran away
+  - **LOOT NOTE (designer): the Mimic's mechanics are about loot.** **Always drops a Rare
+    Bundle** (designer, 2026-12-26; `enemies.DROPS`). A battle's rewards already leave out enemies that ran away
     (`BattleResult.fled`).
 - **Lesser Demon** (designer, 2026-12-25, **locked in**): **boss, floors 35-40, meant to be way
   stronger than the others. 3000 HP, 350 ATK, 60 PDEF, 60 MDEF** at Area Level 1 (5550 / 647 /
@@ -3217,8 +3217,8 @@ specializes in:
   through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1
   (10000 / 900 / 300 / 300 on floor 41). **Skill: See ya!** 250% ATK to one target.
   Normal speed, no evasion, melee range, +5% per Area Level; he doesn't run away.
-  - **LOOT NOTE (designer): beating him gives a massive loot bonus, or guaranteed loot.** Which
-    one is for the loot chat.
+  - **Loot (designer, 2026-12-26, in the game): 5,000 gold, a guaranteed Bundle (floor's rarity chances), 10-20
+    Enhancement Crystals and 3-5 Reforging Crystals** (`enemies.GOLD`, `DROPS`).
   - Alone against a full-HP party on floor 41 / 60, 30 runs, wins: Set 1 Classic 40 / 10%, Front
     line 63 / 20%, Back line 100 / 93%, No tank 96 / 100%; Set 2 86 / 60%, 56 / 30%, 100 / 100%,
     100 / 96%; Set 3 100 / 80%, 100 / 96%, 100 / 100%, 100 / 100%. The Lesser Demon and the
@@ -3378,8 +3378,9 @@ specializes in:
   MDEF are % of the enemy's numbers; EVA, Movement and Initiative are flat
   (MAX EVA rises with EVA); "skill more often" takes the skill from every
   3rd turn to every 2nd; an element Trial gives an element only to enemies
-  without one. Exp and gold % multiply each battle's rewards; loot % and
-  guarantees are stored for the rewards session.
+  without one. Exp and gold % multiply each battle's rewards; loot %
+  raises drop chances; a guaranteed item is a Bundle of that rarity from
+  the next boss, once, on top of its own drop (`GUARANTEED_BUNDLES`).
 - **Difficulty 1 pool** (numbers in `rpg/trials.py`; designer's first
   balance pass done 2026-12-16 on the EVA Trials, Scouts, Overlord, Titan):
   - All floors: Sharpened Blade (damage / exp), Thick Hide (HP / gold),
@@ -3429,7 +3430,9 @@ specializes in:
   a weight-1 Trial adds 10). (`rpg/dungeon.py`: `TOKEN_THRESHOLDS`,
   `TOKENS_TO_WIN`; `rpg/trials.py`: `trial_difficulty`.)
 - **Secret reward:** clear a **difficulty 1** dungeon's floor-100 boss with
-  **Overlord V and Titan V** active -> a **guaranteed unique item**
+  **Overlord V and Titan V** active -> a **4th Dungeon Reward
+  Chest**, an item or currency like the 3rd (designer, 2026-12-26: for
+  now, instead of a guaranteed unique item)
   (`SECRETS` in `rpg/trials.py`; named "Hell Crowned" as a placeholder).
 - *Guesses:* Glass Body converts defense to attack 1:1, after the other
   PDEF/MDEF Trials; an enemy keeps one element (the first element Trial
@@ -4112,7 +4115,9 @@ specializes in:
     - Bundles per full clear: 41 without Trials, 54 with one on 1 in 3 floors, 79 with only loot Trials, 95 with a
       random one every floor; from floors 1-40: 11 / 12 / 15 / 15.
     - Someone in the party can wear 65-85% of the Bundles from floor 60; a usable weapon is in 3-5%.
-    - *Not in yet:* guaranteed Bundles (Epic / Legendary Mimic, Trials, Daemian), the 60-slot Inventory during a run.
+    - **Guaranteed drops** (`enemies.DROPS`, on top of the rolls): Mimic a Rare, Epic Mimic an Epic, Legendary Mimic a
+      Legendary Bundle; Daemian a Bundle and crystals; some Trials: Bundles from the next boss.
+    - *Not in yet:* the 60-slot Inventory during a run.
 - **Base items** (2026-12-18, `rpg/base_items.py`: `BaseItem`,
   `BASE_ITEMS` - the designer's list; no limit now, probably 200+):
   - **Inherent: a range, rolled once; each item level above 1 adds 20% of

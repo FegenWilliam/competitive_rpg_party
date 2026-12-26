@@ -5,6 +5,7 @@ from rpg.battle import Battle
 from rpg.battlefield import ENEMY_ROW, FRONT_ROW
 from rpg.character import Character
 from rpg.combat import Enemy
+from rpg.enemies import EnemyTemplate
 from rpg.dungeon import Dungeon, DungeonRun
 from rpg.enemies import TEMPLATES
 from rpg.equipment import Weapon
@@ -254,7 +255,7 @@ class SecretTest(unittest.TestCase):
         from rpg.trials import secret_rewards
         self.assertEqual(secret_rewards(1, {"Overlord": 5, "Titan": 4}), [])
         self.assertEqual(secret_rewards(1, {"Overlord": 5, "Titan": 5}),
-                         [("Hell Crowned", "a unique item (guaranteed)")])
+                         [("Hell Crowned", "a 4th Dungeon Reward Chest")])
         self.assertEqual(secret_rewards(2, {"Overlord": 5, "Titan": 5}), [])
 
     def test_given_on_a_clear(self):
@@ -270,7 +271,38 @@ class SecretTest(unittest.TestCase):
             run.trials.take("Titan")
         run.run()
         self.assertTrue(run.cleared)
-        self.assertEqual(run.secret_rewards, [("Hell Crowned", "a unique item (guaranteed)")])
+        self.assertEqual(run.secret_rewards, [("Hell Crowned", "a 4th Dungeon Reward Chest")])
+
+
+class GuaranteeTest(unittest.TestCase):
+    def test_every_guarantee_text_has_its_bundles(self):
+        from rpg.trials import GUARANTEED_BUNDLES
+        texts = [g["reward"]["guarantee"] for t in TRIALS.values()
+                 for g in (t.grade(n) for n in range(1, 6)) if "guarantee" in g["reward"]]
+        self.assertTrue(texts)
+        self.assertTrue(all(text in GUARANTEED_BUNDLES for text in texts))
+
+    def test_next_boss_drops_it_once(self):
+        champ = Character("Champ", attributes={"STR": 100, "INT": 0, "DEX": 0, "VIT": 10 ** 4,
+                                               "AGI": 0, "LUK": 0}, strategy="aggressive")
+        champ.equip(Weapon("Big Sword", "sword", attack=10 ** 6))
+        d = Dungeon("Cave", 1, [EnemyTemplate("Rat", "physical", attack=1, hp=1)],
+                    boss=EnemyTemplate("Imp", "physical", attack=1, hp=1, boss=True), floors=3)
+        run = DungeonRun([champ], d, rng=random.Random(1),
+                         trial_choice=lambda offered, r: "Overlord" if len(r.battles) == 5 else None)
+        run.trials.offer = lambda *a, **k: ["Overlord"] if run.trials.grades["Overlord"] < 5 else []
+        for _ in range(4):
+            run.trials.take("Overlord")
+        from rpg import dungeon
+        old = dungeon.BUNDLE_DROP_PERCENT, dungeon.weights_for
+        dungeon.BUNDLE_DROP_PERCENT = (0, 0)
+        dungeon.weights_for = lambda *a: {"Overlord": 1}      # not offered this early
+        try:
+            run.run()
+        finally:
+            dungeon.BUNDLE_DROP_PERCENT, dungeon.weights_for = old
+        self.assertEqual([len(b.rewards[2]) for b in run.battles], [0] * 9 + [3] + [0] * 5)
+        self.assertEqual(set(b.rarity for b in run.loot), {"legendary"})
 
 
 class RarityTest(unittest.TestCase):
