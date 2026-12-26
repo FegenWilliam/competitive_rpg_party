@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1291 tests (with the old prototype's), all
+**Status (2026-12-26):** 1293 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -166,7 +166,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   special cases set aside ("base game first").
 - **All enhancement numbers are placeholders** (buff ranges, costs, boots
   steps per Movement, mark/implicit buffs, reforge gold).
-- **Loot doesn't drop yet:** rewards are 0 (the Mimics' and Daemian's special loot wait for this too). Bundles and the party's
+- **Bundles and Enhancement Crystals drop** (2026-12-26); gold doesn't yet, and the Mimics' and Daemian's special loot waits. Bundles and the party's
   60-slot Inventory exist (`rpg/loot.py`, economy chat 2026-12-18).
 - **Stat order:** flats first (weapon ATK included), then one additive %
   pool per stat. Old notes saying "class perks before gear" are outdated.
@@ -4018,8 +4018,8 @@ specializes in:
     - **Loot bonus raises the chance** of crystals and of Bundles (once Bundles drop): 1% at +700% = 8%. Mostly from
       Trials (0% without; random Trial every floor +700% by floor 100, only loot Trials +1,020%, all maxed +1,580%),
       Lucky, Ring of a Certain Goddess.
-    - *Tested, on hold until Bundles are done (designer, 2026-12-26):* still 1 crystal per drop, **+11% loot bonus per
-      Area Level** above 1 (added to the Trials'), **2x crystal chance on floors 51-100**: 301 crystals per clear with a random
+    - *Tested, on hold until Bundles are done (designer, 2026-12-26):* still 1 crystal per drop, with the 11% per Area
+      Level below (already in the game), **2x crystal chance on floors 51-100** (not in yet): 301 crystals per clear with a random
       Trial every floor (goal 300), 154 with one on 1 in 3 floors, 106 without. 10% gives 290.
     - *Open:* the amount per drop (1 for now). At 1, a full clear gives about 17 crystals without Trials, 97 with a
       random Trial every floor; a party at +10 needs 2,420, at +25 14,300.
@@ -4081,6 +4081,13 @@ specializes in:
     those within +-10 of the Bundle level (`Bundle.open`; see Bundle level). A slot with no
     base item yet is skipped.
   - **Everything that drops is +0.**
+  - **Drop chance (designer, 2026-12-26, in the game): 0.5% per enemy beaten, 3% per boss**, times the loot bonus.
+    (`dungeon.BUNDLE_DROP_PERCENT`, `roll_bundles`) **+11% loot bonus per Area Level** above 1, added to the party's
+    (floor 100: +539%; `LOOT_PER_AREA_LEVEL`), for crystals and Bundles.
+    - Bundles per full clear: 33 without Trials, 46 with one on 1 in 3 floors, 72 with only loot Trials, 88 with a
+      random one every floor; from floors 1-40: 7 / 8 / 12 / 11.
+    - Someone in the party can wear 65-85% of the Bundles from floor 60; a usable weapon is in 3-5%.
+    - *Not in yet:* guaranteed Bundles (Epic / Legendary Mimic, Trials, Daemian), the 60-slot Inventory during a run.
 - **Base items** (2026-12-18, `rpg/base_items.py`: `BaseItem`,
   `BASE_ITEMS` - the designer's list; no limit now, probably 200+):
   - **Inherent: a range, rolled once; each item level above 1 adds 20% of

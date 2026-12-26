@@ -1022,6 +1022,29 @@ class GoblinBenchmarkTest(unittest.TestCase):
         n = roll_crystals(100000, False, 0, random.Random(1))[kind]
         self.assertAlmostEqual(n / 1000.0, 1.0, delta=0.15)
 
+    def test_bundle_drops(self):
+        from rpg.dungeon import roll_bundles
+        n = len(roll_bundles(100000, 1, 1, False, 0, 0, random.Random(1)))
+        self.assertAlmostEqual(n / 1000.0, 0.5, delta=0.1)
+        n = len(roll_bundles(20000, 1, 1, True, 0, 0, random.Random(1)))
+        self.assertAlmostEqual(n / 200.0, 3, delta=0.4)
+        n = len(roll_bundles(20000, 100, 1, False, 539, 0, random.Random(1)))
+        self.assertAlmostEqual(n / 200.0, 3.195, delta=0.4)
+        found = roll_bundles(300, 100, 1, True, 9900, 0, random.Random(2))
+        self.assertEqual((len(found), found[0].level, found[0].item_level), (300, 50, 5))
+
+    def test_run_collects_bundles_and_area_level_counts(self):
+        from rpg.loot import Bundle
+        weak = Enemy("Rat", {"hp": 1, "physical_damage": 1})
+        run = DungeonRun([hero("Ann", attack=500)], Dungeon("t", 1, [weak], [weak], floors=3),
+                         rng=random.Random(4))
+        run.party[0].loot_bonus = lambda: 19900      # 0.5% -> 100%
+        run.run()
+        self.assertTrue(run.cleared)
+        self.assertEqual([b.loot_bonus - 19900 for b in run.battles], [0] * 10 + [11] * 5)
+        self.assertEqual(len(run.loot), sum(len(b.result.summary.deaths) for b in run.battles))
+        self.assertTrue(all(isinstance(x, Bundle) for x in run.loot))
+
     def test_mastery_exp(self):
         from rpg.character import Character, mastery_exp_to_next
         from rpg.skills import HOLY_MAGIC, magic_type

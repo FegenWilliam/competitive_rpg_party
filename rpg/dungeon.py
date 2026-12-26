@@ -129,10 +129,13 @@ def exp_percent(level, floor):
 
 
 # Crystal drops (designer, 2026-12-26): every enemy beaten has its own chance,
-# {kind: (% normal enemy, % boss)}. Loot bonus raises the chance (Bundles' too,
-# once their chance is set).
+# {kind: (% normal enemy, % boss)}. Loot bonus raises the chance, Bundles' too.
 CRYSTAL_DROP_PERCENT = {"enhancement_crystals": (1, 5)}
 CRYSTALS_PER_DROP = 1         # DRAFT: the amount isn't decided
+# Bundles, the same way (designer, 2026-12-26): (% normal enemy, % boss).
+BUNDLE_DROP_PERCENT = (0.5, 3)
+# % loot bonus per Area Level above 1, added to the party's (floor 100: +539%).
+LOOT_PER_AREA_LEVEL = 11
 
 
 def drop_percent(percent, loot_bonus=0):
@@ -151,8 +154,17 @@ def roll_crystals(count, boss, loot_bonus, rng):
     return found
 
 
+def roll_bundles(count, floor, difficulty, boss, loot_bonus, lucky_roll, rng):
+    """[Bundle] dropped by `count` beaten enemies."""
+    from .loot import roll_bundle
+    chance = drop_percent(BUNDLE_DROP_PERCENT[1 if boss else 0], loot_bonus)
+    return [roll_bundle(floor, difficulty, lucky_roll, rng=rng)
+            for _ in range(count) if rng.random() * 100 < chance]
+
+
 def default_rewards(enemies, floor, boss):
-    """(exp, gold, loot). Gold and loot: still to be designed."""
+    """(exp, gold, loot). Gold: still to be designed. Bundles are rolled by
+    the run (roll_bundles): they need its loot bonus."""
     return enemy_exp(floor, boss, [e.exp for e in enemies]), 0, []
 
 
@@ -254,7 +266,7 @@ class BattleRecord(object):
         self.result = result
         self.reward_counting = result.reward_counting
         self.rewards = (0, 0, [])     # (exp, gold, loot) if it counted
-        self.loot_bonus = 0           # % on drop chances (Trials, accessories, Lucky)
+        self.loot_bonus = 0           # % on drop chances (Trials, accessories, Lucky, Area Level)
         self.crystals = {}            # {kind: amount} dropped
         self.lucky_roll = 0           # % party Lucky Roll chance, for the rewards session
 
@@ -300,7 +312,7 @@ class DungeonRun(object):
         self.levels = dict((c.name, 0) for c in self.party)   # levels gained
         for c in self.party:
             c.in_dungeon = True                # no Attribute Points spent inside
-        self.gold = 0          # rewards: exp, gold and loot (equipment)
+        self.gold = 0          # rewards: exp, gold and loot (Bundles, items)
         self.loot = []
         self.crystals = {}     # {kind: how many dropped this run}
         self.battles = []      # BattleRecord per battle fought
@@ -363,9 +375,14 @@ class DungeonRun(object):
             exp = exp * (100 + bonus["exp"]) // 100    # personal exp: in add_exp
             finders = sum(c.gold_bonus() for c in self.alive())    # Gold Finder
             gold = gold * (100 + bonus["gold"] + finders) // 100
-            # Loot %: Trials, accessories, Lucky. Raises drop chances.
-            record.loot_bonus = bonus.get("loot", 0) + sum(c.loot_bonus() for c in self.alive())
+            # Loot %: Trials, accessories, Lucky, Area Level. Raises drop chances.
+            record.loot_bonus = (bonus.get("loot", 0) + sum(c.loot_bonus() for c in self.alive())
+                                 + LOOT_PER_AREA_LEVEL * (area_level(floor) - 1))
             record.lucky_roll = bonus.get("lucky_roll", 0)     # party's, for loot later
+            if self.dungeon.rewards_rule is default_rewards:
+                loot = list(loot) + roll_bundles(len(beaten), floor, self.dungeon.difficulty,
+                                                 boss_room, record.loot_bonus,
+                                                 record.lucky_roll, self.rng)
             record.rewards = (exp, gold, list(loot))
             self.add_exp(exp, floor)
             self.add_rewards(gold, loot)
