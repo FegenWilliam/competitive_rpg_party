@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1317 tests (with the old prototype's), all
+**Status (2026-12-26):** 1321 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -206,8 +206,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   EXP and curves (rename Weapon / Element Mastery in code), gold, crystal
   drops and stack size, selling, the loot bonus (all done 2026-12-26), Crafting (the implicit
   crystal, done), Dungeon Reward Chest (done). Rank-ups (done).
-- **REMIND the designer (due ~2026-12-28):** is Fukuta's Holy Light Burst
-  too broken? First lever: it ends Holy Sword State after use.
+- Fukuta's Holy Light Burst: no reminder needed, the designer looks at it with the playtest results (2026-12-26).
 
 **Economy chat (2026-12-18) built:** Bundles and slot weights
 (`rpg/loot.py`), the party's 60-slot Inventory and loot filter, the
@@ -1708,7 +1707,7 @@ specializes in:
   Aggressive / Focus cast Holy Sword first, then the Burst; **in the boss
   room they keep MP for both** when the Burst is ready (else Holy Sword
   only if the MP left pays for another skill).
-  **Balance watch (designer, 2026-12-21; remind them around 2026-12-28):**
+  **Balance watch (designer, 2026-12-21; they'll look at it after playtest 1):**
   if the Burst is too broken, the **first lever is losing Holy Sword State
   after use**. Not built - the state stays for now.
 - **Puncture** - Spear Weapon Art, **Mastery 1, MP 10** (2026-12-21):
@@ -3382,8 +3381,8 @@ specializes in:
   without one. Exp and gold % multiply each battle's rewards; loot %
   raises drop chances; a guaranteed item is a Bundle of that rarity from
   the next boss, once, on top of its own drop (`GUARANTEED_BUNDLES`).
-- **Difficulty 1 pool** (numbers in `rpg/trials.py`; designer's first
-  balance pass done 2026-12-16 on the EVA Trials, Scouts, Overlord, Titan):
+- **Difficulty 1 pool** (numbers in `rpg/trials.py`; designer's
+  balance pass done 2026-12-16):
   - All floors: Sharpened Blade (damage / exp), Thick Hide (HP / gold),
     Iron Skin (PDEF / exp), Warded (MDEF / exp).
   - 1-20: Swarm (more enemies, non-boss), Big Game (boss HP / loot),
@@ -3721,7 +3720,8 @@ specializes in:
   whole Block Chance (gear included later). With everything (Blocker 25
   + 15, Defender + 10 = 50) and that pick, it's **100%**; its **Block
   Damage Reduction is hard capped at 60%**. **Swapping the pick costs
-  gold** (economy, not designed yet; `choose` allows a swap for now).
+  5,000 gold and 1 Reforging Crystal** (designer, 2026-12-26;
+  `CHOICE_SWAP_COST`); the first pick is free (assumed).
 - Confirmed: Block is rolled on any hit that lands (Basic Attacks, skills,
   Special Attacks), not on Burn, Poison or stall damage; after Parry's
   reduction (no class has both so far, but kept possible).
@@ -4750,6 +4750,14 @@ specializes in:
     carried stay.
   - **Loot goes straight into the party's Inventory during a run**
     (`DungeonRun(inventory=, loot_filter=)`), crystals of a battle first.
+- **A new party starts with 4 Level 1 weapons and nothing else** (designer, 2026-12-26): the player picks a weapon type for
+  each character (`base_items.starting_weapon`: Iron Sword, Wooden Bow, Iron Spear, Iron Axe, Wooden Staff; Normal, +0). No
+  gold; 100 Attribute Points each. *First run, no Trials, 40 runs per party:* dies around floor 4 (Back line 2), 26% find a
+  Bundle (Classic 15, Front line 27, Back line 10, No tank 50%), 260-840 gold. Playing on without any gear, everyone has a Bundle by
+  about run 8, but 40% of Back line parties still don't.
+- **Buying the Demon Lord's Ring(Replica) with a token does set the party back in the race** (designer, 2026-12-26). It's
+  mainly a way to turn a token into Transcendence Crystals: it breaks down into 2 (*assumed*, like the Level 85 chest items;
+  `loot.TOKEN_RING`). Bought from a menu, not built yet.
 - **Demon Lord's Tokens are not inventory items:** just the playtest's
   score tally (alpha/beta only; may be repurposed later).
 - **Equipment drop rarity by floor** (given 2026-12-17, "about something
@@ -4780,8 +4788,8 @@ specializes in:
   | 81+, 20% | 0 | 50 | 35 | 15 |
 
 ### Others
-- **Floor Trials - numbers:** every Trial and pool for difficulty 1 is a
-  first draft for the designer's balance pass. Difficulty 3+ has no pool
+- **Floor Trials - numbers:** difficulty 1 is done (the designer's balance
+  pass, 2026-12-16). Difficulty 3+ has no pool
   yet (no Trials are offered there).
 - **Trial Preference - placeholder:** the "how hard" weights for the
   harder/easier tiebreak.
@@ -4807,7 +4815,16 @@ specializes in:
   Challenger 8: ~713, best ~737). Only non-boss Trials: ~230 (max 280,
   only 8 of them); only boss Trials: ~150 (max ~255, only 6). So 3 tokens
   = rarest picks and some Challenger.
-- **Consumables**: a new system (MP and probably HP in battle).
+- **Consumables - EXPERIMENTAL** (designer, 2026-12-26: only to see how strong consumables are): **HP Potion
+  (experimental)** and **MP Potion (experimental)**, each heals **10% of max HP / MP**. **Drop chance, each: 0.1% per
+  enemy, 1% per boss**, loot bonus counts (about 6 of each per full clear without Trials). Not sold for gold.
+  (`loot.POTION_KINDS`, `dungeon.POTION_DROP_PERCENT`, `Battle.drink_potions`)
+  - *Assumed (how they're used wasn't given):* drunk by a character on itself at the start of its turn, for free, up to
+    one of each per turn, when at or below its threshold (`Character.potion_at`, a setting: 50% HP, 30% MP); from
+    the party's Inventory; stacks of 50; the loot filter's limits and lists work on them.
+  - *Test (no Trials, 16-20 runs each, so rough):* floors 41-60, level 35 Set 2, average floors passed: none 7.0, found 7.3, 20 of
+    each 8.2, 50 of each 7.7. Floors 61-80, level 44 Set 4: 17.4 / 17.6 / 18.3 / 19.5, cleared 68 / 50 / 75 / 81%. Every MP
+    Potion gets used, only 9-14 HP Potions. **Not strong at these numbers.** Floors 81-100 not tested.
 - **Subweapon tomes** use tome requirements (any of STR/INT/DEX) -
   assumed. An orb-tome's base stats are MP / magical defense like any orb;
   its mods can be anything.

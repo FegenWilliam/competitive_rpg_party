@@ -1138,6 +1138,39 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual((inv.gold, len(inv.bundles())), (run.gold, len(run.loot)))
         self.assertGreater(run.gold, 0)
 
+    def test_potions(self):
+        from rpg.dungeon import POTION_DROP_PERCENT, roll_crystals
+        from rpg.loot import Inventory
+        self.assertEqual(POTION_DROP_PERCENT, {"hp_potions": (0.1, 1), "mp_potions": (0.1, 1)})
+        n = roll_crystals(100000, True, 0, random.Random(1), POTION_DROP_PERCENT)
+        self.assertEqual(set(n), {"hp_potions", "mp_potions"})
+        self.assertAlmostEqual(n["hp_potions"] / 1000.0, 1, delta=0.15)
+        bag = Inventory()
+        bag.add_crystals("hp_potions", 2)
+        bag.add_crystals("mp_potions", 1)
+        ann = hero("Ann", VIT=50, INT=50)
+        rat = Enemy("Rat", {"hp": 50, "physical_damage": 1})
+        fight = Battle([(ann, (PARTY_ROW_, 1), None, None)], [(rat, (ENEMY_ROW, 1))],
+                       random.Random(1), potions=bag)
+        unit = next(u for u in fight.units if u.character is ann)
+        fight.drink_potions(unit)                                   # full: nothing
+        self.assertEqual(fight.potions_used, {})
+        unit.hp, unit.mp = unit.max_hp * 51 // 100 + 1, unit.max_mp * 30 // 100
+        hp, mp = unit.hp, unit.mp
+        fight.drink_potions(unit)                                   # MP only: at 30%
+        self.assertEqual((unit.hp, unit.mp - mp), (hp, unit.max_mp // 10))
+        unit.hp = 1
+        for _ in range(5):                                          # one each time, 2 in all
+            fight.drink_potions(unit)
+        self.assertEqual(unit.hp, 1 + 2 * (unit.max_hp // 10))
+        self.assertEqual((fight.potions_used, len(bag.slots)),
+                         ({"hp_potions": 2, "mp_potions": 1}, 0))
+        bag.add_crystals("hp_potions", 1)
+        unit.hp, ann.potion_at["hp_potions"] = 1, 0                 # never
+        fight.drink_potions(unit)
+        self.assertEqual(bag.hp_potions, 1)
+        self.assertEqual(Character.from_dict(ann.to_dict()).potion_at, ann.potion_at)
+
     def test_bundle_drops(self):
         from rpg.dungeon import roll_bundles
         n = len(roll_bundles(100000, 1, 1, False, 0, 0, random.Random(1)))

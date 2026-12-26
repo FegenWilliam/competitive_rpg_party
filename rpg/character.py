@@ -96,6 +96,8 @@ class Character(object):
         # Blood Sacrifice (picked before going in): % of max HP given up for
         # the run; the weapon gets +5% of its own PATK per 1%.
         self.blood_sacrifice = 0
+        # Drink a potion at or below this % of max HP / MP (0 = never). DRAFT.
+        self.potion_at = {"hp_potions": 50, "mp_potions": 30}
         # Conduit-Booster (picked before going in): (min, max) MP spent per
         # attack; (0, 0) = off. The least is 2.
         self.conduit_booster = (0, 0)
@@ -265,14 +267,23 @@ class Character(object):
         name = name or self.character_class
         return self.class_ranks.get(name, 1) if name else 0
 
-    def choose(self, option):
+    def choose(self, option, purse=None):
         """Pick an option of the current class's choice perk (e.g. Defender
-        rank 5). The perk does nothing until one is picked."""
+        rank 5). The perk does nothing until one is picked. The first pick is
+        free; swapping costs classes.CHOICE_SWAP_COST from the purse."""
+        from .classes import CHOICE_SWAP_COST
         c = self.class_info()
         options = [o for p in (c.active_perks(self.class_rank()) if c else [])
                    for o in p.choices]
         if option not in options:
             raise ValueError("Not an option here: {}".format(option))
+        picked = self.class_choice()
+        if picked == option:
+            return
+        if picked is not None:
+            if purse is None:
+                raise ValueError("Swapping the pick has to be paid.")
+            purse.pay(**CHOICE_SWAP_COST)
         self.class_choices[self.character_class] = option
         self.close_sheet()
 
@@ -999,6 +1010,7 @@ class Character(object):
             "conduit_settings": dict(self.conduit_settings),
             "save_launcher_mp": self.save_launcher_mp,
             "blood_sacrifice": self.blood_sacrifice,
+            "potion_at": dict(self.potion_at),
             "conduit_booster": list(self.conduit_booster),
             "arts_levels": dict(self.arts_levels),
             "arts_exp": dict(self.arts_exp),
@@ -1039,6 +1051,7 @@ class Character(object):
         c.conduit_settings.update(d.get("conduit_settings", {}))
         c.save_launcher_mp = d.get("save_launcher_mp", True)
         c.blood_sacrifice = d.get("blood_sacrifice", 0)
+        c.potion_at.update(d.get("potion_at", {}))
         c.conduit_booster = tuple(d.get("conduit_booster", (0, 0)))
         return c
 

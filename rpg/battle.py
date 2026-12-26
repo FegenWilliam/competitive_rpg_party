@@ -938,12 +938,16 @@ class BattleResult(object):
 class Battle(object):
     memo = None       # while a unit decides: what's been worked out (remember())
 
-    def __init__(self, allies, enemies, rng, floor=1, difficulty=1, fires=(), storms=()):
+    def __init__(self, allies, enemies, rng, floor=1, difficulty=1, fires=(), storms=(),
+                 potions=None):
         """allies: [(Character, tile, hp, mp)] in turn order (hp/mp None =
         full; hp 0 = already dead: only Revival brings them in).
         enemies: [(Enemy, tile)]. rng: random.Random. floor and
-        difficulty scale the stall damage."""
+        difficulty scale the stall damage. potions: the party's Inventory
+        (its potions get used up), or None."""
         self.rng = rng
+        self.potions = potions
+        self.potions_used = {}                # {kind: how many}
         self.blocks = {}                      # uid: times it Blocked
         self.floor = floor
         self.difficulty = difficulty
@@ -5709,6 +5713,25 @@ class Battle(object):
         return max(here, key=lambda p: (p.target is plan.target, p.kills, p.total_damage,
                                         -p.moves, p.tile[1]))
 
+    def drink_potions(self, unit):
+        """EXPERIMENTAL (how it's used is assumed): at the start of its turn a
+        character drinks up to one HP and one MP Potion of the party's, for
+        free, when at or below its own thresholds (Character.potion_at)."""
+        if self.potions is None or unit.character is None or unit.is_golem:
+            return
+        from .loot import POTION_PERCENT
+        for kind, have, full in (("hp_potions", unit.hp, unit.max_hp),
+                                 ("mp_potions", unit.mp, unit.max_mp)):
+            if (have < full and have * 100 <= full * unit.character.potion_at[kind]
+                    and self.potions.crystals(kind) > 0):
+                self.potions.remove_crystals(kind, 1)
+                self.potions_used[kind] = self.potions_used.get(kind, 0) + 1
+                back = min(full, have + max(1, full * POTION_PERCENT // 100))
+                if kind == "hp_potions":
+                    unit.hp = back
+                else:
+                    unit.mp = back
+
     def take_turn(self, unit):  # noqa: C901 - one turn, in order
         # Turn Start
         unit.parry = unit.provoking = None    # the stances last until now
@@ -5766,6 +5789,7 @@ class Battle(object):
         actions = unit.stats().get("attacks_per_turn", 1)
         extra = 0                             # Extra Attacks earned this turn
         chained = 0                           # Extra Attacks in a row (cap)
+        self.drink_potions(unit)              # free, like a bonus action
         cast = self.bonus_plan(unit)          # bonus actions, before the attack
         while cast is not None:               # (each is a buff that isn't up yet)
             self.execute(unit, cast)

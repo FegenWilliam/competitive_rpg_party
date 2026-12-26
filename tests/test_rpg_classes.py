@@ -1095,7 +1095,17 @@ class BlockTest(unittest.TestCase):
         self.assertEqual(five.stats()["block_chance"], 50)          # nothing picked yet
         five.choose(DOUBLE_BLOCK)
         self.assertEqual((five.stats()["block_chance"], five.stats()["block_reduction"]), (100, 60))
-        five.choose(BETTER_BLOCK)
+        with self.assertRaises(ValueError):                    # a swap isn't free
+            five.choose(BETTER_BLOCK)
+        poor = Purse(gold=4999, reforging_crystals=1)
+        with self.assertRaises(ValueError):
+            five.choose(BETTER_BLOCK, poor)
+        self.assertEqual((five.class_choice(), poor.reforging_crystals), (DOUBLE_BLOCK, 1))
+        purse = Purse(gold=5000, reforging_crystals=1)
+        five.choose(DOUBLE_BLOCK, purse)                       # the same pick: free
+        self.assertEqual(purse.gold, 5000)
+        five.choose(BETTER_BLOCK, purse)
+        self.assertEqual((purse.gold, purse.reforging_crystals), (0, 0))
         self.assertEqual((five.stats()["block_chance"], five.stats()["block_reduction"]), (50, 95))
         with self.assertRaises(ValueError):
             self.blocker("Defender", 3).choose(DOUBLE_BLOCK)       # not before rank 5

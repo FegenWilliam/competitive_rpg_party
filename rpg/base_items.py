@@ -1573,6 +1573,17 @@ DUNGEON_REWARD_CHEST_POOL = tuple(b.name for b in BASE_ITEMS
                                   and b.name not in PLAYTEST_1_OTHER_SOURCE)
 
 
+# A new party: the player picks a weapon type per character and gets this
+# Level 1 weapon, Normal, +0. Nothing else, no gold (designer, 2026-12-26).
+STARTING_WEAPONS = {"sword": "Iron Sword", "bow": "Wooden Bow", "spear": "Iron Spear",
+                    "axe": "Iron Axe", "staff": "Wooden Staff"}
+
+
+def starting_weapon(weapon_type, rng=random):
+    base = next(b for b in BASE_ITEMS if b.name == STARTING_WEAPONS[weapon_type])
+    return base.create(1, "normal", 1, rng)
+
+
 def bases_for(kind, level=None, bases=None):
     """Base items of this Bundle slot whose Level is within +-10 of the
     Bundle's level (any Level when level is None)."""

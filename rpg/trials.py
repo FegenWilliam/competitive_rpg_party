@@ -15,9 +15,9 @@
   20 floors (1-20, 21-40, ...).
 - Party bonuses are rewards only: exp, gold, loot (and guarantees, like a
   rare item from the next boss). Exp and gold % apply to each battle's
-  rewards; loot % and guarantees wait for the rewards session.
+  rewards; loot % raises drop chances; a guarantee is Bundles from the next boss.
 
-Every number below is a FIRST DRAFT for the designer's balance pass.
+The designer's balance pass on difficulty 1 is done (2026-12-16).
 """
 
 MAX_GRADE = 5
@@ -226,7 +226,6 @@ TRIALS = dict((t.name, t) for t in [
 # a bucket: the bigger a Trial's total reward (all grades, guarantees
 # counted), the rarer it is there. Each bucket keeps the previous one's
 # Trials (staples always), so grades can still climb after it moves on.
-# FIRST DRAFT for the designer's balance pass.
 WEIGHTS = {
     1: [
         {  # floors 1-20

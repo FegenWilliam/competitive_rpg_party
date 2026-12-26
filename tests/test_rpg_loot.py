@@ -221,6 +221,25 @@ class SellTests(unittest.TestCase):
         inv.break_down(item)
         self.assertEqual((inv.free_slots, inv.enhancement_crystals), (0, 7))
 
+    def test_token_ring_breaks_down_like_a_level_85_chest_item(self):
+        from rpg.base_items import BASE_ITEMS
+        ring = next(b for b in BASE_ITEMS if b.name == loot.TOKEN_RING).create(5, "normal")
+        self.assertEqual(loot.break_down_crystals(ring), {"transcendence_crystals": 2})
+
+    def test_starting_weapons(self):
+        from rpg.base_items import starting_weapon
+        for kind in ("sword", "bow", "spear", "axe", "staff"):
+            w = starting_weapon(kind, random.Random(1))
+            self.assertEqual((w.weapon_type, w.rarity, w.enhancement, w.item_level,
+                              w.level_requirement), (kind, "normal", 0, 1, 1))
+
+    def test_potions_stack_and_are_filtered(self):
+        inv = Inventory(size=2)
+        self.assertEqual(inv.add_crystals("hp_potions", 60), 0)
+        self.assertEqual((inv.hp_potions, inv.free_slots), (60, 0))
+        self.assertEqual(LootFilter(crystal_limits={"hp_potions": 5}).wants_crystals(
+            "hp_potions", 3, 4), 1)
+
     def test_unique_items_have_no_price(self):
         with self.assertRaises(ValueError):
             loot.sell_price(self.item("unique", 5))

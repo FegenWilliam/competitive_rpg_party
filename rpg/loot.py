@@ -216,11 +216,14 @@ CHEST_ITEM_BREAK_DOWN = (
     (95, "transcendence_crystals", 5),
     (100, "transcendence_crystals", 10),
 )
+# Bought with a Demon Lord's Token, mainly to turn it into Transcendence
+# Crystals (designer): breaks down like the chest items of its Level.
+TOKEN_RING = "Demon Lord's Ring(Replica)"
 
 
 def _chest_item_crystals(item):
     from .base_items import BASE_ITEMS, DUNGEON_REWARD_CHEST_POOL
-    if item.name in DUNGEON_REWARD_CHEST_POOL:
+    if item.name in DUNGEON_REWARD_CHEST_POOL or item.name == TOKEN_RING:
         level = next(b.level for b in BASE_ITEMS if b.name == item.name)
         for highest, kind, amount in CHEST_ITEM_BREAK_DOWN:
             if level <= highest:
@@ -248,7 +251,13 @@ def break_down_crystals(item):
 INVENTORY_SLOTS = 60
 # How many crystals fit in one slot (designer, 2026-12-26). It sets how much a
 # party can hoard.
-CRYSTAL_STACK_SIZE = dict((kind, 50) for kind in CRYSTAL_KINDS)
+# Potions (EXPERIMENTAL, designer 2026-12-26: to see how strong consumables
+# are) stack like them (assumed). They have no price.
+POTION_NAMES = {"hp_potions": "HP Potions", "mp_potions": "MP Potions"}
+POTION_KINDS = tuple(POTION_NAMES)
+POTION_PERCENT = 10          # of max HP / MP
+STACK_KINDS = CRYSTAL_KINDS + POTION_KINDS
+CRYSTAL_STACK_SIZE = dict((kind, 50) for kind in STACK_KINDS)
 
 
 class InventoryFull(Exception):
@@ -271,8 +280,8 @@ class LootFilter(object):
                  crystal_list_mode="black"):
         if crystal_list_mode not in ("black", "white"):
             raise ValueError("The crystal list is black or white.")
-        for kind in list(crystal_limits or {}) + list(crystal_list):
-            if kind not in CRYSTAL_KINDS:
+        for kind in list(crystal_limits or {}) + list(crystal_list):   # potions too
+            if kind not in STACK_KINDS:
                 raise ValueError("Unknown crystal: %r" % (kind,))
         if any(n < 0 for n in (crystal_limits or {}).values()):
             raise ValueError("A crystal limit can't be negative.")
@@ -316,8 +325,10 @@ class LootFilter(object):
 
 
 class CrystalStack(object):
+    """Crystals or potions of one kind, in one slot."""
+
     def __init__(self, kind, amount):
-        if kind not in CRYSTAL_KINDS:
+        if kind not in STACK_KINDS:
             raise ValueError("Unknown crystal: %r" % (kind,))
         self.kind = kind
         self.amount = amount
@@ -449,5 +460,5 @@ class Inventory(object):
                 self.remove_crystals(kind, n)
 
 
-for _kind in CRYSTAL_KINDS:       # inventory.upgrade_crystals... like a Purse
+for _kind in STACK_KINDS:         # inventory.upgrade_crystals... like a Purse
     setattr(Inventory, _kind, property(lambda self, kind=_kind: self.crystals(kind)))

@@ -143,6 +143,8 @@ CRYSTAL_DROP_PERCENT = {
     "transcendence_crystals": (0.025, 0.125),
 }
 CRYSTALS_PER_DROP = 1
+# EXPERIMENTAL potions, the same way (designer, 2026-12-26). Each kind.
+POTION_DROP_PERCENT = {"hp_potions": (0.1, 1), "mp_potions": (0.1, 1)}
 # Bundles, the same way (designer, 2026-12-26): (% normal enemy, % boss).
 BUNDLE_DROP_PERCENT = (0.5, 3)
 # Bosses of these floors always drop one (designer, 2026-12-26).
@@ -156,10 +158,11 @@ def drop_percent(percent, loot_bonus=0):
     return min(100.0, percent * (100 + loot_bonus) / 100.0)
 
 
-def roll_crystals(count, boss, loot_bonus, rng):
-    """{kind: amount} dropped by `count` beaten enemies."""
+def roll_crystals(count, boss, loot_bonus, rng, chances=None):
+    """{kind: amount} dropped by `count` beaten enemies. chances: another
+    table than the crystals' (POTION_DROP_PERCENT)."""
     found = {}
-    for kind, percents in CRYSTAL_DROP_PERCENT.items():
+    for kind, percents in (CRYSTAL_DROP_PERCENT if chances is None else chances).items():
         chance = drop_percent(percents[1 if boss else 0], loot_bonus)
         n = sum(CRYSTALS_PER_DROP for _ in range(count) if rng.random() * 100 < chance)
         if n:
@@ -304,6 +307,7 @@ class BattleRecord(object):
         self.rewards = (0, 0, [])     # (exp, gold, loot) if it counted
         self.loot_bonus = 0           # % on drop chances (Trials, accessories, Lucky, Area Level)
         self.crystals = {}            # {kind: amount} dropped
+        self.potions = {}
         self.lucky_roll = 0           # % party Lucky Roll chance, for the rewards session
 
 
@@ -357,7 +361,7 @@ class DungeonRun(object):
         self.loot_filter = loot_filter
         self.loot = []         # this run's Bundles and items still carried
         self.left_behind = []  # ignored, no room, or swapped out
-        self.crystals = {}     # {kind: how many were picked up this run}
+        self.crystals = {}     # {kind: how many were picked up this run}, potions too
         self.battles = []      # BattleRecord per battle fought
         self.hp = {}           # name -> current HP / MP (None = full)
         self.mp = {}
@@ -405,7 +409,7 @@ class DungeonRun(object):
                   and c.primordial_storm[2] == floor]
         result = Battle(allies, placed, self.rng, floor=floor,
                         difficulty=self.dungeon.difficulty, fires=fires,
-                        storms=storms).run()
+                        storms=storms, potions=self.inventory).run()
         for name, (hp, mp) in result.allies.items():
             self.hp[name], self.mp[name] = hp, mp
         record = BattleRecord(number, floor, boss_room, result)
@@ -444,8 +448,11 @@ class DungeonRun(object):
             record.crystals = roll_crystals(len(beaten), boss_room, record.loot_bonus, self.rng)
             for kind, n in sure_crystals.items():
                 record.crystals[kind] = record.crystals.get(kind, 0) + n
-            for kind, n in record.crystals.items():
-                self.pick_up_crystals(kind, n)
+            record.potions = roll_crystals(len(beaten), boss_room, record.loot_bonus, self.rng,
+                                           POTION_DROP_PERCENT)
+            for found in (record.crystals, record.potions):
+                for kind, n in found.items():
+                    self.pick_up_crystals(kind, n)
             self.add_rewards(gold, loot)
         if result.winner != ALLY:
             self.levels_gained = self.finish()
