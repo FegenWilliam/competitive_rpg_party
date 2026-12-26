@@ -151,6 +151,7 @@ class ChestTests(unittest.TestCase):
         self.assertEqual(loot.CHEST_CURRENCY, {
             "gold": 50000, "enhancement_crystals": 50, "upgrade_crystals": 20,
             "removal_crystals": 15, "reforging_crystals": 8, "polishing_crystals": 5,
+            "altering_crystals": 5,
             "transcendence_crystals": 1})
 
 

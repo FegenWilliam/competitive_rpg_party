@@ -1093,6 +1093,44 @@ class ModCrystalTest(unittest.TestCase):
             seen.add(new.value)
         self.assertTrue(min(seen) < 3 * low + high and max(seen) > 3 * high + low)
 
+    def test_altering_rerolls_the_implicit(self):
+        from rpg.base_items import BASE_ITEMS
+        from rpg.enhancement import alter_implicit
+        from rpg.equipment import item_from_dict
+        base = dict((b.name, b) for b in BASE_ITEMS)
+        rng = random.Random(3)
+        robe = base["Student Robes"].create(5, "epic", 1, rng)        # 3-5% MATK, 8-10 MATK
+        robe = item_from_dict(robe.to_dict())
+        inherent, seen = dict(robe.inherent), set()
+        for _ in range(200):
+            alter_implicit(robe, Purse(altering_crystals=1), rng)
+            seen.add(tuple(sorted(robe.implicits.items())))
+        self.assertEqual(len(seen), 9)                                # both roll, apart
+        self.assertEqual(robe.inherent, inherent)
+        belt, lines = base["Leather Belt"].create(1, "normal", 1, rng), set()
+        for _ in range(300):
+            alter_implicit(belt, Purse(altering_crystals=1), rng)
+            lines.add((belt.inherent["hp"], belt.implicits["physical_defense"]))
+        self.assertEqual(len(lines), 36)                              # both lines, 10-15 and 5-10
+        purse = Purse(altering_crystals=1)
+        fixed = [b for b in BASE_ITEMS if not b.implicit_can_change(1)]
+        self.assertTrue(fixed)
+        for item in [b.create(1, "normal", 1, rng) for b in fixed] + [Weapon("X", "sword", attack=5)]:
+            with self.assertRaises(ValueError):
+                alter_implicit(item, purse, rng)
+        self.assertEqual(purse.altering_crystals, 1)                  # none wasted
+
+    def test_every_base_can_be_altered_or_is_refused(self):
+        from rpg.base_items import BASE_ITEMS
+        from rpg.enhancement import alter_implicit
+        rng = random.Random(4)
+        for b in BASE_ITEMS:
+            if b.implicit_can_change(1):
+                item = b.create(3, "rare", 1, rng)
+                keys = set(item.implicits)
+                alter_implicit(item, Purse(altering_crystals=1), rng)
+                self.assertEqual(set(item.implicits), keys)
+
     def test_polishing_needs_a_range(self):
         # a mod that always rolls the same (Challenger): no crystal wasted
         helm = Equipment("H", "helmet", rarity="legendary", item_level=5)

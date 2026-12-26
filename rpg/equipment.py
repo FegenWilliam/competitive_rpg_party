@@ -418,6 +418,7 @@ class Equipment(object):
         implicits = dict(implicits or {})
         check_implicits(implicits)
         self.implicits = implicits
+        self.difficulty = 1            # the dungeon's it dropped in: its implicit's range
 
     def enhance_with_mod(self, mod):
         """One enhancement step that adds a mod. If the item already has a mod
@@ -557,6 +558,7 @@ class Equipment(object):
                 "implicits": dict(self.implicits),
                 "inherent": dict(self.inherent),
                 "level_requirement": self.level_requirement,
+                "difficulty": self.difficulty,
                 "inherent_ranges": dict((k, list(v)) for k, v in
                                         (getattr(self, "inherent_ranges", None) or {}).items())}
 
@@ -789,6 +791,7 @@ def item_from_dict(d):
     item = _item_from_dict(d)
     if item is not None:
         item.level_requirement = d.get("level_requirement", 1)
+        item.difficulty = d.get("difficulty", 1)
         if d.get("inherent_ranges"):
             item.inherent_ranges = dict((k, tuple(v)) for k, v in d["inherent_ranges"].items())
     return item

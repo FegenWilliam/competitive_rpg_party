@@ -141,7 +141,8 @@ def roll_bundle(floor, difficulty, lucky_roll=0, category=None, rng=random, rari
 # that is either.
 CHEST_CURRENCY = {"gold": 50000, "enhancement_crystals": 50, "upgrade_crystals": 20,
                   "removal_crystals": 15, "reforging_crystals": 8,
-                  "polishing_crystals": 5, "transcendence_crystals": 1}
+                  "polishing_crystals": 5, "altering_crystals": 5,
+                  "transcendence_crystals": 1}
 
 
 class Chest(object):

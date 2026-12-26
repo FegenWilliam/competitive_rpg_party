@@ -24,7 +24,7 @@ Mods have an internal level (a new mod is 1, each improvement +1). A
 Reforging Crystal (rare; no gold) swaps a mod for another random
 one at level 1, which lowers +N by the old mod's level - 1. The other mod
 crystals: Transcendence (swap, keeps the level), Removal, Upgrade, Polishing
-(rerolls the mod's values).
+(rerolls the mod's values). The Altering Crystal rerolls the item's implicit.
 
 Max +50. No failure: the cost just keeps going up with +N (rarity and
 item level don't change it). Unique items are fixed as they are.
@@ -75,7 +75,8 @@ CRYSTAL_NAMES = {"enhancement_crystals": "Enhancement Crystals",
                  "removal_crystals": "Removal Crystals",
                  "transcendence_crystals": "Transcendence Crystals",
                  "upgrade_crystals": "Upgrade Crystals",
-                 "polishing_crystals": "Polishing Crystals"}
+                 "polishing_crystals": "Polishing Crystals",
+                 "altering_crystals": "Altering Crystals"}
 CRYSTAL_KINDS = tuple(CRYSTAL_NAMES)
 
 
@@ -951,6 +952,24 @@ def polish_mod(item, index, purse, rng=None, pool=None):
     item.mods[index] = _leveled_to(item, entries[0].roll(item, old.rarity, rng),
                                    old.level, entries, rng)
     return item.mods[index]
+
+
+def alter_implicit(item, purse, rng=None):
+    """Altering Crystal: the item's implicit is rolled again in its base's
+    range (every stat of the line; can end up lower). A belt has two implicits
+    - its first line counts as one - so both roll. Returns the new implicits."""
+    from .base_items import BASE_ITEMS
+    rng = rng or random
+    base = next((b for b in BASE_ITEMS if b.name == item.name), None)
+    if item.rarity == "unique" or base is None:
+        raise ValueError("{} has no implicit to roll.".format(item.name))
+    if not base.implicit_can_change(item.difficulty):
+        raise ValueError("The implicit on {} always rolls the same.".format(item.name))
+    purse.pay(altering_crystals=1)
+    item.implicits = base.roll_implicit(item.difficulty, rng)
+    if item.kind == "belt":
+        item.inherent = base.roll_inherent(item.item_level, item.rarity, rng)
+    return dict(item.implicits)
 
 
 def remove_mod(item, index, purse):

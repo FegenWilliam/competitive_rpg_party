@@ -139,6 +139,7 @@ CRYSTAL_DROP_PERCENT = {
     "removal_crystals": (0.24, 1.2),
     "reforging_crystals": (0.16, 0.8),
     "polishing_crystals": (0.125, 0.625),
+    "altering_crystals": (0.125, 0.625),       # the same as Polishing (designer)
     "transcendence_crystals": (0.025, 0.125),
 }
 CRYSTALS_PER_DROP = 1

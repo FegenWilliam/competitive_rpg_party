@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1312 tests (with the old prototype's), all
+**Status (2026-12-26):** 1314 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -205,7 +205,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 - **Economy list (after enemies):** character / weapon / element mastery
   EXP and curves (rename Weapon / Element Mastery in code), gold, crystal
   drops and stack size, selling, the loot bonus (all done 2026-12-26), Crafting (the implicit
-  crystal), Dungeon Reward Chest picking rules.
+  crystal, done), Dungeon Reward Chest (done). Left: rank-up gold and test.
 - **REMIND the designer (due ~2026-12-28):** is Fukuta's Holy Light Burst
   too broken? First lever: it ends Holy Sword State after use.
 
@@ -475,8 +475,8 @@ Confirmed 2026-12-16. Code names follow these where it matters
   in the game: `loot.roll_chests`, `DungeonRun.pick_chest`): 1. always one of the 23 items; 2. always a currency
   reward: gold or one of the crystals; 3. random, one of those two types.
   **Currency amounts:** 50,000 gold, or 50 Enhancement, 20 Upgrade, 15
-  Removal, 8 Reforging, 5 Polishing or 1 Transcendence Crystal(s)
-  (`loot.CHEST_CURRENCY`). *Assumed:* the 7 at even odds, the third chest
+  Removal, 8 Reforging, 5 Polishing, 5 Altering or 1 Transcendence Crystal(s)
+  (`loot.CHEST_CURRENCY`). *Assumed:* the 8 at even odds, the third chest
   50/50, gold bonuses don't raise its gold, the exact item is shown.
   **The item's rarity follows floor 100's drop chances** (20 / 40 / 30 /
   10%), Lucky Roll included. Playtest 1 pool (`base_items.DUNGEON_REWARD_CHEST_POOL`,
@@ -4016,13 +4016,17 @@ specializes in:
       mod that drops is removed.
     - **Polishing Crystal:** rerolls the mod's range; above level 1 every level's roll is rerolled too. Same mod, Mod
       Rarity and level, +N stays. (`polish_mod`)
+    - **Altering Crystal (designer, 2026-12-26): a Polishing Crystal for the implicit.** Rerolls every stat of the line in the
+      base's range; can end up lower. Same drop rate as Polishing. (`alter_implicit`) *Assumed:* a belt rolls both its
+      lines (it has 2 implicits); implicits that are always the same are refused, no crystal wasted; 5 of them in the
+      Dungeon Reward Chest's currency reward, like Polishing.
     - *Assumed:* Transcendence's new mod rolls its own rarity, isn't one the item has, and its value is rolled anew for
       every level; an Upgrade that drops takes away exactly what the last level gave (`Modifier.gains`); Upgrade can't
       be used at +50 or on mods that can't be improved; Polishing keeps the new values even if they're lower, and can't be used
       on a mod that always rolls the same value (no crystal wasted).
     - **Drop rates (designer, 2026-12-26, in the game), enemy / boss:** Upgrade 0.4% / 2%, Removal 0.24% / 1.2%, Reforging
-      0.16% / 0.8%, Polishing 0.125% / 0.625%, **Transcendence 0.025% / 0.125%**. Loot bonus counts. Set so that a full
-      clear without Trials gives about 25 / 15 / 10 / 8 / 1.6 of them (Enhancement Crystals: 63).
+      0.16% / 0.8%, Polishing and Altering 0.125% / 0.625% each, **Transcendence 0.025% / 0.125%**. Loot bonus counts. Set so that a full
+      clear without Trials gives about 25 / 15 / 10 / 8 / 8 / 1.6 of them (Enhancement Crystals: 63).
       (`dungeon.CRYSTAL_DROP_PERCENT`; `transcend`, `remove_mod`, `upgrade_mod`)
   - **How much an improvement adds:** see Mods (a new roll, or the mod's own
     rule if Exceptional).
@@ -4678,8 +4682,9 @@ specializes in:
         "Expect exceptions." See Soar below.
 - **Crafting** ("Crystals and Mod Modification", own section later):
   Enhancement Crystals **drop normally**, and **unused gear can be
-  converted into them** (extra source). Also there: the planned crystal
-  that improves Implicits, Reforging, mod changes. Not designed yet.
+  converted into them** (extra source). **Done (2026-12-26):** the mod
+  crystals and the Altering Crystal (implicits); see Reforge under
+  Enhancement. That's all of Crafting for now.
 - **Area Level** (2026-12-18, `dungeon.area_level`): tied to floors;
   **the character level equivalent for monsters**. **Playtest 1: half the
   floor** (floor 100 = 50; `(floor + 1) // 2`). Later the level cap may
