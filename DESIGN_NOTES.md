@@ -470,8 +470,11 @@ Confirmed 2026-12-16. Code names follow these where it matters
   duplicates, **only rare loot, never starting gear** ("Rare Special" is
   merged into Unique).
 - **Dungeon Reward Chest** (2026-12-20) - the final reward for clearing
-  floor 100 (the dungeon's special clear reward). How it picks is
-  undesigned. Playtest 1 pool (`base_items.DUNGEON_REWARD_CHEST_POOL`,
+  floor 100 (the dungeon's special clear reward). **Three chests, the
+  party picks one, and each shows what's inside** (designer, 2026-12-26;
+  not built yet): 1. always one of the 23 items; 2. always a currency
+  reward: gold or one of the crystals; 3. random, one of those two types.
+  *Open:* the currency amounts, the item's rarity. Playtest 1 pool (`base_items.DUNGEON_REWARD_CHEST_POOL`,
   built by the playtest 1 rule): **every base of Level 70+** except the
   Demon Lord's Ring(Replica) - 23 items.
 - **Innate Spell** - the spell a staff or tome comes with (Gale,
@@ -4744,8 +4747,8 @@ specializes in:
   per Area Level (the Goblin is done: see "Enemies and spawns").
 - **Dungeon run placeholders** (built in `rpg/dungeon.py`): rewards are 0
   until the rewards session. Default formation: columns 1, 3, 5, 7.
-- **Dungeon clear reward (Dungeon Reward Chest):** how it picks from its
-  pool (playtest 1: the 23 Level 70+ bases).
+- **Dungeon clear reward (Dungeon Reward Chest):** the amounts of its
+  currency reward and the rarity of its item (three chests, pick one).
 - **Progression** (rabbit hole): character exp curve, and the arts exp
   bars (one per arts type: how exp is gained, what levels 21-50 give).
 - **Skills**: the extras line (how it unlocks), tome unique skills.
