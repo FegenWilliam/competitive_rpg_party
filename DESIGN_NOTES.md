@@ -53,11 +53,11 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1322 tests (with the old prototype's), all
+**Status (2026-12-26):** 1333 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
-placeholders. Not yet: menus, the main game loop, a save file for a whole
+placeholders. The main game loop is in (`rpg/game.py`). Not yet: menus, AI parties, a save file for a whole
 game.
 
 | File | What's in it |
@@ -80,6 +80,7 @@ game.
 | `rpg/trials.py` | Floor Trials: grades I-V, Trial Preference, enemy effects, reward bonuses, pools per 20 floors (difficulty 1 drafted) |
 | `rpg/classes.py` | classes, perks, ranks 1-5, inheritance (`effective_class`, `replaces`), class skills, perk choices; every beginner and intermediate class |
 | `rpg/enhancement.py` | enhancement: item level, cost (gold + Enhancement Crystals), buff and mod steps, mod pool, Reforging, Purse |
+| `rpg/game.py` | the main game loop: parties, turns and rounds, dungeon list, leaderboard, token race, buying the token ring |
 | `rpg/loot.py` | Bundles (equipment drops: rarity + item level until opened), Bundle rolls |
 | `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp handed out right away |
 
@@ -507,6 +508,13 @@ Confirmed 2026-12-16. Code names follow these where it matters
   party of 4 characters. Leaderboard. Shared map.
 - Main loop: the party whose turn it is picks a dungeon from the list,
   crawls until wiped, then respawns.
+- **The loop is built (2026-12-26, `rpg/game.py`, no menus yet):** a **round** is one turn per party, always in the same
+  order. A **turn** is prep, then one run until wipe or clear; then the party respawns and the next one goes. The race
+  ends the moment a party reaches 10 tokens. The dungeon list has one entry for now ("Dungeon 1", a placeholder name).
+  *Assumed:* the turn order is the order the parties were created in; the round isn't finished after a win, so going
+  first is a small edge; leaderboard ties go to the deepest floor, then to who got there in fewer runs; floor 100's
+  chest has to be picked before that party's next run; the token ring is Normal, +0, Item Level 5. A party that can't
+  enter (gear it can't use) keeps its turn. Menus, AI and tests all use `Game.start_run` / `end_turn` / `take_turn`.
 - **Prep before entering is the whole game.** Combat is auto-battle.
   Stats and gearing are the core.
 - Everything is saved in a JSON file; save and load are required.
@@ -4788,7 +4796,7 @@ specializes in:
   about run 8, but 40% of Back line parties still don't.
 - **Buying the Demon Lord's Ring(Replica) with a token does set the party back in the race** (designer, 2026-12-26). It's
   mainly a way to turn a token into Transcendence Crystals: it breaks down into 2 (*assumed*, like the Level 85 chest items;
-  `loot.TOKEN_RING`). Bought from a menu, not built yet.
+  `loot.TOKEN_RING`). Bought with `Party.buy_token_ring`; its menu isn't built yet.
 - **Demon Lord's Tokens are not inventory items:** just the playtest's
   score tally (alpha/beta only; may be repurposed later).
 - **Equipment drop rarity by floor** (given 2026-12-17, "about something
