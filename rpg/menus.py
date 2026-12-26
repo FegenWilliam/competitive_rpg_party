@@ -18,9 +18,10 @@ from .base_items import (BASE_ITEMS, NEGATED_IMPLICITS, SHORT_NAMES, STARTING_WE
 from .character import BLOOD_SACRIFICE_MAX, MAX_MASTERY, exp_to_next, mastery_exp_to_next
 from .classes import BEGINNER, CHOICE_SWAP_COST, CLASSES, MAX_RANK
 from .combat import STRATEGIES, check_formation
-from .constants import ATTRIBUTES, EQUIPMENT_SLOTS, PARTY_SIZE
+from .constants import (ATTRIBUTES, EQUIPMENT_SLOTS, PARTY_SIZE, SUBWEAPON_TYPES,
+                        WEAPON_TYPES)
 from .dungeon import TOKENS_TO_WIN, EntryBlocked
-from .equipment import SLOTS_FOR_KIND
+from .equipment import RARITIES, SLOTS_FOR_KIND
 from .game import (MAX_PARTIES, STUCK_BUNDLES, STUCK_GOLD, TOKEN_RING_COST, Game,
                    new_party)
 from .loot import (BUNDLE_RARITIES, POTION_NAMES, STACK_KINDS, TOKEN_RING, Bundle, CrystalStack,
@@ -509,16 +510,48 @@ def settings_menu(m):
 
 
 # --- The bag ------------------------------------------------------------------------------
+BAG_SORTS = (("rarity", "Rarity, best first"), ("level", "Equip level, highest first"),
+             ("type", "Type: axe, dagger, helmet, pants..."), (None, "Off: as it dropped"))
+TYPE_ORDER = WEAPON_TYPES + SUBWEAPON_TYPES + tuple(SLOTS_FOR_KIND)
+
+
+def item_type(item):
+    """The slot, or for main and sub weapons the type of weapon."""
+    return (getattr(item, "weapon_type", None) or getattr(item, "subweapon_type", None)
+            or item.kind)
+
+
+def sort_bag(party):
+    """Items the way the player picked, then Bundles, then crystals and
+    potions. What's equal goes by the other two."""
+    if party.bag_sort is None:
+        return
+    first = [k for k, _ in BAG_SORTS].index(party.bag_sort)
+
+    def key(t):
+        if isinstance(t, CrystalStack):
+            return 2, STACK_KINDS.index(t.kind)
+        rarity = -RARITIES.index(t.rarity)
+        if isinstance(t, Bundle):
+            keys = [rarity, -t.level, 0]
+        else:
+            keys = [rarity, -t.level_requirement, TYPE_ORDER.index(item_type(t))]
+        return (1 if isinstance(t, Bundle) else 0, keys.pop(first)) + tuple(reversed(keys))
+    party.inventory.slots.sort(key=key)
+
+
 def bag_menu(game, party):
     inv = party.inventory
     while True:
+        sort_bag(party)
         clear()
         subheader("Bag: {} of {} slots used, {:,} gold".format(len(inv.slots), inv.size, inv.gold))
         for line in bag_summary(inv):
             print("  " + line)
         pick = menu(None, ["Open Bundles", "Look at / equip an item", "Break down items",
                            "Sell items or Bundles", "Throw crystals or potions away",
-                           "See everything", "Lock or unlock items"])
+                           "See everything", "Lock or unlock items",
+                           "Sort: " + dict(BAG_SORTS)[party.bag_sort]])
         if pick is None:
             return
         clear()
@@ -550,6 +583,10 @@ def bag_menu(game, party):
             for t in choose_many("Lock or unlock which (locked: can't be sold or broken down)",
                                  bag_items(inv)):
                 lock_or_unlock(t)
+        elif pick == 7:
+            pick = menu("Sort the bag by", [text for _, text in BAG_SORTS])
+            if pick is not None:
+                party.bag_sort = BAG_SORTS[pick][0]
         else:
             stacks = [t for t in inv.slots if isinstance(t, CrystalStack)]
             for t in choose_many("Throw away which", stacks):
@@ -849,6 +886,7 @@ def prep(game, party, path=None):
     """The party's turn before its run. Returns the dungeon, or None to quit.
     path: the save file."""
     while True:
+        sort_bag(party)
         saved = autosave(game, path)
         clear()
         inv = party.inventory

@@ -113,6 +113,34 @@ class PrepTest(MenuCase):
         self.typed([1, "all", "", 0], menus.bag_menu, g, g.party)
         self.assertEqual([t.rarity for t in menus.bag_items(g.party.inventory)], ["normal", "epic"])
 
+    def test_sorting_the_bag(self):
+        g = Game([self.party()], [cave()], seed=1)
+        bag, rng = g.party.inventory, random.Random(1)
+        make = lambda name, rarity: next(b for b in BASE_ITEMS if b.name == name).create(
+            1, rarity, 1, rng)
+        bag.add_crystals("polishing_crystals", 1)
+        bag.add(Bundle("epic", 1))
+        for name, rarity, level in (("Leather Pants", "rare", 1), ("Iron Dagger", "epic", 3),
+                                    ("Iron Axe", "normal", 9), ("Hat", "normal", 1),
+                                    ("Iron Sword", "normal", 5), ("Iron Bucket", "rare", 2)):
+            bag.add(make(name, rarity))
+            bag.slots[-1].level_requirement = level
+        dropped = list(bag.slots)
+
+        def sort(option):
+            self.typed([8, option, 0], menus.bag_menu, g, g.party)
+            self.assertEqual(len(bag.slots), len(dropped))
+            self.assertIsInstance(bag.slots[-2], Bundle)            # then the crystals
+            return [t.name for t in menus.bag_items(bag)]
+        self.assertEqual(sort(1), ["Iron Dagger", "Iron Bucket", "Leather Pants", "Iron Sword",
+                                   "Iron Axe", "Hat"])
+        self.assertEqual(sort(2), ["Iron Axe", "Iron Sword", "Iron Dagger", "Iron Bucket",
+                                   "Hat", "Leather Pants"])
+        self.assertEqual(sort(3), ["Iron Sword", "Iron Axe", "Iron Dagger", "Iron Bucket", "Hat",
+                                   "Leather Pants"])
+        for b in BASE_ITEMS:                                        # every type has its place
+            self.assertIn(menus.item_type(b.create(1, "normal", 1, rng)), menus.TYPE_ORDER)
+
     def test_locked_items_stay(self):
         g = Game([self.party()], [cave()], seed=1)
         bag, rng = g.party.inventory, random.Random(1)

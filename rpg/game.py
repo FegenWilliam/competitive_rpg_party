@@ -57,6 +57,7 @@ class Party(object):
         self.inventory = Inventory()
         self.loot_filter = LootFilter()
         self.trial_preference = TrialPreference()
+        self.bag_sort = None          # "rarity", "level" or "type"; None = as it dropped
         self.formation = None         # {character name: column}; None = the default
         self.tokens = 0
         self.runs = 0

@@ -23,7 +23,7 @@ from .trials import TrialPreference
 VERSION = 1
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "saves")
 COUNTERS = ("tokens", "runs", "clears", "best_floor", "best_floor_run",
-            "stuck_runs", "helped")
+            "stuck_runs", "helped", "bag_sort")
 
 
 class SaveError(Exception):
@@ -111,7 +111,7 @@ def party_from_dict(d):
     p.chests = [Chest(item_from_dict(ch["item"]), ch["currency"], ch["amount"])
                 for ch in d["chests"]]
     for k in COUNTERS:
-        if k in d or k not in ("stuck_runs", "helped"):
+        if k in d or k not in ("stuck_runs", "helped", "bag_sort"):
             setattr(p, k, d[k])
     if "stuck_runs" not in d:                 # saved before it was counted
         p.stuck_runs = d["runs"] if d["best_floor"] == 1 else 0

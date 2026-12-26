@@ -543,9 +543,12 @@ Confirmed 2026-12-16. Code names follow these where it matters
   fights aren't shown. **Trials stay on for a new party** (easiest one offered).
   - **Locking items (designer, 2026-12-26):** a locked item can't be sold or broken down and isn't in those lists, so
     "all" is safe. Lock or unlock from the bag or the item's own screen; it stays locked when worn, and in the save.
+  - **Sorting the bag (designer, 2026-12-26; replaces "no sorted bag" above):** by rarity, by equip level, or by type
+    (the slot; for main and sub weapons the type of weapon). A setting per party (`Party.bag_sort`), kept in the save and
+    used by every list of the bag. *Assumed:* off at first, best / highest first, then Bundles, then crystals.
   - **Planned, not built (designer, 2026-12-26, playtest 1): better bulk selling and breaking down.** First choose by gear
-    requirement (e.g. only INT gear), then pick from that list. Now both show the whole bag, in the order things dropped
-    (`menus.choose_many`). This replaces "no sorted bag" above for these two screens. Claude's `sell` / `break` can only
+    requirement (e.g. only INT gear), then pick from that list. Now both show the whole bag
+    (`menus.choose_many`). Claude's `sell` / `break` can only
     narrow by rarity and level, so they need the same filter. *Still to decide:* where gear that needs two attributes
     (Ianium Plate: STR and INT, daggers: STR/DEX) or none (amulets, rings) is listed.
 - **Prep before entering is the whole game.** Combat is auto-battle.

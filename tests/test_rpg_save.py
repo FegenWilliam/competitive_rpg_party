@@ -87,6 +87,7 @@ class SaveCase(unittest.TestCase):
                                    ["polishing_crystals"], "white")
         p.trial_preference = TrialPreference(["Swarm"], ["Warded"], {"damage": 50}, ["gold", "exp"],
                                              "harder")
+        p.bag_sort = "type"
         p.formation = {"Tank": 0, "Axe": 2, "Mage": 4, "Cleric": 6}
         p.tokens, p.runs, p.clears, p.best_floor, p.best_floor_run = 3, 40, 2, 100, 38
         p.chests = roll_chests(100, 1, 0, rng)
@@ -111,7 +112,7 @@ class ExactTest(SaveCase):
         for best, stuck in ((1, 7), (2, 0)):
             p.runs, p.best_floor = 7, best
             d = through_json(save.party_to_dict(p))
-            del d["stuck_runs"], d["helped"]
+            del d["stuck_runs"], d["helped"], d["bag_sort"]
             self.assertEqual(save.party_from_dict(d).stuck_runs, stuck)
         p.helped = True                       # and it stays used up
         self.assertTrue(save.party_from_dict(through_json(save.party_to_dict(p))).helped)
