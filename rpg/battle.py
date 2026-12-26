@@ -3062,6 +3062,7 @@ class Battle(object):
         """`unit`'s healing spell lands on an ally."""
         healed = unit.character.heal_amount(
             skill, unit.stats() if stats is None else stats, patient.max_hp, middle)
+        self.summary.heal(unit.uid, min(healed, patient.max_hp - patient.hp))
         patient.hp = min(patient.max_hp, patient.hp + healed)
         if skill.stagger_cure_all:
             patient.movement.staggered = 0

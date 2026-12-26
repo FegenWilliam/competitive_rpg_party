@@ -4,6 +4,7 @@ works in the PyCharm run console."""
 import os
 import re
 import sys
+import time
 
 COLORS = {
     "reset": "\033[0m",
@@ -31,6 +32,7 @@ def c(text, color):
 
 PAGE = 15          # lines of a long list shown at once
 WIDTH = 100        # short options share lines up to this wide
+listener = None    # playlog.PlayLog: hears every key, note and !comment
 _notes = []        # what happened since the last screen, shown again on the next
 
 
@@ -57,6 +59,8 @@ def note(text):
     """Say what happened. Survives the next clear()."""
     print(text)
     _notes.append(text)
+    if listener is not None:
+        listener.note(text)
 
 
 def width(text):
@@ -96,12 +100,27 @@ def subheader(title):
     print(c("-- {} --".format(title), "yellow"))
 
 
-def _read(prompt):
+def _input(prompt):
     try:
         return input(prompt)
     except EOFError:
         print()
         sys.exit(0)
+
+
+def _read(prompt):
+    """What's typed. "!too hard" at any question is a comment for the
+    playtest log, not an answer."""
+    while True:
+        asked = time.time()
+        answer = _input(prompt)
+        if listener is None:
+            return answer
+        if not answer.strip().startswith("!"):
+            listener.key(prompt, answer, time.time() - asked)
+            return answer
+        listener.comment(answer.strip()[1:].strip())
+        print(c("  Noted in the playtest log.", "green"))
 
 
 def pause(msg="Press Enter to continue..."):

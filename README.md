@@ -19,6 +19,11 @@ The race saves itself at every turn screen and after every run, one file per
 race in `saves/`. Pick "Continue" at the start to go on. Quit during a run and
 you're back at the start of that turn. A race that's won is removed.
 
+**Playtest log:** everything that happens in a race is written to
+`logs/<race>.jsonl`: every choice, run, fight and error. Type `!` and anything at
+any question (`!this boss is too hard`) to add a comment. Send that one file along
+with feedback.
+
 ## How it works
 
 1. **Make a party.** Each character gets a name, a beginner class, a weapon and

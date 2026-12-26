@@ -6,8 +6,12 @@ menu shows things, asks, and calls them. Whatever a rule refuses is printed.
 
 import copy
 import os
+import sys
+import time
+import traceback
 
 from . import enhancement as craft
+from . import ui
 from .attributes import effects_for
 from .base_items import (BASE_ITEMS, NEGATED_IMPLICITS, SHORT_NAMES, STARTING_WEAPONS,
                          item_card)
@@ -20,6 +24,7 @@ from .equipment import SLOTS_FOR_KIND
 from .game import MAX_PARTIES, TOKEN_RING_COST, Game, new_party
 from .loot import (BUNDLE_RARITIES, POTION_NAMES, STACK_KINDS, TOKEN_RING, Bundle, CrystalStack,
                    InventoryFull, break_down_crystals, sell_price)
+from .playlog import PlayLog
 from .rivals import fill_with_rivals
 from .save import SaveError, load_game, new_path, race_name, save_game, saved_races
 from .skills import SKILLS
@@ -828,6 +833,9 @@ def prep(game, party, path=None):
                 if m.ability_points else ""
             print("  {}: {} rank {}, level {}{}".format(m.name, m.character_class, m.class_rank(),
                                                         m.level, extra))
+        if ui.listener is not None:
+            print(c("  Type !and anything, at any question, to leave a comment in the playtest log.",
+                    "dim"))
         blocked = [line for m in party.members for line in problems_text(m)]
         for line in blocked:
             print(c("  " + line, "red"))
@@ -900,6 +908,9 @@ def watch(game, dungeon):
     """Play the run, one line per floor, then the report."""
     party = game.party
     best = party.best_floor
+    game_round, log = game.round, ui.listener
+    if log is not None:
+        log.before_run(party)
     run = game.start_run(dungeon)
     clear()
     header("{} enters {}".format(party.name, dungeon.name))
@@ -929,6 +940,8 @@ def watch(game, dungeon):
         floors.append("  " + " | ".join(parts))
         print(floors[-1])
     game.end_turn()
+    if log is not None:
+        log.after_run(game_round, party, run)
     if len(floors) > LAST_FLOORS:                    # keep the report on one screen
         if confirm("See every floor again, page by page?", False):
             clear()
@@ -1000,14 +1013,20 @@ def play(game, path=None):
         if party.rival is not None:
             rival_turn(game)
             continue
+        if ui.listener is not None:
+            ui.listener.turn(game)
         dungeon = prep(game, party, path)
         if dungeon is None:
+            if ui.listener is not None:
+                ui.listener.end("quit", game)
             return None
         watch(game, dungeon)
         autosave(game, path)
         if party.chests:
             chest_menu(party)
         pause()
+    if ui.listener is not None:
+        ui.listener.end("win", game)
     clear()
     header("{} wins the race with {} tokens!".format(game.winner.name, game.winner.tokens))
     show_leaderboard(game)
@@ -1021,8 +1040,13 @@ def rival_turn(game):
     """An AI rival preps and runs; the players see one line."""
     party, best = game.party, game.party.best_floor
     print("  {} (AI) is in the dungeon...".format(party.name))
+    game_round, log, began = game.round, ui.listener, time.time()
     party.rival.prepare(game.rng, game.parties)
+    if log is not None:
+        log.before_run(party, round(time.time() - began, 1))
     run = game.take_turn()
+    if log is not None:
+        log.after_run(game_round, party, run)
     end = "CLEARED it: +{} token{}".format(run.tokens, "" if run.tokens == 1 else "s") \
         if run.cleared else "wiped on floor {}".format(run.battles[-1].floor)
     note("  {} {}{}. Levels {}.".format(
@@ -1051,16 +1075,43 @@ def main():
         if pick is None:
             return
         if pick == 0:
-            game = new_game()
-            play(game, new_path(game))
+            logged(new_race, PlayLog())
         elif pick <= len(races):
-            continue_race(races[pick - 1])
+            logged(continue_race, PlayLog(race_name(races[pick - 1])), races[pick - 1])
         else:
             clear()
             pick = menu("Delete which race", [race_name(p) for p in races])
             if pick is not None and confirm("Delete {} for good?".format(
                     race_name(races[pick])), False):
                 os.remove(races[pick])
+
+
+def logged(what, log, *args):
+    """Play with the playtest log on. A crash goes into it."""
+    ui.listener = log
+    try:
+        what(*args)
+    except KeyboardInterrupt:
+        log.end("stopped")
+        raise
+    except Exception:
+        log.crash()
+        traceback.print_exc()
+        print(c("\nThe game broke. What happened is in {}\n"
+                "The race is saved: start the game again and pick Continue. If it breaks at the "
+                "same spot,\nchange something before the run (like the turn order).".format(
+                    log.path), "red"))
+        sys.exit(1)
+    finally:
+        ui.listener = None
+
+
+def new_race():
+    game = new_game()
+    path = new_path(game)
+    ui.listener.start(race_name(path))
+    ui.listener.race(game)
+    play(game, path)
 
 
 def continue_race(path):

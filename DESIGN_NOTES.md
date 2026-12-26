@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1363 tests, all
+**Status (2026-12-26):** 1370 tests, all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. The main game loop (`rpg/game.py`) and the menus (`rpg/menus.py`) are in: **run `play.py` to play**. AI rivals fill the empty seats (`rpg/rivals.py`). A race saves itself
@@ -82,6 +82,7 @@ after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 | `rpg/enhancement.py` | enhancement: item level, cost (gold + Enhancement Crystals), buff and mod steps, mod pool, Reforging, Purse |
 | `rpg/game.py` | the main game loop: parties, turns and rounds, dungeon list, leaderboard, token race, buying the token ring |
 | `rpg/rivals.py` | AI rivals: party line-ups, how each role spends points, gear, crafting, Trials |
+| `rpg/playlog.py` | the playtest log, `logs/<race>.jsonl` (what each event is: top of the file) |
 | `rpg/save.py` | saving and loading a race, the files in `saves/` |
 | `rpg/menus.py`, `rpg/ui.py`, `play.py` | the menus: making a party, prep, crafting, item filter, Trials, watching a run, the race; text helpers; the file to run |
 | `rpg/loot.py` | Bundles (equipment drops: rarity + item level until opened), Bundle rolls |
@@ -4864,6 +4865,9 @@ specializes in:
 - **Progression** (rabbit hole): character exp curve, and the arts exp
   bars (one per arts type: how exp is gained, what levels 21-50 give).
 - **Skills**: the extras line (how it unlocks), tome unique skills.
+- **Playtest 1 log (2026-12-26):** the designer sends `logs/<race>.jsonl` after the playtest or a major bug. To replay a
+  moment: `playlog.unpack` a "turn" event, `save.game_from_dict`, then feed the "key" answers after it to `ui._input`
+  (`tests/test_rpg_playlog.py` does exactly that). Use the same code version (the "session" event's `code`).
 - **Save/load for a whole race: done (2026-12-26).** Saved by itself at every turn screen and after every run (not during
   one: back to the turn's start). The dice are saved too, so loading can't be used to reroll the same step. One JSON
   file per race in `saves/`, about 95 KB mid-race, ~3 ms to save. Removed when the race is won (assumed).

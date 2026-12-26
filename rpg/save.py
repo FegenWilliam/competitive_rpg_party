@@ -184,8 +184,10 @@ def new_path(game, folder=None):
     base = "".join(ch for ch in names if ch.isalnum() or ch in " ,-_").strip(" ,")[:60] or "race"
     folder, n = folder or FOLDER, 1
     while True:
-        path = os.path.join(folder, base + ("" if n == 1 else " {}".format(n)) + ".json")
-        if not os.path.exists(path):
+        name = base + ("" if n == 1 else " {}".format(n))
+        path = os.path.join(folder, name + ".json")
+        log = os.path.join(os.path.dirname(folder), "logs", name + ".jsonl")   # of a finished race
+        if not os.path.exists(path) and not os.path.exists(log):
             return path
         n += 1
 
