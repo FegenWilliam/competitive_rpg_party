@@ -255,7 +255,7 @@ def run_facts(run):
                            enemies, [r.result.allies[n][0] for n in names]])
     last = run.battles[-1]
     return {"floor": last.floor, "battle": (last.number - 1) % 5 + 1, "cleared": run.cleared,
-            "result": last.result.winner, "tokens": run.tokens,
+            "result": last.result.winner, "tokens": run.tokens, "helped": run.helped,
             "trial_difficulty": run.trials.difficulty,
             "trials": [[f, offered, took] for f, offered, took in run.trials.history if took],
             "trials_passed": sum(not took for _, _, took in run.trials.history),

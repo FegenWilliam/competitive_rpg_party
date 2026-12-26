@@ -375,6 +375,7 @@ class DungeonRun(object):
         self.chests = []       # floor 100's Dungeon Reward Chests (3, a secret adds 1): pick_chest
         self.secret_rewards = []   # [(secret name, reward)] earned on a clear
         self.tokens = 0            # Demon Lord's Tokens (temporary playtest item)
+        self.helped = False        # stuck on floor 1: got help (Party.help_if_stuck)
 
     def start_battle(self, enemies):
         if len(enemies) > MAX_ENEMIES_PER_BATTLE:

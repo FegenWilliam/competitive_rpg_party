@@ -21,7 +21,8 @@ from .combat import STRATEGIES, check_formation
 from .constants import ATTRIBUTES, EQUIPMENT_SLOTS, PARTY_SIZE
 from .dungeon import TOKENS_TO_WIN, EntryBlocked
 from .equipment import SLOTS_FOR_KIND
-from .game import MAX_PARTIES, TOKEN_RING_COST, Game, new_party
+from .game import (MAX_PARTIES, STUCK_BUNDLES, STUCK_GOLD, TOKEN_RING_COST, Game,
+                   new_party)
 from .loot import (BUNDLE_RARITIES, POTION_NAMES, STACK_KINDS, TOKEN_RING, Bundle, CrystalStack,
                    InventoryFull, break_down_crystals, sell_price)
 from .playlog import PlayLog
@@ -984,6 +985,11 @@ def member_lines(run):
     return out
 
 
+def help_line():
+    return "Stuck on floor 1: you get {} and {:,} gold.".format(
+        ", ".join("1 {} Bundle".format(r.capitalize()) for r in STUCK_BUNDLES), STUCK_GOLD)
+
+
 def report(party, run, names, best):
     last = run.battles[-1]
     if run.cleared:
@@ -1006,6 +1012,8 @@ def report(party, run, names, best):
         ", " + stacks_text(run.crystals) if run.crystals else ""))
     if run.left_behind:
         print("  {} left behind (item filter or full bag)".format(len(run.left_behind)))
+    if run.helped:
+        note("  " + c(help_line(), "green"))
     ups = ["{} +{}".format(n, v) for n, v in run.levels.items() if v]
     if ups:
         print("  Levels: " + ", ".join(ups))

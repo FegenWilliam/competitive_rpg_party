@@ -227,6 +227,8 @@ def run_lines(party, run, best, full_hp, game_round):
         ", " + m_.stacks_text(run.crystals) if any(run.crystals.values()) else "",
         ", {} left behind".format(len(run.left_behind)) if run.left_behind else "",
         "".join(", {} +{} level".format(n, v) for n, v in run.levels.items() if v))
+    if run.helped:
+        head += ". " + m_.help_line()
     enemies = sorted(set(re.sub(r" \d+$", "", n) for n in last.result.summary.damage_taken
                          if n not in names))
     fight = "Last battle ({} Cycles, against {}): {}".format(

@@ -22,11 +22,16 @@ from .constants import PARTY_SIZE
 from .dungeon import TOKENS_TO_WIN, Dungeon, DungeonRun
 from .enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES, DIFFICULTY_1_FINAL_BOSS
 from .enhancement import item_level_for
-from .loot import TOKEN_RING, Inventory, LootFilter, take_chest
+from .loot import TOKEN_RING, Inventory, LootFilter, roll_bundle, take_chest
 from .trials import TrialPreference
 
 MAX_PARTIES = 4
 TOKEN_RING_COST = 1
+# A way out for a party too weak to earn anything (designer, 2026-12-26): more
+# than this many runs in a row that end on floor 1, and it gets these.
+STUCK_RUNS = 5
+STUCK_BUNDLES = ("rare", "normal")
+STUCK_GOLD = 1000
 
 
 def dungeon_list():
@@ -57,6 +62,7 @@ class Party(object):
         self.clears = 0
         self.best_floor = 0           # the deepest floor reached, and the run it was
         self.best_floor_run = 0
+        self.stuck_runs = 0           # in a row that ended on floor 1, since the last help
         self.chests = []              # Dungeon Reward Chests still waiting for a pick
 
     def pick_chest(self, index):
@@ -69,6 +75,19 @@ class Party(object):
         take_chest(chest, self.inventory)
         self.chests = []
         return chest
+
+    def help_if_stuck(self, floor, difficulty, rng):
+        """After a run that ended on this floor. True if it got the help; the
+        count starts over then, so it can come again. No room in the bag: it
+        comes after a later run."""
+        self.stuck_runs = self.stuck_runs + 1 if floor == 1 else 0
+        if self.stuck_runs <= STUCK_RUNS or self.inventory.free_slots < len(STUCK_BUNDLES):
+            return False
+        for rarity in STUCK_BUNDLES:
+            self.inventory.add(roll_bundle(floor, difficulty, rng=rng, rarity=rarity))
+        self.inventory.gold += STUCK_GOLD
+        self.stuck_runs = 0
+        return True
 
     def buy_token_ring(self, rng=random):
         """A Demon Lord's Ring(Replica) for 1 token: sets the party back in the
@@ -143,6 +162,7 @@ class Game(object):
         floor = run.battles[-1].floor
         if floor > p.best_floor:
             p.best_floor, p.best_floor_run = floor, p.runs
+        run.helped = p.help_if_stuck(floor, run.dungeon.difficulty, self.rng)
         self.turn += 1
         if self.turn == len(self.parties):
             self.turn = 0

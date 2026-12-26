@@ -12,6 +12,8 @@ from contextlib import redirect_stdout
 from rpg import claude_player as cp
 from rpg import menus, playlog, save, ui
 from rpg.base_items import BASE_ITEMS
+from rpg.dungeon import Dungeon
+from rpg.enemies import EnemyTemplate
 from rpg.game import Game, new_party
 from rpg.loot import Bundle, Chest
 
@@ -104,6 +106,15 @@ class TurnTest(FolderCase):
         self.assertIn("Night plays its next 2 turns on its standing orders", screens[0])
         self.assertIn("Night plays its next turn on its standing orders", screens[1])
         self.assertNotIn("standing orders", screens[2])
+
+    def test_help_when_stuck_is_told(self):
+        ogre = EnemyTemplate("Ogre", "physical", attack=10 ** 7, hp=10 ** 7)
+        g = Game([self.party()], [Dungeon("Cave", 1, [ogre], [ogre], floors=2)], seed=1)
+        g.party.stuck_runs = 5
+        self.send("go")
+        self.quiet(menus.claude_turn, g, None)
+        self.assertIn("Stuck on floor 1: you get 1 Rare Bundle, 1 Normal Bundle and 1,000 gold.",
+                      self.said())
 
     def test_a_full_bag_stops_the_runs(self):
         g = Game([self.party()], seed=1)

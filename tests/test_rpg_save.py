@@ -106,6 +106,14 @@ class SaveCase(unittest.TestCase):
 class ExactTest(SaveCase):
     """What's loaded is what was saved, field by field."""
 
+    def test_a_race_saved_before_stuck_runs_were_counted(self):
+        p = new_party("A", PICKS, rng=random.Random(1))
+        for best, stuck in ((1, 7), (2, 0)):
+            p.runs, p.best_floor = 7, best
+            d = through_json(save.party_to_dict(p))
+            del d["stuck_runs"]
+            self.assertEqual(save.party_from_dict(d).stuck_runs, stuck)
+
     def test_every_base_item(self):
         rng = random.Random(1)
         for base in BASE_ITEMS:

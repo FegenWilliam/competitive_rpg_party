@@ -149,6 +149,35 @@ class LoopTest(unittest.TestCase):
         self.assertEqual(floors(), floors())
 
 
+class StuckTest(unittest.TestCase):
+    def setUp(self):
+        self.p = new_party("A", [("A%d" % i, "Axe Trainee", "axe") for i in range(4)],
+                           rng=random.Random(1))
+        for m in self.p.members:
+            m.allocate("STR", 100)
+
+    def test_help_after_more_than_5_runs_in_a_row(self):
+        ogre = EnemyTemplate("Ogre", "physical", attack=10 ** 7, hp=10 ** 7)
+        g = Game([self.p], [Dungeon("Cave", 1, [ogre], [ogre], floors=2)], seed=1)
+        helped = [g.take_turn().helped for _ in range(12)]
+        self.assertEqual(helped, ([False] * 5 + [True]) * 2)
+        self.assertEqual((self.p.inventory.gold, [b.rarity for b in self.p.inventory.slots]),
+                         (2000, ["rare", "normal"] * 2))
+
+    def test_a_deeper_run_starts_the_count_over(self):
+        rng = random.Random(1)
+        self.assertFalse(any(self.p.help_if_stuck(f, 1, rng) for f in (1, 1, 1, 1, 1, 2, 1, 1)))
+        self.assertEqual(self.p.stuck_runs, 2)
+
+    def test_a_full_bag_gets_it_later(self):
+        bag, rng = self.p.inventory, random.Random(1)
+        bag.slots = [loot.Bundle("normal", 1) for _ in range(bag.size - 1)]
+        self.assertFalse(any(self.p.help_if_stuck(1, 1, rng) for _ in range(8)))
+        self.assertEqual(bag.gold, 0)
+        bag.slots = []
+        self.assertTrue(self.p.help_if_stuck(1, 1, rng))
+
+
 class TokenRingTest(unittest.TestCase):
     def test_costs_a_token(self):
         p = ready("A")
