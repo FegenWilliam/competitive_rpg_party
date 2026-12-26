@@ -57,7 +57,7 @@ class Party(object):
         self.inventory = Inventory()
         self.loot_filter = LootFilter()
         self.trial_preference = TrialPreference()
-        self.bag_sort = None          # one of menus.BAG_SORTS; None = as it dropped
+        self.bag_sort = None          # menus.BAG_SORTS, one or two ("level up/type"); None = off
         self.formation = None         # {character name: column}; None = the default
         self.tokens = 0
         self.runs = 0

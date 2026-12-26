@@ -127,8 +127,8 @@ class PrepTest(MenuCase):
             bag.slots[-1].level_requirement = level
         dropped = list(bag.slots)
 
-        def sort(option):
-            self.typed([8, option, 0], menus.bag_menu, g, g.party)
+        def sort(option, then=0):
+            self.typed([8, option, then, 0], menus.bag_menu, g, g.party)
             self.assertEqual(len(bag.slots), len(dropped))
             self.assertIsInstance(bag.slots[-2], Bundle)            # then the crystals
             return [t.name for t in menus.bag_items(bag)]
@@ -144,6 +144,16 @@ class PrepTest(MenuCase):
                                    "Leather Pants"])
         self.assertEqual(sort(6), ["Leather Pants", "Iron Bucket", "Hat", "Iron Dagger", "Iron Axe",
                                    "Iron Sword"])
+        for t in menus.bag_items(bag):                              # two sorts: equal levels
+            t.level_requirement = 1 if t.name in ("Iron Sword", "Hat", "Iron Dagger") else 8
+        self.assertEqual(sort(4, 3), ["Iron Sword", "Iron Dagger", "Hat", "Iron Axe", "Iron Bucket",
+                                      "Leather Pants"])             # lowest, main weapons first
+        self.assertEqual(sort(4, 4), ["Hat", "Iron Dagger", "Iron Sword", "Leather Pants",
+                                      "Iron Bucket", "Iron Axe"])
+        self.assertEqual(sort(4, 1)[:3], ["Iron Dagger", "Iron Sword", "Hat"])       # best rarity
+        self.assertEqual(g.party.bag_sort, "level up/rarity")
+        self.typed([8, 7, 0], menus.bag_menu, g, g.party)           # off: no second question
+        self.assertIsNone(g.party.bag_sort)
         for b in BASE_ITEMS:                                        # every type has its place
             self.assertIn(menus.item_type(b.create(1, "normal", 1, rng)), menus.TYPE_ORDER)
 

@@ -545,7 +545,8 @@ Confirmed 2026-12-16. Code names follow these where it matters
     "all" is safe. Lock or unlock from the bag or the item's own screen; it stays locked when worn, and in the save.
   - **Sorting the bag (designer, 2026-12-26; replaces "no sorted bag" above):** by rarity, by equip level, or by type
     (the slot; for main and sub weapons the type of weapon). A setting per party (`Party.bag_sort`), kept in the save and
-    used by every list of the bag. Each goes both ways, e.g. lowest level first. *Assumed:* off at first; items, then Bundles, then crystals.
+    used by every list of the bag. Each goes both ways, e.g. lowest level first,
+    and a second one can be picked for what's equal (lowest level first, then main weapons first). *Assumed:* off at first; items, then Bundles, then crystals.
   - **Planned, not built (designer, 2026-12-26, playtest 1): better bulk selling and breaking down.** First choose by gear
     requirement (e.g. only INT gear), then pick from that list. Now both show the whole bag
     (`menus.choose_many`). Claude's `sell` / `break` can only

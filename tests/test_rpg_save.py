@@ -87,7 +87,7 @@ class SaveCase(unittest.TestCase):
                                    ["polishing_crystals"], "white")
         p.trial_preference = TrialPreference(["Swarm"], ["Warded"], {"damage": 50}, ["gold", "exp"],
                                              "harder")
-        p.bag_sort = "type"
+        p.bag_sort = "level up/type"
         p.formation = {"Tank": 0, "Axe": 2, "Mage": 4, "Cleric": 6}
         p.tokens, p.runs, p.clears, p.best_floor, p.best_floor_run = 3, 40, 2, 100, 38
         p.chests = roll_chests(100, 1, 0, rng)

@@ -523,13 +523,37 @@ def item_type(item):
             or item.kind)
 
 
+def sort_text(bag_sort):
+    if bag_sort is None:
+        return dict(BAG_SORTS)[None]
+    return "; then ".join(dict(BAG_SORTS)[s] for s in bag_sort.split("/"))
+
+
+def pick_sort(party):
+    pick = menu("Sort the bag by", [text for _, text in BAG_SORTS])
+    if pick is None:
+        return
+    first = party.bag_sort = BAG_SORTS[pick][0]
+    if first is None:
+        return
+    clear()
+    rest = [(s, text) for s, text in BAG_SORTS if s and s.split()[0] != first.split()[0]]
+    pick = menu("{}. And then by".format(BAG_SORTS[pick][1]), [text for _, text in rest],
+                back_label="That's enough")
+    if pick is not None:
+        party.bag_sort = first + "/" + rest[pick][0]
+
+
 def sort_bag(party):
     """Items the way the player picked, then Bundles, then crystals and
-    potions. What's equal goes by the other two, best first."""
+    potions. What's equal goes by the second sort, if one was picked
+    ("level up/type"), then by what's left, best first."""
     if party.bag_sort is None:
         return
-    by, _, up = party.bag_sort.partition(" ")
-    first = ("rarity", "level", "type").index(by)
+    names = ("rarity", "level", "type")
+    order = [(names.index(by), up) for by, _, up in
+             (s.partition(" ") for s in party.bag_sort.split("/"))]
+    order += [(i, "") for i in (2, 1, 0) if i not in [n for n, _ in order]]
 
     def key(t):
         if isinstance(t, CrystalStack):
@@ -539,8 +563,8 @@ def sort_bag(party):
             keys = [rarity, -t.level, 0]
         else:
             keys = [rarity, -t.level_requirement, TYPE_ORDER.index(item_type(t))]
-        most = keys.pop(first)
-        return (1 if isinstance(t, Bundle) else 0, -most if up else most) + tuple(reversed(keys))
+        return (1 if isinstance(t, Bundle) else 0,) + tuple(
+            -keys[i] if up else keys[i] for i, up in order)
     party.inventory.slots.sort(key=key)
 
 
@@ -555,7 +579,7 @@ def bag_menu(game, party):
         pick = menu(None, ["Open Bundles", "Look at / equip an item", "Break down items",
                            "Sell items or Bundles", "Throw crystals or potions away",
                            "See everything", "Lock or unlock items",
-                           "Sort: " + dict(BAG_SORTS)[party.bag_sort]])
+                           "Sort: " + sort_text(party.bag_sort)])
         if pick is None:
             return
         clear()
@@ -588,9 +612,7 @@ def bag_menu(game, party):
                                  bag_items(inv)):
                 lock_or_unlock(t)
         elif pick == 7:
-            pick = menu("Sort the bag by", [text for _, text in BAG_SORTS])
-            if pick is not None:
-                party.bag_sort = BAG_SORTS[pick][0]
+            pick_sort(party)
         else:
             stacks = [t for t in inv.slots if isinstance(t, CrystalStack)]
             for t in choose_many("Throw away which", stacks):
