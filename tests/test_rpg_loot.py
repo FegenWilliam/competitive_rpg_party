@@ -139,6 +139,15 @@ class SellTests(unittest.TestCase):
         self.assertEqual(crystals(2), [2, 3, 4, 8])
         self.assertEqual(crystals(5), [5, 7, 10, 20])
 
+    def test_enhancement_adds_a_flat_bit(self):
+        for rarity, level, plus, gold, crystals in (("normal", 1, 1, 1200, 2),
+                                                    ("rare", 1, 10, 10300, 11),
+                                                    ("legendary", 5, 50, 54000, 70)):
+            item = self.item(rarity, level)
+            item.enhancement = plus
+            self.assertEqual((loot.sell_price(item), loot.break_down_crystals(item)),
+                             (gold, crystals))
+
     def test_selling_and_breaking_down(self):
         inv = Inventory(gold=50, size=2)
         a, b = self.item("legendary", 5), Bundle("normal", 2)

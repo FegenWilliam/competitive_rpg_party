@@ -136,28 +136,32 @@ def roll_bundle(floor, difficulty, lucky_roll=0, category=None, rng=random):
 # --- Selling and breaking down ------------------------------------------------------
 # Designer, 2026-12-26: a Normal item is worth 200 gold or 1 Enhancement
 # Crystal per item level; better rarities a multiple of that, rounded down.
+# Each enhancement level adds a flat bit on top, far less than it cost: that
+# punishes overcommitting on purpose.
 SELL_GOLD = 200
 BREAK_DOWN_CRYSTALS = 1
+SELL_GOLD_PER_ENHANCEMENT = 1000
+BREAK_DOWN_CRYSTALS_PER_ENHANCEMENT = 1
 RARITY_VALUE_PERCENT = {"normal": 100, "rare": 150, "epic": 200, "legendary": 400}
 
 
-def _worth(thing, base):
+def _worth(thing, base, per_enhancement):
     if thing.rarity not in RARITY_VALUE_PERCENT:
         raise ValueError("{} items have no price.".format(thing.rarity.capitalize()))
-    return base * thing.item_level * RARITY_VALUE_PERCENT[thing.rarity] // 100
+    return (base * thing.item_level * RARITY_VALUE_PERCENT[thing.rarity] // 100
+            + per_enhancement * getattr(thing, "enhancement", 0))      # Bundles have none
 
 
 def sell_price(thing):
-    """Gold for an item or an unopened Bundle. Enhancement doesn't count (not
-    decided)."""
-    return _worth(thing, SELL_GOLD)
+    """Gold for an item or an unopened Bundle."""
+    return _worth(thing, SELL_GOLD, SELL_GOLD_PER_ENHANCEMENT)
 
 
 def break_down_crystals(item):
     """Enhancement Crystals for an item. A Bundle has to be opened first."""
     if isinstance(item, Bundle):
         raise ValueError("Open the Bundle first.")
-    return _worth(item, BREAK_DOWN_CRYSTALS)
+    return _worth(item, BREAK_DOWN_CRYSTALS, BREAK_DOWN_CRYSTALS_PER_ENHANCEMENT)
 
 
 # --- Inventory ------------------------------------------------------------------

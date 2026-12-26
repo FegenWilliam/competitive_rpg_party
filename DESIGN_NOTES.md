@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1298 tests (with the old prototype's), all
+**Status (2026-12-26):** 1299 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -4093,7 +4093,9 @@ specializes in:
     player picks one of the two per item. (`loot.sell_price`, `break_down_crystals`, `Inventory.sell` / `break_down`)
     - *Assumed:* half crystals round down (Rare at Item Level 1: 1); an unopened Bundle sells like its item and has to be
       opened to be broken down; Unique items have no price.
-    - *Open:* whether an enhanced item gives anything back (nothing for now).
+    - **Enhanced items (designer, 2026-12-26): +1,000 gold or +1 crystal per enhancement level**, on top of the base, with
+      no rarity multiplier on that part. A +50 Item Level 5 Legendary: 54,000 gold or 70 crystals (it cost 1,275,000 gold and
+      1,275 crystals). No bigger refund on purpose: it punishes overcommitting.
   - **Drop chance (designer, 2026-12-26, in the game): 0.5% per enemy beaten, 3% per boss**, times the loot bonus.
     (`dungeon.BUNDLE_DROP_PERCENT`, `roll_bundles`) **+11% loot bonus per Area Level** above 1, added to the party's
     (floor 100: +539%; `LOOT_PER_AREA_LEVEL`), for crystals and Bundles.
