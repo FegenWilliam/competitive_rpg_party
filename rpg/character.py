@@ -280,9 +280,8 @@ class Character(object):
         return self.class_choices.get(self.character_class) if self.character_class else None
 
     def rank_up(self):
-        """Raise the current class one rank (max 5). The gold cost and the
-        test (a stat check) are not designed yet - call this once both are
-        paid and passed. Returns the new rank."""
+        """Raise the current class one rank (max 5), free: players pay with
+        buy_rank_up. Returns the new rank."""
         from .classes import MAX_RANK
         if self.character_class is None:
             raise ValueError("No class to rank up.")
@@ -292,6 +291,24 @@ class Character(object):
         self.class_ranks[self.character_class] = rank + 1
         self.close_sheet()
         return rank + 1
+
+    def rank_up_cost(self):
+        """Gold for the current class's next rank, or None at the top."""
+        from .classes import MAX_RANK, get_class, rank_up_gold
+        if self.character_class is None or self.class_rank() >= MAX_RANK:
+            return None
+        return rank_up_gold(get_class(self.character_class).tier, self.class_rank() + 1)
+
+    def buy_rank_up(self, purse):
+        """Rank up for gold from the party's Purse or Inventory (only outside
+        a dungeon). The attribute / stat requirement isn't in yet: its numbers
+        are open. Returns the new rank."""
+        if self.in_dungeon:
+            raise ValueError("Classes can't rank up inside a dungeon.")
+        cost = self.rank_up_cost()
+        if cost is not None:
+            purse.pay(gold=cost)
+        return self.rank_up()            # raises without a class or at the top
 
     def change_class(self, name):
         """Move to another class. An intermediate class needs Character

@@ -1,6 +1,7 @@
 import unittest
 
 from rpg.character import Character
+from rpg.enhancement import Purse
 from rpg.classes import CLASSES, beginner_classes, get_class
 from rpg.dungeon import Dungeon, DungeonRun
 
@@ -778,6 +779,29 @@ class SpearAdeptTest(unittest.TestCase):
 
 
 class RankTest(unittest.TestCase):
+    def test_rank_ups_cost_gold(self):
+        from rpg.classes import ADVANCED, BEGINNER, INTERMEDIATE, rank_up_gold
+        self.assertEqual([[rank_up_gold(t, r) for r in (2, 3, 4, 5)]
+                          for t in (BEGINNER, INTERMEDIATE, ADVANCED)],
+                         [[2500, 5000, 7500, 10000], [5000, 10000, 15000, 20000],
+                          [10000, 20000, 30000, 40000]])
+        c = Character("A", level=35, character_class="Sword Trainee")
+        purse = Purse(gold=25000 + 4999)
+        self.assertEqual([c.buy_rank_up(purse) for _ in range(4)], [2, 3, 4, 5])
+        self.assertEqual(purse.gold, 4999)
+        self.assertIsNone(c.rank_up_cost())
+        with self.assertRaises(ValueError):                 # the top: nothing paid
+            c.buy_rank_up(purse)
+        c.change_class("Sword Adept")
+        with self.assertRaises(ValueError):                 # 1 gold short
+            c.buy_rank_up(purse)
+        self.assertEqual((c.class_rank(), purse.gold), (1, 4999))
+        c.in_dungeon, purse.gold = True, 5000
+        with self.assertRaises(ValueError):
+            c.buy_rank_up(purse)
+        c.in_dungeon = False
+        self.assertEqual((c.buy_rank_up(purse), purse.gold), (2, 0))
+
     def test_ranks_1_to_5(self):
         c = Character("A", character_class="Axe Trainee")
         self.assertEqual(c.class_rank(), 1)

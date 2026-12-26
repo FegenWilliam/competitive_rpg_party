@@ -15,8 +15,8 @@ Magic; Cleric Trainee doubles Holy Magic).
 Also beginner: All-Rounder (+10% PATK, MATK, PDEF, MDEF) and Novice
 Duelist (Dual-Wield: a second melee main weapon in the subweapon slot).
 
-Ranks: every class goes from rank 1 to 5. A rank up costs gold (economy)
-and a test (a stat check). Ranks 3 and 5 each unlock a new perk. An
+Ranks: every class goes from rank 1 to 5. A rank up costs gold
+(rank_up_gold) and needs an attribute or stat (numbers open). Ranks 3 and 5 each unlock a new perk. An
 intermediate class needs its prerequisite class at rank 5.
 
 Weapon Mastery EXP is the exp bar of an arts type (see Character
@@ -27,6 +27,7 @@ from .skills import HOLY_MAGIC
 
 BEGINNER = "beginner"
 INTERMEDIATE = "intermediate"
+ADVANCED = "advanced"            # Level 70, none made yet: the game isn't there
 MIN_RANK, MAX_RANK = 1, 5
 ELEMENT_MAGIC = "element magic"  # every element's Magic (not Holy Magic)
 
@@ -35,6 +36,16 @@ DUAL_WIELD_TYPES = ("sword", "axe", "spear")
 OFF_HAND_ATK_PERCENT = 50        # the second weapon adds half its ATK as a bonus
 PERK_RANKS = (1, 3, 5)           # ranks that unlock perks
 INTERMEDIATE_LEVEL = 35          # Character Level needed for an intermediate class
+ADVANCED_LEVEL = 70
+
+# Gold to reach ranks 2, 3, 4, 5 (designer, 2026-12-26), times the tier's.
+RANK_UP_GOLD = {2: 2500, 3: 5000, 4: 7500, 5: 10000}
+TIER_GOLD_TIMES = {BEGINNER: 1, INTERMEDIATE: 2, ADVANCED: 4}
+
+
+def rank_up_gold(tier, rank):
+    """Gold to go up to `rank` in a class of this tier."""
+    return RANK_UP_GOLD[rank] * TIER_GOLD_TIMES[tier]
 
 
 class Perk(object):
