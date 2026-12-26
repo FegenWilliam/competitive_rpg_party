@@ -245,9 +245,9 @@ def break_down_crystals(item):
 # whole slot; crystals stack per slot. Gold takes no slot: just a number,
 # no limit.
 INVENTORY_SLOTS = 60
-# DRAFT: how many crystals fit in one slot. Important: it sets how much a
+# How many crystals fit in one slot (designer, 2026-12-26). It sets how much a
 # party can hoard.
-CRYSTAL_STACK_SIZE = dict((kind, 99) for kind in CRYSTAL_KINDS)
+CRYSTAL_STACK_SIZE = dict((kind, 50) for kind in CRYSTAL_KINDS)
 
 
 class InventoryFull(Exception):
@@ -259,10 +259,25 @@ class LootFilter(object):
     mid-late game party ignoring Normal Bundles, and what it swaps out when
     the inventory is full (the player's choice, designer 2026-12-26):
     swap_lower_rarity / swap_lower_level: a new Bundle takes the place of the
-    worst Bundle of a lower rarity / level. Both off: it's left behind."""
+    worst Bundle of a lower rarity / level. Both off: it's left behind.
+
+    Crystals (designer, 2026-12-26): crystal_limits {kind: the most to
+    carry}, the rest is left behind (no entry: no limit); crystal_list with
+    crystal_list_mode "black" (never pick these up) or "white" (only these)."""
 
     def __init__(self, ignore_bundle_rarities=(), swap_lower_rarity=False,
-                 swap_lower_level=False):
+                 swap_lower_level=False, crystal_limits=None, crystal_list=(),
+                 crystal_list_mode="black"):
+        if crystal_list_mode not in ("black", "white"):
+            raise ValueError("The crystal list is black or white.")
+        for kind in list(crystal_limits or {}) + list(crystal_list):
+            if kind not in CRYSTAL_KINDS:
+                raise ValueError("Unknown crystal: %r" % (kind,))
+        if any(n < 0 for n in (crystal_limits or {}).values()):
+            raise ValueError("A crystal limit can't be negative.")
+        self.crystal_limits = dict(crystal_limits or {})
+        self.crystal_list = set(crystal_list)
+        self.crystal_list_mode = crystal_list_mode
         for r in ignore_bundle_rarities:
             if r not in BUNDLE_RARITIES:
                 raise ValueError("Unknown Bundle rarity: %r" % (r,))
@@ -272,6 +287,15 @@ class LootFilter(object):
 
     def ignores(self, thing):
         return isinstance(thing, Bundle) and thing.rarity in self.ignore_bundle_rarities
+
+    def wants_crystals(self, kind, amount, carried):
+        """How many of `amount` dropped crystals to pick up, with `carried` of
+        that kind in the inventory already."""
+        if (kind in self.crystal_list) == (self.crystal_list_mode == "black"):
+            return 0
+        if kind not in self.crystal_limits:
+            return amount
+        return max(0, min(amount, self.crystal_limits[kind] - carried))
 
     def swap_out(self, new, bundles):
         """The Bundle to drop so `new` fits, or None. Only Bundles are ever

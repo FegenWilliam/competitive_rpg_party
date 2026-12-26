@@ -356,7 +356,7 @@ class DungeonRun(object):
         self.loot_filter = loot_filter
         self.loot = []         # this run's Bundles and items still carried
         self.left_behind = []  # ignored, no room, or swapped out
-        self.crystals = {}     # {kind: how many dropped this run}
+        self.crystals = {}     # {kind: how many were picked up this run}
         self.battles = []      # BattleRecord per battle fought
         self.hp = {}           # name -> current HP / MP (None = full)
         self.mp = {}
@@ -444,7 +444,7 @@ class DungeonRun(object):
             for kind, n in sure_crystals.items():
                 record.crystals[kind] = record.crystals.get(kind, 0) + n
             for kind, n in record.crystals.items():
-                self.add_crystals(kind, n)
+                self.pick_up_crystals(kind, n)
             self.add_rewards(gold, loot)
         if result.winner != ALLY:
             self.levels_gained = self.finish()
@@ -533,6 +533,12 @@ class DungeonRun(object):
             self.add_crystals(chest.currency, chest.amount)
         self.chests = []
         return chest
+
+    def pick_up_crystals(self, kind, amount):
+        """Dropped crystals: as many as the LootFilter wants."""
+        if self.loot_filter is not None:
+            amount = self.loot_filter.wants_crystals(kind, amount, self.inventory.crystals(kind))
+        self.add_crystals(kind, amount)
 
     def add_crystals(self, kind, amount):
         """Crystals into the Inventory; what doesn't fit is left behind."""

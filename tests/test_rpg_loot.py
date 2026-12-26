@@ -258,6 +258,26 @@ class LootFilterTests(unittest.TestCase):
         self.assertEqual(swap(("epic", 9), *have, **both), ("normal", 7))
         self.assertEqual(swap(("rare", 6), ("rare", 5), ("epic", 2), **both), ("rare", 5))
 
+    def test_crystal_limits_and_lists(self):
+        up, rem = "upgrade_crystals", "removal_crystals"
+        self.assertEqual(LootFilter().wants_crystals(up, 3, 500), 3)
+        f = LootFilter(crystal_limits={up: 20})
+        self.assertEqual([f.wants_crystals(up, 5, n) for n in (0, 18, 20, 30)], [5, 2, 0, 0])
+        self.assertEqual(f.wants_crystals(rem, 5, 100), 5)
+        black = LootFilter(crystal_list=[up])
+        self.assertEqual((black.wants_crystals(up, 5, 0), black.wants_crystals(rem, 5, 0)), (0, 5))
+        white = LootFilter(crystal_list=[up], crystal_list_mode="white", crystal_limits={up: 3})
+        self.assertEqual((white.wants_crystals(up, 5, 0), white.wants_crystals(rem, 5, 0)), (3, 0))
+        for bad in ({"crystal_list": ["gold"]}, {"crystal_limits": {"gold": 1}},
+                    {"crystal_limits": {up: -1}}, {"crystal_list_mode": "grey"}):
+            with self.assertRaises(ValueError):
+                LootFilter(**bad)
+
+    def test_stacks_of_50(self):
+        inv = Inventory()
+        inv.add_crystals("enhancement_crystals", 101)
+        self.assertEqual(inv.free_slots, 57)
+
     def test_only_bundles_are_swapped(self):
         inv = Inventory(size=2)
         inv.add(Weapon("Iron Sword", "sword", attack=16))

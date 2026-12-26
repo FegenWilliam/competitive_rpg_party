@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1310 tests (with the old prototype's), all
+**Status (2026-12-26):** 1312 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -204,7 +204,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   Launcher).
 - **Economy list (after enemies):** character / weapon / element mastery
   EXP and curves (rename Weapon / Element Mastery in code), gold, crystal
-  drops and stack size, selling, the loot bonus, Crafting (the implicit
+  drops and stack size, selling, the loot bonus (all done 2026-12-26), Crafting (the implicit
   crystal), Dungeon Reward Chest picking rules.
 - **REMIND the designer (due ~2026-12-28):** is Fukuta's Holy Light Burst
   too broken? First lever: it ends Holy Sword State after use.
@@ -4711,8 +4711,7 @@ specializes in:
   casts it just for the Extra Attack. (`Unit.soaring`, `Battle.soar_plan`.)
 - **Inventory** (2026-12-18, `loot.Inventory`): **a fixed 60 slots the
   party shares** (simplicity). An item or a Bundle takes a whole slot.
-  **Crystals stack per slot**; the stack size isn't decided (it sets the
-  hoarding potential) - DRAFT 99. **Gold takes no slot: just a number, no
+  **Crystals stack to 50 per slot**, every kind (designer, 2026-12-26). **Gold takes no slot: just a number, no
   limit** (confirmed). Drops that don't fit are left behind. The Inventory
   pays for enhancement / reforging like the `Purse`.
 - **Loot filter** (2026-12-18, `loot.LootFilter`): the party sets what to
@@ -4724,7 +4723,15 @@ specializes in:
     that is lower; both off: it's left behind. (`LootFilter.swap_out`)
     *Assumed:* level = the Bundle level; a higher level alone never throws
     away a better rarity; only Bundles are swapped, never items or crystals;
-    a swapped-out Bundle is lost; crystals that don't fit are left behind.
+    a swapped-out Bundle is lost.
+  - **Crystals, also the player's choice in the filter** (designer,
+    2026-12-26): **how many of each kind to carry** before the rest is left
+    behind (`crystal_limits`), and a **black or white list** of the kinds
+    (`crystal_list`, `crystal_list_mode`), to skip a kind entirely. Crystals
+    never push out a Bundle: with no room they're left behind. *Assumed:* the
+    limit counts what the party already carries; the filter is only for
+    drops (a picked chest or broken-down gear ignores it); crystals already
+    carried stay.
   - **Loot goes straight into the party's Inventory during a run**
     (`DungeonRun(inventory=, loot_filter=)`), crystals of a battle first.
 - **Demon Lord's Tokens are not inventory items:** just the playtest's

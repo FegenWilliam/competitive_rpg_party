@@ -1124,6 +1124,15 @@ class GoblinBenchmarkTest(unittest.TestCase):
         run.add_crystals("upgrade_crystals", 4)                 # no room
         self.assertEqual((run.crystals, inv.upgrade_crystals), ({}, 0))
         inv = Inventory()
+        run = go(inv, LootFilter(crystal_limits={"upgrade_crystals": 5},
+                                 crystal_list=["removal_crystals"]))
+        inv.add_crystals("upgrade_crystals", 3)
+        run.pick_up_crystals("upgrade_crystals", 4)
+        run.pick_up_crystals("removal_crystals", 4)
+        self.assertEqual((run.crystals, inv.upgrade_crystals), ({"upgrade_crystals": 2}, 5))
+        run.add_crystals("removal_crystals", 4)      # a picked chest: no filter
+        self.assertEqual(inv.removal_crystals, 4)
+        inv = Inventory()
         run = go(inv)
         run.run()
         self.assertEqual((inv.gold, len(inv.bundles())), (run.gold, len(run.loot)))
