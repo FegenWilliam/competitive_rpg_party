@@ -46,6 +46,7 @@ class Party(object):
         self.name = name
         self.human = human
         self.rival = None             # who plays it when it isn't human (rivals.Rival)
+        self.claude = None            # played through files (claude_player.Seat)
         self.members = list(members)
         self.inventory = Inventory()
         self.loot_filter = LootFilter()

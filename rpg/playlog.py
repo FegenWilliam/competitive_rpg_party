@@ -5,6 +5,7 @@ line. Made for finding bugs and judging balance after a playtest:
   race     who plays: parties, classes, weapons, first points
   turn     a player's turn starts: the whole race as it is (packed)
   key      a question and what was typed, with the seconds it took
+  orders   the same for a party played through the claude_player folder
   note     what the game answered (refused, enhanced, got...)
   comment  what a player wrote with "!..."
   run      one run of any party, rivals too: who went in, every floor, damage
@@ -127,6 +128,11 @@ class PlayLog(object):
     @quietly
     def key(self, prompt, answer, seconds):
         self.write("key", q=plain(prompt)[:70], a=answer, s=round(seconds, 1))
+
+    @quietly
+    def orders(self, text):
+        """What a party played through claude_player/ sent."""
+        self.write("orders", text=text)
 
     @quietly
     def note(self, text):

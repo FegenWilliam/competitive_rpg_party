@@ -19,6 +19,12 @@ The race saves itself at every turn screen and after every run, one file per
 race in `saves/`. Pick "Continue" at the start to go on. Quit during a run and
 you're back at the start of that turn. A race that's won is removed.
 
+**Claude as a player:** in a new race with 2 or more players, pick "Claude, through the
+claude_player folder" for player 2-4. Give Claude only the `claude_player` folder and
+tell it: "Read GUIDE.md and make your party." After that, say "your turn" whenever the
+game waits for it. Its battle log is `log.txt` in the same folder. Ctrl+C while waiting
+lets someone take over its party.
+
 **Playtest log:** everything that happens in a race is written to
 `logs/<race>.jsonl`: every choice, run, fight and error. Type `!` and anything at
 any question (`!this boss is too hard`) to add a comment. Send that one file along

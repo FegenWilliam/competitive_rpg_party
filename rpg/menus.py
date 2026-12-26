@@ -1015,6 +1015,10 @@ def play(game, path=None):
             continue
         if ui.listener is not None:
             ui.listener.turn(game)
+        if party.claude is not None:
+            if not claude_turn(game, path):
+                return None
+            continue
         dungeon = prep(game, party, path)
         if dungeon is None:
             if ui.listener is not None:
@@ -1027,6 +1031,9 @@ def play(game, path=None):
         pause()
     if ui.listener is not None:
         ui.listener.end("win", game)
+    if any(p.claude is not None for p in game.parties):
+        from . import claude_player
+        claude_player.race_over(game)
     clear()
     header("{} wins the race with {} tokens!".format(game.winner.name, game.winner.tokens))
     show_leaderboard(game)
@@ -1034,6 +1041,39 @@ def play(game, path=None):
         os.remove(path)
     pause()
     return game.winner
+
+
+def claude_turn(game, path):
+    """The turn of a party played through the claude_player folder. False:
+    quit the game."""
+    from . import claude_player as cp
+    party, best, game_round, log = game.party, game.party.best_floor, game.round, ui.listener
+    try:
+        cp.prep(game, party, lambda: autosave(game, path))
+    except KeyboardInterrupt:
+        clear()
+        pick = menu("{} is played by Claude".format(party.name), [
+            "Keep waiting", "Run on its standing orders this turn", "Someone here plays it from now on"],
+            back_label="Quit the game (the race is saved)")
+        if pick is None:
+            if log is not None:
+                log.end("quit", game)
+            return False
+        if pick == 1:
+            party.claude.repeat = 1
+        elif pick == 2:
+            party.claude = None
+        return True
+    full_hp = dict((m.name, m.stats()["hp"]) for m in party.members)
+    if log is not None:
+        log.before_run(party)
+    run = game.take_turn()
+    if log is not None:
+        log.after_run(game_round, party, run)
+    cp.after_run(party, run, best, full_hp, game_round)
+    autosave(game, path)
+    turn_line(party, run, best, "Claude")
+    return True
 
 
 def rival_turn(game):
@@ -1047,10 +1087,14 @@ def rival_turn(game):
     run = game.take_turn()
     if log is not None:
         log.after_run(game_round, party, run)
+    turn_line(party, run, best, "AI")
+
+
+def turn_line(party, run, best, who):
     end = "CLEARED it: +{} token{}".format(run.tokens, "" if run.tokens == 1 else "s") \
         if run.cleared else "wiped on floor {}".format(run.battles[-1].floor)
-    note("  {} {}{}. Levels {}.".format(
-        c(party.name, "bold"), c(end, "yellow" if run.cleared else None),
+    note("  {} ({}) {}{}. Levels {}.".format(
+        c(party.name, "bold"), who, c(end, "yellow" if run.cleared else None),
         " (their deepest yet)" if party.best_floor > best else "",
         ", ".join(str(m.level) for m in party.members)))
 
@@ -1061,7 +1105,13 @@ def new_game():
     rng = random.Random()
     parties = []
     for i in range(players):
-        parties.append(make_party(i + 1, [p.name for p in parties], rng))
+        names = [p.name for p in parties]
+        if i and menu("Who plays party {}".format(i + 1), [
+                "Someone here", "Claude, through the claude_player folder"], back_label=None):
+            from . import claude_player
+            parties.append(claude_player.make_party(names, rng))
+        else:
+            parties.append(make_party(i + 1, names, rng))
     return Game(fill_with_rivals(parties, rng), seed=rng.getrandbits(64))
 
 
@@ -1120,4 +1170,9 @@ def continue_race(path):
     except SaveError as e:
         note(c("  Can't continue {}. {}".format(race_name(path), e), "red"))
         return
+    for p in game.parties:
+        if p.claude is not None and menu("Who plays {}".format(p.name), [
+                "Claude, through the claude_player folder", "Someone here, from now on"],
+                back_label=None):
+            p.claude = None
     play(game, path)

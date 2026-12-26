@@ -92,6 +92,8 @@ def party_to_dict(p):
          "chests": [{"item": item_to_dict(ch.item), "currency": ch.currency,
                      "amount": ch.amount} for ch in p.chests]}
     d.update((k, getattr(p, k)) for k in COUNTERS)
+    if p.claude is not None:
+        d["claude"] = p.claude.to_dict(p.inventory.slots)
     if p.rival is not None:
         d["rival"] = rival_to_dict(p.rival)
     else:
@@ -109,6 +111,9 @@ def party_from_dict(d):
                 for ch in d["chests"]]
     for k in COUNTERS:
         setattr(p, k, d[k])
+    if "claude" in d:
+        from .claude_player import Seat
+        p.claude = Seat.from_dict(d["claude"], p.inventory.slots)
     if "rival" in d:
         r = p.rival = Rival(p, d["rival"]["roles"])     # sets its own filter and Trials
         r.income = d["rival"]["income"]
