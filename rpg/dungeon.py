@@ -147,8 +147,8 @@ CRYSTALS_PER_DROP = 1
 POTION_DROP_PERCENT = {"hp_potions": (0.1, 1), "mp_potions": (0.1, 1)}
 # Bundles, the same way (designer, 2026-12-26): (% normal enemy, % boss).
 BUNDLE_DROP_PERCENT = (0.5, 3)
-# Bosses of these floors always drop one (designer, 2026-12-26).
-SURE_BUNDLE_FLOORS = range(10, 91, 10)
+# Every boss always drops one (designer, 2026-12-26: so there's no Bundle drought).
+SURE_BUNDLE_FLOORS = range(1, 101)
 # % loot bonus per Area Level above 1, added to the party's (floor 100: +539%).
 LOOT_PER_AREA_LEVEL = 11
 

@@ -1045,12 +1045,13 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual(run.gold, (killed - 1) * 15 + 150)
 
     def test_floor_100_gives_one_of_three_chests(self):
-        from rpg.loot import Chest, InventoryFull
+        from rpg.loot import Chest, Inventory, InventoryFull
         weak = EnemyTemplate("Rat", "physical", attack=1, hp=1)     # a new one each fight
         def cleared(floors, secret=()):
             ann = hero("Ann", attack=10 ** 6, VIT=10 ** 5)
             run = DungeonRun([ann], Dungeon("t", 1, [weak], [weak], floors=floors),
-                             rng=random.Random(4), trial_choice=lambda offered, run: None)
+                             rng=random.Random(4), trial_choice=lambda offered, run: None,
+                             inventory=Inventory(size=500))    # a Bundle from every boss
             for name in secret:
                 run.trials.grades[name] = 5
             run.run()
@@ -1175,18 +1176,16 @@ class GoblinBenchmarkTest(unittest.TestCase):
         from rpg.dungeon import roll_bundles
         n = len(roll_bundles(100000, 1, 1, False, 0, 0, random.Random(1)))
         self.assertAlmostEqual(n / 1000.0, 0.5, delta=0.1)
-        n = len(roll_bundles(20000, 1, 1, True, 0, 0, random.Random(1)))
-        self.assertAlmostEqual(n / 200.0, 3, delta=0.4)
         n = len(roll_bundles(20000, 100, 1, False, 539, 0, random.Random(1)))
         self.assertAlmostEqual(n / 200.0, 3.195, delta=0.4)
         found = roll_bundles(300, 100, 1, True, 9900, 0, random.Random(2))
         self.assertEqual((len(found), found[0].level, found[0].item_level), (300, 50, 5))
 
-    def test_every_tenth_boss_always_drops_a_bundle(self):
+    def test_every_boss_always_drops_a_bundle(self):
         from rpg.dungeon import roll_bundles
         never = type("R", (random.Random,), {"random": lambda s: 0.999})(1)
         sure = [f for f in range(1, 101) if roll_bundles(1, f, 1, True, 0, 0, never)]
-        self.assertEqual(sure, [10, 20, 30, 40, 50, 60, 70, 80, 90])
+        self.assertEqual(sure, list(range(1, 101)))
         self.assertEqual(roll_bundles(4, 10, 1, False, 0, 0, never), [])    # only the boss
 
     def test_run_collects_bundles_and_area_level_counts(self):

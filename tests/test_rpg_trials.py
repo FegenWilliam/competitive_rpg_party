@@ -294,13 +294,15 @@ class GuaranteeTest(unittest.TestCase):
         for _ in range(4):
             run.trials.take("Overlord")
         from rpg import dungeon
-        old = dungeon.BUNDLE_DROP_PERCENT, dungeon.weights_for
+        old = dungeon.BUNDLE_DROP_PERCENT, dungeon.weights_for, dungeon.SURE_BUNDLE_FLOORS
+        dungeon.SURE_BUNDLE_FLOORS = ()
         dungeon.BUNDLE_DROP_PERCENT = (0, 0)
         dungeon.weights_for = lambda *a: {"Overlord": 1}      # not offered this early
         try:
             run.run()
         finally:
-            dungeon.BUNDLE_DROP_PERCENT, dungeon.weights_for = old
+            (dungeon.BUNDLE_DROP_PERCENT, dungeon.weights_for,
+             dungeon.SURE_BUNDLE_FLOORS) = old
         self.assertEqual([len(b.rewards[2]) for b in run.battles], [0] * 9 + [3] + [0] * 5)
         self.assertEqual(set(b.rarity for b in run.loot), {"legendary"})
 

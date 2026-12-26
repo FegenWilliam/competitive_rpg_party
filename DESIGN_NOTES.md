@@ -4130,10 +4130,10 @@ specializes in:
   - **Drop chance (designer, 2026-12-26, in the game): 0.5% per enemy beaten, 3% per boss**, times the loot bonus.
     (`dungeon.BUNDLE_DROP_PERCENT`, `roll_bundles`) **+11% loot bonus per Area Level** above 1, added to the party's
     (floor 100: +539%; `LOOT_PER_AREA_LEVEL`), for crystals and Bundles.
-    - **The boss of every 10th floor, 10 to 90, always drops one** (designer, 2026-12-26; `SURE_BUNDLE_FLOORS`). *Assumed:*
-      it's the boss's own drop at 100%, not an extra one. Floor 100 isn't on the list (it has the Reward Chest).
-    - Bundles per full clear: 41 without Trials, 54 with one on 1 in 3 floors, 79 with only loot Trials, 95 with a
-      random one every floor; from floors 1-40: 11 / 12 / 15 / 15.
+    - **Every boss always drops one** (designer, 2026-12-26, was every 10th floor: fixes the Bundle drought;
+      `SURE_BUNDLE_FLOORS`). It's the boss's own drop at 100%, not an extra one. *Assumed:* floor 100's too.
+    - Bundles per full clear without Trials: about 122 (100 from bosses), 45 of them from floors 1-40. **More than the 60
+      Inventory slots:** the loot filter's swap settings decide what stays; the rest is left behind (open question).
     - Someone in the party can wear 65-85% of the Bundles from floor 60; a usable weapon is in 3-5%.
     - **Guaranteed drops** (`enemies.DROPS`, on top of the rolls): Mimic a Rare, Epic Mimic an Epic, Legendary Mimic a
       Legendary Bundle; Daemian a Bundle and crystals; some Trials: Bundles from the next boss.
@@ -4750,23 +4750,20 @@ specializes in:
     carried stay.
   - **Loot goes straight into the party's Inventory during a run**
     (`DungeonRun(inventory=, loot_filter=)`), crystals of a battle first.
-- **Full race test (2026-12-26), simulated, nothing changed yet.** 4 starting weapons to 10 tokens with only what the party
-  finds (simple player script; a random Trial 1 floor in 3; **one race per party**, so rough). Stopped at 229-340 runs:
+- **Full race test (2026-12-26), every boss dropping a Bundle.** 4 starting weapons to 10 tokens with only what the party
+  finds (a random Trial 1 floor in 3; **one race per party**, so rough; stopped by test time):
 
   | Party | first run at floor 20 / 40 / 60 / 80 / 100 | Tokens |
   |---|---|---|
-  | No tank | 14 / 66 / 121 / 150 / 216 | **10, at run 229** |
-  | Front line | 9 / 103 / 229 / 311 / - | 0 after 340 |
-  | Classic | 26 / 149 / 198 / 314 / - | 0 after 319 |
-  | Back line | 35 / 199 / 293 / - / - | 0 after 340 |
+  | Tank, Axeman, Mage, Cleric | 14 / 62 / 98 / 132 / 179 | **10, at run 190** |
+  | Tank, Axeman, Swordsman, Cleric | 6 / 74 / 121 / 183 / 254 | **10, at run 266** |
+  | Tank, 2 Mages, Cleric | 28 / 112 / 141 / 218 / - | 0 after 219 |
+  | Tank, 2 Archers, Spearman | 32 / 172 / 186 / 240 / - | 0 after 252 |
 
-  - **Wall at floors 21-40:** 52-164 runs to get through. Levels are ahead (28-39), gear averages Level 8-13, and most of it is
-    still Normal/Rare. Bundles follow the floor, so being stuck there means finding Level ~11 gear.
-  - 78-246 Bundles in the first 50 runs. Once a party can clear floor 100 it repeats: No tank got 10 clears in 14 runs.
-  - Level 70 took the winner 193 runs (the EXP curve assumed ~55-60 runs with much stronger gear).
-  - **Designer:** Bundle drops "could get a fix" (decided after these results).
-  - *Script limits:* no Removal / Polishing / Altering Crystals, fixed attribute plans, never retrains gear choices around
-    requirements. Two earlier script versions had bugs (armor ignored, bag jammed with crystals) and aren't counted.
+  - Floors 21-40 are still the slowest part (48-140 runs); gear there averages Level 9-13.
+  - Once a party clears floor 100 it repeats: 10 clears in 12-13 runs. Level 70 at run 179 / 243.
+  - The player script uses every crystal and picks each step (own stats or a mod) by what it adds. The earlier race the
+    same day (No tank won at run 229; Bundles only from every 10th boss) used mods badly, so don't compare exact runs.
 - **A new party starts with 4 Level 1 weapons and nothing else** (designer, 2026-12-26): the player picks a weapon type for
   each character (`base_items.starting_weapon`: Iron Sword, Wooden Bow, Iron Spear, Iron Axe, Wooden Staff; Normal, +0). No
   gold; 100 Attribute Points each. *First run, no Trials, 40 runs per party:* dies around floor 4 (Back line 2), 26% find a
