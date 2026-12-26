@@ -3411,7 +3411,9 @@ specializes in:
     instead.** If all 3 are blacklisted (or otherwise not allowed), pass.
   - **Limits:** take any other Trial only while a stat buff stays under an
     amount, e.g. "enemy damage at most +50%" (counts the total after taking
-    it, for bosses and normal enemies alike). Otherwise it's skipped.
+    it, for bosses and normal enemies alike). Otherwise it's skipped. Also on the Trials themselves (designer,
+    2026-12-26): **how many are taken in a run** (take 1, then pass; a higher level of the same one counts again) and
+    **the highest level** of one.
   - **Ranked preferred rewards:** with several Trials to pick from (two
     whitelisted, or several allowed), take the one giving the most of the
     top-ranked reward (exp, gold or loot), then the next. One reward alone

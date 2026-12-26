@@ -91,7 +91,7 @@ narrowed: `all normal rare lv<30`. `all` skips what you `keep`.
 | `strategy Bob guardian` / `set Bob hp 50` | potion at 50% HP; `set Bob x` lists more |
 | `order Ann Bob Cat Dan` / `tiles 2 4 6 8` | turn order / starting columns 1-8 |
 | `filter` | what to leave behind: `filter leave normal`, `swap rarity on`, `max polishing 20` |
-| `trials` | `list`, `off`, `on`, `take NAME`, `skip NAME`, `limit damage 50`, `want exp gold`, `prefer harder` |
+| `trials` | `list`, `off`, `on`, `take NAME`, `skip NAME`, `limit damage 50`, `limit taken 1` (Trials in a run), `limit level 2` (highest level), `want exp gold`, `prefer harder` |
 | `chest 1` / `ring` | pick a floor 100 chest / spend a token on a ring |
 | `comment TEXT` | tell the designer: bugs, too strong, boring, unclear. Please do! |
 | `go` / `go 5` | enter / 5 turns in a row (10 at most) |

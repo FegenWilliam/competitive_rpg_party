@@ -229,6 +229,9 @@ class OrdersTest(FolderCase):
         self.assertEqual(self.do("trials off"), "Trials: off")
         self.assertIn("any but Swarm", self.do("trials allow swarm"))
         self.do("trials on")
+        self.do("trials limit taken 1")
+        self.assertEqual(self.p.trial_preference.limits, {"taken": 1})
+        self.do("trials limit taken any")
         self.do("trials limit damage 50")
         self.do("trials want gold exp")
         t = self.p.trial_preference

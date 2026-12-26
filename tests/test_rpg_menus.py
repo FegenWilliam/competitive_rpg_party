@@ -9,7 +9,7 @@ from rpg.dungeon import Dungeon
 from rpg.enemies import EnemyTemplate
 from rpg.enhancement import CRYSTAL_KINDS
 from rpg.equipment import item_from_dict
-from rpg.game import Game, new_party
+from rpg.game import Game, dungeon_list, new_party
 from rpg.loot import Bundle
 
 PICKS = [("Tank", "Blocker", "sword"), ("Axe", "Axe Trainee", "axe"),
@@ -182,6 +182,12 @@ class PrepTest(MenuCase):
         f = p.loot_filter
         self.assertEqual((f.ignore_bundle_rarities, f.swap_lower_rarity, f.crystal_limits,
                           f.crystal_list_mode), ({"normal"}, True, {"enhancement_crystals": 30}, "white"))
+
+    def test_limit_how_many_trials(self):
+        p = self.party()
+        _, text = self.typed([3, 1, 1, 0], menus.trials_menu, p, dungeon_list()[0])
+        self.assertEqual(p.trial_preference.limits, {"taken": 1})
+        self.assertIn("Limits: Trials taken in a run: 1", text)
 
     def test_no_trials(self):
         g = Game([self.party()], [cave()], seed=1)

@@ -30,7 +30,7 @@ from .playlog import PlayLog
 from .rivals import fill_with_rivals
 from .save import SaveError, load_game, new_path, race_name, save_game, saved_races
 from .skills import SKILLS
-from .trials import LIMIT_KEYS, TRIALS, pool_for
+from .trials import LIMIT_KEYS, TRIAL_LIMITS, TRIALS, pool_for
 from .ui import (c, clear, confirm, header, menu, note, pause, pick_many, prompt_int, prompt_text,
                  show_list, subheader)
 
@@ -49,7 +49,8 @@ MAIN_STATS = ("hp", "mp", "physical_damage", "magical_damage", "physical_defense
               "magical_defense", "crit_rate", "crit_damage", "evasion", "evasion_cap",
               "initiative", "movement", "attacks_per_turn", "extra_attack")
 SLOT_NAMES = dict((s, s.replace("_", " ").capitalize()) for s in EQUIPMENT_SLOTS)
-LIMIT_NAMES = {"damage": "% damage", "skill_damage": "% skill damage", "hp": "% HP",
+LIMIT_NAMES = {"taken": "Trials taken in a run", "level": "highest Trial level (V = 5)",
+               "damage": "% damage", "skill_damage": "% skill damage", "hp": "% HP",
                "pdef": "% PDEF", "mdef": "% MDEF", "evasion": "EVA", "movement": "Movement",
                "initiative": "Initiative", "skill_every": "turns less between skills",
                "min_enemies": "minimum enemies", "max_enemies": "maximum enemies",
@@ -829,8 +830,8 @@ def trials_menu(party, dungeon):
         pick = menu("Floor Trials: 3 are offered after each boss", [
             "Always take: " + (", ".join(sorted(p.take)) or "none"),
             "Never take: " + (", ".join(sorted(p.skip)) or "none"),
-            "Limits on enemies: " + (", ".join("+{} {}".format(n, LIMIT_NAMES.get(k, k))
-                                               for k, n in p.limits.items()) or "none"),
+            "Limits: " + (", ".join(
+                "{}: {}".format(limit_name(k), n) for k, n in p.limits.items()) or "none"),
             "Rewards wanted, best first: " + (", ".join(p.rewards) or "no preference"),
             "Otherwise take the {} one".format(p.tiebreak),
             "Never take any Trial", "Clear both lists"])
@@ -842,15 +843,16 @@ def trials_menu(party, dungeon):
                 toggle(group, names[i])
                 other.discard(names[i])
         elif pick == 2:
-            which = menu("Limit what (the total over the run)", [
-                "+{}: {}".format(LIMIT_NAMES.get(k, k), p.limits.get(k, "no limit"))
+            which = menu("Limit what (+ is the enemies' total over the run)", [
+                "{}: {}".format(limit_name(k), p.limits.get(k, "no limit"))
                 for k in LIMIT_KEYS])
             if which is not None:
                 key = LIMIT_KEYS[which]
                 if key in p.limits and confirm("Remove this limit?", False):
                     del p.limits[key]
                 else:
-                    p.limits[key] = prompt_int("At most", 0, 1000, p.limits.get(key, 50))
+                    p.limits[key] = prompt_int("At most", 0, 1000, p.limits.get(
+                        key, 1 if key in TRIAL_LIMITS else 50))
         elif pick == 3:
             p.rewards = []
             while len(p.rewards) < 3:
@@ -868,6 +870,11 @@ def trials_menu(party, dungeon):
         else:
             p.take.clear()
             p.skip.clear()
+
+
+def limit_name(key):
+    name = LIMIT_NAMES.get(key, key)
+    return name[0].upper() + name[1:] if key in TRIAL_LIMITS else "+" + name
 
 
 def pick_trials(names, group):

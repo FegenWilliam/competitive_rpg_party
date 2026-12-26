@@ -474,7 +474,10 @@ def apply_to_enemy(enemy, effects):
     return enemy
 
 
-LIMIT_KEYS = tuple(k for k in ENEMY_EFFECTS if k not in ("element", "glass"))
+# Limits on the Trials themselves (designer, 2026-12-26): how many are taken in
+# a run (a higher level of the same one counts again), and the highest level.
+TRIAL_LIMITS = ("taken", "level")
+LIMIT_KEYS = TRIAL_LIMITS + tuple(k for k in ENEMY_EFFECTS if k not in ("element", "glass"))
 
 
 # How hard a Trial grade is, for the harder/easier tiebreak. PLACEHOLDER
@@ -503,7 +506,8 @@ class TrialPreference(object):
     - skip (blacklist): never taken - another offered Trial is picked.
     - limits: {enemy effect: highest total allowed}, e.g. {"damage": 50}:
       any other Trial is taken only if taking it keeps every limited effect
-      at or under its limit (for bosses and normal enemies alike).
+      at or under its limit (for bosses and normal enemies alike). "taken"
+      and "level" limit the Trials instead: how many in a run, how high.
     - rewards: ranked preferred rewards, e.g. ["gold", "exp"]: take the
       Trial giving the most of the first, then the second... (["gold"]
       alone = a full gold farm).
@@ -535,6 +539,9 @@ class TrialPreference(object):
         self.tiebreak = tiebreak
 
     def within_limits(self, name, trials):
+        if (sum(trials.grades.values()) >= self.limits.get("taken", float("inf"))
+                or trials.next_grade(name) > self.limits.get("level", float("inf"))):
+            return False
         for boss in (False, True):
             after = trials.enemy_effects(boss, extra=name)
             for key, cap in self.limits.items():

@@ -412,6 +412,20 @@ class PreferenceTest(unittest.TestCase):
         p = self.P(limits={"damage": 5})
         self.assertIsNone(p.choose(["Champion's Guard"], self.ts))     # boss damage 10
 
+    def test_take_one_and_then_no_more(self):
+        ts, p = TrialSet(), self.P(limits={"taken": 1})
+        self.assertEqual(p.choose(["Swarm"], ts), "Swarm")
+        ts.take("Swarm")
+        self.assertIsNone(p.choose(["Swarm", "Sharpened Blade"], ts))
+        self.assertIsNone(self.P(limits={"taken": 0}).choose(["Swarm"], TrialSet()))
+        self.assertEqual(self.P(take=["Swarm"], limits={"taken": 1}).choose(["Swarm"], ts), "Swarm")
+
+    def test_highest_level(self):
+        ts, p = TrialSet(), self.P(limits={"level": 1})
+        ts.take("Swarm")
+        self.assertIsNone(p.choose(["Swarm"], ts))
+        self.assertEqual(p.choose(["Swarm", "Sharpened Blade"], ts), "Sharpened Blade")
+
     def test_whitelist_ignores_limits(self):
         p = self.P(take=["Sharpened Blade"], limits={"damage": 0})
         self.assertEqual(p.choose(["Sharpened Blade"], self.ts), "Sharpened Blade")
