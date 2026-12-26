@@ -956,8 +956,8 @@ def polish_mod(item, index, purse, rng=None, pool=None):
 
 def alter_implicit(item, purse, rng=None):
     """Altering Crystal: the item's implicit is rolled again in its base's
-    range (every stat of the line; can end up lower). A belt has two implicits
-    - its first line counts as one - so both roll. Returns the new implicits."""
+    range (every stat of the line; can end up lower). Never the inherent, a
+    belt's first line included. Returns the new implicits."""
     from .base_items import BASE_ITEMS
     rng = rng or random
     base = next((b for b in BASE_ITEMS if b.name == item.name), None)
@@ -967,8 +967,6 @@ def alter_implicit(item, purse, rng=None):
         raise ValueError("The implicit on {} always rolls the same.".format(item.name))
     purse.pay(altering_crystals=1)
     item.implicits = base.roll_implicit(item.difficulty, rng)
-    if item.kind == "belt":
-        item.inherent = base.roll_inherent(item.item_level, item.rarity, rng)
     return dict(item.implicits)
 
 

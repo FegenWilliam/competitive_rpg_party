@@ -4017,8 +4017,8 @@ specializes in:
     - **Polishing Crystal:** rerolls the mod's range; above level 1 every level's roll is rerolled too. Same mod, Mod
       Rarity and level, +N stays. (`polish_mod`)
     - **Altering Crystal (designer, 2026-12-26): a Polishing Crystal for the implicit.** Rerolls every stat of the line in the
-      base's range; can end up lower. Same drop rate as Polishing. (`alter_implicit`) *Assumed:* a belt rolls both its
-      lines (it has 2 implicits); implicits that are always the same are refused, no crystal wasted; 5 of them in the
+      base's range; can end up lower. Same drop rate as Polishing. (`alter_implicit`) **A belt only rolls its implicit**: its
+      first line is an Inherent (designer). *Assumed:* implicits that are always the same are refused, no crystal wasted; 5 of them in the
       Dungeon Reward Chest's currency reward, like Polishing.
     - *Assumed:* Transcendence's new mod rolls its own rarity, isn't one the item has, and its value is rolled anew for
       every level; an Upgrade that drops takes away exactly what the last level gave (`Modifier.gains`); Upgrade can't

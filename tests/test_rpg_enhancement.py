@@ -1108,10 +1108,11 @@ class ModCrystalTest(unittest.TestCase):
         self.assertEqual(len(seen), 9)                                # both roll, apart
         self.assertEqual(robe.inherent, inherent)
         belt, lines = base["Leather Belt"].create(1, "normal", 1, rng), set()
+        first_line = belt.inherent["hp"]
         for _ in range(300):
             alter_implicit(belt, Purse(altering_crystals=1), rng)
             lines.add((belt.inherent["hp"], belt.implicits["physical_defense"]))
-        self.assertEqual(len(lines), 36)                              # both lines, 10-15 and 5-10
+        self.assertEqual(lines, set((first_line, n) for n in range(5, 11)))   # only its implicit
         purse = Purse(altering_crystals=1)
         fixed = [b for b in BASE_ITEMS if not b.implicit_can_change(1)]
         self.assertTrue(fixed)

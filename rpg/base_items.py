@@ -147,11 +147,9 @@ class BaseItem(object):
         return out
 
     def implicit_can_change(self, difficulty):
-        """Does rolling the implicit again (a belt: either line) ever change it?"""
+        """Does rolling the implicit again ever change it?"""
         rolls = [roll for ranges in (self.implicit or {}).values()
                  for roll in _rolls(ranges[_closest(ranges, difficulty)])]
-        if self.slot == "belt":
-            rolls += list(self.inherent.values())
         return any(low < high for low, high in rolls)
 
     def requirements_for(self, difficulty):
