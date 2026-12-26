@@ -59,19 +59,22 @@ def item_level_for(floor, difficulty):
 
 # --- Cost -------------------------------------------------------------------
 # Going to +N costs N x 1000 gold and N crystals (designer, 2026-12-25), the
-# same for every rarity and item level. Every step up to +25 costs half
-# (designer, 2026-12-26); half a crystal rounds up (assumed).
+# same for every rarity and item level. +1 is at half price, rising evenly to
+# the full price at +25 (designer, 2026-12-26). Assumed: gold rounds to the
+# nearest 100, crystals round up.
 GOLD_PER_STEP = 1000
 CRYSTALS_PER_STEP = 1
-HALF_COST_UP_TO = 25
+FULL_COST_FROM = 25
 
 
 def enhancement_cost(item):
     """(gold, enhancement crystals) for the item's next step."""
     n = item.enhancement + 1
     gold, crystals = GOLD_PER_STEP * n, CRYSTALS_PER_STEP * n
-    if n <= HALF_COST_UP_TO:
-        gold, crystals = gold // 2, (crystals + 1) // 2
+    if n < FULL_COST_FROM:
+        part, whole = FULL_COST_FROM + n - 2, 2 * (FULL_COST_FROM - 1)     # 24/48 at +1
+        gold = (gold * part + 50 * whole) // (100 * whole) * 100
+        crystals = -(-crystals * part // whole)
     return gold, crystals
 
 

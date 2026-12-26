@@ -3982,9 +3982,10 @@ specializes in:
     and N crystals** (designer, 2026-12-25: +1 = 1,000 and 1, +2 = 2,000 and 2, +3 = 3,000 and 3). In total +10
     55,000 / 55, +25 325,000 / 325, +50 1,275,000 / 1,275. **No rarity multiplier:** every rarity costs
     the same. No failure
-    ("not a Korean MMO"): the cost just goes up. **Every step up to +25 costs half (designer, 2026-12-26):**
-    +25 is 12,500 gold and 13 crystals, +26 is 26,000 and 26 again; half a crystal rounds up (*assumed*). New totals: +10
-    27,500 / 30, +25 162,500 / 169, +50 1,112,500 / 1,119 (the totals above are the old ones). **Only +N sets the cost;
+    ("not a Korean MMO"): the cost just goes up. **+1 is at half price, rising evenly to full price at +25 (designer,
+    2026-12-26):** +1 500 gold / 1 crystal, +5 2,900 / 3, +10 6,900 / 7, +15 11,900 / 12, +20 17,900 / 18, +25 25,000 / 25; from
+    there N x 1,000 and N. Totals now: +10 34,400 / 39, +25 271,000 / 281, +50 1,221,000 / 1,231 (the ones above are the old ones).
+    *Assumed:* gold rounds to the nearest 100, crystals round up. **Only +N sets the cost;
     rarity and item level don't.**
   - **Item level** (hidden): floor section 1-20 = 1, 21-40 = 2, 41-60 = 3,
     61-80 = 4, 81-100 = 5, **times the dungeon's difficulty**. "Going to
@@ -4772,7 +4773,8 @@ specializes in:
   - Once a party clears floor 100 it repeats: 10 clears in 12-13 runs. Level 70 at run 179 / 243.
   - The player script uses every crystal and picks each step (own stats or a mod) by what it adds. The earlier race the
     same day (No tank won at run 229; Bundles only from every 10th boss) used mods badly, so don't compare exact runs.
-- **Same race with enhancing at half cost up to +25 (2026-12-26; one race per party, so rough):** first run at floor 40 / 60 / 80 /
+- **Enhancing with the rising cost (3-minute check, 105-132 runs):** floor 40 / 60 at run 68 / 101, 36 / 90, 113 / 130, 77 / 96.
+- **Same race with a flat half cost up to +25 (tried first, replaced the same day; one race per party, so rough):** first run at floor 40 / 60 / 80 /
   100, before -> after: Axeman + Mage 62 / 98 / 132 / 179 -> 65 / 87 / 118 / not after 196; Axeman + Swordsman 74 / 121 / 183 / 254 ->
   43 / 59 / 74 / 119 (10 tokens at run 266 -> **136**); 2 Mages 112 / 141 / 218 / - -> 123 / 135 / 172 / - (floor 90 at 201); 2 Archers
   172 / 186 / 240 / - -> 85 / 104 / 140 / - (floor 90 at 177). Runs spent on floors 21-40: 48 / 68 / 85 / 140 -> 52 / 46 / 89 / 51.
