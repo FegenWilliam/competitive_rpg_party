@@ -3392,7 +3392,7 @@ specializes in:
   - **Planned, not built (designer, 2026-12-26):** Trials unlock for a party once it **reaches floor 10 for the first
     time**; before that none are offered (now: from floor 1's boss on). When they unlock, **tell the player that Trials are
     fully on by default**, so they set them properly from then on. Claude's party has to be told too (its answers and
-    `GUIDE.md`). *Still to decide:* do they start in that same run, or in the next one, after the player could set them?
+    `GUIDE.md`). **They start in the next run** (designer), so the player can set them first.
 - **Grades I-V** (cap raised from III, 2026-12-16): the same Trial can
   come up again, up to V. Each grade has its own numbers; they **replace**
   each other, they don't multiply. **Sharpened Blade: enemies +5 / 15 / 25%
@@ -4764,6 +4764,8 @@ specializes in:
   - **Built:** every party (AI rivals too) starts a new race with **2 Normal Bundles that always give Level 1 gear** someone
     in it can wear when they're opened, attributes included (`Party.get_starting_bundles`, `base_items.wearable_bases`).
     *Assumed:* never a main weapon, as everyone starts with one.
+- **Balance watch (designer, 2026-12-26, playtest 1): floors 1-20 are purely gearing.** Once the slots are filled, those
+  floors are easy.
 - **Soar** (redone 2026-12-24; was 15 MP, the caster only, for the turn) -
   Soaring Staff's innate, **MP 25**: "choose a target, including yourself, to
   soar to the skies." **For 3 Cycles, the cast's included** (ends at that Cycle
