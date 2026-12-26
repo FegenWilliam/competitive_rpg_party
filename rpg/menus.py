@@ -1073,6 +1073,10 @@ def claude_turn(game, path):
     cp.after_run(party, run, best, full_hp, game_round)
     autosave(game, path)
     turn_line(party, run, best, "Claude")
+    left = party.claude.repeat
+    if left:                              # "go 5": or it looks like its turn is skipped
+        note("  {} plays its next {} on its standing orders, without asking Claude.".format(
+            party.name, "turn" if left == 1 else "{} turns".format(left)))
     return True
 
 

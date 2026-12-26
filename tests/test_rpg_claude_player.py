@@ -90,6 +90,19 @@ class TurnTest(FolderCase):
                          [0, 1, 1])
         self.assertEqual(self.answers[1].count("NOT DONE: bad order"), 1)
 
+    def test_the_others_see_that_go_many_is_no_skipped_turn(self):
+        g = Game([self.party()], seed=1)
+        self.send("go 3")
+        screens = []
+        for _ in range(3):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                menus.claude_turn(g, None)
+            screens.append(out.getvalue())
+        self.assertIn("Night plays its next 2 turns on its standing orders", screens[0])
+        self.assertIn("Night plays its next turn on its standing orders", screens[1])
+        self.assertNotIn("standing orders", screens[2])
+
     def test_a_full_bag_stops_the_runs(self):
         g = Game([self.party()], seed=1)
         g.party.inventory.slots += [Bundle("normal", 1) for _ in range(g.party.inventory.free_slots)]
