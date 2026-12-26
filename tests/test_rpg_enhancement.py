@@ -62,7 +62,17 @@ class CostTest(unittest.TestCase):
             for _ in range(3):
                 costs.append(enhancement_cost(sword))
                 sword.enhance_attack(1)
-            self.assertEqual(costs, [(1000, 1), (2000, 2), (3000, 3)])
+            self.assertEqual(costs, [(500, 1), (1000, 1), (1500, 2)])
+
+    def test_half_cost_up_to_25(self):
+        sword, costs = Weapon("A", "sword", attack=10), {}
+        for n in range(1, 51):
+            costs[n] = enhancement_cost(sword)
+            sword.enhance_attack(1)
+        self.assertEqual((costs[24], costs[25], costs[26], costs[50]),
+                         ((12000, 12), (12500, 13), (26000, 26), (50000, 50)))
+        self.assertEqual([sum(c[i] for n, c in costs.items() if n <= 25) for i in (0, 1)],
+                         [162500, 169])
 
     def test_paid_from_purse(self):
         sword = Weapon("A", "sword", attack=10)
