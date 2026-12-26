@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1293 tests (with the old prototype's), all
+**Status (2026-12-26):** 1294 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -4018,11 +4018,9 @@ specializes in:
     - **Loot bonus raises the chance** of crystals and of Bundles (once Bundles drop): 1% at +700% = 8%. Mostly from
       Trials (0% without; random Trial every floor +700% by floor 100, only loot Trials +1,020%, all maxed +1,580%),
       Lucky, Ring of a Certain Goddess.
-    - *Tested, on hold until Bundles are done (designer, 2026-12-26):* still 1 crystal per drop, with the 11% per Area
-      Level below (already in the game), **2x crystal chance on floors 51-100** (not in yet): 301 crystals per clear with a random
-      Trial every floor (goal 300), 154 with one on 1 in 3 floors, 106 without. 10% gives 290.
-    - *Open:* the amount per drop (1 for now). At 1, a full clear gives about 17 crystals without Trials, 97 with a
-      random Trial every floor; a party at +10 needs 2,420, at +25 14,300.
+    - **1 crystal per drop, no 2x on higher floors** (designer, 2026-12-26). With the 11% loot bonus per Area Level (see
+      Bundles) a full clear gives 63 without Trials, 88 with one on 1 in 3 floors, 137 with only loot Trials, 169 with a
+      random one every floor. A party at +10 needs 2,420, at +25 14,300.
 - **Subweapon buffs (confirmed 2026-12-17):** dagger: its ATK. Quiver:
   its ATK to the bow. Orb: its MP. **Aggression / Turtle marks:** their
   stack bonus as a small **passive** (Aggression +PATK and +PDEF, Turtle
@@ -4084,8 +4082,10 @@ specializes in:
   - **Drop chance (designer, 2026-12-26, in the game): 0.5% per enemy beaten, 3% per boss**, times the loot bonus.
     (`dungeon.BUNDLE_DROP_PERCENT`, `roll_bundles`) **+11% loot bonus per Area Level** above 1, added to the party's
     (floor 100: +539%; `LOOT_PER_AREA_LEVEL`), for crystals and Bundles.
-    - Bundles per full clear: 33 without Trials, 46 with one on 1 in 3 floors, 72 with only loot Trials, 88 with a
-      random one every floor; from floors 1-40: 7 / 8 / 12 / 11.
+    - **The boss of every 10th floor, 10 to 90, always drops one** (designer, 2026-12-26; `SURE_BUNDLE_FLOORS`). *Assumed:*
+      it's the boss's own drop at 100%, not an extra one. Floor 100 isn't on the list (it has the Reward Chest).
+    - Bundles per full clear: 41 without Trials, 54 with one on 1 in 3 floors, 79 with only loot Trials, 95 with a
+      random one every floor; from floors 1-40: 11 / 12 / 15 / 15.
     - Someone in the party can wear 65-85% of the Bundles from floor 60; a usable weapon is in 3-5%.
     - *Not in yet:* guaranteed Bundles (Epic / Legendary Mimic, Trials, Daemian), the 60-slot Inventory during a run.
 - **Base items** (2026-12-18, `rpg/base_items.py`: `BaseItem`,

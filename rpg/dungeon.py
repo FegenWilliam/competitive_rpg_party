@@ -131,9 +131,11 @@ def exp_percent(level, floor):
 # Crystal drops (designer, 2026-12-26): every enemy beaten has its own chance,
 # {kind: (% normal enemy, % boss)}. Loot bonus raises the chance, Bundles' too.
 CRYSTAL_DROP_PERCENT = {"enhancement_crystals": (1, 5)}
-CRYSTALS_PER_DROP = 1         # DRAFT: the amount isn't decided
+CRYSTALS_PER_DROP = 1
 # Bundles, the same way (designer, 2026-12-26): (% normal enemy, % boss).
 BUNDLE_DROP_PERCENT = (0.5, 3)
+# Bosses of these floors always drop one (designer, 2026-12-26).
+SURE_BUNDLE_FLOORS = range(10, 91, 10)
 # % loot bonus per Area Level above 1, added to the party's (floor 100: +539%).
 LOOT_PER_AREA_LEVEL = 11
 
@@ -158,6 +160,8 @@ def roll_bundles(count, floor, difficulty, boss, loot_bonus, lucky_roll, rng):
     """[Bundle] dropped by `count` beaten enemies."""
     from .loot import roll_bundle
     chance = drop_percent(BUNDLE_DROP_PERCENT[1 if boss else 0], loot_bonus)
+    if boss and floor in SURE_BUNDLE_FLOORS:
+        chance = 100
     return [roll_bundle(floor, difficulty, lucky_roll, rng=rng)
             for _ in range(count) if rng.random() * 100 < chance]
 

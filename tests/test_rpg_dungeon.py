@@ -1033,6 +1033,13 @@ class GoblinBenchmarkTest(unittest.TestCase):
         found = roll_bundles(300, 100, 1, True, 9900, 0, random.Random(2))
         self.assertEqual((len(found), found[0].level, found[0].item_level), (300, 50, 5))
 
+    def test_every_tenth_boss_always_drops_a_bundle(self):
+        from rpg.dungeon import roll_bundles
+        never = type("R", (random.Random,), {"random": lambda s: 0.999})(1)
+        sure = [f for f in range(1, 101) if roll_bundles(1, f, 1, True, 0, 0, never)]
+        self.assertEqual(sure, [10, 20, 30, 40, 50, 60, 70, 80, 90])
+        self.assertEqual(roll_bundles(4, 10, 1, False, 0, 0, never), [])    # only the boss
+
     def test_run_collects_bundles_and_area_level_counts(self):
         from rpg.loot import Bundle
         weak = Enemy("Rat", {"hp": 1, "physical_damage": 1})
