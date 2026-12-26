@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1333 tests (with the old prototype's), all
+**Status (2026-12-26):** 1335 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -509,10 +509,11 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - Main loop: the party whose turn it is picks a dungeon from the list,
   crawls until wiped, then respawns.
 - **The loop is built (2026-12-26, `rpg/game.py`, no menus yet):** a **round** is one turn per party, always in the same
-  order. A **turn** is prep, then one run until wipe or clear; then the party respawns and the next one goes. The race
-  ends the moment a party reaches 10 tokens. The dungeon list has one entry for now ("Dungeon 1", a placeholder name).
-  *Assumed:* the turn order is the order the parties were created in; the round isn't finished after a win, so going
-  first is a small edge; leaderboard ties go to the deepest floor, then to who got there in fewer runs; floor 100's
+  order. A **turn** is prep, then one run until wipe or clear; then the party respawns and the next one goes. **Every
+  party gets the same number of runs (designer, 2026-12-26):** the race is checked when a round ends. With 10+ tokens the
+  most tokens wins; a tie for the most plays another round until one party is ahead (more Trials = more tokens per
+  clear). *Assumed:* every party plays the extra rounds, not only the tied ones. The dungeon list has one entry for now ("Dungeon 1", a placeholder name).
+  *Assumed:* the turn order is the order the parties were created in (it barely matters); leaderboard ties go to the deepest floor, then to who got there in fewer runs; floor 100's
   chest has to be picked before that party's next run; the token ring is Normal, +0, Item Level 5. A party that can't
   enter (gear it can't use) keeps its turn. Menus, AI and tests all use `Game.start_run` / `end_turn` / `take_turn`.
 - **Prep before entering is the whole game.** Combat is auto-battle.
@@ -3433,7 +3434,7 @@ specializes in:
   small.
 - **Demon Lord's Token (TEMPORARY, first playtest only):** clearing floor
   100 gives 1 token, or 2 / 3 with enough **Trial Difficulty**. **The first
-  party to collect 10 tokens wins the playtest.** Trial Difficulty adds up
+  party to collect 10 tokens wins the playtest** (checked at the end of a round; ties play on, see "The game"). Trial Difficulty adds up
   over the run: each Trial taken adds its weight inverted (11 - weight, so
   a weight-1 Trial adds 10). (`rpg/dungeon.py`: `TOKEN_THRESHOLDS`,
   `TOKENS_TO_WIN`; `rpg/trials.py`: `trial_difficulty`.)

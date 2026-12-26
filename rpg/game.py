@@ -4,8 +4,9 @@ leaderboard and the race for Demon Lord's Tokens.
 A round is one turn per party, always in the same order. A turn: prep (free:
 gear, points, enhancing... on the party's own Inventory), then one dungeon
 run until the party wipes or clears it, then everyone respawns and it's the
-next party's turn. The first party with TOKENS_TO_WIN tokens wins (TEMPORARY,
-playtest 1).
+next party's turn. The race is checked when a round ends, so everyone has had
+the same number of runs: with TOKENS_TO_WIN tokens or more, the most tokens
+wins; a tie for the most plays another round (TEMPORARY, playtest 1).
 
 No menus here: whoever drives a party (a menu, an AI, a test) changes the
 Party during its turn and calls Game.take_turn, or start_run / end_turn to
@@ -131,8 +132,8 @@ class Game(object):
         return self.run
 
     def end_turn(self):
-        """After the run: count it, and it's the next party's turn, unless
-        this one just won. Returns the finished DungeonRun."""
+        """After the run: count it, and it's the next party's turn. The last
+        turn of a round may end the race. Returns the finished DungeonRun."""
         run, p = self.run, self.party
         if run is None or not run.finished:
             raise RuntimeError("The run isn't over yet.")
@@ -143,13 +144,20 @@ class Game(object):
         floor = run.battles[-1].floor
         if floor > p.best_floor:
             p.best_floor, p.best_floor_run = floor, p.runs
-        if p.tokens >= TOKENS_TO_WIN:
-            self.winner = p
-            return run
         self.turn += 1
         if self.turn == len(self.parties):
-            self.turn, self.round = 0, self.round + 1
+            self.turn = 0
+            self.winner = self.race_winner()
+            if self.winner is None:
+                self.round += 1
         return run
+
+    def race_winner(self):
+        """At the end of a round: the party with the most tokens, if that's
+        enough to win and no one else has as many. Else None: play on."""
+        most = max(p.tokens for p in self.parties)
+        best = [p for p in self.parties if p.tokens == most]
+        return best[0] if most >= TOKENS_TO_WIN and len(best) == 1 else None
 
     def take_turn(self, dungeon=None):
         """The whole run at once, then the next party's turn."""

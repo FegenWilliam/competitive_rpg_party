@@ -86,17 +86,40 @@ class LoopTest(unittest.TestCase):
             g.take_turn()
         self.assertEqual((g.party.name, g.run, g.party.runs), ("A", None, 0))
 
-    def test_first_to_ten_tokens_wins_at_once(self):
-        g = Game([ready("A", strong=True), ready("B")], [cave(floors=100)], seed=1)
+    def race(self, a_tokens, b_tokens, b_strong=False):
+        g = Game([ready("A", strong=True), ready("B", strong=b_strong)],
+                 [cave(floors=100), cave(attack=10 ** 7)], seed=1)
         a, b = g.parties
-        a.tokens, b.tokens = 9, 9
-        a.inventory.size = 500
-        run = g.take_turn()
-        self.assertEqual((run.tokens, a.tokens, g.winner), (1, 10, a))
-        self.assertEqual(b.runs, 0)
+        a.tokens, b.tokens = a_tokens, b_tokens
+        a.inventory.size = b.inventory.size = 500
+        return g, a, b
+
+    def test_the_round_is_finished_before_anyone_wins(self):
+        g, a, b = self.race(9, 5)
+        g.take_turn()
+        self.assertEqual((a.tokens, g.winner, g.party), (10, None, b))
+        g.take_turn(g.dungeons[1])
+        self.assertEqual((g.winner, g.round, a.runs, b.runs), (a, 1, 1, 1))
         with self.assertRaises(RuntimeError):
             g.take_turn()
-        self.assertEqual(g.leaderboard()[0], a)
+
+    def test_most_tokens_wins_even_if_someone_got_to_ten_first(self):
+        g, a, b = self.race(9, 10, b_strong=True)
+        g.take_turn()
+        g.take_turn()
+        self.assertEqual((a.tokens, b.tokens, g.winner), (10, 11, b))
+
+    def test_a_tie_plays_another_round(self):
+        g, a, b = self.race(9, 9, b_strong=True)
+        g.take_turn()
+        g.take_turn()
+        self.assertEqual((a.tokens, b.tokens, g.winner, g.round), (10, 10, None, 2))
+        a.pick_chest(1)
+        g.take_turn()
+        b.pick_chest(1)
+        b.tokens -= 1                                                 # b falls short: 10 to 11
+        g.take_turn()
+        self.assertEqual((a.tokens, b.tokens, g.winner), (11, 10, a))
 
     def test_chest_has_to_be_picked_before_the_next_run(self):
         g = Game([ready("A", strong=True)], [cave(floors=100)], seed=1)
