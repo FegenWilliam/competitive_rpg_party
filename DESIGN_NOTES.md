@@ -585,7 +585,7 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
 - **Main attribute for requirements:** STR = equipment weight,
   INT = equipment complexity, DEX = weapon handling.
 - Healing is based on magical damage (MATK; e.g. Heal: 5% of the target's Max HP + 20 + 8% MATK).
-- **Base stats:** 100 HP, 0 MP, 5 phys defense, 5 mag defense,
+- **Base stats:** 100 HP, **20 MP** (designer, 2026-12-26, was 0: enough for one early skill without INT; characters only), 5 phys defense, 5 mag defense,
   1 attack per turn, movement 4, evasion cap 50%, **1 Initiative** (2026-12-25, was
   0; characters only, an enemy's comes from its speed). Everything else 0.
 - **Evasion cap:** base 50%, going higher is a premium. **Hard cap 95%,

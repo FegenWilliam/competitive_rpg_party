@@ -121,6 +121,7 @@ class AttackTest(unittest.TestCase):
         dagger = Subweapon("Knife", "dagger", attack=7)
         brute = hero("Brute", "aggressive", axe, dagger)
         b = fight([(brute, (FRONT_ROW, 3), None, None)], [(goblin(hp=500), (ENEMY_ROW, 3))])
+        b.units[0].mp = 0                      # Basic Attacks only
         b.take_turn(b.units[0])
         self.assertEqual(b.units[1].hp, 500 - 10 - 7)
 

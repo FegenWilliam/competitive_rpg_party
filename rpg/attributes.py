@@ -57,7 +57,7 @@ STATS = (
 # Every character starts with these before attributes. Anything not listed is 0.
 BASE_STATS = {
     "hp": 100,
-    "mp": 0,
+    "mp": 20,              # enough for one early skill (designer, 2026-12-26)
     "physical_defense": 5,
     "magical_defense": 5,
     "attacks_per_turn": 1,

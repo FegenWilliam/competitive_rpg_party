@@ -274,7 +274,7 @@ class MakePartyTest(FolderCase):
         self.assertIn("It takes a party name and 4 members", self.answers[1])
         self.assertEqual(self.answers[2].count("NOT DONE"), 3)
         self.assertIn("weapon needs 40 STR (has 0)", self.answers[3])
-        self.assertIn("B: 240 HP, 0 MP, 1 Initiative", self.answers[3])      # before "start"
+        self.assertIn("B: 240 HP, 20 MP, 1 Initiative", self.answers[3])      # before "start"
         self.assertEqual((p.name, [m.name for m in p.members], p.members[0].character_class),
                          ("Night", ["A", "B", "C", "D"], "Blocker"))
         self.assertTrue(p.human)

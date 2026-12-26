@@ -267,7 +267,7 @@ class Enemy(object):
         if strategy not in STRATEGIES:
             raise ValueError("Unknown strategy: {}".format(strategy))
         merged = dict(BASE_STATS)
-        merged["initiative"] = 0       # the base 1 is for characters only
+        merged["initiative"] = merged["mp"] = 0       # the base is for characters only
         merged.update(stats or {})
         if merged.get("extra_attack"):
             raise ValueError("Enemies don't get extra attacks.")

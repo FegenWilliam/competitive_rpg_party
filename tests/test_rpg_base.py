@@ -78,7 +78,7 @@ class AttributeTest(unittest.TestCase):
     def test_base_stats(self):
         stats = derive_stats({})
         self.assertEqual(stats["hp"], 100)
-        self.assertEqual(stats["mp"], 0)
+        self.assertEqual(stats["mp"], 20)
         self.assertEqual(stats["physical_defense"], 5)
         self.assertEqual(stats["magical_defense"], 5)
         self.assertEqual(stats["attacks_per_turn"], 1)
