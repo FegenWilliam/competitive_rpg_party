@@ -1,7 +1,7 @@
 # Design Notes
 
-The rebuild lives in `rpg/`. The old prototype in `game/` and `main.py` is
-kept only as reference.
+The game lives in `rpg/`; `play.py` starts it. (The old prototype, `game/` and `main.py`,
+was removed on 2026-12-26; it's still in git history.)
 
 **How we work:** the designer describes each system; Claude builds only
 what's described, step by step, asks about gaps instead of guessing, and
@@ -53,11 +53,10 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1364 tests (with the old prototype's), all
+**Status (2026-12-26):** 1351 tests, all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
-`rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
-placeholders. The main game loop (`rpg/game.py`) and the menus (`rpg/menus.py`) are in: **run `play.py` to play**. AI rivals fill the empty seats (`rpg/rivals.py`). Not yet: a save file for a whole
+`rpg/dungeon.py`), with Floor Trials. The main game loop (`rpg/game.py`) and the menus (`rpg/menus.py`) are in: **run `play.py` to play**. AI rivals fill the empty seats (`rpg/rivals.py`). Not yet: a save file for a whole
 game.
 
 | File | What's in it |
