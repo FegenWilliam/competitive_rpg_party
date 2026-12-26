@@ -81,7 +81,7 @@ narrowed: `all normal rare lv<30`. `all` skips what you `keep`.
 | `skills Bob` / `class Bob` / `class NAME` / `classes` / `points Bob` / `strategies` | look up |
 | `open MANY` / `sell MANY` / `break MANY` | Bundles / for gold / into crystals |
 | `keep #12` / `unkeep #12` / `throw polishing` | |
-| `wear #12 Bob [slot]` / `off Bob.ring_1` | the old item goes to the bag |
+| `wear #12 Bob [slot]` / `off Bob.ring_1` | the old item goes to the bag; refused if Bob can't use it yet, so spend points first |
 | `spend Bob STR 3 VIT 2` / `spend Bob all STR 3 VIT 2` | exact / all points in that ratio |
 | `enhance Bob.weapon item 5` / `... mod 5` | up to 5 steps, stops when you can't pay |
 | `reforge Bob.weapon 2` | mod 2 becomes a random one at level 1 |

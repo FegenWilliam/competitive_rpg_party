@@ -433,6 +433,11 @@ class Orders(object):
         slots = m_.possible_slots(m, item)
         slot = self.slot(slot) if slot else next((s for s in slots if m.equipment[s] is None),
                                                  slots[0])
+        unmet = m_.with_item(m, item, slot).unmet_requirements().get(slot)
+        if unmet:                      # it would only keep the party out
+            raise Refused("{} can't use it: needs {}. Nothing changed.".format(m.name, ", ".join(
+                "{} {} (has {})".format(what, needed, have)
+                for what, (needed, have) in unmet.items())))
         before = m.stats()
         old = m.equip(item, slot)
         at = self.inv.slots.index(item)

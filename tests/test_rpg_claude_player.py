@@ -184,9 +184,10 @@ class OrdersTest(FolderCase):
         self.do("wear {} axe".format(number))
         self.assertIs(self.p.members[1].equipment["weapon"], axe)
         self.assertIn(old, inv.slots)
-        self.assertIn("CAN'T ENTER", self.do("wear #{} Axe".format(
-            self.p.claude.number(helmet))))                             # level 20
-        self.do("off Axe.helmet")
+        bag = list(inv.slots)
+        with self.assertRaisesRegex(cp.Refused, r"Axe can't use it: needs .*\(has "):
+            self.do("wear #{} Axe".format(self.p.claude.number(helmet)))    # level 20
+        self.assertEqual((inv.slots, self.p.members[1].equipment["helmet"]), (bag, None))
         self.do("keep #{}".format(self.p.claude.number(helmet)))
         self.assertIn("now ", self.do("sell all lv<5"))
         self.do("break all")
