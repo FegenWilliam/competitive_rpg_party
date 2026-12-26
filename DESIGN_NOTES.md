@@ -4750,6 +4750,23 @@ specializes in:
     carried stay.
   - **Loot goes straight into the party's Inventory during a run**
     (`DungeonRun(inventory=, loot_filter=)`), crystals of a battle first.
+- **Full race test (2026-12-26), simulated, nothing changed yet.** 4 starting weapons to 10 tokens with only what the party
+  finds (simple player script; a random Trial 1 floor in 3; **one race per party**, so rough). Stopped at 229-340 runs:
+
+  | Party | first run at floor 20 / 40 / 60 / 80 / 100 | Tokens |
+  |---|---|---|
+  | No tank | 14 / 66 / 121 / 150 / 216 | **10, at run 229** |
+  | Front line | 9 / 103 / 229 / 311 / - | 0 after 340 |
+  | Classic | 26 / 149 / 198 / 314 / - | 0 after 319 |
+  | Back line | 35 / 199 / 293 / - / - | 0 after 340 |
+
+  - **Wall at floors 21-40:** 52-164 runs to get through. Levels are ahead (28-39), gear averages Level 8-13, and most of it is
+    still Normal/Rare. Bundles follow the floor, so being stuck there means finding Level ~11 gear.
+  - 78-246 Bundles in the first 50 runs. Once a party can clear floor 100 it repeats: No tank got 10 clears in 14 runs.
+  - Level 70 took the winner 193 runs (the EXP curve assumed ~55-60 runs with much stronger gear).
+  - **Designer:** Bundle drops "could get a fix" (decided after these results).
+  - *Script limits:* no Removal / Polishing / Altering Crystals, fixed attribute plans, never retrains gear choices around
+    requirements. Two earlier script versions had bugs (armor ignored, bag jammed with crystals) and aren't counted.
 - **A new party starts with 4 Level 1 weapons and nothing else** (designer, 2026-12-26): the player picks a weapon type for
   each character (`base_items.starting_weapon`: Iron Sword, Wooden Bow, Iron Spear, Iron Axe, Wooden Staff; Normal, +0). No
   gold; 100 Attribute Points each. *First run, no Trials, 40 runs per party:* dies around floor 4 (Back line 2), 26% find a
