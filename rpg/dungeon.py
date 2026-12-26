@@ -130,7 +130,11 @@ def exp_percent(level, floor):
 
 # Crystal drops (designer, 2026-12-26): every enemy beaten has its own chance,
 # {kind: (% normal enemy, % boss)}. Loot bonus raises the chance, Bundles' too.
-CRYSTAL_DROP_PERCENT = {"enhancement_crystals": (1, 5)}
+# The mod crystals are this many times rarer than Enhancement Crystals.
+CRYSTAL_RARER = {"enhancement_crystals": 1, "upgrade_crystals": 2, "removal_crystals": 3,
+                 "reforging_crystals": 4, "polishing_crystals": 5, "transcendence_crystals": 20}
+CRYSTAL_DROP_PERCENT = dict((kind, (1.0 / times, 5.0 / times))
+                            for kind, times in CRYSTAL_RARER.items())
 CRYSTALS_PER_DROP = 1
 # Bundles, the same way (designer, 2026-12-26): (% normal enemy, % boss).
 BUNDLE_DROP_PERCENT = (0.5, 3)

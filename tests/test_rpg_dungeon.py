@@ -185,8 +185,8 @@ class DungeonRunTest(unittest.TestCase):
         counted = [b for b in run.battles if b.reward_counting]
         self.assertEqual(len(counted), 4)
         for b in counted:
-            self.assertEqual(b.crystals, {kind: len(b.result.summary.deaths)})
-        self.assertEqual(run.crystals, {kind: sum(b.crystals[kind] for b in counted)})
+            self.assertEqual(b.crystals[kind], len(b.result.summary.deaths))
+        self.assertEqual(run.crystals[kind], sum(b.crystals[kind] for b in counted))
         self.assertEqual(run.battles[-1].crystals, {})      # the wipe pays nothing
 
     def test_accessory_exp_and_gold_for_the_whole_party(self):
@@ -1009,12 +1009,18 @@ class GoblinBenchmarkTest(unittest.TestCase):
         self.assertEqual((low.exp, high.exp), (100, 5))
 
     def test_crystal_drops(self):
-        from rpg.dungeon import drop_percent, roll_crystals
+        from rpg.dungeon import CRYSTAL_DROP_PERCENT, drop_percent, roll_crystals
+        from rpg.enhancement import CRYSTAL_KINDS
         self.assertEqual([drop_percent(1), drop_percent(1, 700), drop_percent(5, 1000),
                           drop_percent(5, 9900)], [1, 8, 55, 100])
         roll = lambda x: type("R", (), {"random": lambda s: x})()
         kind = "enhancement_crystals"
         self.assertEqual(roll_crystals(4, False, 0, roll(0.0099)), {kind: 4})   # each enemy rolls
+        self.assertEqual(dict((k, tuple(round(p, 3) for p in v)) for k, v in CRYSTAL_DROP_PERCENT.items()),
+                         {kind: (1, 5), "upgrade_crystals": (0.5, 2.5),
+                          "removal_crystals": (0.333, 1.667), "reforging_crystals": (0.25, 1.25),
+                          "polishing_crystals": (0.2, 1), "transcendence_crystals": (0.05, 0.25)})
+        self.assertEqual(set(CRYSTAL_DROP_PERCENT), set(CRYSTAL_KINDS))
         self.assertEqual(roll_crystals(4, False, 0, roll(0.01)), {})
         self.assertEqual(roll_crystals(1, True, 0, roll(0.0499)), {kind: 1})
         self.assertEqual(roll_crystals(1, True, 0, roll(0.05)), {})
