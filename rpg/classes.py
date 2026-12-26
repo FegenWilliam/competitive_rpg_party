@@ -48,6 +48,7 @@ TIER_GOLD_TIMES = {BEGINNER: 1, INTERMEDIATE: 2, ADVANCED: 4}
 # requirements (designer, 2026-12-26).
 RANK_UP_ATTRIBUTE = {BEGINNER: {2: 100, 3: 130, 4: 150, 5: 170},
                      INTERMEDIATE: {2: 220, 3: 250, 4: 270, 5: 300}}
+TAKE_CLASS_ATTRIBUTE = {INTERMEDIATE: 200}      # to change to a class of this tier
 HIGHEST = "highest"              # any attribute, whichever is highest
 MAIN_ATTRIBUTE = {
     "Sword Trainee": "STR", "Axe Trainee": "STR", "Spear Trainee": "STR", "Novice Duelist": "STR",

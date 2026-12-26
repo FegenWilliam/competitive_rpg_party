@@ -6,6 +6,18 @@ from rpg.classes import CLASSES, beginner_classes, get_class
 from rpg.dungeon import Dungeon, DungeonRun
 
 
+def take_class(character, name):
+    """change_class with 200 of every attribute for a moment: most tests want
+    the class on a weak character. (The 200 itself: RankTest.)"""
+    old = dict(character.attributes)
+    character.attributes = dict((a, max(n, 200)) for a, n in old.items())
+    try:
+        character.change_class(name)
+    finally:
+        character.attributes = old
+        character.close_sheet()
+
+
 class TraineeTest(unittest.TestCase):
     def test_axe_trainee(self):
         c = get_class("Axe Trainee")
@@ -187,7 +199,7 @@ class AxeAdeptTest(unittest.TestCase):
         c = Character("A", level=level, attributes=base, character_class="Axe Trainee")
         for _ in range(4):
             c.rank_up()
-        c.change_class("Axe Adept")
+        take_class(c, "Axe Adept")
         for _ in range(rank - 1):
             c.rank_up()
         c.equip(Weapon("Axe", "axe", attack=10))
@@ -198,12 +210,12 @@ class AxeAdeptTest(unittest.TestCase):
         for _ in range(4):
             c.rank_up()
         with self.assertRaises(ValueError):
-            c.change_class("Axe Adept")             # level 34
+            take_class(c, "Axe Adept")             # level 34
         c.level = 35
-        c.change_class("Axe Adept")
+        take_class(c, "Axe Adept")
         d = Character("B", level=50, character_class="Axe Trainee")
         with self.assertRaises(ValueError):
-            d.change_class("Axe Adept")             # Axe Trainee only rank 1
+            take_class(d, "Axe Adept")             # Axe Trainee only rank 1
 
     def test_axe_user(self):
         from rpg.classes import get_class
@@ -234,7 +246,7 @@ class SwordAdeptTest(unittest.TestCase):
                       strategy="aggressive")
         for _ in range(4):
             c.rank_up()
-        c.change_class("Sword Adept")
+        take_class(c, "Sword Adept")
         for _ in range(rank - 1):
             c.rank_up()
         c.equip(Weapon("Sword", "sword", attack=20, cleave=cleave))
@@ -288,7 +300,7 @@ class DualWieldSkillTest(unittest.TestCase):
         if cls == "Duelist":
             for _ in range(4):
                 c.rank_up()
-            c.change_class("Duelist")
+            take_class(c, "Duelist")
             for _ in range(rank - 1):
                 c.rank_up()
         c.equip(Weapon("Main", wtype, attack=40))
@@ -544,7 +556,7 @@ class DuelistClassTest(unittest.TestCase):
         from rpg.equipment import Weapon
         c = Character("D", level=35, attributes=dict(ATTRS), character_class="Novice Duelist")
         with self.assertRaises(ValueError):
-            c.change_class("Duelist")                  # Novice Duelist not at rank 5
+            take_class(c, "Duelist")                  # Novice Duelist not at rank 5
         plain = Character("P", attributes=dict(ATTRS))
         plain.equip(Weapon("Main", "sword", attack=40))
         d = self.duelist()
@@ -707,7 +719,7 @@ class SpearAdeptTest(unittest.TestCase):
                       strategy="turtle")
         for _ in range(4):
             c.rank_up()
-        c.change_class("Spear Adept")
+        take_class(c, "Spear Adept")
         for _ in range(rank - 1):
             c.rank_up()
         c.equip(Weapon("Spear", "spear", attack=20))
@@ -801,6 +813,20 @@ class RankTest(unittest.TestCase):
         c.equipment["amulet"] = Equipment("X", "amulet", attribute_bonuses={"INT": 5})
         self.assertEqual(c.buy_rank_up(Purse(gold=2500)), 2)          # gear counts
 
+    def test_an_intermediate_class_needs_200(self):
+        from rpg.equipment import Equipment
+        for name, before, attribute in (("Bow Adept", "Bow Trainee", "DEX"),
+                                        ("Defender", "Blocker", "VIT"),
+                                        ("Generalist", "All-Rounder", "AGI")):
+            c = Character("A", level=35, character_class=before, attributes={attribute: 199})
+            c.class_ranks[before] = 5
+            with self.assertRaises(ValueError):
+                c.change_class(name)
+            self.assertEqual(c.character_class, before)
+            c.equipment["amulet"] = Equipment("X", "amulet", attribute_bonuses={attribute: 1})
+            c.change_class(name)                                      # gear counts
+            self.assertEqual(c.character_class, name)
+
     def test_rank_ups_cost_gold(self):
         from rpg.classes import ADVANCED, BEGINNER, INTERMEDIATE, rank_up_gold
         self.assertEqual([[rank_up_gold(t, r) for r in (2, 3, 4, 5)]
@@ -834,20 +860,21 @@ class RankTest(unittest.TestCase):
         self.assertEqual(Character.from_dict(c.to_dict()).class_rank(), 5)
 
     def test_intermediate_needs_rank_5(self):
-        from rpg.classes import CLASSES, INTERMEDIATE, CharacterClass
+        from rpg.classes import CLASSES, INTERMEDIATE, MAIN_ATTRIBUTE, CharacterClass
+        MAIN_ATTRIBUTE["Axe Warrior"] = "STR"
         CLASSES["Axe Warrior"] = CharacterClass("Axe Warrior", INTERMEDIATE, [],
                                                 prerequisite="Axe Trainee")
         try:
             c = Character("A", level=35, character_class="Axe Trainee")
             with self.assertRaises(ValueError):
-                c.change_class("Axe Warrior")
+                take_class(c, "Axe Warrior")
             for _ in range(4):
                 c.rank_up()
-            c.change_class("Axe Warrior")
+            take_class(c, "Axe Warrior")
             self.assertEqual(c.character_class, "Axe Warrior")
             self.assertEqual(c.class_rank("Axe Trainee"), 5)
         finally:
-            del CLASSES["Axe Warrior"]
+            del CLASSES["Axe Warrior"], MAIN_ATTRIBUTE["Axe Warrior"]
 
 
 class AggroTest(unittest.TestCase):
@@ -1032,7 +1059,7 @@ class BlockTest(unittest.TestCase):
         if cls == "Defender":
             for _ in range(4):
                 c.rank_up()
-            c.change_class("Defender")
+            take_class(c, "Defender")
         for _ in range(rank - 1):
             c.rank_up()
         if choice:
@@ -1079,7 +1106,7 @@ class BlockTest(unittest.TestCase):
             c = Character("C", level=35, attributes=dict(ATTRS), character_class=pre)
             for _ in range(4):
                 c.rank_up()
-            c.change_class(cls)
+            take_class(c, cls)
             for _ in range(rank - 1):
                 c.rank_up()
             return sorted(p.name for p in c.class_info().perks)
@@ -1099,7 +1126,7 @@ class BlockTest(unittest.TestCase):
         c = Character("A", level=35, attributes=dict(ATTRS), character_class="Axe Trainee")
         for _ in range(4):
             c.rank_up()
-        c.change_class("Axe Adept")
+        take_class(c, "Axe Adept")
         self.assertEqual(c.class_info().mastery_exp_multiplier("axe", c.class_rank()), 2)
         self.assertEqual(c.class_info().character_exp_bonus(c.class_rank()), 25)  # Studious kept
 
@@ -1162,7 +1189,7 @@ class ThiefTest(unittest.TestCase):
         if cls == "Assassin":
             for _ in range(4):
                 c.rank_up()
-            c.change_class("Assassin")
+            take_class(c, "Assassin")
         for _ in range(rank - 1):
             c.rank_up()
         c.equip(Subweapon("Knife", "dagger", attack=20), slot="weapon")
@@ -1430,7 +1457,7 @@ def adept(trainee, cls, rank=1, weapon=None, strategy="aggressive", **attrs):
                   character_class=trainee, strategy=strategy)
     for _ in range(4):
         c.rank_up()
-    c.change_class(cls)
+    take_class(c, cls)
     for _ in range(rank - 1):
         c.rank_up()
     if weapon is not None:

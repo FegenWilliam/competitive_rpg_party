@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1316 tests (with the old prototype's), all
+**Status (2026-12-26):** 1317 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3482,9 +3482,9 @@ specializes in:
   intermediate 220 / 250 / 270 / 300**. STR: Sword, Axe, Spear classes and
   both Duelists; DEX: Bow, Thief, Assassin; INT: Mage, Cleric; VIT:
   Blocker, Defender; All-Rounder and Generalist: whichever is highest.
-  *Assumed:* gear counts, like for equipment requirements. *Open:* the
-  designer also wrote 200 after the beginner numbers - maybe what an
-  intermediate class needs to be taken. **Gold (designer,
+  *Assumed:* gear counts, like for equipment requirements. **Taking an
+  intermediate class needs 200** of the same attribute (designer), on top
+  of Level 35 and rank 5 (`Character.change_class`). **Gold (designer,
   2026-12-26), ranks 2 / 3 / 4 / 5: beginner 2,500 / 5,000 / 7,500 /
   10,000** (25,000 in all); **intermediate 2x** (50,000); **advanced 4x**
   (100,000). From the party's gold, outside a dungeon.

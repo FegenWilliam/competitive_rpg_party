@@ -302,15 +302,21 @@ class Character(object):
     def rank_up_attribute(self):
         """(attribute, needed, have) for the current class's next rank, gear
         included; None at the top."""
-        from .classes import HIGHEST, MAIN_ATTRIBUTE, RANK_UP_ATTRIBUTE, get_class
+        from .classes import RANK_UP_ATTRIBUTE, get_class
         if self.rank_up_cost() is None:
             return None
+        attribute, have = self.main_attribute(self.character_class)
+        tier = get_class(self.character_class).tier
+        return attribute, RANK_UP_ATTRIBUTE[tier][self.class_rank() + 1], have
+
+    def main_attribute(self, class_name):
+        """(attribute, how much this character has, gear included)"""
+        from .classes import HIGHEST, MAIN_ATTRIBUTE
         total = self.total_attributes()
-        attribute = MAIN_ATTRIBUTE[self.character_class]
+        attribute = MAIN_ATTRIBUTE[class_name]
         if attribute == HIGHEST:
             attribute = max(ATTRIBUTES, key=lambda a: total.get(a, 0))
-        tier = get_class(self.character_class).tier
-        return attribute, RANK_UP_ATTRIBUTE[tier][self.class_rank() + 1], total.get(attribute, 0)
+        return attribute, total.get(attribute, 0)
 
     def buy_rank_up(self, purse):
         """Rank up for gold from the party's Purse or Inventory (only outside
@@ -329,14 +335,21 @@ class Character(object):
 
     def change_class(self, name):
         """Move to another class. An intermediate class needs Character
-        Level 35+ and its prerequisite class at rank 5. The prerequisite's
-        perks keep working (classes.effective_class)."""
-        from .classes import INTERMEDIATE, INTERMEDIATE_LEVEL, MAX_RANK, get_class
+        Level 35+, its prerequisite class at rank 5 and 200 of its main
+        attribute (gear included). The prerequisite's perks keep working
+        (classes.effective_class)."""
+        from .classes import (INTERMEDIATE, INTERMEDIATE_LEVEL, MAX_RANK, TAKE_CLASS_ATTRIBUTE,
+                              get_class)
         new = get_class(name)
         if new.tier == INTERMEDIATE and self.level < INTERMEDIATE_LEVEL:
             raise ValueError("{} needs Character Level {}.".format(name, INTERMEDIATE_LEVEL))
         if new.prerequisite and self.class_rank(new.prerequisite) < MAX_RANK:
             raise ValueError("{} needs {} at rank {}.".format(name, new.prerequisite, MAX_RANK))
+        needed = TAKE_CLASS_ATTRIBUTE.get(new.tier, 0)
+        if needed:
+            attribute, have = self.main_attribute(name)
+            if have < needed:
+                raise ValueError("{} needs {} {} (has {}).".format(name, needed, attribute, have))
         self.character_class = name
         self.close_sheet()
 
