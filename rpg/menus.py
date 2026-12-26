@@ -5,6 +5,7 @@ menu shows things, asks, and calls them. Whatever a rule refuses is printed.
 """
 
 import copy
+import os
 
 from . import enhancement as craft
 from .attributes import effects_for
@@ -20,6 +21,7 @@ from .game import MAX_PARTIES, TOKEN_RING_COST, Game, new_party
 from .loot import (BUNDLE_RARITIES, POTION_NAMES, STACK_KINDS, TOKEN_RING, Bundle, CrystalStack,
                    InventoryFull, break_down_crystals, sell_price)
 from .rivals import fill_with_rivals
+from .save import SaveError, load_game, new_path, race_name, save_game, saved_races
 from .skills import SKILLS
 from .trials import LIMIT_KEYS, TRIALS, pool_for
 from .ui import (c, clear, confirm, header, menu, note, pause, pick_many, prompt_int, prompt_text,
@@ -807,9 +809,11 @@ def show_leaderboard(game):
             i, p.name if p.human else p.name + " (AI)", p.tokens, p.best_floor, p.runs, p.clears))
 
 
-def prep(game, party):
-    """The party's turn before its run. Returns the dungeon, or None to quit."""
+def prep(game, party, path=None):
+    """The party's turn before its run. Returns the dungeon, or None to quit.
+    path: the save file."""
     while True:
+        saved = autosave(game, path)
         clear()
         inv = party.inventory
         header("Round {}: {}, your turn".format(game.round, party.name))
@@ -834,7 +838,8 @@ def prep(game, party):
             rows.append(c("Dungeon Reward Chests", "yellow"))
         pick = menu(None, rows, back_label="Quit the game")
         if pick is None:
-            if confirm("Quit? The game can't be saved yet, so it will be lost.", False):
+            if confirm("Quit? The race is saved." if saved else
+                       "Quit? The race isn't saved, so it will be lost.", saved):
                 return None
         elif pick == 0:
             if party.chests:
@@ -973,23 +978,42 @@ def chest_menu(party):
 
 
 # --- The race --------------------------------------------------------------------------------------------
-def play(game):
-    """Until someone wins or a player quits. Returns the winner or None."""
+def autosave(game, path):
+    """At every turn screen and after every run. A full disk doesn't stop
+    the game. Returns False if it didn't work."""
+    if path is None:
+        return False
+    try:
+        save_game(game, path)
+    except OSError as e:
+        note(c("  Couldn't save ({}). Quitting now loses what isn't saved.".format(
+            e.strerror or e), "red"))
+        return False
+    return True
+
+
+def play(game, path=None):
+    """Until someone wins or a player quits. path: the save file (None: not
+    saved); it's removed once the race is won. Returns the winner or None."""
     while game.winner is None:
         party = game.party
         if party.rival is not None:
             rival_turn(game)
             continue
-        dungeon = prep(game, party)
+        dungeon = prep(game, party, path)
         if dungeon is None:
             return None
         watch(game, dungeon)
+        autosave(game, path)
         if party.chests:
             chest_menu(party)
         pause()
     clear()
     header("{} wins the race with {} tokens!".format(game.winner.name, game.winner.tokens))
     show_leaderboard(game)
+    if path is not None and os.path.exists(path):
+        os.remove(path)
+    pause()
     return game.winner
 
 
@@ -1021,6 +1045,28 @@ def main():
     while True:
         clear()
         header("COMPETITIVE RPG PARTY")
-        if menu(None, ["New game"], back_label="Quit") is None:
+        races = saved_races()
+        rows = ["New race"] + ["Continue: " + race_name(p) for p in races]
+        pick = menu(None, rows + (["Delete a saved race"] if races else []), back_label="Quit")
+        if pick is None:
             return
-        play(new_game())
+        if pick == 0:
+            game = new_game()
+            play(game, new_path(game))
+        elif pick <= len(races):
+            continue_race(races[pick - 1])
+        else:
+            clear()
+            pick = menu("Delete which race", [race_name(p) for p in races])
+            if pick is not None and confirm("Delete {} for good?".format(
+                    race_name(races[pick])), False):
+                os.remove(races[pick])
+
+
+def continue_race(path):
+    try:
+        game = load_game(path)
+    except SaveError as e:
+        note(c("  Can't continue {}. {}".format(race_name(path), e), "red"))
+        return
+    play(game, path)

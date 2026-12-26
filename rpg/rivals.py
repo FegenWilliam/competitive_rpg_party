@@ -150,6 +150,7 @@ class Rival(object):
     def __init__(self, party, roles):
         """roles: {character name: ROLES key}"""
         self.party = party
+        self.role_names = dict(roles)
         self.roles = dict((name, ROLES[r]) for name, r in roles.items())
         self.bag = party.inventory
         self.income = 0.0            # Enhancement Crystals used per run, lately

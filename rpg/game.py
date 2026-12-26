@@ -22,7 +22,7 @@ from .constants import PARTY_SIZE
 from .dungeon import TOKENS_TO_WIN, Dungeon, DungeonRun
 from .enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES, DIFFICULTY_1_FINAL_BOSS
 from .enhancement import item_level_for
-from .loot import TOKEN_RING, Inventory, LootFilter
+from .loot import TOKEN_RING, Inventory, LootFilter, take_chest
 from .trials import TrialPreference
 
 MAX_PARTIES = 4
@@ -56,18 +56,18 @@ class Party(object):
         self.clears = 0
         self.best_floor = 0           # the deepest floor reached, and the run it was
         self.best_floor_run = 0
-        self.last_run = None          # the DungeonRun just played (its report and chests)
-
-    @property
-    def chests(self):
-        """Dungeon Reward Chests still waiting for a pick."""
-        return self.last_run.chests if self.last_run is not None else []
+        self.chests = []              # Dungeon Reward Chests still waiting for a pick
 
     def pick_chest(self, index):
         """Any time before the next run: the bag may need room first."""
         if not self.chests:
             raise ValueError("There's no chest to pick.")
-        return self.last_run.pick_chest(index)
+        if index not in range(len(self.chests)):
+            raise ValueError("Pick one of the chests shown, from 0.")
+        chest = self.chests[index]
+        take_chest(chest, self.inventory)
+        self.chests = []
+        return chest
 
     def buy_token_ring(self, rng=random):
         """A Demon Lord's Ring(Replica) for 1 token: sets the party back in the
@@ -135,7 +135,7 @@ class Game(object):
         run, p = self.run, self.party
         if run is None or not run.finished:
             raise RuntimeError("The run isn't over yet.")
-        self.run, p.last_run = None, run
+        self.run, p.chests = None, list(run.chests)
         p.runs += 1
         p.clears += run.cleared
         p.tokens += run.tokens

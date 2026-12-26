@@ -410,7 +410,7 @@ class Equipment(object):
         # Added by buff steps (to the inherent), e.g. {"physical_defense": 12}.
         enhancement_stats = dict(enhancement_stats or {})
         for stat in enhancement_stats:
-            if stat not in STATS and stat not in ATTRIBUTES:
+            if stat not in STATS and stat not in ATTRIBUTES and stat not in inherent:
                 raise ValueError("Unknown stat: {}".format(stat))
         self.enhancement_stats = enhancement_stats
         # Implicit: what the base item type adds, e.g. {"evasion": 5},
@@ -559,8 +559,8 @@ class Equipment(object):
                 "inherent": dict(self.inherent),
                 "level_requirement": self.level_requirement,
                 "difficulty": self.difficulty,
-                "inherent_ranges": dict((k, list(v)) for k, v in
-                                        (getattr(self, "inherent_ranges", None) or {}).items())}
+                "inherent_ranges": dict((k, list(v)) for k, v in self.inherent_ranges.items())
+                if hasattr(self, "inherent_ranges") else None}
 
 
 # Which damage a weapon's ATK counts toward.
@@ -754,7 +754,7 @@ def _item_from_dict(d):
         return None
     bonuses = d.get("attribute_bonuses")
     if d["type"] == "weapon":
-        return Weapon(d["name"], d["weapon_type"], d["requirements"], bonuses,
+        return Weapon(d["name"], d["weapon_type"], d.get("requirements"), bonuses,
                       cleave=d.get("cleave", 0), barrage_gain=d.get("barrage_gain"),
                       barrage_cap=d.get("barrage_cap"), barrage_save=d.get("barrage_save"),
                       innate_spell=d.get("innate_spell"), attack_range=d.get("attack_range"),
@@ -769,7 +769,7 @@ def _item_from_dict(d):
                       enhancement_stats=d.get("enhancement_stats"),
                       implicits=d.get("implicits"))
     if d["type"] == "subweapon":
-        return Subweapon(d["name"], d["subweapon_type"], d["requirements"], bonuses,
+        return Subweapon(d["name"], d["subweapon_type"], d.get("requirements"), bonuses,
                          d.get("arrow_effects"),
                          d.get("barrage_bonus"), d.get("mark_type"),
                          d.get("mark_bonus"), d.get("mark_cap"), d.get("stat_bonuses"),
@@ -779,7 +779,7 @@ def _item_from_dict(d):
                          d.get("attack", 0), d.get("bow_attack", 0),
                          d.get("item_level", 1), d.get("enhancement_stats"),
                          d.get("enhancement_attack", 0), d.get("implicits"))
-    return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
+    return Equipment(d["name"], d["kind"], d.get("requirements"), bonuses,
                      d.get("stat_bonuses"),
                      d.get("rarity", "normal"), d.get("mods"),
                      d.get("enhancement", 0), d.get("item_level", 1),
@@ -792,7 +792,7 @@ def item_from_dict(d):
     if item is not None:
         item.level_requirement = d.get("level_requirement", 1)
         item.difficulty = d.get("difficulty", 1)
-        if d.get("inherent_ranges"):
+        if d.get("inherent_ranges") is not None:
             item.inherent_ranges = dict((k, tuple(v)) for k, v in d["inherent_ranges"].items())
     return item
 

@@ -15,7 +15,9 @@ Each screen replaces the last one. Type a number and press Enter; `0` goes
 back. In long lists, `n` and `p` turn the page. Points are typed in one line,
 like `STR 40 VIT 60`. Set `NO_COLOR=1` to turn off colours.
 
-The game can't be saved yet: quitting ends it.
+The race saves itself at every turn screen and after every run, one file per
+race in `saves/`. Pick "Continue" at the start to go on. Quit during a run and
+you're back at the start of that turn. A race that's won is removed.
 
 ## How it works
 

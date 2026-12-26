@@ -137,7 +137,7 @@ class RaceTest(MenuCase):
         g = Game([a, b], [cave(100), cave(attack=10 ** 7)], seed=1)
         a.inventory.size = 500
         answers = [1, 1, "y", "n", 0, "",                   # A clears it, leaves the chest for later
-                   1, 2, "y", ""]                      # B wipes; the round is over
+                   1, 2, "y", "", ""]                  # B wipes; the round is over
         winner, text = self.typed(answers, menus.play, g)
         self.assertIs(winner, a)
         self.assertIn("A wins the race with 10 tokens!", text)

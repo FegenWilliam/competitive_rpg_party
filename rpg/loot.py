@@ -154,6 +154,18 @@ class Chest(object):
         self.amount = amount
 
 
+def take_chest(chest, inventory):
+    """What's inside goes into the inventory. InventoryFull: make room first."""
+    if chest.item is not None:
+        inventory.add(chest.item)
+    elif chest.currency == "gold":
+        inventory.gold += chest.amount
+    else:
+        if not inventory.fits_crystals({chest.currency: chest.amount}):
+            raise InventoryFull("No room for the crystals.")
+        inventory.add_crystals(chest.currency, chest.amount)
+
+
 def item_chest(floor, difficulty, lucky_roll=0, rng=random):
     """Its rarity follows the floor's drop chances, like a Bundle's."""
     from .base_items import BASE_ITEMS, DUNGEON_REWARD_CHEST_POOL
