@@ -134,10 +134,16 @@ class PrepTest(MenuCase):
             return [t.name for t in menus.bag_items(bag)]
         self.assertEqual(sort(1), ["Iron Dagger", "Iron Bucket", "Leather Pants", "Iron Sword",
                                    "Iron Axe", "Hat"])
-        self.assertEqual(sort(2), ["Iron Axe", "Iron Sword", "Iron Dagger", "Iron Bucket",
+        self.assertEqual(sort(2), ["Iron Sword", "Iron Axe", "Hat", "Iron Bucket", "Leather Pants",
+                                   "Iron Dagger"])
+        self.assertEqual(sort(3), ["Iron Axe", "Iron Sword", "Iron Dagger", "Iron Bucket",
                                    "Hat", "Leather Pants"])
-        self.assertEqual(sort(3), ["Iron Sword", "Iron Axe", "Iron Dagger", "Iron Bucket", "Hat",
+        self.assertEqual(sort(4), ["Hat", "Leather Pants", "Iron Bucket", "Iron Dagger",
+                                   "Iron Sword", "Iron Axe"])
+        self.assertEqual(sort(5), ["Iron Sword", "Iron Axe", "Iron Dagger", "Iron Bucket", "Hat",
                                    "Leather Pants"])
+        self.assertEqual(sort(6), ["Leather Pants", "Iron Bucket", "Hat", "Iron Dagger", "Iron Axe",
+                                   "Iron Sword"])
         for b in BASE_ITEMS:                                        # every type has its place
             self.assertIn(menus.item_type(b.create(1, "normal", 1, rng)), menus.TYPE_ORDER)
 

@@ -510,8 +510,10 @@ def settings_menu(m):
 
 
 # --- The bag ------------------------------------------------------------------------------
-BAG_SORTS = (("rarity", "Rarity, best first"), ("level", "Equip level, highest first"),
-             ("type", "Type: axe, dagger, helmet, pants..."), (None, "Off: as it dropped"))
+BAG_SORTS = (("rarity", "Rarity, best first"), ("rarity up", "Rarity, worst first"),
+             ("level", "Equip level, highest first"), ("level up", "Equip level, lowest first"),
+             ("type", "Type, main weapons first"), ("type up", "Type, accessories first"),
+             (None, "Off: as it dropped"))
 TYPE_ORDER = WEAPON_TYPES + SUBWEAPON_TYPES + tuple(SLOTS_FOR_KIND)
 
 
@@ -523,10 +525,11 @@ def item_type(item):
 
 def sort_bag(party):
     """Items the way the player picked, then Bundles, then crystals and
-    potions. What's equal goes by the other two."""
+    potions. What's equal goes by the other two, best first."""
     if party.bag_sort is None:
         return
-    first = [k for k, _ in BAG_SORTS].index(party.bag_sort)
+    by, _, up = party.bag_sort.partition(" ")
+    first = ("rarity", "level", "type").index(by)
 
     def key(t):
         if isinstance(t, CrystalStack):
@@ -536,7 +539,8 @@ def sort_bag(party):
             keys = [rarity, -t.level, 0]
         else:
             keys = [rarity, -t.level_requirement, TYPE_ORDER.index(item_type(t))]
-        return (1 if isinstance(t, Bundle) else 0, keys.pop(first)) + tuple(reversed(keys))
+        most = keys.pop(first)
+        return (1 if isinstance(t, Bundle) else 0, -most if up else most) + tuple(reversed(keys))
     party.inventory.slots.sort(key=key)
 
 
