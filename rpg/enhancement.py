@@ -23,7 +23,8 @@ picks one of two steps, and both add 1 to +N:
 Mods have an internal level (a new mod is 1, each improvement +1). A
 Reforging Crystal (rare; no gold) swaps a mod for another random
 one at level 1, which lowers +N by the old mod's level - 1. The other mod
-crystals: Transcendence (swap, keeps the level), Removal, Upgrade.
+crystals: Transcendence (swap, keeps the level), Removal, Upgrade, Polishing
+(rerolls the mod's values).
 
 Max +50. No failure: the cost just keeps going up with +N (rarity and
 item level don't change it). Unique items are fixed as they are.
@@ -73,7 +74,8 @@ CRYSTAL_NAMES = {"enhancement_crystals": "Enhancement Crystals",
                  "reforging_crystals": "Reforging Crystals",
                  "removal_crystals": "Removal Crystals",
                  "transcendence_crystals": "Transcendence Crystals",
-                 "upgrade_crystals": "Upgrade Crystals"}
+                 "upgrade_crystals": "Upgrade Crystals",
+                 "polishing_crystals": "Polishing Crystals"}
 CRYSTAL_KINDS = tuple(CRYSTAL_NAMES)
 
 
@@ -918,11 +920,37 @@ def transcend(item, index, purse, rng=None, pool=None):
     choices = _swap_choices(item, pool)
     purse.pay(transcendence_crystals=1)
     new = roll_mod(item, rng, choices)
-    while new.level < old.level and not _is_fixed(new, pool):
-        new = new.improved(_improve_amount(item, new, choices, rng))
+    if not _is_fixed(new, pool):
+        new = _leveled_to(item, new, old.level, choices, rng)
     item.mods[index] = new
     item.enhancement -= old.level - new.level
     return new
+
+
+def _leveled_to(item, mod, level, entries, rng):
+    """The mod improved up to `level`, each step rolled like any improvement."""
+    while mod.level < level:
+        mod = mod.improved(_improve_amount(item, mod, entries, rng))
+    return mod
+
+
+def polish_mod(item, index, purse, rng=None, pool=None):
+    """Polishing Crystal: the mod in slot `index` keeps its kind, Mod Rarity
+    and level, but its first roll and every level's roll are rolled again (can
+    end up lower). +N stays. Returns the new Modifier."""
+    rng = rng or random
+    old = _picked_mod(item, index)
+    entries = [p for p in mod_pool_for(item, pool)
+               if p.matches(old) and p.range_for(old.rarity, item.item_level)]
+    if not entries:
+        raise ValueError("That mod has no range to roll on {}.".format(item.name))
+    low, high = entries[0].range_for(old.rarity, item.item_level)
+    if low + entries[0].roll_step > high:
+        raise ValueError("That mod always rolls the same value.")
+    purse.pay(polishing_crystals=1)
+    item.mods[index] = _leveled_to(item, entries[0].roll(item, old.rarity, rng),
+                                   old.level, entries, rng)
+    return item.mods[index]
 
 
 def remove_mod(item, index, purse):

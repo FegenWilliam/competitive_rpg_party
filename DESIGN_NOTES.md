@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1287 tests (with the old prototype's), all
+**Status (2026-12-26):** 1289 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -161,7 +161,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 - **Still open in mods:** helmet / accessory special mods beyond what's in
   (designer: "for now" the list is done); keyword wording ("Armor Break
   20"); multiple implicits per item; items that guarantee or skew Mod
-  Rarity; the Reforging rework idea (keep the mod, reroll its value).
+  Rarity. (The "keep the mod, reroll its value" idea is the Polishing Crystal.)
 - **Unique items are fixed** (no enhancement, no reforge); their mods are
   special cases set aside ("base game first").
 - **All enhancement numbers are placeholders** (buff ranges, costs, boots
@@ -465,7 +465,7 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Mod Level** - internal level of one mod (new = 1, +1 per improvement).
 - **Enhancement Crystal** - loot; paid with gold for every step.
   **Reforging Crystal** - rare; swaps one mod for another random one.
-  **Removal / Transcendence / Upgrade Crystal** - see Reforge under Enhancement.
+  **Removal / Transcendence / Upgrade / Polishing Crystal** - see Reforge under Enhancement.
 - **Rarity** - Normal, Rare, Epic, Legendary, Unique. **Unique** - no
   duplicates, **only rare loot, never starting gear** ("Rare Special" is
   merged into Unique).
@@ -4003,9 +4003,12 @@ specializes in:
       drops by the lost levels: it's a gamble.
     - **Upgrade Crystal:** 50% +1 level to the mod and +1 to the item, 50% -1 level (and -1 to the item). A level 1
       mod that drops is removed.
+    - **Polishing Crystal:** rerolls the mod's range; above level 1 every level's roll is rerolled too. Same mod, Mod
+      Rarity and level, +N stays. (`polish_mod`)
     - *Assumed:* Transcendence's new mod rolls its own rarity, isn't one the item has, and its value is rolled anew for
       every level; an Upgrade that drops takes away exactly what the last level gave (`Modifier.gains`); Upgrade can't
-      be used at +50 or on mods that can't be improved.
+      be used at +50 or on mods that can't be improved; Polishing keeps the new values even if they're lower, and can't be used
+      on a mod that always rolls the same value (no crystal wasted).
     - Drop rates: open. (`transcend`, `remove_mod`, `upgrade_mod`)
   - **How much an improvement adds:** see Mods (a new roll, or the mod's own
     rule if Exceptional).

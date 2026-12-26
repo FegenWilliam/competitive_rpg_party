@@ -8,7 +8,7 @@ from rpg.enhancement import (MAX_ENHANCEMENT, MOD_POOL, MOD_RARITY_WEIGHTS, PATK
                              shifted_ranges,
                              buff_range, buff_stats, buff_steps_taken, enhance,
                              enhancement_cost, item_level_for, reforge,
-                             remove_mod, transcend, upgrade_mod)
+                             polish_mod, remove_mod, transcend, upgrade_mod)
 from rpg.equipment import (Equipment, Modifier, Subweapon, Weapon, item_from_dict,
                            max_mod_rarity)
 
@@ -20,7 +20,8 @@ def per_level(low, high):
 
 def rich():
     return Purse(gold=10 ** 9, enhancement_crystals=10 ** 6, reforging_crystals=100,
-                 removal_crystals=100, transcendence_crystals=100, upgrade_crystals=100)
+                 removal_crystals=100, transcendence_crystals=100, upgrade_crystals=100,
+                 polishing_crystals=100)
 
 
 class ItemLevelTest(unittest.TestCase):
@@ -1076,6 +1077,32 @@ class ModCrystalTest(unittest.TestCase):
         new = transcend(s, 0, rich(), random.Random(1), only)
         self.assertEqual((new.stat, new.level, s.enhancement), ("extra_attack_extra_attack", 1, 4))
 
+    def test_polishing_rerolls_every_step(self):
+        pool = [PoolMod({"stat": "STR"}, per_level(2, 4)), PoolMod({"stat": "hp"}, per_level(10, 20))]
+        low, high = pool[0].range_for("normal", 3)
+        seen = set()
+        for seed in range(300):
+            s, purse = self.spear(), Purse(polishing_crystals=1)
+            new = polish_mod(s, 0, purse, random.Random(seed), pool)
+            self.assertEqual((new.stat, new.rarity, new.level, s.enhancement), ("STR", "normal", 4, 7))
+            self.assertEqual(purse.polishing_crystals, 0)
+            first = new.value - sum(new.gains)
+            for roll in (first,) + new.gains:
+                self.assertTrue(low <= roll <= high)
+            self.assertIs(s.mods[0], new)
+            seen.add(new.value)
+        self.assertTrue(min(seen) < 3 * low + high and max(seen) > 3 * high + low)
+
+    def test_polishing_needs_a_range(self):
+        # a mod that always rolls the same (Challenger): no crystal wasted
+        helm = Equipment("H", "helmet", rarity="legendary", item_level=5)
+        entry = [p for p in MOD_POOL if p.mod.get("stat") == "challenger"][0]
+        helm.enhance_with_mod(entry.roll(helm, "legendary", random.Random(1)))
+        purse = rich()
+        with self.assertRaises(ValueError):
+            polish_mod(helm, 0, purse)
+        self.assertEqual(purse.polishing_crystals, 100)
+
     def test_upgrade_up_and_down(self):
         s, purse = self.spear(), Purse(upgrade_crystals=9)
         pool = [PoolMod({"stat": "STR"}, per_level(2, 4)), PoolMod({"stat": "hp"}, per_level(10, 20))]
@@ -1115,7 +1142,7 @@ class ModCrystalTest(unittest.TestCase):
         self.assertEqual(upgrade_mod(s, 0, rich(), self.LOSE()).value, 23)
 
     def test_unique_is_fixed(self):
-        for use in (remove_mod, transcend, upgrade_mod):
+        for use in (remove_mod, transcend, upgrade_mod, polish_mod):
             with self.assertRaises(ValueError):
                 use(create_item("Elf Queen's Bow"), 0, rich())
 
