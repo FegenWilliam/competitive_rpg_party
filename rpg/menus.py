@@ -192,6 +192,12 @@ def weapon_needs(weapon_type):
     return ", ".join("{} {}".format(n, a) for a, n in base.requirements[1].items())
 
 
+def basics_line(m):
+    stats = m.stats()
+    return "{}: {:,} HP, {:,} MP, {} Initiative".format(
+        m.name, stats["hp"], stats["mp"], stats["initiative"])
+
+
 def first_points(m):
     """The first 100 points can be redone until the player is happy; the only
     weapon they have must be usable."""
@@ -200,6 +206,7 @@ def first_points(m):
         subheader("{}'s starting weapon".format(m.name))
         print(item_text(m.equipment["weapon"]).split("\nRarity")[0])
         spend_points(m)
+        print("  " + basics_line(m))
         if not m.unmet_requirements() and confirm("Keep these points?"):
             return
         note("  Starting the points over.")
@@ -952,6 +959,31 @@ def watch(game, dungeon):
     return run
 
 
+def member_lines(run):
+    """What each character did in the whole run, not only the last battle.
+    A golem's part is its caster's."""
+    out = []
+    for m in run.party:
+        damage = attacks = missed = 0
+        deaths = []
+        for r in run.battles:
+            s = r.result.summary
+            mine = (m.name, m.name + "'s Golem")
+            damage += sum(total for (who, _), (_, total) in s.dealt.items() if who in mine)
+            attacks += sum(s.attacks.get(who, 0) for who in mine)
+            missed += sum(s.missed.get(who, 0) for who in mine)
+            where = "floor {}, {}".format(r.floor, "boss" if r.boss_room else
+                                          "battle {}".format((r.number - 1) % 5 + 1))
+            deaths += ["{} to {}".format(where, killer if killer == source else
+                                         "{} ({})".format(killer, source))
+                       for victim, killer, source in s.deaths if victim == m.name]
+        out.append("{}: {:,} damage, {} attack{}, {} missed{}".format(
+            m.name, damage, attacks, "" if attacks == 1 else "s", missed,
+            "; died on " + deaths[-1] if deaths else "")
+            + (" ({} deaths)".format(len(deaths)) if len(deaths) > 1 else ""))
+    return out
+
+
 def report(party, run, names, best):
     last = run.battles[-1]
     if run.cleared:
@@ -967,6 +999,8 @@ def report(party, run, names, best):
     subheader("This run")
     print("  Reached floor {}{}".format(last.floor, c(" (your deepest yet)", "green")
                                         if last.floor > best else ""))
+    for line in member_lines(run):
+        print("  " + line)
     print("  {:,} EXP, {:,} gold, {} Bundles and items{}".format(
         run.exp_earned, run.gold, len(run.loot),
         ", " + stacks_text(run.crystals) if run.crystals else ""))

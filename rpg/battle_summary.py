@@ -18,6 +18,9 @@ class BattleSummary(object):
         # For the playtest log:
         self.dealt = {}           # (unit, source) -> [hits, total damage]
         self.healed = {}          # healer -> HP given back by its spells
+        # For the report of a run:
+        self.attacks = {}         # unit -> times it attacked (Basic Attacks, damage skills)
+        self.missed = {}          # unit -> hits of those that were evaded
 
     def hit(self, attacker, target, damage, source):
         """Record one hit. source: what dealt it ("Basic Attack", "Gust",
@@ -28,6 +31,12 @@ class BattleSummary(object):
         was[1] += damage
         if self.biggest_hit is None or damage > self.biggest_hit[0]:
             self.biggest_hit = (damage, attacker, target, source)
+
+    def attack(self, unit):
+        self.attacks[unit] = self.attacks.get(unit, 0) + 1
+
+    def miss(self, unit):
+        self.missed[unit] = self.missed.get(unit, 0) + 1
 
     def heal(self, healer, amount):
         self.healed[healer] = self.healed.get(healer, 0) + amount

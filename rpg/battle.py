@@ -3196,6 +3196,8 @@ class Battle(object):
             if holy is not None and holy.holy_slowness:
                 target.slowed = True          # Holy Sword: Slowness before the roll
         evaded = evades(target.stats().get("evasion", 0), self.rng)
+        if evaded and acting is not None and target.side != acting.side:
+            self.summary.miss(acting.uid)
         if evaded and target.provoking is not None:
             self.evaded_by.append(target)     # Provoking Stance answers it too
         return evaded
@@ -5284,6 +5286,8 @@ class Battle(object):
         """Do the plan's action. Returns how many Extra Attacks it earned."""
         self.acting = unit
         self.evaded_by = []
+        if plan.skill is None or plan.is_basic or plan.skill.damage_type is not None:
+            self.summary.attack(unit.uid)
         try:
             bonus = self._execute(unit, plan, extra_attack)
             for target in self.evaded_by:     # after the attack

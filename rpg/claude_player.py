@@ -16,6 +16,7 @@ plays without asking.
 """
 
 import os
+import random
 import re
 import time
 
@@ -23,7 +24,8 @@ from . import enhancement as craft
 from . import menus as m_
 from . import ui
 from .attributes import effects_for
-from .base_items import STARTING_WEAPONS
+from .base_items import STARTING_WEAPONS, starting_weapon
+from .character import Character
 from .classes import BEGINNER, CLASSES
 from .combat import STRATEGIES, check_formation
 from .constants import ATTRIBUTES, EQUIPMENT_SLOTS, PARTY_SIZE
@@ -230,8 +232,9 @@ def run_lines(party, run, best, full_hp, game_round):
     fight = "Last battle ({} Cycles, against {}): {}".format(
         last.result.cycles, ", ".join(enemies) or "?", "; ".join(last.result.summary.lines(names)))
     hp = "HP% of {} after each floor: ".format("/".join(names))
-    short = [head, fight] + ([hp + ", ".join(floors[-3:])] if floors else [])
-    return short, ["", head, fight] + ([hp + ", ".join(floors)] if floors else [])
+    each = "Whole run: " + ". ".join(m_.member_lines(run))
+    short = [head, each, fight] + ([hp + ", ".join(floors[-3:])] if floors else [])
+    return short, ["", head, each, fight] + ([hp + ", ".join(floors)] if floors else [])
 
 
 # --- Orders -------------------------------------------------------------------------------------
@@ -764,6 +767,18 @@ class Maker(object):
         self.members[name] = k.name, weapon.lower(), wanted, strategy.lower()
         return []
 
+    def preview(self):
+        """HP, MP and Initiative of who's in so far, while the points can
+        still be changed. With its own dice (the starting weapon's rolls)."""
+        out = []
+        for n, (k, w, wanted, _) in self.members.items():
+            m = Character(n, character_class=k)
+            m.equip(starting_weapon(w, random.Random(0)))
+            for a, amount in wanted.items():
+                m.allocate(a, amount)
+            out.append(m_.basics_line(m))
+        return out
+
     def start(self):
         if not self.name or len(self.members) != PARTY_SIZE:
             raise Refused("It takes a party name and 4 members.")
@@ -793,7 +808,8 @@ def make_party(taken, rng):
         out, _ = follow(maker.do, wait_for_orders())
         if maker.party is None:
             answer("MAKE YOUR PARTY", out + ["So far: {}; {}".format(
-                maker.name or "no party name", ", ".join(maker.members) or "no members")], reply=True)
+                maker.name or "no party name", ", ".join(maker.members) or "no members")]
+                + maker.preview(), reply=True)
     p = maker.party
     write_log(["{}: {}".format(p.name, "; ".join("{}, {}, {}".format(
         m.name, m.character_class, m.weapon_type()) for m in p.members))], fresh=True)

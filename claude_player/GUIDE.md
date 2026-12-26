@@ -36,6 +36,10 @@ If `send.py` can't run: write the orders to `orders.txt` yourself, then read `ga
   A run ends when all four are dead or floor 100 is cleared. You keep everything either way.
 - Clearing floor 100 gives a Demon Lord's Token: 1, 2 at 600 Trial Difficulty, 3 at 700.
   **First to 10 tokens wins**, checked when a round ends (one run each); most tokens wins.
+- A battle goes in Cycles: one whole side takes its turns, then the other. The side with more
+  Initiative goes first (everyone alive added up; a tie is yours).
+- Stall damage: when nobody has been hurt for 3 Cycles in a row, and always after Cycle 50,
+  everyone on both sides takes damage at the end of each Cycle. It grows with the floor.
 - Levels give 5 points each. Points are final. STR, INT, DEX, VIT, AGI, LUK: `points Bob`.
 - Items need a level and attributes. A character with unusable gear keeps the party out.
 - Every boss drops a Bundle: open it for an item. The bag has 60 slots; what doesn't fit stays
@@ -55,10 +59,11 @@ If `send.py` can't run: write the orders to `orders.txt` yourself, then read `ga
 party Night Shift
 member Bob / Axe Trainee / axe / STR 60 VIT 40 / aggressive
 (three more: name, class, weapon, exactly 100 points, strategy; "forget Bob" drops one)
-start
 ```
 
-Names are one word. The order is the turn order in battle.
+The answer shows everyone's HP, MP and Initiative. Send a `member` line again to change it,
+then `start`: points are final after that. Names are one word. The order is the turn order in
+battle.
 
 ## Orders
 

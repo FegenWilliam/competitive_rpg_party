@@ -70,6 +70,8 @@ class TurnTest(FolderCase):
         self.assertIn("NOT DONE: spend Tank STR 1 -> Tank has 0 points.", self.answers[1])
         self.assertIn("] WAIT", self.said())
         self.assertIn("Round 1: wiped on floor", self.said())
+        self.assertRegex(self.said(), r"Whole run: Tank: [\d,]+ damage, \d+ attacks?, \d+ missed; "
+                                      r"died on floor \d+, (boss|battle \d) to ")
         self.assertIn("HP% of Tank/Axe/Mage/Cleric after each floor: f1", self.said("log.txt"))
         self.assertEqual((g.party.runs, g.party.members[0].strategy), (1, "guardian"))
 
@@ -261,6 +263,7 @@ class MakePartyTest(FolderCase):
         self.assertIn("It takes a party name and 4 members", self.answers[1])
         self.assertEqual(self.answers[2].count("NOT DONE"), 3)
         self.assertIn("weapon needs 40 STR (has 0)", self.answers[3])
+        self.assertIn("B: 240 HP, 0 MP, 1 Initiative", self.answers[3])      # before "start"
         self.assertEqual((p.name, [m.name for m in p.members], p.members[0].character_class),
                          ("Night", ["A", "B", "C", "D"], "Blocker"))
         self.assertTrue(p.human)

@@ -2779,7 +2779,8 @@ specializes in:
   **A boss room holds only the boss.**
 - **Output:** a **summary** per battle, not the full log. **Highlights:
   the biggest hit, kills per party member, who died to what, and who
-  took the most damage in total.** (`rpg/battle_summary.py`)
+  took the most damage in total.** (`rpg/battle_summary.py`) After a run also one line per character for the **whole
+  run**: damage, attacks, misses, where it died and to what (playtest 1, `menus.member_lines`).
 
 - **Built** (`rpg/battle.py`): `Battle(allies, enemies, rng).run()`.
   `allies` = (character, tile, hp, mp) with hp/mp `None` for full, so a
