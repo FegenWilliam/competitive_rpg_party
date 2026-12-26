@@ -4133,7 +4133,8 @@ specializes in:
     - **Every boss always drops one** (designer, 2026-12-26, was every 10th floor: fixes the Bundle drought;
       `SURE_BUNDLE_FLOORS`). It's the boss's own drop at 100%, not an extra one. *Assumed:* floor 100's too.
     - Bundles per full clear without Trials: about 122 (100 from bosses), 45 of them from floors 1-40. **More than the 60
-      Inventory slots:** the loot filter's swap settings decide what stays; the rest is left behind (open question).
+      Inventory slots on purpose** (designer, 2026-12-26): **a limited bag against lots of drops is always the idea.** The
+      item filter decides what stays; the rest is left behind. Never make the bag bigger or stack Bundles.
     - Someone in the party can wear 65-85% of the Bundles from floor 60; a usable weapon is in 3-5%.
     - **Guaranteed drops** (`enemies.DROPS`, on top of the rolls): Mimic a Rare, Epic Mimic an Epic, Legendary Mimic a
       Legendary Bundle; Daemian a Bundle and crystals; some Trials: Bundles from the next boss.
