@@ -8,6 +8,7 @@ from rpg.base_items import BASE_ITEMS
 from rpg.dungeon import Dungeon
 from rpg.enemies import EnemyTemplate
 from rpg.enhancement import CRYSTAL_KINDS
+from rpg.equipment import item_from_dict
 from rpg.game import Game, new_party
 from rpg.loot import Bundle
 
@@ -111,6 +112,25 @@ class PrepTest(MenuCase):
         g.party.inventory.slots = [Bundle("normal", 1), Bundle("epic", 1)]
         self.typed([1, "all", "", 0], menus.bag_menu, g, g.party)
         self.assertEqual([t.rarity for t in menus.bag_items(g.party.inventory)], ["normal", "epic"])
+
+    def test_locked_items_stay(self):
+        g = Game([self.party()], [cave()], seed=1)
+        bag, rng = g.party.inventory, random.Random(1)
+        keep, sold, broken = [next(b for b in BASE_ITEMS if b.name == n).create(1, "normal", 1, rng)
+                              for n in ("Iron Sword", "Hat", "Hat")]
+        bag.slots = [keep, sold]
+        _, text = self.typed([7, "1", 4, "all", "y", 0], menus.bag_menu, g, g.party)
+        self.assertIn("1 locked, not shown", text)
+        self.assertEqual((bag.slots, keep.locked), ([keep], True))
+        bag.slots.append(broken)
+        self.typed([3, "all", "y", 0], menus.bag_menu, g, g.party)
+        self.assertEqual(menus.bag_items(bag), [keep])
+        for refused in (bag.sell, bag.break_down):
+            self.assertRaises(ValueError, refused, keep)
+        self.assertTrue(item_from_dict(keep.to_dict()).locked)          # saved
+        self.typed([2, 1, 5, 0], menus.bag_menu, g, g.party)            # its own screen
+        self.assertFalse(keep.locked)
+        bag.sell(keep)
 
     def test_filter(self):
         p = self.party()

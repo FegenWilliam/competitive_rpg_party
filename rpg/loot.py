@@ -358,6 +358,11 @@ class CrystalStack(object):
         return "<%s x%d>" % (self.kind, self.amount)
 
 
+def check_unlocked(thing):
+    if getattr(thing, "locked", False):
+        raise ValueError("{} is locked.".format(thing.name))
+
+
 class Inventory(object):
     """The party's inventory. Pays for enhancement and reforging like a
     Purse (gold + crystals), so it can be passed wherever a Purse is."""
@@ -406,6 +411,7 @@ class Inventory(object):
     def sell(self, thing):
         """Sell an item or Bundle (only outside a dungeon: the caller checks).
         Returns the gold."""
+        check_unlocked(thing)
         gold = sell_price(thing)
         self.remove(thing)
         self.gold += gold
@@ -414,6 +420,7 @@ class Inventory(object):
     def break_down(self, item):
         """Turn an item into crystals (only outside a dungeon). Returns
         {kind: amount}. Refused if they don't all fit."""
+        check_unlocked(item)
         crystals = break_down_crystals(item)
         if item not in self.slots:
             raise ValueError("That item isn't in the inventory.")

@@ -541,6 +541,8 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Menus (designer, 2026-12-26): no scrolling.** Each screen replaces the last, long lists come in pages, short options
   share lines, the bag opens as a summary. Fine as they are: no sorted bag, no upgrade hints, no stats in item lists,
   fights aren't shown. **Trials stay on for a new party** (easiest one offered).
+  - **Locking items (designer, 2026-12-26):** a locked item can't be sold or broken down and isn't in those lists, so
+    "all" is safe. Lock or unlock from the bag or the item's own screen; it stays locked when worn, and in the save.
   - **Planned, not built (designer, 2026-12-26, playtest 1): better bulk selling and breaking down.** First choose by gear
     requirement (e.g. only INT gear), then pick from that list. Now both show the whole bag, in the order things dropped
     (`menus.choose_many`). This replaces "no sorted bag" above for these two screens. Claude's `sell` / `break` can only

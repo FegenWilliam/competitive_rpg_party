@@ -89,7 +89,7 @@ def item_name(item):
         getattr(item, "subweapon_type", None) or SLOT_NAMES.get(item.kind, item.kind).lower()
     return "{} ({}, level {}, {})".format(
         c("{} +{}".format(item.name, item.enhancement), RARITY_COLORS[item.rarity]),
-        kind, item.level_requirement, item.rarity)
+        kind, item.level_requirement, item.rarity) + (c(" [locked]", "yellow") if item.locked else "")
 
 
 def item_text(item):
@@ -518,7 +518,7 @@ def bag_menu(game, party):
             print("  " + line)
         pick = menu(None, ["Open Bundles", "Look at / equip an item", "Break down items",
                            "Sell items or Bundles", "Throw crystals or potions away",
-                           "See everything"])
+                           "See everything", "Lock or unlock items"])
         if pick is None:
             return
         clear()
@@ -537,8 +537,8 @@ def bag_menu(game, party):
         elif pick == 2:
             break_down_many(inv)
         elif pick == 3:
-            things = choose_many("Sell which", [t for t in inv.slots
-                                                if not isinstance(t, CrystalStack)],
+            things = choose_many("Sell which", unlocked(t for t in inv.slots
+                                                        if not isinstance(t, CrystalStack)),
                                  lambda t: "{} for {:,} gold".format(item_name(t), sell_price(t))
                                  if t.rarity != "unique" else item_name(t))
             if things and confirm("Sell {}?".format(len(things)), False):
@@ -546,6 +546,10 @@ def bag_menu(game, party):
                     attempt(inv.sell, t)
         elif pick == 5:
             show_list(["  " + item_name(t) for t in inv.slots] or ["  The bag is empty."])
+        elif pick == 6:
+            for t in choose_many("Lock or unlock which (locked: can't be sold or broken down)",
+                                 bag_items(inv)):
+                lock_or_unlock(t)
         else:
             stacks = [t for t in inv.slots if isinstance(t, CrystalStack)]
             for t in choose_many("Throw away which", stacks):
@@ -575,8 +579,22 @@ def bag_items(inv):
     return [t for t in inv.slots if hasattr(t, "mods")]
 
 
+def lock_or_unlock(item):
+    item.locked = not item.locked
+    note("  {} {}.".format("Locked" if item.locked else "Unlocked", item.name))
+
+
+def unlocked(things):
+    """What can be sold or broken down; says how many are left out."""
+    things = list(things)
+    free = [t for t in things if not getattr(t, "locked", False)]
+    if len(free) < len(things):
+        print("  {} locked, not shown.".format(len(things) - len(free)))
+    return free
+
+
 def break_down_many(inv):
-    items = [t for t in bag_items(inv) if t.rarity != "unique"]
+    items = unlocked(t for t in bag_items(inv) if t.rarity != "unique")
     chosen = choose_many("Break down which", items, lambda t: "{} into {}".format(
         item_name(t), stacks_text(break_down_crystals(t))))
     if chosen and confirm("Break down {}?".format(len(chosen)), False):
@@ -597,8 +615,13 @@ def look_at_item(party):
     item = items[pick]
     clear()
     print(item_text(item))
-    pick = menu("Who puts it on", [m.name for m in party.members], back_label="Nobody")
+    pick = menu("Who puts it on", [m.name for m in party.members] + [
+        "Unlock it" if item.locked else "Lock it (can't be sold or broken down)"],
+        back_label="Nobody")
     if pick is None:
+        return
+    if pick == len(party.members):
+        lock_or_unlock(item)
         return
     m = party.members[pick]
     slots = possible_slots(m, item)

@@ -348,6 +348,8 @@ def can_be_starting_gear(item):
 
 
 class Equipment(object):
+    locked = False           # by the player: can't be sold or broken down
+
     def __init__(self, name, kind, requirements=None, attribute_bonuses=None,
                  stat_bonuses=None, rarity="normal", mods=None, enhancement=0,
                  item_level=1, enhancement_stats=None, implicits=None,
@@ -560,7 +562,8 @@ class Equipment(object):
                 "level_requirement": self.level_requirement,
                 "difficulty": self.difficulty,
                 "inherent_ranges": dict((k, list(v)) for k, v in self.inherent_ranges.items())
-                if hasattr(self, "inherent_ranges") else None}
+                if hasattr(self, "inherent_ranges") else None,
+                "locked": self.locked or None}
 
 
 # Which damage a weapon's ATK counts toward.
@@ -792,6 +795,8 @@ def item_from_dict(d):
     if item is not None:
         item.level_requirement = d.get("level_requirement", 1)
         item.difficulty = d.get("difficulty", 1)
+        if d.get("locked"):
+            item.locked = True
         if d.get("inherent_ranges") is not None:
             item.inherent_ranges = dict((k, tuple(v)) for k, v in d["inherent_ranges"].items())
     return item
