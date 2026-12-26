@@ -4762,6 +4762,11 @@ specializes in:
   | Tank, 2 Archers, Spearman | 32 / 172 / 186 / 240 / - | 0 after 252 |
 
   - Floors 21-40 are still the slowest part (48-140 runs); gear there averages Level 9-13.
+  - **Why (tested 2026-12-26: 4 stuck parties, one thing changed at a time, 12-16 runs each; average floor reached, Classic /
+    Front line / 2 Mages / Archers):** as is 27.5 / 30.9 / 29.2 / 27.1; full HP and MP heal between floors 34.6 / 40.6 / 44.7 / 32.4;
+    all gear +3 31.2 / 35.8 / 34.2 / 31.2; 5 levels 29.2 / 31.8 / 29.8 / 25.7; 60 Bundles from floor 40 27.8 / 34.0 / 29.8 / 29.0.
+    So it's wearing down and early deaths, then slow enhancing, **not gear Level**. Most wipes: Lost Soul fights and
+    the Skeleton Archmage (floor 28+). EXP: a level 30 character gets 5% on floors 1-15 and 30% on floor 25. Nothing changed yet.
   - Once a party clears floor 100 it repeats: 10 clears in 12-13 runs. Level 70 at run 179 / 243.
   - The player script uses every crystal and picks each step (own stats or a mod) by what it adds. The earlier race the
     same day (No tank won at run 229; Bundles only from every 10th boss) used mods badly, so don't compare exact runs.
