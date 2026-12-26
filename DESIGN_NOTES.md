@@ -541,6 +541,11 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Menus (designer, 2026-12-26): no scrolling.** Each screen replaces the last, long lists come in pages, short options
   share lines, the bag opens as a summary. Fine as they are: no sorted bag, no upgrade hints, no stats in item lists,
   fights aren't shown. **Trials stay on for a new party** (easiest one offered).
+  - **Planned, not built (designer, 2026-12-26, playtest 1): better bulk selling and breaking down.** First choose by gear
+    requirement (e.g. only INT gear), then pick from that list. Now both show the whole bag, in the order things dropped
+    (`menus.choose_many`). This replaces "no sorted bag" above for these two screens. Claude's `sell` / `break` can only
+    narrow by rarity and level, so they need the same filter. *Still to decide:* where gear that needs two attributes
+    (Ianium Plate: STR and INT, daggers: STR/DEX) or none (amulets, rings) is listed.
 - **Prep before entering is the whole game.** Combat is auto-battle.
   Stats and gearing are the core.
 - Everything is saved in a JSON file; save and load are required.
