@@ -1016,10 +1016,11 @@ class GoblinBenchmarkTest(unittest.TestCase):
         roll = lambda x: type("R", (), {"random": lambda s: x})()
         kind = "enhancement_crystals"
         self.assertEqual(roll_crystals(4, False, 0, roll(0.0099)), {kind: 4})   # each enemy rolls
-        self.assertEqual(dict((k, tuple(round(p, 3) for p in v)) for k, v in CRYSTAL_DROP_PERCENT.items()),
-                         {kind: (1, 5), "upgrade_crystals": (0.5, 2.5),
-                          "removal_crystals": (0.333, 1.667), "reforging_crystals": (0.25, 1.25),
-                          "polishing_crystals": (0.2, 1), "transcendence_crystals": (0.05, 0.25)})
+        self.assertEqual([CRYSTAL_DROP_PERCENT[k + "_crystals"] for k in
+                          ("enhancement", "upgrade", "removal", "reforging", "polishing",
+                           "transcendence")],
+                         [(1, 5), (0.4, 2), (0.24, 1.2), (0.16, 0.8), (0.125, 0.625),
+                          (0.025, 0.125)])
         self.assertEqual(set(CRYSTAL_DROP_PERCENT), set(CRYSTAL_KINDS))
         self.assertEqual(roll_crystals(4, False, 0, roll(0.01)), {})
         self.assertEqual(roll_crystals(1, True, 0, roll(0.0499)), {kind: 1})

@@ -4009,10 +4009,10 @@ specializes in:
       every level; an Upgrade that drops takes away exactly what the last level gave (`Modifier.gains`); Upgrade can't
       be used at +50 or on mods that can't be improved; Polishing keeps the new values even if they're lower, and can't be used
       on a mod that always rolls the same value (no crystal wasted).
-    - **Drop rates (designer, 2026-12-26, in the game), against Enhancement Crystals (1% / boss 5%):** Upgrade 2x rarer (0.5% /
-      2.5%), Removal 3x, Reforging 4x, Polishing 5x, **Transcendence 20x** (0.05% / 0.25%). Loot bonus counts. Per full clear
-      with a Trial on 1 in 3 floors: 44 Upgrade, 29 Removal, 22 Reforging, 18 Polishing, 4 Transcendence.
-      (`dungeon.CRYSTAL_RARER`; `transcend`, `remove_mod`, `upgrade_mod`)
+    - **Drop rates (designer, 2026-12-26, in the game), enemy / boss:** Upgrade 0.4% / 2%, Removal 0.24% / 1.2%, Reforging
+      0.16% / 0.8%, Polishing 0.125% / 0.625%, **Transcendence 0.025% / 0.125%**. Loot bonus counts. Set so that a full
+      clear without Trials gives about 25 / 15 / 10 / 8 / 1.6 of them (Enhancement Crystals: 63).
+      (`dungeon.CRYSTAL_DROP_PERCENT`; `transcend`, `remove_mod`, `upgrade_mod`)
   - **How much an improvement adds:** see Mods (a new roll, or the mod's own
     rule if Exceptional).
   - **Gold has no limit.** Inventory and its limits come later.
