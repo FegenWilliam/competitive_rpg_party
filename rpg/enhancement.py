@@ -884,12 +884,11 @@ def _picked_mod(item, index):
     return item.mods[index]
 
 
-def _swap_choices(item, pool, level=1):
-    """The pool a swapped-in mod rolls from: none the item already has; above
-    level 1 none that can't be improved."""
+def _swap_choices(item, pool):
+    """The pool a swapped-in mod rolls from: none the item already has."""
     have = [m for m in item.mods if m is not None]
     choices = [p for p in mod_pool_for(item, pool)
-               if not any(p.matches(m) for m in have) and not (level > 1 and p.fixed)]
+               if not any(p.matches(m) for m in have)]
     if not choices:
         raise ValueError("No other mod can roll on {}.".format(item.name))
     return choices
@@ -911,15 +910,18 @@ def reforge(item, index, purse, rng=None, pool=None):
 def transcend(item, index, purse, rng=None, pool=None):
     """Transcendence Crystal: swap the mod in slot `index` for another random
     one that keeps its level (+N stays). The new mod rolls as new, then once
-    per level like any improvement. Returns the new Modifier."""
+    per level like any improvement. A mod that can't be improved comes at level
+    1 and +N drops by the levels lost: it's a gamble (designer, 2026-12-26).
+    Returns the new Modifier."""
     rng = rng or random
     old = _picked_mod(item, index)
-    choices = _swap_choices(item, pool, old.level)
+    choices = _swap_choices(item, pool)
     purse.pay(transcendence_crystals=1)
     new = roll_mod(item, rng, choices)
-    while new.level < old.level:
+    while new.level < old.level and not _is_fixed(new, pool):
         new = new.improved(_improve_amount(item, new, choices, rng))
     item.mods[index] = new
+    item.enhancement -= old.level - new.level
     return new
 
 

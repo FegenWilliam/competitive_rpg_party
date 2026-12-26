@@ -1063,10 +1063,18 @@ class ModCrystalTest(unittest.TestCase):
         for seed in range(60):
             s, purse = self.spear(), Purse(transcendence_crystals=1)
             new = transcend(s, 0, purse, random.Random(seed))
-            self.assertEqual((new.level, s.enhancement, len(new.gains)), (4, 7, 3))
+            if new.stat != "extra_attack_extra_attack":
+                self.assertEqual((new.level, s.enhancement, len(new.gains)), (4, 7, 3))
             self.assertIs(s.mods[0], new)
-            self.assertNotIn(new.stat, ("STR", "hp", "extra_attack_extra_attack"))
+            self.assertNotIn(new.stat, ("STR", "hp"))
             self.assertEqual(purse.transcendence_crystals, 0)
+
+    def test_transcendence_into_a_mod_that_cant_be_improved(self):
+        s = self.spear()
+        only = [p for p in MOD_POOL if p.mod.get("stat") == "extra_attack_extra_attack"]
+        s.rarity, s.item_level = "legendary", 5
+        new = transcend(s, 0, rich(), random.Random(1), only)
+        self.assertEqual((new.stat, new.level, s.enhancement), ("extra_attack_extra_attack", 1, 4))
 
     def test_upgrade_up_and_down(self):
         s, purse = self.spear(), Purse(upgrade_crystals=9)

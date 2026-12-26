@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1286 tests (with the old prototype's), all
+**Status (2026-12-26):** 1287 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -3998,12 +3998,14 @@ specializes in:
     picks the slot; the new mod isn't one the item already has.
   - **Other mod crystals (designer, 2026-12-26, in the game):** the player picks the mod; one crystal, no gold.
     - **Removal Crystal:** removes the mod; +N drops by the mod's whole level, as if it was never there.
-    - **Transcendence Crystal:** swaps the mod for another, **keeping its level** (+N stays).
+    - **Transcendence Crystal:** swaps the mod for another **random** one, **keeping its level** (+N stays). If it
+      lands on a mod that can't be improved (Challenger, Extra Attack Extra Attack), that one is level 1 and +N
+      drops by the lost levels: it's a gamble.
     - **Upgrade Crystal:** 50% +1 level to the mod and +1 to the item, 50% -1 level (and -1 to the item). A level 1
       mod that drops is removed.
-    - *Assumed:* Transcendence's new mod is random like Reforging's, with its own rarity, and its value is rolled anew for
+    - *Assumed:* Transcendence's new mod rolls its own rarity, isn't one the item has, and its value is rolled anew for
       every level; an Upgrade that drops takes away exactly what the last level gave (`Modifier.gains`); Upgrade can't
-      be used at +50 or on mods that can't be improved; those also can't come from a Transcendence above level 1.
+      be used at +50 or on mods that can't be improved.
     - Drop rates: open. (`transcend`, `remove_mod`, `upgrade_mod`)
   - **How much an improvement adds:** see Mods (a new roll, or the mod's own
     rule if Exceptional).
