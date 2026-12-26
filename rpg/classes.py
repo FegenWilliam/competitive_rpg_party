@@ -16,7 +16,8 @@ Also beginner: All-Rounder (+10% PATK, MATK, PDEF, MDEF) and Novice
 Duelist (Dual-Wield: a second melee main weapon in the subweapon slot).
 
 Ranks: every class goes from rank 1 to 5. A rank up costs gold
-(rank_up_gold) and needs an attribute or stat (numbers open). Ranks 3 and 5 each unlock a new perk. An
+(rank_up_gold) and needs enough of the class's main
+attribute (RANK_UP_ATTRIBUTE). Ranks 3 and 5 each unlock a new perk. An
 intermediate class needs its prerequisite class at rank 5.
 
 Weapon Mastery EXP is the exp bar of an arts type (see Character
@@ -41,6 +42,19 @@ ADVANCED_LEVEL = 70
 # Gold to reach ranks 2, 3, 4, 5 (designer, 2026-12-26), times the tier's.
 RANK_UP_GOLD = {2: 2500, 3: 5000, 4: 7500, 5: 10000}
 TIER_GOLD_TIMES = {BEGINNER: 1, INTERMEDIATE: 2, ADVANCED: 4}
+
+
+# The main attribute each rank needs, gear included like equipment
+# requirements (designer, 2026-12-26).
+RANK_UP_ATTRIBUTE = {BEGINNER: {2: 100, 3: 130, 4: 150, 5: 170},
+                     INTERMEDIATE: {2: 220, 3: 250, 4: 270, 5: 300}}
+HIGHEST = "highest"              # any attribute, whichever is highest
+MAIN_ATTRIBUTE = {
+    "Sword Trainee": "STR", "Axe Trainee": "STR", "Spear Trainee": "STR", "Novice Duelist": "STR",
+    "Sword Adept": "STR", "Axe Adept": "STR", "Spear Adept": "STR", "Duelist": "STR",
+    "Bow Trainee": "DEX", "Thief": "DEX", "Bow Adept": "DEX", "Assassin": "DEX",
+    "Mage Trainee": "INT", "Cleric Trainee": "INT", "Mage Adept": "INT", "Cleric Adept": "INT",
+    "Blocker": "VIT", "Defender": "VIT", "All-Rounder": HIGHEST, "Generalist": HIGHEST}
 
 
 def rank_up_gold(tier, rank):

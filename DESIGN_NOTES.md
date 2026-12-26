@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1315 tests (with the old prototype's), all
+**Status (2026-12-26):** 1316 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -205,7 +205,7 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 - **Economy list (after enemies):** character / weapon / element mastery
   EXP and curves (rename Weapon / Element Mastery in code), gold, crystal
   drops and stack size, selling, the loot bonus (all done 2026-12-26), Crafting (the implicit
-  crystal, done), Dungeon Reward Chest (done). Rank-up gold (done). Left: the rank-up requirement.
+  crystal, done), Dungeon Reward Chest (done). Rank-ups (done).
 - **REMIND the designer (due ~2026-12-28):** is Fukuta's Holy Light Burst
   too broken? First lever: it ends Holy Sword State after use.
 
@@ -244,7 +244,7 @@ Lord's Ring(Replica) is bought with a token. Remove once Area Levels go
 higher.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up requirement (which attribute or stat, how much); 
+
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -3477,7 +3477,14 @@ specializes in:
   - **It slowly loses Novice:** rank 3 - **Adept:** +1 Movement, +30 MAX
     EVA; rank 5 - **Not a Novice:** +20% PATK (Novice fully undone).
 - **Ranks 1-5:** each rank up costs **gold** and has an **attribute /
-  stat requirement** (the "test"; numbers open). **Gold (designer,
+  stat requirement**: **enough of the class's main attribute** (designer,
+  2026-12-26), ranks 2 / 3 / 4 / 5: **beginner 100 / 130 / 150 / 170,
+  intermediate 220 / 250 / 270 / 300**. STR: Sword, Axe, Spear classes and
+  both Duelists; DEX: Bow, Thief, Assassin; INT: Mage, Cleric; VIT:
+  Blocker, Defender; All-Rounder and Generalist: whichever is highest.
+  *Assumed:* gear counts, like for equipment requirements. *Open:* the
+  designer also wrote 200 after the beginner numbers - maybe what an
+  intermediate class needs to be taken. **Gold (designer,
   2026-12-26), ranks 2 / 3 / 4 / 5: beginner 2,500 / 5,000 / 7,500 /
   10,000** (25,000 in all); **intermediate 2x** (50,000); **advanced 4x**
   (100,000). From the party's gold, outside a dungeon.
@@ -3558,8 +3565,6 @@ specializes in:
   "X is equipped" counts a tome copying X. % perks from one class add up
   before they're applied (Novice -20% PATK + Not a Novice +20% = 0).
 - *Guess:* Nimble's "+10% EVA" is +10 EVA points.
-- **Open:** the rank-up requirement (which attribute or stat, how much
-  per rank).
 
 ### Duelist (intermediate, from Novice Duelist)
 - Needs Character Level 35 and **Novice Duelist at rank 5**. **Novice is

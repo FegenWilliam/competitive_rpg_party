@@ -779,13 +779,35 @@ class SpearAdeptTest(unittest.TestCase):
 
 
 class RankTest(unittest.TestCase):
+    def test_rank_ups_need_the_main_attribute(self):
+        from rpg.classes import CLASSES, MAIN_ATTRIBUTE
+        from rpg.equipment import Equipment
+        self.assertEqual(set(MAIN_ATTRIBUTE), set(CLASSES))
+        for name, attribute, steps in (("Bow Trainee", "DEX", (100, 130, 150, 170)),
+                                       ("Defender", "VIT", (220, 250, 270, 300)),
+                                       ("Generalist", "LUK", (220, 250, 270, 300))):
+            c = Character("A", level=60, character_class=name)
+            purse = Purse(gold=10 ** 6)
+            for rank, needed in enumerate(steps, 2):
+                c.attributes[attribute] = needed - 1
+                with self.assertRaises(ValueError):
+                    c.buy_rank_up(purse)
+                c.attributes[attribute] = needed
+                before = purse.gold
+                self.assertEqual(c.rank_up_attribute(), (attribute, needed, needed))
+                self.assertEqual((c.buy_rank_up(purse), before - purse.gold > 0), (rank, True))
+            self.assertIsNone(c.rank_up_attribute())
+        c = Character("A", character_class="Mage Trainee", attributes={"INT": 95, "STR": 200})
+        c.equipment["amulet"] = Equipment("X", "amulet", attribute_bonuses={"INT": 5})
+        self.assertEqual(c.buy_rank_up(Purse(gold=2500)), 2)          # gear counts
+
     def test_rank_ups_cost_gold(self):
         from rpg.classes import ADVANCED, BEGINNER, INTERMEDIATE, rank_up_gold
         self.assertEqual([[rank_up_gold(t, r) for r in (2, 3, 4, 5)]
                           for t in (BEGINNER, INTERMEDIATE, ADVANCED)],
                          [[2500, 5000, 7500, 10000], [5000, 10000, 15000, 20000],
                           [10000, 20000, 30000, 40000]])
-        c = Character("A", level=35, character_class="Sword Trainee")
+        c = Character("A", level=35, character_class="Sword Trainee", attributes={"STR": 300})
         purse = Purse(gold=25000 + 4999)
         self.assertEqual([c.buy_rank_up(purse) for _ in range(4)], [2, 3, 4, 5])
         self.assertEqual(purse.gold, 4999)

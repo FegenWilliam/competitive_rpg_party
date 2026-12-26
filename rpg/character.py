@@ -299,14 +299,31 @@ class Character(object):
             return None
         return rank_up_gold(get_class(self.character_class).tier, self.class_rank() + 1)
 
+    def rank_up_attribute(self):
+        """(attribute, needed, have) for the current class's next rank, gear
+        included; None at the top."""
+        from .classes import HIGHEST, MAIN_ATTRIBUTE, RANK_UP_ATTRIBUTE, get_class
+        if self.rank_up_cost() is None:
+            return None
+        total = self.total_attributes()
+        attribute = MAIN_ATTRIBUTE[self.character_class]
+        if attribute == HIGHEST:
+            attribute = max(ATTRIBUTES, key=lambda a: total.get(a, 0))
+        tier = get_class(self.character_class).tier
+        return attribute, RANK_UP_ATTRIBUTE[tier][self.class_rank() + 1], total.get(attribute, 0)
+
     def buy_rank_up(self, purse):
         """Rank up for gold from the party's Purse or Inventory (only outside
-        a dungeon). The attribute / stat requirement isn't in yet: its numbers
-        are open. Returns the new rank."""
+        a dungeon) and with enough of the class's main attribute. Returns
+        the new rank."""
         if self.in_dungeon:
             raise ValueError("Classes can't rank up inside a dungeon.")
         cost = self.rank_up_cost()
         if cost is not None:
+            attribute, needed, have = self.rank_up_attribute()
+            if have < needed:
+                raise ValueError("{} rank {} needs {} {} (has {}).".format(
+                    self.character_class, self.class_rank() + 1, needed, attribute, have))
             purse.pay(gold=cost)
         return self.rank_up()            # raises without a class or at the top
 
