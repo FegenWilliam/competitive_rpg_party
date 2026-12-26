@@ -44,8 +44,7 @@ class NewPartyTest(unittest.TestCase):
             new_party("A", PICKS[:3] + [("X", "Defender", "sword")])  # not a beginner class
         with self.assertRaises(ValueError):
             Game([ready("A"), ready("A")])
-        with self.assertRaises(ValueError):
-            Game([ready(n, human=True) for n in "ABC"])
+        Game([ready(n, human=True) for n in "ABCD"])                  # up to 4 players
         with self.assertRaises(ValueError):
             Game([ready(n) for n in "ABCDE"])
 

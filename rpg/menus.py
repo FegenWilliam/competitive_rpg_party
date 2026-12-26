@@ -16,9 +16,10 @@ from .combat import STRATEGIES, check_formation
 from .constants import ATTRIBUTES, EQUIPMENT_SLOTS, PARTY_SIZE
 from .dungeon import TOKENS_TO_WIN, EntryBlocked
 from .equipment import SLOTS_FOR_KIND
-from .game import MAX_HUMAN_PARTIES, TOKEN_RING_COST, Game, new_party
+from .game import MAX_PARTIES, TOKEN_RING_COST, Game, new_party
 from .loot import (BUNDLE_RARITIES, POTION_NAMES, STACK_KINDS, TOKEN_RING, Bundle, CrystalStack,
                    InventoryFull, break_down_crystals, sell_price)
+from .rivals import fill_with_rivals
 from .skills import SKILLS
 from .trials import LIMIT_KEYS, TRIALS, pool_for
 from .ui import c, confirm, header, menu, pause, pick_many, prompt_int, prompt_text, subheader
@@ -733,11 +734,13 @@ def show_leaderboard(game):
     subheader("Leaderboard: first to {} tokens, checked when a round ends".format(TOKENS_TO_WIN))
     for i, p in enumerate(game.leaderboard(), 1):
         print("  {}. {}: {} tokens, deepest floor {}, {} runs, {} clears".format(
-            i, p.name, p.tokens, p.best_floor, p.runs, p.clears))
+            i, p.name if p.human else p.name + " (AI)", p.tokens, p.best_floor, p.runs, p.clears))
 
 
 def prep(game, party):
     """The party's turn before its run. Returns the dungeon, or None to quit."""
+    if game.round > 1 and len(game.parties) > 1:
+        show_leaderboard(game)
     while True:
         inv = party.inventory
         header("Round {}: {}, your turn".format(game.round, party.name))
@@ -888,6 +891,9 @@ def play(game):
     """Until someone wins or a player quits. Returns the winner or None."""
     while game.winner is None:
         party = game.party
+        if party.rival is not None:
+            rival_turn(game)
+            continue
         dungeon = prep(game, party)
         if dungeon is None:
             return None
@@ -895,21 +901,33 @@ def play(game):
         if party.chests:
             chest_menu(party)
         pause()
-        if game.turn == 0 and len(game.parties) > 1:
-            show_leaderboard(game)
     header("{} wins the race with {} tokens!".format(game.winner.name, game.winner.tokens))
     show_leaderboard(game)
     return game.winner
 
 
+def rival_turn(game):
+    """An AI rival preps and runs; the players see one line."""
+    party, best = game.party, game.party.best_floor
+    print("  {} (AI) is in the dungeon...".format(party.name))
+    party.rival.prepare(game.rng, game.parties)
+    run = game.take_turn()
+    end = "CLEARED it: +{} token{}".format(run.tokens, "" if run.tokens == 1 else "s") \
+        if run.cleared else "wiped on floor {}".format(run.battles[-1].floor)
+    print("  {} {}{}. Levels {}.".format(
+        c(party.name, "bold"), c(end, "yellow" if run.cleared else None),
+        " (their deepest yet)" if party.best_floor > best else "",
+        ", ".join(str(m.level) for m in party.members)))
+
+
 def new_game():
     import random
-    players = prompt_int("How many players", 1, MAX_HUMAN_PARTIES, 1)
+    players = prompt_int("How many players (AI rivals fill the other seats)", 1, MAX_PARTIES, 1)
     rng = random.Random()
     parties = []
     for i in range(players):
         parties.append(make_party(i + 1, [p.name for p in parties], rng))
-    return Game(parties, seed=rng.getrandbits(64))
+    return Game(fill_with_rivals(parties, rng), seed=rng.getrandbits(64))
 
 
 def main():

@@ -58,7 +58,8 @@ class MakePartyTest(MenuCase):
             answers += [1, 90, 0, "n"]                            # changed their mind
             answers += [1, 60, 4, 40, "y", 1]                     # STR 60, VIT 40, Aggressive
         game, text = self.typed(answers, menus.new_game)
-        p, = game.parties
+        p = game.parties[0]
+        self.assertEqual([q.human for q in game.parties], [True, False, False, False])
         self.assertEqual((p.name, [m.name for m in p.members]), ("Wolves", ["Ann", "Bob", "Cat", "Dan"]))
         for m in p.members:
             self.assertEqual((m.character_class, m.weapon_type(), m.strategy), ("Axe Trainee", "axe", "aggressive"))

@@ -26,7 +26,6 @@ from .loot import TOKEN_RING, Inventory, LootFilter
 from .trials import TrialPreference
 
 MAX_PARTIES = 4
-MAX_HUMAN_PARTIES = 2
 TOKEN_RING_COST = 1
 
 
@@ -46,6 +45,7 @@ class Party(object):
             raise ValueError("A party is {} characters with different names.".format(PARTY_SIZE))
         self.name = name
         self.human = human
+        self.rival = None             # who plays it when it isn't human (rivals.Rival)
         self.members = list(members)
         self.inventory = Inventory()
         self.loot_filter = LootFilter()
@@ -99,8 +99,6 @@ class Game(object):
         """parties: in turn order."""
         if not 1 <= len(parties) <= MAX_PARTIES:
             raise ValueError("1 to {} parties.".format(MAX_PARTIES))
-        if sum(p.human for p in parties) > MAX_HUMAN_PARTIES:
-            raise ValueError("At most {} human parties.".format(MAX_HUMAN_PARTIES))
         if len(set(p.name for p in parties)) < len(parties):
             raise ValueError("Every party needs its own name.")
         self.parties = list(parties)
