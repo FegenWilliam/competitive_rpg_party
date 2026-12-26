@@ -1044,6 +1044,36 @@ class GoblinBenchmarkTest(unittest.TestCase):
         killed = sum(len(b.result.summary.deaths) for b in run.battles)
         self.assertEqual(run.gold, (killed - 1) * 15 + 150)
 
+    def test_floor_100_gives_one_of_three_chests(self):
+        from rpg.loot import Chest
+        weak = Enemy("Rat", {"hp": 1, "physical_damage": 1})
+        def cleared(floors):
+            ann = hero("Ann", attack=10 ** 6, VIT=10 ** 5)
+            run = DungeonRun([ann], Dungeon("t", 1, [weak], [weak], floors=floors),
+                             rng=random.Random(4), trial_choice=lambda offered, run: None)
+            run.run()
+            self.assertTrue(run.cleared)
+            return run
+        with self.assertRaises(ValueError):               # only floor 100
+            cleared(3).pick_chest(0)
+        run = cleared(100)
+        self.assertEqual(len(run.chests), 3)
+        with self.assertRaises(ValueError):
+            run.pick_chest(3)
+        item, loot_before = run.chests[0].item, len(run.loot)
+        run.pick_chest(0)
+        self.assertEqual((run.loot[-1], len(run.loot)), (item, loot_before + 1))
+        with self.assertRaises(ValueError):               # just one
+            run.pick_chest(1)
+        gold = run.gold
+        run.chests = [Chest(currency="gold", amount=50000)]
+        run.pick_chest(0)
+        self.assertEqual(run.gold, gold + 50000)
+        had = run.crystals.get("polishing_crystals", 0)
+        run.chests = [Chest(currency="polishing_crystals", amount=5)]
+        run.pick_chest(0)
+        self.assertEqual(run.crystals["polishing_crystals"], had + 5)
+
     def test_bundle_drops(self):
         from rpg.dungeon import roll_bundles
         n = len(roll_bundles(100000, 1, 1, False, 0, 0, random.Random(1)))

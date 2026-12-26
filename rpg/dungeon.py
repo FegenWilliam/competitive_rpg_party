@@ -343,6 +343,7 @@ class DungeonRun(object):
         self.trial_choice = trial_choice or always_take
         self.cleared = False   # cleared all floors
         self.clear_reward = None
+        self.chests = []       # floor 100's three Dungeon Reward Chests: pick_chest
         self.secret_rewards = []   # [(secret name, reward)] earned on a clear
         self.tokens = 0            # Demon Lord's Tokens (temporary playtest item)
 
@@ -413,6 +414,9 @@ class DungeonRun(object):
         elif boss_room and floor >= self.dungeon.floors:
             self.cleared = True
             self.clear_reward = self.dungeon.clear_reward
+            if floor == FLOORS_PER_DUNGEON and self.dungeon.rewards_rule is default_rewards:
+                from .loot import roll_chests
+                self.chests = roll_chests(floor, self.dungeon.difficulty, self.rng)
             self.secret_rewards = secret_rewards(self.dungeon.difficulty, self.trials.grades)
             self.tokens = tokens_for(self.trials.difficulty)
             self.levels_gained = self.finish()
@@ -465,6 +469,22 @@ class DungeonRun(object):
     @property
     def floors_cleared(self):
         return sum(1 for b in self.battles if b.boss_room and b.result.winner == ALLY)
+
+    def pick_chest(self, index):
+        """Take one of the three Dungeon Reward Chests; the others are gone.
+        Its reward joins the run's. Gold bonuses don't count (assumed)."""
+        if not self.chests:
+            raise ValueError("There's no chest to pick.")
+        if index not in range(len(self.chests)):
+            raise ValueError("Pick chest 0, 1 or 2.")
+        chest, self.chests = self.chests[index], []
+        if chest.item is not None:
+            self.loot.append(chest.item)
+        elif chest.currency == "gold":
+            self.gold += chest.amount
+        else:
+            self.crystals[chest.currency] = self.crystals.get(chest.currency, 0) + chest.amount
+        return chest
 
     def add_rewards(self, gold=0, loot=()):
         """Gold and loot (equipment) earned in a battle."""

@@ -123,6 +123,28 @@ class InventoryTests(unittest.TestCase):
         self.assertLess(inv.enhancement_crystals, 5)
 
 
+class ChestTests(unittest.TestCase):
+    def test_three_chests(self):
+        from rpg.base_items import DUNGEON_REWARD_CHEST_POOL
+        rng, kinds, thirds = random.Random(1), set(), []
+        for _ in range(300):
+            a, b, c = loot.roll_chests(100, 1, rng)
+            self.assertIn(a.item.name, DUNGEON_REWARD_CHEST_POOL)
+            self.assertEqual(a.item.item_level, 5)
+            self.assertIsNone(b.item)
+            self.assertEqual(b.amount, loot.CHEST_CURRENCY[b.currency])
+            kinds.add(b.currency)
+            thirds.append(c.item is not None)
+        self.assertEqual(kinds, set(loot.CHEST_CURRENCY))
+        self.assertTrue(100 < sum(thirds) < 200)
+
+    def test_amounts(self):
+        self.assertEqual(loot.CHEST_CURRENCY, {
+            "gold": 50000, "enhancement_crystals": 50, "upgrade_crystals": 20,
+            "removal_crystals": 15, "reforging_crystals": 8, "polishing_crystals": 5,
+            "transcendence_crystals": 1})
+
+
 class SellTests(unittest.TestCase):
     RARITIES = ("normal", "rare", "epic", "legendary")
 

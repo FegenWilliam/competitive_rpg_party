@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1299 tests (with the old prototype's), all
+**Status (2026-12-26):** 1302 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -472,9 +472,13 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Dungeon Reward Chest** (2026-12-20) - the final reward for clearing
   floor 100 (the dungeon's special clear reward). **Three chests, the
   party picks one, and each shows what's inside** (designer, 2026-12-26;
-  not built yet): 1. always one of the 23 items; 2. always a currency
+  in the game: `loot.roll_chests`, `DungeonRun.pick_chest`): 1. always one of the 23 items; 2. always a currency
   reward: gold or one of the crystals; 3. random, one of those two types.
-  *Open:* the currency amounts, the item's rarity. Playtest 1 pool (`base_items.DUNGEON_REWARD_CHEST_POOL`,
+  **Currency amounts:** 50,000 gold, or 50 Enhancement, 20 Upgrade, 15
+  Removal, 8 Reforging, 5 Polishing or 1 Transcendence Crystal(s)
+  (`loot.CHEST_CURRENCY`). *Assumed:* the 7 at even odds, the third chest
+  50/50, gold bonuses don't raise its gold, the exact item is shown.
+  *Open:* the item's rarity (Legendary for now). Playtest 1 pool (`base_items.DUNGEON_REWARD_CHEST_POOL`,
   built by the playtest 1 rule): **every base of Level 70+** except the
   Demon Lord's Ring(Replica) - 23 items.
 - **Innate Spell** - the spell a staff or tome comes with (Gale,
@@ -4747,8 +4751,8 @@ specializes in:
   per Area Level (the Goblin is done: see "Enemies and spawns").
 - **Dungeon run placeholders** (built in `rpg/dungeon.py`): rewards are 0
   until the rewards session. Default formation: columns 1, 3, 5, 7.
-- **Dungeon clear reward (Dungeon Reward Chest):** the amounts of its
-  currency reward and the rarity of its item (three chests, pick one).
+- **Dungeon clear reward (Dungeon Reward Chest):** the rarity of
+  its item (Legendary for now).
 - **Progression** (rabbit hole): character exp curve, and the arts exp
   bars (one per arts type: how exp is gained, what levels 21-50 give).
 - **Skills**: the extras line (how it unlocks), tome unique skills.
