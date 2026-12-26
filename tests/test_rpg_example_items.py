@@ -218,7 +218,7 @@ class EnhanceStepTest(unittest.TestCase):
         spear.enhance_with_mod({"stat": "extra_attack", "value": 1})
         spear.enhance_with_mod({"stat": "extra_attack", "value": 1})
         self.assertEqual(spear.display_name, "Bone Spear+2")
-        self.assertEqual(spear.to_dict()["mods"], create_item("Bone Spear+2").to_dict()["mods"])
+        self.assertEqual(without_history(spear)["mods"], create_item("Bone Spear+2").to_dict()["mods"])
         self.assertEqual(spear.mods[1:], [None, None])
 
     def test_butchers_axe_from_scratch(self):
@@ -297,6 +297,16 @@ class QuiverElementTest(unittest.TestCase):
         for stype, extra in (("dagger", {}), ("orb", {}), ("mark", {"mark_type": "nimble"})):
             with self.assertRaises(ValueError):
                 Subweapon("X", stype, element="fire", **extra)
+
+
+def without_history(item):
+    """Saved, without what each mod level added (the hand-written examples
+    don't have it)."""
+    d = item.to_dict()
+    for m in d["mods"]:
+        if m:
+            m.pop("gains", None)
+    return d
 
 
 def _archer(quiver=None):
@@ -488,7 +498,7 @@ class MythrilDaggerTest(unittest.TestCase):
         dagger.enhance_with_mod({"effect": "armor_break", "value": 10})
         dagger.enhance_with_mod({"effect": "armor_break", "value": 10})
         dagger.enhance_with_mod({"effect": "poison", "value": 20})
-        self.assertEqual(dagger.to_dict(), create_item("Mythril Dagger+3").to_dict())
+        self.assertEqual(without_history(dagger), create_item("Mythril Dagger+3").to_dict())
 
     def test_only_daggers_have_atk(self):
         with self.assertRaises(ValueError):

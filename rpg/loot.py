@@ -11,7 +11,7 @@ fixed mods), never in a Bundle.
 import random
 
 from .dungeon import area_level, drop_rarity_weights
-from .enhancement import item_level_for
+from .enhancement import CRYSTAL_KINDS, can_pay, check_payment, item_level_for
 
 BUNDLE_RARITIES = ("normal", "rare", "epic", "legendary")
 
@@ -138,10 +138,9 @@ def roll_bundle(floor, difficulty, lucky_roll=0, category=None, rng=random):
 # whole slot; crystals stack per slot. Gold takes no slot: just a number,
 # no limit.
 INVENTORY_SLOTS = 60
-CRYSTAL_KINDS = ("enhancement_crystals", "reforging_crystals")
 # DRAFT: how many crystals fit in one slot. Important: it sets how much a
 # party can hoard.
-CRYSTAL_STACK_SIZE = {"enhancement_crystals": 99, "reforging_crystals": 99}
+CRYSTAL_STACK_SIZE = dict((kind, 99) for kind in CRYSTAL_KINDS)
 
 
 class InventoryFull(Exception):
@@ -220,14 +219,6 @@ class Inventory(object):
     def crystals(self, kind):
         return sum(s.amount for s in self._stacks(kind))
 
-    @property
-    def enhancement_crystals(self):
-        return self.crystals("enhancement_crystals")
-
-    @property
-    def reforging_crystals(self):
-        return self.crystals("reforging_crystals")
-
     def add_crystals(self, kind, amount):
         """Fills existing stacks, then new slots. Returns how many didn't fit
         (left behind)."""
@@ -255,17 +246,16 @@ class Inventory(object):
                 break
 
     # Paying (same as Purse)
-    def can_pay(self, gold=0, enhancement_crystals=0, reforging_crystals=0):
-        return (self.gold >= gold and self.enhancement_crystals >= enhancement_crystals
-                and self.reforging_crystals >= reforging_crystals)
+    def can_pay(self, gold=0, **crystals):
+        return can_pay(self, gold, crystals)
 
-    def pay(self, gold=0, enhancement_crystals=0, reforging_crystals=0):
-        if not self.can_pay(gold, enhancement_crystals, reforging_crystals):
-            raise ValueError("Not enough to pay: {} gold, {} Enhancement Crystals, "
-                             "{} Reforging Crystals.".format(
-                                 gold, enhancement_crystals, reforging_crystals))
+    def pay(self, gold=0, **crystals):
+        check_payment(self, gold, crystals)
         self.gold -= gold
-        if enhancement_crystals:
-            self.remove_crystals("enhancement_crystals", enhancement_crystals)
-        if reforging_crystals:
-            self.remove_crystals("reforging_crystals", reforging_crystals)
+        for kind, n in crystals.items():
+            if n:
+                self.remove_crystals(kind, n)
+
+
+for _kind in CRYSTAL_KINDS:       # inventory.upgrade_crystals... like a Purse
+    setattr(Inventory, _kind, property(lambda self, kind=_kind: self.crystals(kind)))

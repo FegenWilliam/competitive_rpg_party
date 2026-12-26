@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-25):** 1279 tests (with the old prototype's), all
+**Status (2026-12-26):** 1286 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -465,6 +465,7 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Mod Level** - internal level of one mod (new = 1, +1 per improvement).
 - **Enhancement Crystal** - loot; paid with gold for every step.
   **Reforging Crystal** - rare; swaps one mod for another random one.
+  **Removal / Transcendence / Upgrade Crystal** - see Reforge under Enhancement.
 - **Rarity** - Normal, Rare, Epic, Legendary, Unique. **Unique** - no
   duplicates, **only rare loot, never starting gear** ("Rare Special" is
   merged into Unique).
@@ -3995,6 +3996,15 @@ specializes in:
   - **Reforge:** **1 Reforging Crystal and nothing else** (designer, 2026-12-25: no
     gold, the crystal is just rare). The player
     picks the slot; the new mod isn't one the item already has.
+  - **Other mod crystals (designer, 2026-12-26, in the game):** the player picks the mod; one crystal, no gold.
+    - **Removal Crystal:** removes the mod; +N drops by the mod's whole level, as if it was never there.
+    - **Transcendence Crystal:** swaps the mod for another, **keeping its level** (+N stays).
+    - **Upgrade Crystal:** 50% +1 level to the mod and +1 to the item, 50% -1 level (and -1 to the item). A level 1
+      mod that drops is removed.
+    - *Assumed:* Transcendence's new mod is random like Reforging's, with its own rarity, and its value is rolled anew for
+      every level; an Upgrade that drops takes away exactly what the last level gave (`Modifier.gains`); Upgrade can't
+      be used at +50 or on mods that can't be improved; those also can't come from a Transcendence above level 1.
+    - Drop rates: open. (`transcend`, `remove_mod`, `upgrade_mod`)
   - **How much an improvement adds:** see Mods (a new roll, or the mod's own
     rule if Exceptional).
   - **Gold has no limit.** Inventory and its limits come later.

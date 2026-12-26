@@ -213,10 +213,13 @@ class Modifier(object):
 
     rarity: the mod's own rarity (Mod Rarity), Normal to Legendary, at most
     one step above the item's (see max_mod_rarity). It sets the range the
-    mod rolled in. A Unique item's mods are all "unique"."""
+    mod rolled in. A Unique item's mods are all "unique".
+
+    gains: what each improvement added, oldest first, so an Upgrade Crystal
+    can take the last level away. Items from before 2026-12-26 lack them."""
 
     def __init__(self, stat, value, applies_to=None, effect=None, level=1,
-                 rarity="normal"):
+                 rarity="normal", gains=()):
         if effect is not None:
             if effect not in EFFECTS:
                 raise ValueError("Unknown effect: {}".format(effect))
@@ -236,6 +239,17 @@ class Modifier(object):
         self.value = value
         self.applies_to = applies_to
         self.level = level
+        self.gains = tuple(gains)
+
+    def improved(self, amount):
+        """This mod one level higher, `amount` stronger."""
+        return Modifier(self.stat, self.value + amount, self.applies_to, self.effect,
+                        self.level + 1, self.rarity, self.gains + (amount,))
+
+    def lowered(self, amount):
+        """This mod one level lower, `amount` weaker."""
+        return Modifier(self.stat, self.value - amount, self.applies_to, self.effect,
+                        self.level - 1, self.rarity, self.gains[:-1])
 
     @property
     def is_skill_mod(self):
@@ -266,12 +280,14 @@ class Modifier(object):
             d["level"] = self.level
         if self.rarity != "normal":
             d["rarity"] = self.rarity
+        if self.gains:
+            d["gains"] = list(self.gains)
         return d
 
     @classmethod
     def from_dict(cls, d):
         return cls(d.get("stat"), d["value"], d.get("applies_to"), d.get("effect"),
-                   d.get("level", 1), d.get("rarity", "normal"))
+                   d.get("level", 1), d.get("rarity", "normal"), d.get("gains", ()))
 
     def __repr__(self):
         tag = " ({})".format(RARITY_LETTERS[self.rarity])
@@ -424,8 +440,7 @@ class Equipment(object):
         m = self.mods[index]
         if m is None:
             raise ValueError("That modifier slot is empty.")
-        self.mods[index] = Modifier(m.stat, m.value + amount, m.applies_to,
-                                    m.effect, m.level + 1, m.rarity)
+        self.mods[index] = m.improved(amount)
         self.enhancement += 1
 
     def total_implicits(self):
