@@ -526,6 +526,7 @@ Confirmed 2026-12-16. Code names follow these where it matters
   rolls (no cheating: they weigh options on copies with their own dice). 4 line-ups, 3 at most in one race: Tank /
   Axeman / Swordsman / Cleric, Tank / Axeman / Mage / Cleric, Axeman / All-Rounder / Archer / Cleric, and 2 Axemen / Mage /
   Cleric. Every step (gear, mods, enhancing, crystals) goes where one score of damage and staying alive says it adds most.
+  - **Always full strength, no difficulty setting** (designer, 2026-12-26).
   - **Trials: none.** Climbing without them reached floor 60 in 30-34 runs, one in three 44-61, one every floor not within
     49-63 runs. **0 of 7 tries at 2 tokens** cleared at level ~70. They only gamble on 2+ tokens when a safe clear would
     lose the race anyway.
