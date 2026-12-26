@@ -22,7 +22,8 @@ from .loot import (BUNDLE_RARITIES, POTION_NAMES, STACK_KINDS, TOKEN_RING, Bundl
 from .rivals import fill_with_rivals
 from .skills import SKILLS
 from .trials import LIMIT_KEYS, TRIALS, pool_for
-from .ui import c, confirm, header, menu, pause, pick_many, prompt_int, prompt_text, subheader
+from .ui import (c, clear, confirm, header, menu, note, pause, pick_many, prompt_int, prompt_text,
+                 show_list, subheader)
 
 RARITY_COLORS = {"normal": None, "rare": "blue", "epic": "magenta", "legendary": "orange",
                  "unique": "yellow"}
@@ -129,7 +130,7 @@ def attempt(action, *args, **kwargs):
     try:
         return True, action(*args, **kwargs)
     except REFUSALS as e:
-        print(c("  " + str(e), "red"))
+        note(c("  " + str(e), "red"))
         return False, None
 
 
@@ -146,12 +147,14 @@ def ask_name(prompt, default, taken):
 
 
 def make_party(number, taken, rng):
+    clear()
     header("Player {}: make your party".format(number))
     name = ask_name("Party name", "Party{}".format(number), taken)
     classes = [k for k in CLASSES.values() if k.tier == BEGINNER]
     while True:
         picks = []
         for i in range(PARTY_SIZE):
+            clear()
             subheader("{}: character {} of {}".format(name, i + 1, PARTY_SIZE))
             who = ask_name("Name", "Hero{}".format(i + 1), [p[0] for p in picks])
             while True:
@@ -163,6 +166,7 @@ def make_party(number, taken, rng):
             weapon = weapons[menu("Starting weapon", ["{} ({}), needs {}".format(
                 STARTING_WEAPONS[w], w, weapon_needs(w)) for w in weapons], back_label=None)]
             picks.append((who, k.name, weapon))
+        clear()
         subheader(name)
         for who, k, weapon in picks:
             print("  {}: {}, {}".format(who, k, weapon))
@@ -170,8 +174,7 @@ def make_party(number, taken, rng):
             break
     party = new_party(name, picks, rng=rng)
     for m in party.members:
-        subheader("{}'s starting weapon".format(m.name))
-        print(item_text(m.equipment["weapon"]))
+        clear()
         first_points(m)
         pick_strategy(m)
     return party
@@ -187,36 +190,63 @@ def first_points(m):
     weapon they have must be usable."""
     points = m.ability_points
     while True:
+        subheader("{}'s starting weapon".format(m.name))
+        print(item_text(m.equipment["weapon"]).split("\nRarity")[0])
         spend_points(m)
-        for line in problems_text(m):
-            print(c("  " + line, "red"))
-        print("  " + "  ".join("{} {}".format(a, m.attributes[a]) for a in ATTRIBUTES))
         if not m.unmet_requirements() and confirm("Keep these points?"):
             return
-        print("  Starting the points over.")
+        note("  Starting the points over.")
+        clear()
         m.attributes, m.ability_points = dict((a, 0) for a in ATTRIBUTES), points
 
 
 # --- One character ---------------------------------------------------------------------
 def spend_points(m):
+    """All in one line: "STR 40 VIT 60"."""
+    if not m.ability_points:
+        note("  {} has no points to spend.".format(m.name))
+        return
+    subheader("{}: what a point gives (can't be taken back)".format(m.name))
+    effects = effects_for(m.weapon_type())
+    for a in ATTRIBUTES:
+        print("  {}  {}".format(a, c(", ".join(
+            amount(n, s) + (" per {}".format(per) if per > 1 else "")
+            for s, (n, per) in effects[a].items()), "dim")))
     while m.ability_points:
         total = m.total_attributes()
-        rows = []
-        for a, effects in ((a, effects_for(m.weapon_type())[a]) for a in ATTRIBUTES):
-            gives = ", ".join(amount(n, s) + (" per {}".format(per) if per > 1 else "")
-                              for s, (n, per) in effects.items())
-            rows.append("{} {:>4} (with gear {:>4})  {}".format(a, m.attributes[a],
-                                                                total.get(a, 0), c(gives, "dim")))
+        print("  Now (gear included): " + "  ".join("{} {}".format(a, total.get(a, 0))
+                                                    for a in ATTRIBUTES))
         for line in problems_text(m):
             print(c("  " + line, "red"))
-        pick = menu("{}: {} points to spend (can't be taken back)".format(m.name, m.ability_points),
-                    rows, back_label="Done")
-        if pick is None:
+        typed = prompt_text("{} points left. Like: STR 40 VIT 60 (Enter = done)".format(
+            m.ability_points))
+        if not typed:
             return
-        points = prompt_int("How many into {}".format(ATTRIBUTES[pick]), 0, m.ability_points, 0)
-        if points:
-            attempt(m.allocate, ATTRIBUTES[pick], points)
-    print("  {} has no points to spend.".format(m.name))
+        wanted = read_points(typed)
+        if wanted is None:
+            print(c("  Type an attribute, then a number.", "red"))
+        elif sum(wanted.values()) > m.ability_points:
+            print(c("  That's {} points, more than {}.".format(sum(wanted.values()),
+                                                             m.ability_points), "red"))
+        else:
+            for a, n in wanted.items():
+                m.allocate(a, n)
+    total = m.total_attributes()
+    note("  {}: {}".format(m.name, "  ".join("{} {}".format(a, total.get(a, 0))
+                                             for a in ATTRIBUTES)))
+
+
+def read_points(typed):
+    """{attribute: points} from "str 40, vit 60", or None."""
+    words = typed.upper().replace(",", " ").split()
+    wanted = {}
+    if len(words) % 2:
+        return None
+    for a, n in zip(words[::2], words[1::2]):
+        if a not in ATTRIBUTES or not n.isdigit() or int(n) < 1:
+            return None
+        wanted[a] = wanted.get(a, 0) + int(n)
+    return wanted
 
 
 def pick_strategy(m):
@@ -240,15 +270,19 @@ def show_sheet(m):
               if s not in MAIN_STATS and s != "block_reduction" and isinstance(n, int) and n]
     if others:
         print("  " + ", ".join(others))
+    empty = [SLOT_NAMES[slot].lower() for slot in EQUIPMENT_SLOTS if m.equipment[slot] is None]
     for slot in EQUIPMENT_SLOTS:
-        item = m.equipment[slot]
-        print("  {:<11} {}".format(SLOT_NAMES[slot], item_name(item) if item else c("-", "dim")))
+        if m.equipment[slot] is not None:
+            print("  {:<11} {}".format(SLOT_NAMES[slot], item_name(m.equipment[slot])))
+    if empty:
+        print(c("  Empty: " + ", ".join(empty), "dim"))
     for line in problems_text(m):
         print(c("  " + line, "red"))
 
 
 def character_menu(game, party, m):
     while True:
+        clear()
         show_sheet(m)
         pick = menu(None, ["Spend points ({})".format(m.ability_points), "Gear",
                            "Class and rank", "Strategy", "Skills and Mastery", "Battle settings"])
@@ -263,8 +297,8 @@ def character_menu(game, party, m):
         elif pick == 3:
             pick_strategy(m)
         elif pick == 4:
+            clear()
             show_skills(m)
-            pause()
         else:
             settings_menu(m)
 
@@ -318,6 +352,7 @@ def equip_from_bag(party, m, item, slot):
 
 def gear_menu(party, m):
     while True:
+        clear()
         rows = ["{:<11} {}".format(SLOT_NAMES[s], item_name(m.equipment[s]) if m.equipment[s]
                                    else c("-", "dim")) for s in EQUIPMENT_SLOTS]
         pick = menu("{}'s gear".format(m.name), rows)
@@ -325,6 +360,7 @@ def gear_menu(party, m):
             return
         slot = EQUIPMENT_SLOTS[pick]
         worn = m.equipment[slot]
+        clear()
         if worn is not None:
             print(item_text(worn))
         fits = [t for t in party.inventory.slots
@@ -332,23 +368,25 @@ def gear_menu(party, m):
         rows = [item_name(t) + ": " + preview(m, t, slot) for t in fits]
         rows += ["Take it off"] if worn is not None else []
         if not rows:
-            print("  Nothing in the bag goes there.")
+            note("  Nothing in the bag goes there.")
             continue
         pick = menu("{}: what goes here?".format(SLOT_NAMES[slot]), rows)
         if pick is None:
             continue
         if pick == len(fits):
             if not party.inventory.free_slots:
-                print(c("  The bag is full.", "red"))
+                note(c("  The bag is full.", "red"))
             else:
                 party.inventory.add(m.unequip(slot))
         else:
+            clear()
             print(item_text(fits[pick]))
             equip_from_bag(party, m, fits[pick], slot)
 
 
 def class_menu(party, m):
     while True:
+        clear()
         k = m.class_info()
         subheader("{}: {} rank {}".format(m.name, k.name, m.class_rank()))
         print(k.describe())
@@ -370,7 +408,7 @@ def class_menu(party, m):
         if what == "rank":
             ok, rank = attempt(m.buy_rank_up, party.inventory)
             if ok:
-                print(c("  {} is now rank {}.".format(k.name, rank), "green"))
+                note(c("  {} is now rank {}.".format(k.name, rank), "green"))
         elif what == "choice":
             if m.class_choice():
                 print("  Swapping costs {:,} gold and {} Reforging Crystal.".format(
@@ -384,6 +422,7 @@ def class_menu(party, m):
                 x.name, x.tier, ", needs {} rank {}".format(x.prerequisite, MAX_RANK)
                 if x.prerequisite else "") for x in others])
             if pick is not None:
+                clear()
                 print(others[pick].describe())
                 if confirm("Change to {}?".format(others[pick].name), False):
                     attempt(m.change_class, others[pick].name)
@@ -397,6 +436,7 @@ def show_skills(m):
             m.arts_exp.get(arts, 0), mastery_exp_to_next(level))
         print("  {} level {} ({})".format(arts.capitalize(), level, bar))
     subheader("{}'s skills".format(m.name))
+    rows = []
     ready = dict((s.name, s) for s in m.ready_skills())
     for name in m.skill_list():
         if name not in SKILLS:
@@ -405,13 +445,15 @@ def show_skills(m):
         line = "{} (level {}, used {} times): {}".format(
             name, m.skill_level(name), m.skill_uses.get(name, 0), skill.description)
         if name in ready:
-            print("  {} MP  {}".format(m.skill_mp_cost(skill), line))
+            rows.append("  {} MP  {}".format(m.skill_mp_cost(skill), line))
         else:
-            print(c("  not usable now  " + line, "dim"))
+            rows.append(c("  not usable now  " + line, "dim"))
+    show_list(rows or ["  None yet."])
 
 
 def settings_menu(m):
     while True:
+        clear()
         rows = [("hp_potions", "Drink an HP Potion at {}% HP or less (0 = never)".format(
                     m.potion_at["hp_potions"])),
                 ("mp_potions", "Drink an MP Potion at {}% MP or less (0 = never)".format(
@@ -455,19 +497,26 @@ def settings_menu(m):
 def bag_menu(game, party):
     inv = party.inventory
     while True:
+        clear()
         subheader("Bag: {} of {} slots used, {:,} gold".format(len(inv.slots), inv.size, inv.gold))
-        for t in inv.slots:
-            print("  " + item_name(t))
+        for line in bag_summary(inv):
+            print("  " + line)
         pick = menu(None, ["Open Bundles", "Look at / equip an item", "Break down items",
-                           "Sell items or Bundles", "Throw crystals or potions away"])
+                           "Sell items or Bundles", "Throw crystals or potions away",
+                           "See everything"])
         if pick is None:
             return
+        clear()
         if pick == 0:
-            bundles = choose_many("Open which", inv.bundles())
-            for b in bundles:
+            opened = []
+            for b in choose_many("Open which", inv.bundles()):
                 item = b.open(game.rng)
                 inv.slots[inv.slots.index(b)] = item
-                print("  " + item_name(item))
+                opened.append("  " + item_name(item))
+            if opened:
+                clear()
+                subheader("You got")
+                show_list(opened)
         elif pick == 1:
             look_at_item(party)
         elif pick == 2:
@@ -480,19 +529,31 @@ def bag_menu(game, party):
             if things and confirm("Sell {}?".format(len(things)), False):
                 for t in things:
                     attempt(inv.sell, t)
+        elif pick == 5:
+            show_list(["  " + item_name(t) for t in inv.slots] or ["  The bag is empty."])
         else:
             stacks = [t for t in inv.slots if isinstance(t, CrystalStack)]
             for t in choose_many("Throw away which", stacks):
                 inv.remove(t)
 
 
+def bag_summary(inv):
+    """The bag in a few lines."""
+    lines = []
+    for what, things in (("Bundles", inv.bundles()), ("Items", bag_items(inv))):
+        counts = [(r, sum(t.rarity == r for t in things)) for r in BUNDLE_RARITIES + ("unique",)]
+        lines.append("{}: {}".format(what, ", ".join(
+            "{} {}".format(n, c(r, RARITY_COLORS[r])) for r, n in counts if n) or "none"))
+    lines.append("Crystals and potions: " + (stacks_text(dict(
+        (k, inv.crystals(k)) for k in STACK_KINDS)) or "none"))
+    return lines
+
+
 def choose_many(prompt, things, text=item_name):
     if not things:
-        print("  Nothing there.")
+        note("  Nothing there.")
         return []
-    for i, t in enumerate(things, 1):
-        print("  {:>2}. {}".format(i, text(t)))
-    return [things[i] for i in pick_many(prompt, len(things))]
+    return [things[i] for i in pick_many(prompt, [text(t) for t in things])]
 
 
 def bag_items(inv):
@@ -510,7 +571,7 @@ def break_down_many(inv):
             for kind, n in (crystals or {}).items():
                 got[kind] = got.get(kind, 0) + n
         if got:
-            print(c("  Got {}.".format(stacks_text(got)), "green"))
+            note(c("  Got {}.".format(stacks_text(got)), "green"))
 
 
 def look_at_item(party):
@@ -519,6 +580,7 @@ def look_at_item(party):
     if pick is None:
         return
     item = items[pick]
+    clear()
     print(item_text(item))
     pick = menu("Who puts it on", [m.name for m in party.members], back_label="Nobody")
     if pick is None:
@@ -548,16 +610,21 @@ CRAFTS = (
 
 def craft_menu(game, party):
     while True:
-        found = [(m.name, i) for m in party.members for i in m.equipment.values() if i is not None]
-        found += [("bag", i) for i in bag_items(party.inventory)]
-        pick = menu("Craft on which item", ["{}: {}".format(who, item_name(i)) for who, i in found])
-        if pick is None:
+        clear()
+        who = menu("Craft on whose item", [m.name for m in party.members] + ["The bag"])
+        if who is None:
             return
-        craft_item(game, party.inventory, found[pick][1])
+        items = bag_items(party.inventory) if who == PARTY_SIZE else [
+            i for i in party.members[who].equipment.values() if i is not None]
+        clear()
+        pick = menu("Craft on which item", [item_name(i) for i in items])
+        if pick is not None:
+            craft_item(game, party.inventory, items[pick])
 
 
 def craft_item(game, inv, item):
     while True:
+        clear()
         subheader("Crafting")
         print(item_text(item))
         gold, crystals = craft.enhancement_cost(item)
@@ -579,7 +646,7 @@ def craft_item(game, inv, item):
                 ok, got = attempt(craft.enhance, item, (craft.BUFF, craft.MOD)[pick], inv, game.rng)
                 if not ok:
                     break
-                print(c("  +{}: ".format(item.enhancement), "green") + (
+                note(c("  +{}: ".format(item.enhancement), "green") + (
                     ", ".join(amount(n, s) if s != "attack" else "+{} ATK".format(n)
                               for s, n in got.items()) or "nothing this step"
                     if pick == 0 else mod_text(got)))
@@ -588,7 +655,7 @@ def craft_item(game, inv, item):
         if kind == "altering_crystals":
             ok, got = attempt(action, item, inv, game.rng)
             if ok:
-                print(c("  Implicit: ", "green") + ", ".join(amount(n, s) for s, n in got.items()))
+                note(c("  Implicit: ", "green") + ", ".join(amount(n, s) for s, n in got.items()))
             continue
         mods = [i for i, mod in enumerate(item.mods) if mod is not None]
         which = menu("Which mod", [mod_text(item.mods[i]) for i in mods])
@@ -598,7 +665,7 @@ def craft_item(game, inv, item):
         ok, got = attempt(action, *args)
         if ok:
             now = item.mods[mods[which]]
-            print(c("  Now: ", "green") + mod_text(now))
+            note(c("  Now: ", "green") + mod_text(now))
 
 
 # --- Item filter -----------------------------------------------------------------------------
@@ -613,16 +680,19 @@ def toggle(group, thing):
 def filter_menu(party):
     f = party.loot_filter
     while True:
+        clear()
         rows = ["Leave {} Bundles behind: {}".format(r.capitalize(),
                                                      on_off(r in f.ignore_bundle_rarities))
                 for r in BUNDLE_RARITIES]
-        rows += ["Bag full: swap out a lower rarity Bundle: " + on_off(f.swap_lower_rarity),
-                 "Bag full: swap out a lower level Bundle: " + on_off(f.swap_lower_level),
-                 "Crystal list is: " + ("never pick these up" if f.crystal_list_mode == "black"
-                                        else "only pick these up")]
-        rows += ["{}: {}, carry at most {}".format(
-            STACK_NAMES[k], "on the list" if k in f.crystal_list else "not on the list",
-            f.crystal_limits.get(k, "any amount")) for k in STACK_KINDS]
+        rows += ["Full: swap a lower rarity Bundle: " + on_off(f.swap_lower_rarity),
+                 "Full: swap a lower level Bundle: " + on_off(f.swap_lower_level),
+                 "Crystals on the list (*): " + ("never" if f.crystal_list_mode == "black"
+                                                 else "only these")]
+        rows += ["{}{}: {}".format(
+            "*" if k in f.crystal_list else "", STACK_NAMES[k],
+            "none" if not f.wants_crystals(k, 1, -1)
+            else "up to {}".format(f.crystal_limits[k]) if k in f.crystal_limits else "all")
+            for k in STACK_KINDS]
         pick = menu("Item filter", rows)
         if pick is None:
             return
@@ -654,6 +724,7 @@ def trials_menu(party, dungeon):
     for floor in range(1, dungeon.floors + 1):
         names += [n for n in pool_for(dungeon.difficulty, floor) if n not in names]
     while True:
+        clear()
         pick = menu("Floor Trials: 3 are offered after each boss", [
             "Always take: " + (", ".join(sorted(p.take)) or "none"),
             "Never take: " + (", ".join(sorted(p.skip)) or "none"),
@@ -699,16 +770,15 @@ def trials_menu(party, dungeon):
 
 
 def pick_trials(names, group):
-    for i, n in enumerate(names, 1):
-        print("  {:>2}. {} {}: {}".format(i, c("*", "green") if n in group else " ", n,
-                                          TRIALS[n].description))
-    return pick_many("Put on or take off the list", len(names))
+    return pick_many("Put on or take off the list", ["{}{}: {}".format(
+        c("* ", "green") if n in group else "", n, TRIALS[n].description) for n in names])
 
 
 # --- Order and starting tiles --------------------------------------------------------------------
 def order_menu(party):
     while True:
         columns = party.formation or dict((m.name, 1 + 2 * i) for i, m in enumerate(party.members))
+        clear()
         subheader("Turn order and starting tiles")
         for i, m in enumerate(party.members, 1):
             print("  {}. {} starts on column {}".format(i, m.name, columns[m.name] + 1))
@@ -739,13 +809,16 @@ def show_leaderboard(game):
 
 def prep(game, party):
     """The party's turn before its run. Returns the dungeon, or None to quit."""
-    if game.round > 1 and len(game.parties) > 1:
-        show_leaderboard(game)
     while True:
+        clear()
         inv = party.inventory
         header("Round {}: {}, your turn".format(game.round, party.name))
         print("  {} of {} tokens   {:,} gold   bag {}/{}   deepest floor {}".format(
             party.tokens, TOKENS_TO_WIN, inv.gold, len(inv.slots), inv.size, party.best_floor))
+        if len(game.parties) > 1:
+            print("  " + "   ".join("{}. {} {}/{}".format(i, p.name, p.tokens, p.best_floor)
+                                    for i, p in enumerate(game.leaderboard(), 1))
+                  + c("   (tokens/deepest floor)", "dim"))
         for m in party.members:
             extra = c("  {} points to spend".format(m.ability_points), "yellow") \
                 if m.ability_points else ""
@@ -754,13 +827,11 @@ def prep(game, party):
         blocked = [line for m in party.members for line in problems_text(m)]
         for line in blocked:
             print(c("  " + line, "red"))
-        rows = ["Enter a dungeon", "Characters", "Bag ({} Bundles to open)".format(len(inv.bundles())),
-                "Crafting", "Item filter", "Floor Trials", "Turn order and starting tiles",
-                "Buy {} for {} token (sets you back in the race)".format(TOKEN_RING,
-                                                                       TOKEN_RING_COST),
-                "Leaderboard"]
+        rows = ["Enter a dungeon", "Characters", "Bag ({} Bundles)".format(len(inv.bundles())),
+                "Crafting", "Item filter", "Floor Trials", "Turn order and tiles",
+                "Token shop", "Leaderboard"]
         if party.chests:
-            rows.append(c("Pick your Dungeon Reward Chest", "yellow"))
+            rows.append(c("Dungeon Reward Chests", "yellow"))
         pick = menu(None, rows, back_label="Quit the game")
         if pick is None:
             if confirm("Quit? The game can't be saved yet, so it will be lost.", False):
@@ -771,7 +842,7 @@ def prep(game, party):
                 if party.chests:
                     continue
             if blocked:
-                print(c("  Fix the gear above first.", "red"))
+                note(c("  Fix the gear below first.", "red"))
                 continue
             which = 0
             if len(game.dungeons) > 1:
@@ -793,11 +864,13 @@ def prep(game, party):
         elif pick == 6:
             order_menu(party)
         elif pick == 7:
-            if party.tokens < TOKEN_RING_COST or confirm("Spend a token on it?", False):
+            if confirm("Buy {} for {} token? It sets you back in the race.".format(
+                    TOKEN_RING, TOKEN_RING_COST), False):
                 ok, ring = attempt(party.buy_token_ring, game.rng)
                 if ok:
-                    print(item_text(ring))
+                    note("  In the bag: " + item_name(ring))
         elif pick == 8:
+            clear()
             show_leaderboard(game)
             pause()
         else:
@@ -815,14 +888,19 @@ def health_text(run):
     return ", ".join(out)
 
 
+LAST_FLOORS = 8          # floor lines that stay above a long run's report
+
+
 def watch(game, dungeon):
     """Play the run, one line per floor, then the report."""
     party = game.party
     best = party.best_floor
     run = game.start_run(dungeon)
+    clear()
     header("{} enters {}".format(party.name, dungeon.name))
     names = [m.name for m in party.members]
     levels, loot, crystals = dict((m.name, m.level) for m in party.members), 0, {}
+    floors = []
     while not run.finished:
         record = run.fight_next()
         if not record.boss_room or run.finished and not run.cleared:
@@ -843,8 +921,15 @@ def watch(game, dungeon):
             parts.append(c("level up: " + ", ".join(ups), "green"))
         if not run.finished and run.trials.history and run.trials.history[-1][2]:
             parts.append(c("Trial: " + run.trials.history[-1][2], "yellow"))
-        print("  " + " | ".join(parts))
+        floors.append("  " + " | ".join(parts))
+        print(floors[-1])
     game.end_turn()
+    if len(floors) > LAST_FLOORS:                    # keep the report on one screen
+        if confirm("See every floor again, page by page?", False):
+            clear()
+            show_list(floors)
+        clear()
+        print("\n".join(floors[-LAST_FLOORS:]))
     report(party, run, names, best)
     return run
 
@@ -875,6 +960,7 @@ def report(party, run, names, best):
 
 
 def chest_menu(party):
+    clear()
     rows = [item_name(ch.item) if ch.item is not None else "{:,} {}".format(
         ch.amount, STACK_NAMES.get(ch.currency, ch.currency)) for ch in party.chests]
     for ch in party.chests:
@@ -901,6 +987,7 @@ def play(game):
         if party.chests:
             chest_menu(party)
         pause()
+    clear()
     header("{} wins the race with {} tokens!".format(game.winner.name, game.winner.tokens))
     show_leaderboard(game)
     return game.winner
@@ -914,7 +1001,7 @@ def rival_turn(game):
     run = game.take_turn()
     end = "CLEARED it: +{} token{}".format(run.tokens, "" if run.tokens == 1 else "s") \
         if run.cleared else "wiped on floor {}".format(run.battles[-1].floor)
-    print("  {} {}{}. Levels {}.".format(
+    note("  {} {}{}. Levels {}.".format(
         c(party.name, "bold"), c(end, "yellow" if run.cleared else None),
         " (their deepest yet)" if party.best_floor > best else "",
         ", ".join(str(m.level) for m in party.members)))
@@ -932,6 +1019,7 @@ def new_game():
 
 def main():
     while True:
+        clear()
         header("COMPETITIVE RPG PARTY")
         if menu(None, ["New game"], back_label="Quit") is None:
             return

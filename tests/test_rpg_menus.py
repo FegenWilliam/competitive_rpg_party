@@ -54,9 +54,9 @@ class MakePartyTest(MenuCase):
             answers += [who, 1, "n", 2, "y", 1]                 # class 1 refused, then Axe Trainee
         answers += ["y"]
         for _ in range(4):
-            answers += [1, 10, 4, 90]                             # can't use the axe: starts over
-            answers += [1, 90, 0, "n"]                            # changed their mind
-            answers += [1, 60, 4, 40, "y", 1]                     # STR 60, VIT 40, Aggressive
+            answers += ["str 10 vit 90"]                          # can't use the axe: starts over
+            answers += ["STR 90", "", "n"]                        # changed their mind
+            answers += ["STR", "STR 200", "str 60, vit 40", "y", 1]     # two refused; Aggressive
         game, text = self.typed(answers, menus.new_game)
         p = game.parties[0]
         self.assertEqual([q.human for q in game.parties], [True, False, False, False])
@@ -85,7 +85,7 @@ class PrepTest(MenuCase):
         g = Game([self.party(spend=False)], [cave()], seed=1)
         result, text = self.typed([1, 0, "y"], menus.prep, g, g.party)   # refused, then quit
         self.assertIsNone(result)
-        self.assertIn("Fix the gear above first.", text)
+        self.assertIn("Fix the gear below first.", text)
 
     def test_a_wipe_is_reported(self):
         g = Game([self.party()], [cave(attack=10 ** 7)], seed=1)
@@ -107,7 +107,7 @@ class PrepTest(MenuCase):
     def test_open_bundles(self):
         g = Game([self.party()], [cave()], seed=1)
         g.party.inventory.slots = [Bundle("normal", 1), Bundle("epic", 1)]
-        self.typed([1, "all", 0], menus.bag_menu, g, g.party)
+        self.typed([1, "all", "", 0], menus.bag_menu, g, g.party)
         self.assertEqual([t.rarity for t in menus.bag_items(g.party.inventory)], ["normal", "epic"])
 
     def test_filter(self):
@@ -136,7 +136,7 @@ class RaceTest(MenuCase):
         a.tokens = 9
         g = Game([a, b], [cave(100), cave(attack=10 ** 7)], seed=1)
         a.inventory.size = 500
-        answers = [1, 1, "y", 0, "",                   # A clears it, leaves the chest for later
+        answers = [1, 1, "y", "n", 0, "",                   # A clears it, leaves the chest for later
                    1, 2, "y", ""]                      # B wipes; the round is over
         winner, text = self.typed(answers, menus.play, g)
         self.assertIs(winner, a)
@@ -147,12 +147,12 @@ class RaceTest(MenuCase):
         g = Game([self.party()], [cave(100)], seed=1)
         p = g.party
         p.inventory.size = 500
-        self.typed([1, "y", 0, "", 10, 2, 0, "y"], menus.play, g)       # later, then picked, quit
+        self.typed([1, "y", "n", 0, "", 10, 2, 0, "y"], menus.play, g)       # later, then picked, quit
         self.assertEqual((p.chests, p.tokens, p.clears), ([], 1, 1))
 
     def test_full_bag_keeps_the_chest(self):
         g = Game([self.party()], [cave(100)], seed=1)
-        self.typed([], menus.watch, g, g.dungeons[0])
+        self.typed(["y"] + [""] * 7, menus.watch, g, g.dungeons[0])     # every floor: 7 pages
         g.party.inventory.size = 0
         _, text = self.typed([1], menus.chest_menu, g.party)
         self.assertIn("full", text)
@@ -189,9 +189,64 @@ class CharacterMenuTest(MenuCase):
 
 class PickManyTest(MenuCase):
     def test_ranges(self):
-        self.assertEqual(self.typed(["9", "x", "1, 3-4"], ui.pick_many, "?", 5)[0], [0, 2, 3])
-        self.assertEqual(self.typed(["all"], ui.pick_many, "?", 3)[0], [0, 1, 2])
-        self.assertEqual(self.typed([""], ui.pick_many, "?", 3)[0], [])
+        self.assertEqual(self.typed(["9", "x", "1, 3-4"], ui.pick_many, "?", list("abcde"))[0], [0, 2, 3])
+        self.assertEqual(self.typed(["all"], ui.pick_many, "?", list("abc"))[0], [0, 1, 2])
+        self.assertEqual(self.typed([""], ui.pick_many, "?", list("abc"))[0], [])
+
+
+class ScreenTest(MenuCase):
+    """No scrolling: every screen of a full bag fits, and replaces the last."""
+    FITS = 40
+
+    def test_long_lists_come_in_pages(self):
+        rows = ["row {} {}".format(i, "x" * 60) for i in range(1, 41)]
+        pick, text = self.typed(["n", "n", "n", "p", 33], ui.menu, None, rows)
+        self.assertEqual(pick, 32)
+        self.assertLessEqual(max(len(s.split("Back")[0].splitlines()) for s in text.split("0. ")),
+                             ui.PAGE + 1)
+
+    def test_columns_keep_the_order(self):
+        self.assertEqual([line.split() for line in ui.columns(["a" * 30, "b", "c", "d"])],
+                         [["a" * 30, "c"], ["b", "d"]])
+
+    def test_a_note_shows_once_on_the_next_screen(self):
+        real, ui.can_clear = ui.can_clear, lambda: True             # like PyCharm's window
+        try:
+            _, text = self.typed([], lambda: (ui.note("Hi"), ui.clear(), ui.clear()))
+        finally:
+            ui.can_clear = real
+        self.assertEqual(text.split(), ["Hi", "Hi"])
+
+    def test_every_screen_fits(self):
+        g = Game([self.party()], [cave()], seed=1)
+        rng, p = random.Random(1), g.party
+        for k in CRYSTAL_KINDS:
+            p.inventory.add_crystals(k, 40)
+        while p.inventory.free_slots > 20:
+            p.inventory.add(rng.choice(BASE_ITEMS).create(3, "legendary", 1, rng))
+        while p.inventory.free_slots:
+            p.inventory.add(Bundle("rare", 2, level=20))
+        screens, out = [], io.StringIO()
+
+        def cut():
+            screens.append(out.getvalue())
+            out.truncate(0)
+            out.seek(0)
+        real, menus.clear = menus.clear, cut
+        answers = [2, 1, 0, 2, 2, 1, 0, 0, 0,       # sheet, gear, a slot
+                   0, 3, 2, 1, "n", 0, 4, 5, 1, 0, 0, 0,
+                   5, 0, 6, 1, "", 0, 7, 0, 9, "", 0, "y"]
+        ui._read = lambda prompt: str(answers.pop(0)) if answers else "0"
+        try:
+            with redirect_stdout(out):
+                for _ in range(3):
+                    if menus.prep(g, p) is None:
+                        break
+        finally:
+            menus.clear = real
+        self.assertGreater(len(screens), 12)
+        for text in screens:
+            self.assertLessEqual(len(text.splitlines()), self.FITS, text)
 
 
 class MonkeyTest(MenuCase):
@@ -210,6 +265,10 @@ class MonkeyTest(MenuCase):
                 left[0] -= 1
                 if left[0] < 0:
                     raise Enough()
+                if "points left" in prompt:
+                    return rng.choice(["STR 40 VIT 9", "", "agi 1", "x"])
+                if "n = next" in prompt and rng.random() < .3:
+                    return rng.choice("np")
                 if "Enter = none" in prompt:
                     return rng.choice(["1", "1-2", "", "all"])
                 if "y/N" in prompt or "Y/n" in prompt:

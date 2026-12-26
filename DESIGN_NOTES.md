@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1360 tests (with the old prototype's), all
+**Status (2026-12-26):** 1364 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -532,6 +532,9 @@ Confirmed 2026-12-16. Code names follow these where it matters
     lose the race anyway.
   - **Whole race (one race per line-up, so rough):** 10 tokens in 99 runs (Axeman + Mage) and 76 (2 Axemen + Mage); first
     clear at run 77 / 64. The earlier test script took 136 at best. Left out for being slow: 2 Mages, 2 Archers.
+- **Menus (designer, 2026-12-26): no scrolling.** Each screen replaces the last, long lists come in pages, short options
+  share lines, the bag opens as a summary. Fine as they are: no sorted bag, no upgrade hints, no stats in item lists,
+  fights aren't shown. **Trials stay on for a new party** (easiest one offered).
 - **Prep before entering is the whole game.** Combat is auto-battle.
   Stats and gearing are the core.
 - Everything is saved in a JSON file; save and load are required.

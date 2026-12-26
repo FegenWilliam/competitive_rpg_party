@@ -15,6 +15,9 @@ Everyone preps and takes turns in the dungeon. The
 first to 10 Demon Lord's Tokens wins. The rules live in `rpg/` and are written
 down in `DESIGN_NOTES.md`. Not in yet: saving.
 
+Each screen replaces the last one. In long lists, `n` and `p` turn the page.
+Points are typed in one line, like `STR 40 VIT 60`.
+
 Everything below describes the **old prototype** (`main.py`, `game/`).
 
 ## Running
