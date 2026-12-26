@@ -4018,6 +4018,9 @@ specializes in:
     - **Loot bonus raises the chance** of crystals and of Bundles (once Bundles drop): 1% at +700% = 8%. Mostly from
       Trials (0% without; random Trial every floor +700% by floor 100, only loot Trials +1,020%, all maxed +1,580%),
       Lucky, Ring of a Certain Goddess.
+    - *Tested, on hold until Bundles are done (designer, 2026-12-26):* still 1 crystal per drop, **+11% loot bonus per
+      Area Level** above 1 (added to the Trials'), **2x crystal chance on floors 51-100**: 301 crystals per clear with a random
+      Trial every floor (goal 300), 154 with one on 1 in 3 floors, 106 without. 10% gives 290.
     - *Open:* the amount per drop (1 for now). At 1, a full clear gives about 17 crystals without Trials, 97 with a
       random Trial every floor; a party at +10 needs 2,420, at +25 14,300.
 - **Subweapon buffs (confirmed 2026-12-17):** dagger: its ATK. Quiver:
