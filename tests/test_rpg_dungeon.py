@@ -1029,6 +1029,18 @@ class GoblinBenchmarkTest(unittest.TestCase):
         n = roll_crystals(100000, False, 0, random.Random(1))[kind]
         self.assertAlmostEqual(n / 1000.0, 1.0, delta=0.15)
 
+    def test_gold(self):
+        from rpg.dungeon import default_rewards
+        rats = [Enemy("Rat", {"hp": 1, "physical_damage": 1}) for _ in range(3)]
+        self.assertEqual([default_rewards(rats, 1, False)[1], default_rewards(rats, 99, False)[1],
+                          default_rewards(rats[:1], 50, True)[1]], [30, 30, 100])
+        run = DungeonRun([hero("Ann", attack=500)], Dungeon("t", 1, [rats[0]], [rats[1]], floors=1),
+                         rng=random.Random(4))
+        run.party[0].gold_bonus = lambda: 50
+        run.run()
+        killed = sum(len(b.result.summary.deaths) for b in run.battles)
+        self.assertEqual(run.gold, (killed - 1) * 15 + 150)
+
     def test_bundle_drops(self):
         from rpg.dungeon import roll_bundles
         n = len(roll_bundles(100000, 1, 1, False, 0, 0, random.Random(1)))

@@ -175,10 +175,15 @@ def roll_bundles(count, floor, difficulty, boss, loot_bonus, lucky_roll, rng):
             for _ in range(count) if rng.random() * 100 < chance]
 
 
+# Gold per enemy beaten, any floor (designer, 2026-12-26), before bonuses.
+ENEMY_GOLD, BOSS_GOLD = 10, 100
+
+
 def default_rewards(enemies, floor, boss):
-    """(exp, gold, loot). Gold: still to be designed. Bundles are rolled by
-    the run (roll_bundles): they need its loot bonus."""
-    return enemy_exp(floor, boss, [e.exp for e in enemies]), 0, []
+    """(exp, gold, loot). Bundles are rolled by the run (roll_bundles): they
+    need its loot bonus."""
+    gold = len(enemies) * (BOSS_GOLD if boss else ENEMY_GOLD)
+    return enemy_exp(floor, boss, [e.exp for e in enemies]), gold, []
 
 
 class Dungeon(object):
