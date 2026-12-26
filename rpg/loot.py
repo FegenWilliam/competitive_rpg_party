@@ -203,11 +203,41 @@ def sell_price(thing):
     return _worth(thing, SELL_GOLD, SELL_GOLD_PER_ENHANCEMENT)
 
 
+# TEMPORARY, playtest 1 only (designer, 2026-12-26): the Dungeon Reward Chest
+# items break down into these instead of their base Enhancement Crystals, at
+# any rarity. Back to normal once level 75+ isn't an exp desert and dungeon 2
+# exists: empty this table. (highest item Level, crystal, amount)
+CHEST_ITEM_BREAK_DOWN = (
+    (75, "reforging_crystals", 10),
+    (80, "polishing_crystals", 10),
+    (85, "transcendence_crystals", 2),
+    (90, "transcendence_crystals", 3),
+    (95, "transcendence_crystals", 5),
+    (100, "transcendence_crystals", 10),
+)
+
+
+def _chest_item_crystals(item):
+    from .base_items import BASE_ITEMS, DUNGEON_REWARD_CHEST_POOL
+    if item.name in DUNGEON_REWARD_CHEST_POOL:
+        level = next(b.level for b in BASE_ITEMS if b.name == item.name)
+        for highest, kind, amount in CHEST_ITEM_BREAK_DOWN:
+            if level <= highest:
+                return {kind: amount}
+    return None
+
+
 def break_down_crystals(item):
-    """Enhancement Crystals for an item. A Bundle has to be opened first."""
+    """{crystal kind: amount} for an item. A Bundle has to be opened first."""
     if isinstance(item, Bundle):
         raise ValueError("Open the Bundle first.")
-    return _worth(item, BREAK_DOWN_CRYSTALS, BREAK_DOWN_CRYSTALS_PER_ENHANCEMENT)
+    special = _chest_item_crystals(item)
+    if special is None:
+        return {"enhancement_crystals": _worth(item, BREAK_DOWN_CRYSTALS,
+                                               BREAK_DOWN_CRYSTALS_PER_ENHANCEMENT)}
+    if item.enhancement:          # still gives its bit per level (assumed)
+        special["enhancement_crystals"] = item.enhancement * BREAK_DOWN_CRYSTALS_PER_ENHANCEMENT
+    return special
 
 
 # --- Inventory ------------------------------------------------------------------
@@ -295,11 +325,21 @@ class Inventory(object):
         return gold
 
     def break_down(self, item):
-        """Turn an item into Enhancement Crystals (only outside a dungeon).
-        Returns how many. They always fit: the item's slot is free."""
+        """Turn an item into crystals (only outside a dungeon). Returns
+        {kind: amount}. Refused if they don't all fit."""
         crystals = break_down_crystals(item)
+        if item not in self.slots:
+            raise ValueError("That item isn't in the inventory.")
+        slots = 0
+        for kind, n in crystals.items():
+            cap = CRYSTAL_STACK_SIZE[kind]
+            over = n - sum(cap - stack.amount for stack in self._stacks(kind))
+            slots += max(0, -(-over // cap))
+        if slots > self.free_slots + 1:          # + 1: the item's own slot
+            raise InventoryFull("No room for the crystals.")
         self.remove(item)
-        self.add_crystals("enhancement_crystals", crystals)
+        for kind, n in crystals.items():
+            self.add_crystals(kind, n)
         return crystals
 
     def bundles(self):

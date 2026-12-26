@@ -165,7 +165,8 @@ class SellTests(unittest.TestCase):
         self.assertEqual(price(1), [200, 300, 400, 800])
         self.assertEqual(price(5), [1000, 1500, 2000, 4000])
         self.assertEqual(loot.sell_price(Bundle("epic", 3)), 1200)
-        crystals = lambda lv: [loot.break_down_crystals(self.item(r, lv)) for r in self.RARITIES]
+        crystals = lambda lv: [loot.break_down_crystals(self.item(r, lv))["enhancement_crystals"]
+                               for r in self.RARITIES]
         self.assertEqual(crystals(1), [1, 1, 2, 4])          # Rare 1.5, rounded down
         self.assertEqual(crystals(2), [2, 3, 4, 8])
         self.assertEqual(crystals(5), [5, 7, 10, 20])
@@ -177,7 +178,7 @@ class SellTests(unittest.TestCase):
             item = self.item(rarity, level)
             item.enhancement = plus
             self.assertEqual((loot.sell_price(item), loot.break_down_crystals(item)),
-                             (gold, crystals))
+                             (gold, {"enhancement_crystals": crystals}))
 
     def test_selling_and_breaking_down(self):
         inv = Inventory(gold=50, size=2)
@@ -186,11 +187,38 @@ class SellTests(unittest.TestCase):
         inv.add(b)
         with self.assertRaises(ValueError):                  # open it first
             inv.break_down(b)
-        self.assertEqual((inv.break_down(a), inv.enhancement_crystals), (20, 20))
+        self.assertEqual((inv.break_down(a), inv.enhancement_crystals),
+                         ({"enhancement_crystals": 20}, 20))
         self.assertEqual((inv.sell(b), inv.gold, inv.free_slots), (400, 450, 1))
         with self.assertRaises(ValueError):                  # not in there any more
             inv.sell(b)
         self.assertEqual(inv.gold, 450)
+
+    def test_reward_chest_items_break_down_into_other_crystals(self):
+        from rpg.base_items import BASE_ITEMS, DUNGEON_REWARD_CHEST_POOL
+        got = {}
+        for b in BASE_ITEMS:
+            if b.name in DUNGEON_REWARD_CHEST_POOL:
+                for rarity in ("normal", "legendary"):       # rarity doesn't matter
+                    item = b.create(5, rarity, 1, random.Random(1))
+                    self.assertEqual(loot.break_down_crystals(item), got.setdefault(
+                        b.level, loot.break_down_crystals(item)))
+        t = "transcendence_crystals"
+        self.assertEqual(got, dict(
+            [(lv, {"reforging_crystals": 10}) for lv in (70, 72, 74, 75)]
+            + [(lv, {"polishing_crystals": 10}) for lv in (77, 78, 80)]
+            + [(85, {t: 2}), (90, {t: 3}), (95, {t: 5}), (100, {t: 10})]))
+        item.enhancement = 7
+        self.assertEqual(loot.break_down_crystals(item)["enhancement_crystals"], 7)
+        inv = Inventory(size=1)
+        inv.add(item)
+        with self.assertRaises(InventoryFull):               # two kinds, one slot
+            inv.break_down(item)
+        self.assertEqual(inv.slots, [item])
+        inv = Inventory(size=2)
+        inv.add(item)
+        inv.break_down(item)
+        self.assertEqual((inv.free_slots, inv.enhancement_crystals), (0, 7))
 
     def test_unique_items_have_no_price(self):
         with self.assertRaises(ValueError):
