@@ -46,7 +46,8 @@ KIND_WEIGHTS = {
 
 
 class Bundle(object):
-    def __init__(self, rarity, item_level, category=None, difficulty=1, level=1):
+    def __init__(self, rarity, item_level, category=None, difficulty=1, level=1,
+                 starting=False):
         if rarity not in BUNDLE_RARITIES:
             raise ValueError("Bundles are Normal, Rare, Epic or Legendary.")
         if category not in BUNDLE_CATEGORIES:
@@ -60,10 +61,13 @@ class Bundle(object):
         # Bundle level: the Area Level it dropped at (a character level). It
         # only gives a base whose Level is within +-10 of it.
         self.level = level
+        # A gift at the start of a race: Level 1 gear someone in the party can
+        # wear when it's opened, never a main weapon (they have one).
+        self.starting = starting
 
     @property
     def name(self):
-        words = [self.rarity.capitalize()]
+        words = [self.rarity.capitalize()] + (["Starting"] if self.starting else [])
         if self.category:
             words.append(self.category.capitalize())
         words.append("Bundle")
@@ -86,11 +90,13 @@ class Bundle(object):
                 return kind
         return kinds[-1]
 
-    def open(self, rng=random, bases=None):
+    def open(self, rng=random, bases=None, party=()):
         """What's inside: a slot, then a base item for it, made at exactly
         this Bundle's rarity and item level (+0). Only outside a dungeon
-        (the caller checks)."""
-        from .base_items import bases_for, nearest_bases, pick_base
+        (the caller checks). party: whose it is (for a starting Bundle)."""
+        from .base_items import bases_for, nearest_bases, pick_base, wearable_bases
+        if self.starting:
+            bases = wearable_bases(party, self.kinds(), bases)
         have = [k for k in self.kinds() if bases_for(k, self.level, bases)]
         if have:     # a slot with nothing in the window: another slot
             base = pick_base(self.roll_kind(rng, have), self.level, rng, bases)
@@ -102,14 +108,17 @@ class Bundle(object):
         return base.create(self.item_level, self.rarity, self.difficulty, rng)
 
     def to_dict(self):
-        return {"rarity": self.rarity, "item_level": self.item_level,
-                "category": self.category, "difficulty": self.difficulty,
-                "level": self.level}
+        d = {"rarity": self.rarity, "item_level": self.item_level,
+             "category": self.category, "difficulty": self.difficulty,
+             "level": self.level}
+        if self.starting:
+            d["starting"] = True
+        return d
 
     @classmethod
     def from_dict(cls, d):
         return cls(d["rarity"], d["item_level"], d.get("category"), d.get("difficulty", 1),
-                   d.get("level", 1))
+                   d.get("level", 1), d.get("starting", False))
 
     def __repr__(self):
         return "<%s, level %d, item level %d>" % (self.name, self.level, self.item_level)

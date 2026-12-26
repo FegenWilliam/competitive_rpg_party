@@ -33,7 +33,7 @@ with feedback.
 ## How it works
 
 1. **Make a party.** Each character gets a name, a beginner class, a weapon and
-   100 points to spend.
+   100 points to spend. The party also gets 2 Bundles with gear it can wear.
 2. **Prep.** Spend points, open Bundles, change gear, craft, rank up classes,
    pick strategies, and set the item filter and Floor Trials.
 3. **Enter the dungeon.** 100 floors, each with 4 battles and a boss. The run

@@ -4752,8 +4752,9 @@ specializes in:
   outside the window** (designer: "my bad" case).
 - **Balance watch (designer, 2026-12-26, playtest 1):** the first gear of Level 9-11 is a huge power jump. (Checked: there's
   no gear of Level 2-7, and 21% of level 1 Bundles hold Level 8-11 gear, the rest Level 1. So it's luck who gets it early.)
-  - **Planned, not built:** every party starts with **2 Normal Bundles that always give Level 1 gear**, so it can be worn
-    right away. Attribute requirements (most need 5-25 of one) are still to be decided.
+  - **Built:** every party (AI rivals too) starts a new race with **2 Normal Bundles that always give Level 1 gear** someone
+    in it can wear when they're opened, attributes included (`Party.get_starting_bundles`, `base_items.wearable_bases`).
+    *Assumed:* never a main weapon, as everyone starts with one.
 - **Soar** (redone 2026-12-24; was 15 MP, the caster only, for the turn) -
   Soaring Staff's innate, **MP 25**: "choose a target, including yourself, to
   soar to the skies." **For 3 Cycles, the cast's included** (ends at that Cycle

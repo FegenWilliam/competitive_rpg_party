@@ -525,7 +525,7 @@ def bag_menu(game, party):
         if pick == 0:
             opened = []
             for b in choose_many("Open which", inv.bundles()):
-                item = b.open(game.rng)
+                item = b.open(game.rng, party=party.members)
                 inv.slots[inv.slots.index(b)] = item
                 opened.append("  " + item_name(item))
             if opened:
@@ -1158,7 +1158,10 @@ def new_game():
             parties.append(claude_player.make_party(names, rng))
         else:
             parties.append(make_party(i + 1, names, rng))
-    return Game(fill_with_rivals(parties, rng), seed=rng.getrandbits(64))
+    parties = fill_with_rivals(parties, rng)
+    for p in parties:
+        p.get_starting_bundles()
+    return Game(parties, seed=rng.getrandbits(64))
 
 
 def main():

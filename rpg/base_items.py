@@ -18,6 +18,7 @@ dungeon's difficulty:
 Every item made from a base is +0.
 """
 
+import copy
 import random
 
 from .equipment import Equipment, Subweapon, Weapon
@@ -1598,6 +1599,31 @@ def pick_base(kind, level=None, rng=random, bases=None):
     if not options:
         raise ValueError("No {} base item near level {}.".format(kind, level))
     return rng.choice(options)
+
+
+def wearable_bases(party, kinds, bases=None):
+    """Level 1 bases of these slots that someone in the party can put on now,
+    for a starting Bundle. No main weapons."""
+    found = []
+    clones = [copy.deepcopy(m) for m in party]
+    for b in (BASE_ITEMS if bases is None else bases):
+        if b.kind not in kinds or b.kind == "weapon" or not b.in_bundles or b.bundle_level != 1:
+            continue
+        item = b.create(1, "normal", 1, random.Random(0))
+        for m in clones:
+            worn = dict(m.equipment)
+            try:
+                m.equip(item)
+                unmet = m.unmet_requirements()
+                fits = not any(i is item and slot in unmet for slot, i in m.equipment.items())
+            except ValueError:
+                fits = False
+            m.equipment.update(worn)
+            m.close_sheet()
+            if fits:
+                found.append(b)
+                break
+    return found
 
 
 def nearest_bases(kinds, level, bases=None):

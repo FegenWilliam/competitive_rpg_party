@@ -176,7 +176,7 @@ class Rival(object):
         for m in party.members:
             self.spend(m)
         for b in bag.bundles():
-            bag.slots[bag.slots.index(b)] = b.open(rng)
+            bag.slots[bag.slots.index(b)] = b.open(rng, party=party.members)
         self.dress()
         self.rank_up()
         self.clear_bag()

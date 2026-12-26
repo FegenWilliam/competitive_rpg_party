@@ -149,6 +149,41 @@ class LoopTest(unittest.TestCase):
         self.assertEqual(floors(), floors())
 
 
+class StartingBundleTest(unittest.TestCase):
+    def party(self, points):
+        p = new_party("A", [("A%d" % i, "Blocker", "sword") for i in range(4)], rng=random.Random(1))
+        for m in p.members:
+            for a, n in points.items():
+                m.allocate(a, n)
+        p.get_starting_bundles()
+        return p
+
+    def test_level_1_gear_someone_can_wear(self):
+        rng = random.Random(1)
+        for points in ({"STR": 60, "VIT": 40}, {"VIT": 100}, {"INT": 100}, {"DEX": 50, "INT": 50}):
+            p = self.party(points)
+            self.assertEqual([b.name for b in p.inventory.slots], ["Normal Starting Bundle"] * 2)
+            before = [dict(m.equipment) for m in p.members]
+            for _ in range(60):
+                item = p.inventory.slots[0].open(rng, party=p.members)
+                self.assertEqual((item.rarity, item.level_requirement), ("normal", 1))
+                self.assertNotEqual(item.kind, "weapon")
+                self.assertEqual(item.unmet_requirements(p.members[0].total_attributes(), 1), {})
+                self.assertNotEqual(getattr(item, "subweapon_type", None), "quiver")    # no bow
+            self.assertEqual([m.equipment for m in p.members], before)       # only tried on copies
+
+    def test_gear_that_doesnt_fit_yet_changes_nothing(self):
+        """Bases are checked one by one, whatever else is worn."""
+        p = self.party({"VIT": 100})           # the sword needs STR
+        self.assertTrue(p.members[0].unmet_requirements())
+        self.assertEqual(p.inventory.slots[1].open(random.Random(2), party=p.members).level_requirement, 1)
+
+    def test_it_survives_saving(self):
+        b = self.party({"STR": 100}).inventory.slots[0]
+        self.assertTrue(loot.Bundle.from_dict(b.to_dict()).starting)
+        self.assertNotIn("starting", loot.Bundle("normal", 1).to_dict())
+
+
 class StuckTest(unittest.TestCase):
     def setUp(self):
         self.p = new_party("A", [("A%d" % i, "Axe Trainee", "axe") for i in range(4)],

@@ -516,7 +516,7 @@ class Orders(object):
         opened = [t for t in self.chosen(refs or ("all",)) if isinstance(t, Bundle)]
         out = []
         for b in opened:
-            item = b.open(self.game.rng)
+            item = b.open(self.game.rng, party=self.party.members)
             self.inv.slots[self.inv.slots.index(b)] = item
             out.append(self.tag(item))
         return out or ["No Bundles."]

@@ -42,7 +42,8 @@ If `send.py` can't run: write the orders to `orders.txt` yourself, then read `ga
   everyone on both sides takes damage at the end of each Cycle. It grows with the floor.
 - Levels give 5 points each. Points are final. STR, INT, DEX, VIT, AGI, LUK: `points Bob`.
 - Items need a level and attributes. A character with unusable gear keeps the party out.
-- Every boss drops a Bundle: open it for an item. The bag has 60 slots; what doesn't fit stays
+- You start with 2 Normal Bundles: Level 1 gear that someone in your party can wear when you
+  open them (no main weapons). Every boss drops a Bundle: open it for an item. The bag has 60 slots; what doesn't fit stays
   behind (see `filter`). Gold takes no slot, crystals stack to 50.
 - Enhancing (+N) costs gold and Enhancement Crystals, more each step. `item` raises the item's
   own stats, `mod` fills an empty mod slot or improves a random mod.

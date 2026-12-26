@@ -22,7 +22,7 @@ from .constants import PARTY_SIZE
 from .dungeon import TOKENS_TO_WIN, Dungeon, DungeonRun
 from .enemies import DIFFICULTY_1_BOSSES, DIFFICULTY_1_ENEMIES, DIFFICULTY_1_FINAL_BOSS
 from .enhancement import item_level_for
-from .loot import TOKEN_RING, Inventory, LootFilter, roll_bundle, take_chest
+from .loot import TOKEN_RING, Bundle, Inventory, LootFilter, roll_bundle, take_chest
 from .trials import TrialPreference
 
 MAX_PARTIES = 4
@@ -32,6 +32,7 @@ TOKEN_RING_COST = 1
 STUCK_RUNS = 5
 STUCK_BUNDLES = ("rare", "normal")
 STUCK_GOLD = 1000
+STARTING_BUNDLES = 2       # Normal, with Level 1 gear someone can wear (designer, 2026-12-26)
 
 
 def dungeon_list():
@@ -76,6 +77,10 @@ class Party(object):
         take_chest(chest, self.inventory)
         self.chests = []
         return chest
+
+    def get_starting_bundles(self):
+        for _ in range(STARTING_BUNDLES):
+            self.inventory.add(Bundle("normal", 1, starting=True))
 
     def help_if_stuck(self, floor, difficulty, rng):
         """After a run that ended on this floor. True if it got the help, which
