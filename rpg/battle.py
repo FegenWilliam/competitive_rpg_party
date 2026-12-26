@@ -27,8 +27,11 @@ from .battle_summary import BattleSummary
 from .battlefield import (COLUMNS, ENEMY_FACING, PARTY_FACING, ROWS, UNARMED_RANGE,
                           WEAPON_RANGE, tiles_around)
 from .combat import (CRIT_STAGGER, Movement, evaded_damage, evades, first_side,
-                     is_crit, knockback, push_side)
+                     is_crit, knockback, push_direction, push_side)
 from .character import Golem
+from .classes import (BACKSTAB_PERCENT, BURN_AFFINITY_PERCENT, DEEP_WOUNDS_PERCENT,
+                      EARTH_AFFINITY_PERCENT, FOCUSED_SLASH_PERCENT, RAPID_FIRE_PERCENT,
+                      WIND_AFFINITY_PERCENT, OffHand)
 from .constants import ATTRIBUTES
 from .damage import (Tick, after_defense, bonus_tick, defense_of, elven_bonus_damage, hit_ticks,
                      reduce_tick, scale_tick, suppress, total_attack, true_damage)
@@ -258,6 +261,9 @@ def _stat_field(name, wrap=False):
     return property(get, put)
 
 
+NO_COVER = (0, 0)            # Unit.wall_cover() with no Earth Wall up
+
+
 class Unit(object):
     """A character or an enemy on the battlefield.
 
@@ -416,13 +422,15 @@ class Unit(object):
         """Battle stats. weapon: attack with another weapon's ATK (a dagger's
         Follow Up). Earth affinity's mark shows as damage_taken (%).
         Shared until something changes them: copy before changing."""
-        c = self.character
+        c = self.character                    # (called hundreds of thousands of times a run)
         if c is None:
             key = None
         else:
-            mark = self.mark
+            mark, battle = self.mark, self._battle
             key = (id(weapon) if weapon is not None and weapon is not self.weapon else None,
-                   mark.stacks if mark else 0, self.in_proper_position(), self.wall_cover(),
+                   mark.stacks if mark else 0,
+                   self.in_proper_position() if self.proper_position else 0,
+                   self.wall_cover() if battle is not None and battle.wall_tiles else NO_COVER,
                    getattr(c, "bloodthirst_stacks", 0), c.divine_form_floor)
         found = self._stats.get(key)
         if found is None:
@@ -1190,7 +1198,6 @@ class Battle(object):
     def burn_percent(self, attacker, skill):
         """% of this fire damage that Burns: the highest of the usual 20, 25
         with Fire affinity, and the skill's own (Fireball from level 5: 25)."""
-        from .classes import BURN_AFFINITY_PERCENT
         pct = (BURN_AFFINITY_PERCENT if attacker.character is not None
                and attacker.character.perk_flag("fire_affinity") else BURN_PERCENT)
         return max(pct, skill.burn_rate if skill is not None else 0)
@@ -1291,7 +1298,6 @@ class Battle(object):
             skill_boost += gear_skill_boost(skill, stats)    # +% Arts / Spell damage mods
             if (skill.category == SPELL and skill.element == "wind" and self.aoe_targets > 1
                     and attacker.character.perk_flag("wind_affinity")):
-                from .classes import WIND_AFFINITY_PERCENT       # per target hit
                 damage_boost += WIND_AFFINITY_PERCENT * self.aoe_targets
             ticks = skill_ticks(skill, stats, dstats, weapon, crit_damage_percent=crit_pct,
                                 percent=percent, bonus_damage=backstab,
@@ -1337,7 +1343,6 @@ class Battle(object):
         tick; it doesn't crit (the main hit does)."""
         if not self.is_backstab(attacker, target):
             return 0
-        from .classes import BACKSTAB_PERCENT
         return stats.get("physical_damage", 0) * BACKSTAB_PERCENT // 100
 
     def crit_rate(self, attacker, target, skill=None):
@@ -2632,7 +2637,6 @@ class Battle(object):
         holy = attacker.holy_state() if attacker.character is not None else None
         if holy is None or not holy.holy_bonus_percent:
             return 0
-        from .damage import bonus_tick
         return bonus_tick(stats.get("physical_damage", 0) * holy.holy_bonus_percent // 100,
                           stats, dstats, "physical", weapon, damage_boost)
 
@@ -2641,7 +2645,6 @@ class Battle(object):
         """From wave_from tiles ahead to the edge, plus half the Cleave in
         width: an even split, an odd one to the side Cleave would pick
         (the lower-HP enemy; ties to the left / upper side, like Cleave)."""
-        from .combat import push_direction
         dr, dc = push_direction(tile, toward)
         sr, sc = abs(dc), abs(dr)             # sideways
         cleave = self.unit_cleave(unit)
@@ -3379,7 +3382,6 @@ class Battle(object):
         """Elemental Affinity (Earth): enemies its spells Stagger take more."""
         if (skill.category == SPELL and unit.character is not None
                 and unit.character.perk_flag("earth_affinity")):
-            from .classes import EARTH_AFFINITY_PERCENT
             victim.earth_marked = EARTH_AFFINITY_PERCENT
 
     def water_affinity(self, unit, victim, skill):
@@ -3678,7 +3680,6 @@ class Battle(object):
             return 0
         cap = unit.character.focused_slash_cap()
         excess = max(0, self.unit_cleave(unit) - len(victims))
-        from .classes import FOCUSED_SLASH_PERCENT
         return amount * FOCUSED_SLASH_PERCENT * min(cap, excess) // 100
 
     def with_focused_slash(self, unit, victims, tick):
@@ -5112,7 +5113,6 @@ class Battle(object):
                 and attacker.character.class_info().has(
                     "deep_wounds", attacker.character.class_rank())
                 and self.is_backstab(attacker, target)):
-            from .classes import DEEP_WOUNDS_PERCENT     # its own true damage tick
             ticks.append(true_damage(sum(ticks) * DEEP_WOUNDS_PERCENT // 100))
         holy_true = self.holy_true_damage(attacker)
         if holy_true and not immune:
@@ -5433,7 +5433,6 @@ class Battle(object):
                 hits = unit.barrage.attack(target.uid, gain, cap, save,
                                            floor=unit.barrage_floor())
                 rapid = unit.character.perk_flag("rapid_fire")
-                from .classes import RAPID_FIRE_PERCENT
                 for shot in range(hits):
                     if not (target.alive and unit.alive):
                         break                     # remaining hits are lost
@@ -5630,7 +5629,6 @@ class Battle(object):
         sub = unit.subweapon
         c = unit.character.class_info() if unit.character is not None else None
         if unit.character is not None and unit.character.dual_wielding():
-            from .classes import OffHand
             sub = OffHand(sub) if c is not None and c.has("second_weapon_follow_up") else None
         if c is not None and c.has("no_follow_up", unit.character.class_rank()):
             sub = None                        # Dagger Specialist: Follow Up is disabled

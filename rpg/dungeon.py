@@ -479,7 +479,7 @@ class DungeonRun(object):
     def offer_trial(self, next_floor):
         """After a boss: 3 Trials at random for the next floor; the Trial
         Preference takes one or passes. Returns the name taken, or None."""
-        challenger = sum(c.stats().get("challenger", 0) for c in self.alive())
+        challenger = sum(c.sheet().get("challenger", 0) for c in self.alive())
         offered = self.trials.offer(self.dungeon.difficulty, next_floor, self.rng,
                                     challenger=challenger)
         if not offered:
@@ -502,7 +502,7 @@ class DungeonRun(object):
         """Between floors: survivors heal 10% of max HP and MP."""
         for c in self.alive():
             hp, mp = self.hp.get(c.name), self.mp.get(c.name)
-            stats = c.stats()
+            stats = c.sheet()
             if hp is not None:
                 self.hp[c.name] = heal_between_floors(hp, stats["hp"])
             if mp is not None:

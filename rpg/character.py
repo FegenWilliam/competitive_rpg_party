@@ -501,7 +501,7 @@ class Character(object):
         gold). Gold mods and LUK's exp & gold gain count here."""
         from .equipment import PARTY_IMPLICITS
         bonus = dict((k, self.implicit_total(k)) for k in PARTY_IMPLICITS)
-        stats = self.stats()
+        stats = self.sheet()
         bonus["gold"] += stats.get("gold_gain", 0) + stats.get("exp_gold_gain", 0)
         bonus["lucky_roll"] = stats.get("lucky_roll", 0)
         return bonus
@@ -510,7 +510,7 @@ class Character(object):
         """% more Character EXP for this character only: every exp bonus but
         Floor Trials' (class perks, the EXP implicit, EXP mods, LUK)."""
         c = self.class_info()
-        stats = self.stats()
+        stats = self.sheet()
         return ((c.character_exp_bonus(self.class_rank()) if c else 0)
                 + self.implicit_total("exp") + stats.get("exp_gain", 0)
                 + stats.get("exp_gold_gain", 0))

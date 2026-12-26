@@ -4778,6 +4778,9 @@ specializes in:
   100, before -> after: Axeman + Mage 62 / 98 / 132 / 179 -> 65 / 87 / 118 / not after 196; Axeman + Swordsman 74 / 121 / 183 / 254 ->
   43 / 59 / 74 / 119 (10 tokens at run 266 -> **136**); 2 Mages 112 / 141 / 218 / - -> 123 / 135 / 172 / - (floor 90 at 201); 2 Archers
   172 / 186 / 240 / - -> 85 / 104 / 140 / - (floor 90 at 177). Runs spent on floors 21-40: 48 / 68 / 85 / 140 -> 52 / 46 / 89 / 51.
+- **Speed (2026-12-26):** a full 100-floor run (500 battles, no Trials) takes 1.8-3.4 seconds, about 4 ms a battle; it was 2.0-4.1.
+  Rewards and healing read the dungeon sheet (`Character.sheet()`) instead of working out `stats()` again: use `sheet()` for
+  anything read during a run. Checked: 24 sets of runs gave the same results before and after.
 - **A new party starts with 4 Level 1 weapons and nothing else** (designer, 2026-12-26): the player picks a weapon type for
   each character (`base_items.starting_weapon`: Iron Sword, Wooden Bow, Iron Spear, Iron Axe, Wooden Staff; Normal, +0). No
   gold; 100 Attribute Points each. *First run, no Trials, 40 runs per party:* dies around floor 4 (Back line 2), 26% find a
