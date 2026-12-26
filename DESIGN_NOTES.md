@@ -3381,6 +3381,9 @@ specializes in:
   Floor 1 has none; clearing floor 100 ends the run, so no Trial there.
 - **The party can pass.** It misses the bonus, but avoids the risk: it's a
   race, and a bad Trial can cost floors through a wipe.
+- **Balance watch (designer, 2026-12-26, playtest 1):** early Trials feel a bit too much for what they give, so **not
+  taking any seems to be the meta** early on. Not changed yet. (AI rivals take none either: tested, that gets them deep
+  the fastest.)
 - **Grades I-V** (cap raised from III, 2026-12-16): the same Trial can
   come up again, up to V. Each grade has its own numbers; they **replace**
   each other, they don't multiply. **Sharpened Blade: enemies +5 / 15 / 25%
