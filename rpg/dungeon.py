@@ -416,7 +416,8 @@ class DungeonRun(object):
             self.clear_reward = self.dungeon.clear_reward
             if floor == FLOORS_PER_DUNGEON and self.dungeon.rewards_rule is default_rewards:
                 from .loot import roll_chests
-                self.chests = roll_chests(floor, self.dungeon.difficulty, self.rng)
+                self.chests = roll_chests(floor, self.dungeon.difficulty, record.lucky_roll,
+                                          self.rng)
             self.secret_rewards = secret_rewards(self.dungeon.difficulty, self.trials.grades)
             self.tokens = tokens_for(self.trials.difficulty)
             self.levels_gained = self.finish()

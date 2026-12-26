@@ -128,7 +128,7 @@ class ChestTests(unittest.TestCase):
         from rpg.base_items import DUNGEON_REWARD_CHEST_POOL
         rng, kinds, thirds = random.Random(1), set(), []
         for _ in range(300):
-            a, b, c = loot.roll_chests(100, 1, rng)
+            a, b, c = loot.roll_chests(100, 1, rng=rng)
             self.assertIn(a.item.name, DUNGEON_REWARD_CHEST_POOL)
             self.assertEqual(a.item.item_level, 5)
             self.assertIsNone(b.item)
@@ -137,6 +137,15 @@ class ChestTests(unittest.TestCase):
             thirds.append(c.item is not None)
         self.assertEqual(kinds, set(loot.CHEST_CURRENCY))
         self.assertTrue(100 < sum(thirds) < 200)
+
+    def test_item_rarity_follows_the_drop_chance(self):
+        def share(lucky):
+            rng = random.Random(3)
+            got = [loot.item_chest(100, 1, lucky, rng).item.rarity for _ in range(3000)]
+            return [got.count(r) / 30.0 for r in ("normal", "rare", "epic", "legendary")]
+        for lucky, expected in ((0, (20, 40, 30, 10)), (20, (0, 50, 35, 15))):
+            for have, want in zip(share(lucky), expected):
+                self.assertAlmostEqual(have, want, delta=3)
 
     def test_amounts(self):
         self.assertEqual(loot.CHEST_CURRENCY, {

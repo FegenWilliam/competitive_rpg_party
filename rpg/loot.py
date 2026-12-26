@@ -140,7 +140,6 @@ def roll_bundle(floor, difficulty, lucky_roll=0, category=None, rng=random):
 CHEST_CURRENCY = {"gold": 50000, "enhancement_crystals": 50, "upgrade_crystals": 20,
                   "removal_crystals": 15, "reforging_crystals": 8,
                   "polishing_crystals": 5, "transcendence_crystals": 1}
-CHEST_ITEM_RARITY = "legendary"      # DRAFT: not decided
 
 
 class Chest(object):
@@ -152,11 +151,12 @@ class Chest(object):
         self.amount = amount
 
 
-def item_chest(floor, difficulty, rng=random):
+def item_chest(floor, difficulty, lucky_roll=0, rng=random):
+    """Its rarity follows the floor's drop chances, like a Bundle's."""
     from .base_items import BASE_ITEMS, DUNGEON_REWARD_CHEST_POOL
     base = rng.choice([b for b in BASE_ITEMS if b.name in DUNGEON_REWARD_CHEST_POOL])
-    return Chest(item=base.create(item_level_for(floor, difficulty), CHEST_ITEM_RARITY,
-                                  difficulty, rng))
+    rarity = roll_rarity(drop_rarity_weights(floor, lucky_roll), rng)
+    return Chest(item=base.create(item_level_for(floor, difficulty), rarity, difficulty, rng))
 
 
 def currency_chest(rng=random):
@@ -164,10 +164,11 @@ def currency_chest(rng=random):
     return Chest(currency=kind, amount=CHEST_CURRENCY[kind])
 
 
-def roll_chests(floor, difficulty, rng=random):
+def roll_chests(floor, difficulty, lucky_roll=0, rng=random):
     """[item, currency, either (even odds, assumed)]"""
-    third = item_chest(floor, difficulty, rng) if rng.random() < 0.5 else currency_chest(rng)
-    return [item_chest(floor, difficulty, rng), currency_chest(rng), third]
+    def item():
+        return item_chest(floor, difficulty, lucky_roll, rng)
+    return [item(), currency_chest(rng), item() if rng.random() < 0.5 else currency_chest(rng)]
 
 
 # --- Selling and breaking down ------------------------------------------------------
