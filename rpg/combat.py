@@ -39,7 +39,7 @@ How a battle flows (designer's rules):
 
 from .attributes import BASE_STATS
 from .damage import crit_multiply
-from .battlefield import COLUMNS, ENEMY_ROW, PARTY_ROW, ROWS, UNARMED_RANGE
+from .battlefield import COLUMNS, ENEMY_ROW, PARTY_ROW, ROWS, UNARMED_RANGE, WEAPON_RANGE
 
 # --- Strategies ---------------------------------------------------------
 # Picked per character during prep. Behaviour comes later; only the names
@@ -261,10 +261,13 @@ class Enemy(object):
 
     def __init__(self, name, stats=None, attack_range=UNARMED_RANGE, damage_type="physical",
                  boss=False, strategy="heat_seeking", skill=None, element=None,
-                 final_boss=False, stun_immune=False):
+                 final_boss=False, stun_immune=False, flees_after=0, save_me=0,
+                 skill_clock=(), power=100, exp=100, gold=None,
+                 drops=None):
         if strategy not in STRATEGIES:
             raise ValueError("Unknown strategy: {}".format(strategy))
         merged = dict(BASE_STATS)
+        merged["initiative"] = 0       # the base 1 is for characters only
         merged.update(stats or {})
         if merged.get("extra_attack"):
             raise ValueError("Enemies don't get extra attacks.")
@@ -275,6 +278,15 @@ class Enemy(object):
         self.element = element
         self.final_boss = final_boss
         self.stun_immune = stun_immune
+        self.flees_after = flees_after    # Mimic: gone at the end of this Cycle (0 = never)
+        self.save_me = save_me            # Immortality once a battle, then heals this %
+        # Skills at set Cycles: ((name, first Cycle, every), ...). power: its
+        # numbers are this % of the Area Level 1 ones.
+        self.skill_clock = tuple(tuple(entry) for entry in skill_clock)
+        self.power = power
+        self.exp = exp                 # % of its floors' exp per enemy (dungeon.enemy_exp)
+        self.gold = gold               # its own gold; None = the usual (dungeon.ENEMY_GOLD)
+        self.drops = dict(drops or {}) # guaranteed drops (enemies.DROPS)
         self.damage_bonus = 0          # Floor Trials (rpg/trials.py)
         self.skill_damage_bonus = 0
         self.skill_every_cut = 0
@@ -287,18 +299,31 @@ class Enemy(object):
         self.boss = boss
         self.strategy = strategy   # most enemies are heat-seeking missiles
 
+    @property
+    def casts_bolt(self):
+        """Mage enemies (staff range, MATK): their Basic Attack is Bolt, as
+        for a staff."""
+        return self.damage_type == "magical" and self.attack_range == tuple(WEAPON_RANGE["staff"])
+
     def to_dict(self):
         return {"name": self.name, "stats": dict(self.stats), "attack_range": list(self.attack_range),
                 "damage_type": self.damage_type, "boss": self.boss,
                 "strategy": self.strategy, "skill": self.skill,
                 "element": self.element, "final_boss": self.final_boss,
-                "stun_immune": self.stun_immune}
+                "stun_immune": self.stun_immune, "flees_after": self.flees_after,
+                "save_me": self.save_me,
+                "skill_clock": [list(entry) for entry in self.skill_clock], "power": self.power,
+                "exp": self.exp, "gold": self.gold,
+                "drops": self.drops}
 
     @classmethod
     def from_dict(cls, d):
         return cls(d["name"], d["stats"], d["attack_range"], d["damage_type"], d["boss"],
                    d.get("strategy", "heat_seeking"), d.get("skill"), d.get("element"),
-                   d.get("final_boss", False), d.get("stun_immune", False))
+                   d.get("final_boss", False), d.get("stun_immune", False),
+                   d.get("flees_after", 0), d.get("save_me", 0),
+                   d.get("skill_clock", ()), d.get("power", 100), d.get("exp", 100), d.get("gold"),
+                   d.get("drops"))
 
 
 class TargetLock(object):

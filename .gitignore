@@ -3,3 +3,7 @@ __pycache__/
 .idea/
 saves/*.json
 .venv/
+logs/
+claude_player/*
+!claude_player/GUIDE.md
+!claude_player/send.py

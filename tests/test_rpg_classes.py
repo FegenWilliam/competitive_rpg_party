@@ -1,8 +1,21 @@
 import unittest
 
 from rpg.character import Character
+from rpg.enhancement import Purse
 from rpg.classes import CLASSES, beginner_classes, get_class
 from rpg.dungeon import Dungeon, DungeonRun
+
+
+def take_class(character, name):
+    """change_class with 200 of every attribute for a moment: most tests want
+    the class on a weak character. (The 200 itself: RankTest.)"""
+    old = dict(character.attributes)
+    character.attributes = dict((a, max(n, 200)) for a, n in old.items())
+    try:
+        character.change_class(name)
+    finally:
+        character.attributes = old
+        character.close_sheet()
 
 
 class TraineeTest(unittest.TestCase):
@@ -58,10 +71,10 @@ class CharacterClassTest(unittest.TestCase):
         a = Character("A", character_class="Sword Trainee")
         b = Character("B")
         run = DungeonRun([a, b], Dungeon("Test", 1, []))
-        run.add_exp(80)
-        # 80 exp, +25% = 100: exactly one level for A (100 exp to level 2).
+        run.add_exp(480)
+        # 480 exp, +25% = 600: exactly one level for A (600 exp to level 2).
         self.assertEqual((a.level, a.exp), (2, 0))
-        self.assertEqual((b.level, b.exp), (1, 80))
+        self.assertEqual((b.level, b.exp), (1, 480))
 
 
 ATTRS = {"STR": 40, "INT": 40, "DEX": 0, "VIT": 40, "AGI": 0, "LUK": 0}
@@ -186,7 +199,7 @@ class AxeAdeptTest(unittest.TestCase):
         c = Character("A", level=level, attributes=base, character_class="Axe Trainee")
         for _ in range(4):
             c.rank_up()
-        c.change_class("Axe Adept")
+        take_class(c, "Axe Adept")
         for _ in range(rank - 1):
             c.rank_up()
         c.equip(Weapon("Axe", "axe", attack=10))
@@ -197,12 +210,12 @@ class AxeAdeptTest(unittest.TestCase):
         for _ in range(4):
             c.rank_up()
         with self.assertRaises(ValueError):
-            c.change_class("Axe Adept")             # level 34
+            take_class(c, "Axe Adept")             # level 34
         c.level = 35
-        c.change_class("Axe Adept")
+        take_class(c, "Axe Adept")
         d = Character("B", level=50, character_class="Axe Trainee")
         with self.assertRaises(ValueError):
-            d.change_class("Axe Adept")             # Axe Trainee only rank 1
+            take_class(d, "Axe Adept")             # Axe Trainee only rank 1
 
     def test_axe_user(self):
         from rpg.classes import get_class
@@ -233,7 +246,7 @@ class SwordAdeptTest(unittest.TestCase):
                       strategy="aggressive")
         for _ in range(4):
             c.rank_up()
-        c.change_class("Sword Adept")
+        take_class(c, "Sword Adept")
         for _ in range(rank - 1):
             c.rank_up()
         c.equip(Weapon("Sword", "sword", attack=20, cleave=cleave))
@@ -287,7 +300,7 @@ class DualWieldSkillTest(unittest.TestCase):
         if cls == "Duelist":
             for _ in range(4):
                 c.rank_up()
-            c.change_class("Duelist")
+            take_class(c, "Duelist")
             for _ in range(rank - 1):
                 c.rank_up()
         c.equip(Weapon("Main", wtype, attack=40))
@@ -448,7 +461,8 @@ class DualWieldSkillTest(unittest.TestCase):
                              (mp, strikes, pairs, ignored))
             self.assertEqual(s.damage_percent, sum(strikes) * pairs)
             patk, pdef = u.stats()["physical_damage"], 200 - 200 * ignored // 100
-            want = sum(max(1, patk * p // 100 - pdef) for p in strikes) * pairs
+            want = sum(max(1, patk * p // 100 * 5 // 100, patk * p // 100 - pdef)
+                       for p in strikes) * pairs      # at least 5% of the hit
             self.assertEqual(b.multi_strike_estimate(u, e, s), want)
             b.multi_strike(u, [e], s, s.name)
             self.assertEqual(10 ** 6 - e.hp, want)
@@ -542,7 +556,7 @@ class DuelistClassTest(unittest.TestCase):
         from rpg.equipment import Weapon
         c = Character("D", level=35, attributes=dict(ATTRS), character_class="Novice Duelist")
         with self.assertRaises(ValueError):
-            c.change_class("Duelist")                  # Novice Duelist not at rank 5
+            take_class(c, "Duelist")                  # Novice Duelist not at rank 5
         plain = Character("P", attributes=dict(ATTRS))
         plain.equip(Weapon("Main", "sword", attack=40))
         d = self.duelist()
@@ -613,8 +627,9 @@ class DuelistClassTest(unittest.TestCase):
             self.assertEqual((s.mp_cost, s.parry_ranged), (mp, ranged))
             self.assertEqual(u in b.sanctified, blessed)
             full, hp = b.hit_amount(e, u, None), u.hp
+            floor = e.stats()["physical_damage"] * 5 // 100      # Parry can't go below 5%
             b.strike(e, u, None, "Basic Attack")
-            self.assertEqual(hp - u.hp, max(1, full * (100 - melee) // 100))
+            self.assertEqual(hp - u.hp, max(1, floor, full * (100 - melee) // 100))
             self.assertEqual(e.armor_broken, broken)
             patk = u.stats()["physical_damage"]          # the counter gets the Armor Break
             self.assertEqual(10 ** 6 - e.hp, patk * counter // 100 - (100 - broken))
@@ -704,7 +719,7 @@ class SpearAdeptTest(unittest.TestCase):
                       strategy="turtle")
         for _ in range(4):
             c.rank_up()
-        c.change_class("Spear Adept")
+        take_class(c, "Spear Adept")
         for _ in range(rank - 1):
             c.rank_up()
         c.equip(Weapon("Spear", "spear", attack=20))
@@ -776,6 +791,65 @@ class SpearAdeptTest(unittest.TestCase):
 
 
 class RankTest(unittest.TestCase):
+    def test_rank_ups_need_the_main_attribute(self):
+        from rpg.classes import CLASSES, MAIN_ATTRIBUTE
+        from rpg.equipment import Equipment
+        self.assertEqual(set(MAIN_ATTRIBUTE), set(CLASSES))
+        for name, attribute, steps in (("Bow Trainee", "DEX", (100, 130, 150, 170)),
+                                       ("Defender", "VIT", (220, 250, 270, 300)),
+                                       ("Generalist", "LUK", (220, 250, 270, 300))):
+            c = Character("A", level=60, character_class=name)
+            purse = Purse(gold=10 ** 6)
+            for rank, needed in enumerate(steps, 2):
+                c.attributes[attribute] = needed - 1
+                with self.assertRaises(ValueError):
+                    c.buy_rank_up(purse)
+                c.attributes[attribute] = needed
+                before = purse.gold
+                self.assertEqual(c.rank_up_attribute(), (attribute, needed, needed))
+                self.assertEqual((c.buy_rank_up(purse), before - purse.gold > 0), (rank, True))
+            self.assertIsNone(c.rank_up_attribute())
+        c = Character("A", character_class="Mage Trainee", attributes={"INT": 95, "STR": 200})
+        c.equipment["amulet"] = Equipment("X", "amulet", attribute_bonuses={"INT": 5})
+        self.assertEqual(c.buy_rank_up(Purse(gold=2500)), 2)          # gear counts
+
+    def test_an_intermediate_class_needs_200(self):
+        from rpg.equipment import Equipment
+        for name, before, attribute in (("Bow Adept", "Bow Trainee", "DEX"),
+                                        ("Defender", "Blocker", "VIT"),
+                                        ("Generalist", "All-Rounder", "AGI")):
+            c = Character("A", level=35, character_class=before, attributes={attribute: 199})
+            c.class_ranks[before] = 5
+            with self.assertRaises(ValueError):
+                c.change_class(name)
+            self.assertEqual(c.character_class, before)
+            c.equipment["amulet"] = Equipment("X", "amulet", attribute_bonuses={attribute: 1})
+            c.change_class(name)                                      # gear counts
+            self.assertEqual(c.character_class, name)
+
+    def test_rank_ups_cost_gold(self):
+        from rpg.classes import ADVANCED, BEGINNER, INTERMEDIATE, rank_up_gold
+        self.assertEqual([[rank_up_gold(t, r) for r in (2, 3, 4, 5)]
+                          for t in (BEGINNER, INTERMEDIATE, ADVANCED)],
+                         [[2500, 5000, 7500, 10000], [5000, 10000, 15000, 20000],
+                          [10000, 20000, 30000, 40000]])
+        c = Character("A", level=35, character_class="Sword Trainee", attributes={"STR": 300})
+        purse = Purse(gold=25000 + 4999)
+        self.assertEqual([c.buy_rank_up(purse) for _ in range(4)], [2, 3, 4, 5])
+        self.assertEqual(purse.gold, 4999)
+        self.assertIsNone(c.rank_up_cost())
+        with self.assertRaises(ValueError):                 # the top: nothing paid
+            c.buy_rank_up(purse)
+        c.change_class("Sword Adept")
+        with self.assertRaises(ValueError):                 # 1 gold short
+            c.buy_rank_up(purse)
+        self.assertEqual((c.class_rank(), purse.gold), (1, 4999))
+        c.in_dungeon, purse.gold = True, 5000
+        with self.assertRaises(ValueError):
+            c.buy_rank_up(purse)
+        c.in_dungeon = False
+        self.assertEqual((c.buy_rank_up(purse), purse.gold), (2, 0))
+
     def test_ranks_1_to_5(self):
         c = Character("A", character_class="Axe Trainee")
         self.assertEqual(c.class_rank(), 1)
@@ -786,20 +860,21 @@ class RankTest(unittest.TestCase):
         self.assertEqual(Character.from_dict(c.to_dict()).class_rank(), 5)
 
     def test_intermediate_needs_rank_5(self):
-        from rpg.classes import CLASSES, INTERMEDIATE, CharacterClass
+        from rpg.classes import CLASSES, INTERMEDIATE, MAIN_ATTRIBUTE, CharacterClass
+        MAIN_ATTRIBUTE["Axe Warrior"] = "STR"
         CLASSES["Axe Warrior"] = CharacterClass("Axe Warrior", INTERMEDIATE, [],
                                                 prerequisite="Axe Trainee")
         try:
             c = Character("A", level=35, character_class="Axe Trainee")
             with self.assertRaises(ValueError):
-                c.change_class("Axe Warrior")
+                take_class(c, "Axe Warrior")
             for _ in range(4):
                 c.rank_up()
-            c.change_class("Axe Warrior")
+            take_class(c, "Axe Warrior")
             self.assertEqual(c.character_class, "Axe Warrior")
             self.assertEqual(c.class_rank("Axe Trainee"), 5)
         finally:
-            del CLASSES["Axe Warrior"]
+            del CLASSES["Axe Warrior"], MAIN_ATTRIBUTE["Axe Warrior"]
 
 
 class AggroTest(unittest.TestCase):
@@ -984,7 +1059,7 @@ class BlockTest(unittest.TestCase):
         if cls == "Defender":
             for _ in range(4):
                 c.rank_up()
-            c.change_class("Defender")
+            take_class(c, "Defender")
         for _ in range(rank - 1):
             c.rank_up()
         if choice:
@@ -1020,7 +1095,17 @@ class BlockTest(unittest.TestCase):
         self.assertEqual(five.stats()["block_chance"], 50)          # nothing picked yet
         five.choose(DOUBLE_BLOCK)
         self.assertEqual((five.stats()["block_chance"], five.stats()["block_reduction"]), (100, 60))
-        five.choose(BETTER_BLOCK)
+        with self.assertRaises(ValueError):                    # a swap isn't free
+            five.choose(BETTER_BLOCK)
+        poor = Purse(gold=4999, reforging_crystals=1)
+        with self.assertRaises(ValueError):
+            five.choose(BETTER_BLOCK, poor)
+        self.assertEqual((five.class_choice(), poor.reforging_crystals), (DOUBLE_BLOCK, 1))
+        purse = Purse(gold=5000, reforging_crystals=1)
+        five.choose(DOUBLE_BLOCK, purse)                       # the same pick: free
+        self.assertEqual(purse.gold, 5000)
+        five.choose(BETTER_BLOCK, purse)
+        self.assertEqual((purse.gold, purse.reforging_crystals), (0, 0))
         self.assertEqual((five.stats()["block_chance"], five.stats()["block_reduction"]), (50, 95))
         with self.assertRaises(ValueError):
             self.blocker("Defender", 3).choose(DOUBLE_BLOCK)       # not before rank 5
@@ -1031,7 +1116,7 @@ class BlockTest(unittest.TestCase):
             c = Character("C", level=35, attributes=dict(ATTRS), character_class=pre)
             for _ in range(4):
                 c.rank_up()
-            c.change_class(cls)
+            take_class(c, cls)
             for _ in range(rank - 1):
                 c.rank_up()
             return sorted(p.name for p in c.class_info().perks)
@@ -1051,7 +1136,7 @@ class BlockTest(unittest.TestCase):
         c = Character("A", level=35, attributes=dict(ATTRS), character_class="Axe Trainee")
         for _ in range(4):
             c.rank_up()
-        c.change_class("Axe Adept")
+        take_class(c, "Axe Adept")
         self.assertEqual(c.class_info().mastery_exp_multiplier("axe", c.class_rank()), 2)
         self.assertEqual(c.class_info().character_exp_bonus(c.class_rank()), 25)  # Studious kept
 
@@ -1114,7 +1199,7 @@ class ThiefTest(unittest.TestCase):
         if cls == "Assassin":
             for _ in range(4):
                 c.rank_up()
-            c.change_class("Assassin")
+            take_class(c, "Assassin")
         for _ in range(rank - 1):
             c.rank_up()
         c.equip(Subweapon("Knife", "dagger", attack=20), slot="weapon")
@@ -1382,7 +1467,7 @@ def adept(trainee, cls, rank=1, weapon=None, strategy="aggressive", **attrs):
                   character_class=trainee, strategy=strategy)
     for _ in range(4):
         c.rank_up()
-    c.change_class(cls)
+    take_class(c, cls)
     for _ in range(rank - 1):
         c.rank_up()
     if weapon is not None:

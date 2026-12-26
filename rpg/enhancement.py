@@ -21,11 +21,13 @@ picks one of two steps, and both add 1 to +N:
   With every slot full, a random existing mod is improved instead.
 
 Mods have an internal level (a new mod is 1, each improvement +1). A
-Reforging Crystal (rare) plus a lot of gold swaps a mod for another random
-one at level 1, which lowers +N by the old mod's level - 1.
+Reforging Crystal (rare; no gold) swaps a mod for another random
+one at level 1, which lowers +N by the old mod's level - 1. The other mod
+crystals: Transcendence (swap, keeps the level), Removal, Upgrade, Polishing
+(rerolls the mod's values). The Altering Crystal rerolls the item's implicit.
 
-Max +50. No failure: the cost just keeps going up with +N and rarity
-(item level doesn't change the cost). Unique items are fixed as they are.
+Max +50. No failure: the cost just keeps going up with +N (rarity and
+item level don't change it). Unique items are fixed as they are.
 
 Item level is a hidden stat: the floor section the item comes from
 (1-20 = 1, 21-40 = 2, ... 81-100 = 5) times the dungeon's difficulty.
@@ -56,52 +58,81 @@ def item_level_for(floor, difficulty):
 
 
 # --- Cost -------------------------------------------------------------------
-# DRAFT: goes up with +N and rarity, not with item level.
-GOLD_PER_STEP = 100
-CRYSTALS_PER_STEP = (1, 10)    # 1 crystal, +1 more every 10 levels of +N
-RARITY_COST_PERCENT = {"normal": 100, "rare": 150, "epic": 200, "legendary": 300}
+# Going to +N costs N x 1000 gold and N crystals (designer, 2026-12-25), the
+# same for every rarity and item level. +1 is at half price, rising evenly to
+# the full price at +25 (designer, 2026-12-26). Assumed: gold rounds to the
+# nearest 100, crystals round up.
+GOLD_PER_STEP = 1000
+CRYSTALS_PER_STEP = 1
+FULL_COST_FROM = 25
 
 
 def enhancement_cost(item):
     """(gold, enhancement crystals) for the item's next step."""
-    n = item.enhancement
-    pct = RARITY_COST_PERCENT[item.rarity]
-    gold = GOLD_PER_STEP * (n + 1) * pct // 100
-    base, every = CRYSTALS_PER_STEP
-    crystals = (base + n // every) * pct // 100
+    n = item.enhancement + 1
+    gold, crystals = GOLD_PER_STEP * n, CRYSTALS_PER_STEP * n
+    if n < FULL_COST_FROM:
+        part, whole = FULL_COST_FROM + n - 2, 2 * (FULL_COST_FROM - 1)     # 24/48 at +1
+        gold = (gold * part + 50 * whole) // (100 * whole) * 100
+        crystals = -(-crystals * part // whole)
     return gold, crystals
 
 
+CRYSTAL_NAMES = {"enhancement_crystals": "Enhancement Crystals",
+                 "reforging_crystals": "Reforging Crystals",
+                 "removal_crystals": "Removal Crystals",
+                 "transcendence_crystals": "Transcendence Crystals",
+                 "upgrade_crystals": "Upgrade Crystals",
+                 "polishing_crystals": "Polishing Crystals",
+                 "altering_crystals": "Altering Crystals"}
+CRYSTAL_KINDS = tuple(CRYSTAL_NAMES)
+
+
 class Purse(object):
-    """What enhancement is paid with. Gold has no limit. Inventory and its
-    limits (crystals included) come later."""
+    """What enhancement is paid with: gold and each kind of crystal
+    (Purse(gold=5, upgrade_crystals=1)). Gold has no limit. The party's own
+    is loot.Inventory."""
 
-    def __init__(self, gold=0, enhancement_crystals=0, reforging_crystals=0):
+    def __init__(self, gold=0, **crystals):
         self.gold = gold
-        self.enhancement_crystals = enhancement_crystals
-        self.reforging_crystals = reforging_crystals
+        for kind in crystals:
+            check_crystal_kind(kind)
+        for kind in CRYSTAL_KINDS:
+            setattr(self, kind, crystals.get(kind, 0))
 
-    def can_pay(self, gold=0, enhancement_crystals=0, reforging_crystals=0):
-        return (self.gold >= gold and self.enhancement_crystals >= enhancement_crystals
-                and self.reforging_crystals >= reforging_crystals)
+    def can_pay(self, gold=0, **crystals):
+        return can_pay(self, gold, crystals)
 
-    def pay(self, gold=0, enhancement_crystals=0, reforging_crystals=0):
-        if not self.can_pay(gold, enhancement_crystals, reforging_crystals):
-            raise ValueError("Not enough to pay: {} gold, {} Enhancement Crystals, "
-                             "{} Reforging Crystals.".format(
-                                 gold, enhancement_crystals, reforging_crystals))
+    def pay(self, gold=0, **crystals):
+        check_payment(self, gold, crystals)
         self.gold -= gold
-        self.enhancement_crystals -= enhancement_crystals
-        self.reforging_crystals -= reforging_crystals
+        for kind, n in crystals.items():
+            setattr(self, kind, getattr(self, kind) - n)
 
     def to_dict(self):
-        return {"gold": self.gold, "enhancement_crystals": self.enhancement_crystals,
-                "reforging_crystals": self.reforging_crystals}
+        return dict([("gold", self.gold)] + [(k, getattr(self, k)) for k in CRYSTAL_KINDS])
 
     @classmethod
     def from_dict(cls, d):
-        return cls(d.get("gold", 0), d.get("enhancement_crystals", 0),
-                   d.get("reforging_crystals", 0))
+        return cls(d.get("gold", 0), **dict((k, d.get(k, 0)) for k in CRYSTAL_KINDS))
+
+
+def check_crystal_kind(kind):
+    if kind not in CRYSTAL_KINDS:
+        raise ValueError("Unknown crystal: {!r}".format(kind))
+
+
+def can_pay(purse, gold, crystals):
+    for kind in crystals:
+        check_crystal_kind(kind)
+    return purse.gold >= gold and all(getattr(purse, k) >= n for k, n in crystals.items())
+
+
+def check_payment(purse, gold, crystals):
+    if not can_pay(purse, gold, crystals):
+        raise ValueError("Not enough to pay: " + ", ".join(
+            ["{} gold".format(gold)] + ["{} {}".format(n, CRYSTAL_NAMES[k])
+                                        for k, n in crystals.items()]))
 
 
 # --- Buff step ----------------------------------------------------------------
@@ -845,31 +876,145 @@ def enhance(item, step, purse, rng=None, pool=None):
     return item.mods[index]
 
 
-REFORGE_CRYSTALS = 1
-REFORGE_GOLD_TIMES = 10   # DRAFT: "a lot" = 10x the item's next step's gold
+# --- Mod crystals ------------------------------------------------------------------
+# Each costs one crystal and no gold: the crystals are just rare (designer,
+# 2026-12-25/26). +N always stays buff steps + mod levels, so whatever happens
+# to a mod's level happens to +N.
+UPGRADE_CHANCE = 50       # % for +1 level; otherwise -1
 
 
-def reforge_cost(item):
-    """(gold, reforging crystals)."""
-    return enhancement_cost(item)[0] * REFORGE_GOLD_TIMES, REFORGE_CRYSTALS
+def _is_fixed(mod, pool):
+    return any(p.fixed and p.matches(mod) for p in (MOD_POOL if pool is None else pool))
+
+
+def _picked_mod(item, index):
+    if item.is_unique:
+        raise ValueError("Unique items are fixed as they are.")
+    if item.mods[index] is None:
+        raise ValueError("That modifier slot is empty.")
+    return item.mods[index]
+
+
+def _swap_choices(item, pool):
+    """The pool a swapped-in mod rolls from: none the item already has."""
+    have = [m for m in item.mods if m is not None]
+    choices = [p for p in mod_pool_for(item, pool)
+               if not any(p.matches(m) for m in have)]
+    if not choices:
+        raise ValueError("No other mod can roll on {}.".format(item.name))
+    return choices
 
 
 def reforge(item, index, purse, rng=None, pool=None):
-    """Swap the mod in slot `index` for another random one at level 1.
-    +N drops by the old mod's level - 1. The new mod isn't one the item
-    already has. Returns the new Modifier."""
+    """Reforging Crystal: swap the mod in slot `index` for another random one
+    at level 1. +N drops by the old mod's level - 1. The new mod isn't one the
+    item already has. Returns the new Modifier."""
     rng = rng or random
-    if item.is_unique:
-        raise ValueError("Unique items are fixed as they are.")
-    old = item.mods[index]
-    if old is None:
-        raise ValueError("That modifier slot is empty.")
-    have = [m for m in item.mods if m is not None]
-    if not any(not any(p.matches(m) for m in have) for p in mod_pool_for(item, pool)):
-        raise ValueError("No other mod can roll on {}.".format(item.name))
-    gold, crystals = reforge_cost(item)
-    purse.pay(gold=gold, reforging_crystals=crystals)
-    new = roll_mod(item, rng, pool, exclude=have)
-    item.mods[index] = new
+    old = _picked_mod(item, index)
+    choices = _swap_choices(item, pool)
+    purse.pay(reforging_crystals=1)
+    item.mods[index] = roll_mod(item, rng, choices)
     item.enhancement -= old.level - 1
+    return item.mods[index]
+
+
+def transcend(item, index, purse, rng=None, pool=None):
+    """Transcendence Crystal: swap the mod in slot `index` for another random
+    one that keeps its level (+N stays). The new mod rolls as new, then once
+    per level like any improvement. A mod that can't be improved comes at level
+    1 and +N drops by the levels lost: it's a gamble (designer, 2026-12-26).
+    Returns the new Modifier."""
+    rng = rng or random
+    old = _picked_mod(item, index)
+    choices = _swap_choices(item, pool)
+    purse.pay(transcendence_crystals=1)
+    new = roll_mod(item, rng, choices)
+    if not _is_fixed(new, pool):
+        new = _leveled_to(item, new, old.level, choices, rng)
+    item.mods[index] = new
+    item.enhancement -= old.level - new.level
     return new
+
+
+def _leveled_to(item, mod, level, entries, rng):
+    """The mod improved up to `level`, each step rolled like any improvement."""
+    while mod.level < level:
+        mod = mod.improved(_improve_amount(item, mod, entries, rng))
+    return mod
+
+
+def polish_mod(item, index, purse, rng=None, pool=None):
+    """Polishing Crystal: the mod in slot `index` keeps its kind, Mod Rarity
+    and level, but its first roll and every level's roll are rolled again (can
+    end up lower). +N stays. Returns the new Modifier."""
+    rng = rng or random
+    old = _picked_mod(item, index)
+    entries = [p for p in mod_pool_for(item, pool)
+               if p.matches(old) and p.range_for(old.rarity, item.item_level)]
+    if not entries:
+        raise ValueError("That mod has no range to roll on {}.".format(item.name))
+    low, high = entries[0].range_for(old.rarity, item.item_level)
+    if low + entries[0].roll_step > high:
+        raise ValueError("That mod always rolls the same value.")
+    purse.pay(polishing_crystals=1)
+    item.mods[index] = _leveled_to(item, entries[0].roll(item, old.rarity, rng),
+                                   old.level, entries, rng)
+    return item.mods[index]
+
+
+def alter_implicit(item, purse, rng=None):
+    """Altering Crystal: the item's implicit is rolled again in its base's
+    range (every stat of the line; can end up lower). Never the inherent, a
+    belt's first line included. Returns the new implicits."""
+    from .base_items import BASE_ITEMS
+    rng = rng or random
+    base = next((b for b in BASE_ITEMS if b.name == item.name), None)
+    if item.rarity == "unique" or base is None:
+        raise ValueError("{} has no implicit to roll.".format(item.name))
+    if not base.implicit_can_change(item.difficulty):
+        raise ValueError("The implicit on {} always rolls the same.".format(item.name))
+    purse.pay(altering_crystals=1)
+    item.implicits = base.roll_implicit(item.difficulty, rng)
+    return dict(item.implicits)
+
+
+def remove_mod(item, index, purse):
+    """Removal Crystal: the mod in slot `index` is gone and +N drops by its
+    whole level, as if it was never there. Returns the removed Modifier."""
+    old = _picked_mod(item, index)
+    purse.pay(removal_crystals=1)
+    item.mods[index] = None
+    item.enhancement -= old.level
+    return old
+
+
+def upgrade_mod(item, index, purse, rng=None, pool=None):
+    """Upgrade Crystal: 50% the mod in slot `index` gains a level (and the
+    item +1), 50% it loses one (and the item -1); a level 1 mod that loses one
+    is removed. Returns the Modifier after it, or None."""
+    rng = rng or random
+    mod = _picked_mod(item, index)
+    if _is_fixed(mod, pool):
+        raise ValueError("That mod can't be improved.")
+    if item.enhancement >= max_enhancement(item):
+        raise ValueError("Already +{}.".format(max_enhancement(item)))
+    entries = mod_pool_for(item, pool)
+    purse.pay(upgrade_crystals=1)
+    if rng.randrange(100) < UPGRADE_CHANCE:
+        item.improve_mod(index, _improve_amount(item, mod, entries, rng))
+    else:
+        item.mods[index] = (None if mod.level == 1
+                            else mod.lowered(_last_gain(mod, entries)))
+        item.enhancement -= 1
+    return item.mods[index]
+
+
+def _last_gain(mod, entries):
+    """What the mod's last level added. An older mod without its history: its
+    fixed amount at that level, or its average per level."""
+    if mod.gains:
+        return mod.gains[-1]
+    for p in entries:
+        if p.matches(mod) and p.improve is not None:
+            return p.improve(mod.level)
+    return int(mod.value // mod.level)

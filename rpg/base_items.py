@@ -146,6 +146,12 @@ class BaseItem(object):
                 out[key] = out.get(key, 0) + rng.randint(low, high)
         return out
 
+    def implicit_can_change(self, difficulty):
+        """Does rolling the implicit again ever change it?"""
+        rolls = [roll for ranges in (self.implicit or {}).values()
+                 for roll in _rolls(ranges[_closest(ranges, difficulty)])]
+        return any(low < high for low, high in rolls)
+
     def requirements_for(self, difficulty):
         if not self.requirements:
             return {}
@@ -167,6 +173,7 @@ class BaseItem(object):
         finally:
             self.extra = extra
         item.level_requirement = self.level
+        item.difficulty = difficulty       # its implicit's range (Altering Crystal)
         if self.slot not in ("boots", "belt", "subweapon:mark"):
             item.inherent_ranges = dict(self.inherent)   # buff steps re-roll these
         return item
@@ -1564,6 +1571,17 @@ _apply_playtest_1_rule(BASE_ITEMS)
 DUNGEON_REWARD_CHEST_POOL = tuple(b.name for b in BASE_ITEMS
                                   if b.level >= PLAYTEST_1_CHEST_LEVEL
                                   and b.name not in PLAYTEST_1_OTHER_SOURCE)
+
+
+# A new party: the player picks a weapon type per character and gets this
+# Level 1 weapon, Normal, +0. Nothing else, no gold (designer, 2026-12-26).
+STARTING_WEAPONS = {"sword": "Iron Sword", "bow": "Wooden Bow", "spear": "Iron Spear",
+                    "axe": "Iron Axe", "staff": "Wooden Staff"}
+
+
+def starting_weapon(weapon_type, rng=random):
+    base = next(b for b in BASE_ITEMS if b.name == STARTING_WEAPONS[weapon_type])
+    return base.create(1, "normal", 1, rng)
 
 
 def bases_for(kind, level=None, bases=None):

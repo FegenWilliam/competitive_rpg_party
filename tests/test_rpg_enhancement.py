@@ -7,7 +7,8 @@ from rpg.enhancement import (MAX_ENHANCEMENT, MOD_POOL, MOD_RARITY_WEIGHTS, PATK
                              PoolMod, Purse, boots_steps_per_movement, roll_mod,
                              shifted_ranges,
                              buff_range, buff_stats, buff_steps_taken, enhance,
-                             enhancement_cost, item_level_for, reforge, reforge_cost)
+                             enhancement_cost, item_level_for, reforge,
+                             polish_mod, remove_mod, transcend, upgrade_mod)
 from rpg.equipment import (Equipment, Modifier, Subweapon, Weapon, item_from_dict,
                            max_mod_rarity)
 
@@ -18,7 +19,9 @@ def per_level(low, high):
 
 
 def rich():
-    return Purse(gold=10 ** 9, enhancement_crystals=10 ** 6, reforging_crystals=100)
+    return Purse(gold=10 ** 9, enhancement_crystals=10 ** 6, reforging_crystals=100,
+                 removal_crystals=100, transcendence_crystals=100, upgrade_crystals=100,
+                 polishing_crystals=100)
 
 
 class ItemLevelTest(unittest.TestCase):
@@ -52,15 +55,24 @@ class ModLevelTest(unittest.TestCase):
 
 
 class CostTest(unittest.TestCase):
-    def test_goes_up_with_plus_n_and_rarity_not_item_level(self):
-        a = Weapon("A", "sword", attack=10)
-        b = Weapon("B", "sword", attack=10, item_level=5)
-        self.assertEqual(enhancement_cost(a), enhancement_cost(b))
-        before = enhancement_cost(a)
-        a.enhance_attack(1)
-        self.assertGreater(enhancement_cost(a)[0], before[0])
-        rare = Weapon("C", "sword", attack=10, rarity="rare")
-        self.assertGreater(enhancement_cost(rare), before)
+    def test_only_plus_n_sets_the_cost(self):
+        for rarity in ("normal", "rare", "epic", "legendary"):
+            sword = Weapon("A", "sword", attack=10, rarity=rarity, item_level=5)
+            costs = []
+            for _ in range(3):
+                costs.append(enhancement_cost(sword))
+                sword.enhance_attack(1)
+            self.assertEqual(costs, [(500, 1), (1000, 2), (1600, 2)])
+
+    def test_cost_rises_from_half_to_full_at_25(self):
+        sword, costs = Weapon("A", "sword", attack=10), {}
+        for n in range(1, 51):
+            costs[n] = enhancement_cost(sword)
+            sword.enhance_attack(1)
+        self.assertEqual((costs[10], costs[24], costs[25], costs[26], costs[50]),
+                         ((6900, 7), (23500, 24), (25000, 25), (26000, 26), (50000, 50)))
+        self.assertEqual([sum(c[i] for n, c in costs.items() if n <= 25) for i in (0, 1)],
+                         [271000, 281])
 
     def test_paid_from_purse(self):
         sword = Weapon("A", "sword", attack=10)
@@ -1014,21 +1026,174 @@ class ReforgeTest(unittest.TestCase):
         self.assertEqual(spear.display_name, "Bone Spear+1")
         self.assertEqual(purse.reforging_crystals, 99)
 
-    def test_costs_a_lot_of_gold(self):
-        spear = create_item("Bone Spear+2")
-        gold, crystals = reforge_cost(spear)
-        self.assertEqual(crystals, 1)
-        self.assertGreater(gold, enhancement_cost(spear)[0])
-        purse = Purse(gold=gold - 1, reforging_crystals=1)
-        with self.assertRaises(ValueError):
-            reforge(spear, 0, purse, random.Random(8))
-        self.assertEqual(spear.mods[0].stat, "extra_attack")
+    def test_costs_one_crystal_and_no_gold(self):
+        spear = Weapon("S", "spear", attack=10)
+        spear.enhance_with_mod(Modifier("STR", 3))
+        purse = Purse(reforging_crystals=1)
+        reforge(spear, 0, purse, random.Random(8))
+        self.assertEqual((purse.gold, purse.reforging_crystals), (0, 0))
 
     def test_needs_a_reforging_crystal(self):
         spear = create_item("Bone Spear+2")
         with self.assertRaises(ValueError):
-            reforge(spear, 0, Purse(), random.Random(8))
+            reforge(spear, 0, Purse(gold=10 ** 9), random.Random(8))
         self.assertEqual(spear.mods[0].stat, "extra_attack")
+
+
+class ModCrystalTest(unittest.TestCase):
+    """Removal, Transcendence and Upgrade Crystals (2026-12-26)."""
+    WIN = type("R", (random.Random,), {"randrange": lambda s, *a: a[0]
+                                       if len(a) > 1 else 0})
+    LOSE = type("R", (random.Random,), {"randrange": lambda s, *a: a[0]
+                                        if len(a) > 1 else 50})
+
+    def spear(self):
+        """+7: two buffs, a level 4 STR mod and a level 1 HP mod."""
+        s = Weapon("S", "spear", attack=10, rarity="rare", item_level=3)
+        s.enhance_attack(2)
+        s.enhance_attack(2)
+        s.enhance_with_mod(Modifier("STR", 8))
+        for n in (6, 7, 9):
+            s.improve_mod(0, n)
+        s.enhance_with_mod(Modifier("hp", 50))
+        self.assertEqual((s.enhancement, s.mods[0].level, s.mods[0].value), (7, 4, 30))
+        return s
+
+    def test_removal(self):
+        s, purse = self.spear(), Purse(removal_crystals=1)
+        self.assertEqual(remove_mod(s, 0, purse).stat, "STR")
+        self.assertEqual((s.enhancement, s.mods[0], s.mods[1].stat), (3, None, "hp"))
+        self.assertEqual((purse.removal_crystals, purse.gold), (0, 0))
+        with self.assertRaises(ValueError):          # empty slot
+            remove_mod(s, 0, Purse(removal_crystals=1))
+        with self.assertRaises(ValueError):          # no crystal, nothing happens
+            remove_mod(s, 1, Purse(gold=10 ** 9, reforging_crystals=5))
+        self.assertEqual(s.mods[1].stat, "hp")
+
+    def test_transcendence_keeps_the_level(self):
+        for seed in range(60):
+            s, purse = self.spear(), Purse(transcendence_crystals=1)
+            new = transcend(s, 0, purse, random.Random(seed))
+            if new.stat != "extra_attack_extra_attack":
+                self.assertEqual((new.level, s.enhancement, len(new.gains)), (4, 7, 3))
+            self.assertIs(s.mods[0], new)
+            self.assertNotIn(new.stat, ("STR", "hp"))
+            self.assertEqual(purse.transcendence_crystals, 0)
+
+    def test_transcendence_into_a_mod_that_cant_be_improved(self):
+        s = self.spear()
+        only = [p for p in MOD_POOL if p.mod.get("stat") == "extra_attack_extra_attack"]
+        s.rarity, s.item_level = "legendary", 5
+        new = transcend(s, 0, rich(), random.Random(1), only)
+        self.assertEqual((new.stat, new.level, s.enhancement), ("extra_attack_extra_attack", 1, 4))
+
+    def test_polishing_rerolls_every_step(self):
+        pool = [PoolMod({"stat": "STR"}, per_level(2, 4)), PoolMod({"stat": "hp"}, per_level(10, 20))]
+        low, high = pool[0].range_for("normal", 3)
+        seen = set()
+        for seed in range(300):
+            s, purse = self.spear(), Purse(polishing_crystals=1)
+            new = polish_mod(s, 0, purse, random.Random(seed), pool)
+            self.assertEqual((new.stat, new.rarity, new.level, s.enhancement), ("STR", "normal", 4, 7))
+            self.assertEqual(purse.polishing_crystals, 0)
+            first = new.value - sum(new.gains)
+            for roll in (first,) + new.gains:
+                self.assertTrue(low <= roll <= high)
+            self.assertIs(s.mods[0], new)
+            seen.add(new.value)
+        self.assertTrue(min(seen) < 3 * low + high and max(seen) > 3 * high + low)
+
+    def test_altering_rerolls_the_implicit(self):
+        from rpg.base_items import BASE_ITEMS
+        from rpg.enhancement import alter_implicit
+        from rpg.equipment import item_from_dict
+        base = dict((b.name, b) for b in BASE_ITEMS)
+        rng = random.Random(3)
+        robe = base["Student Robes"].create(5, "epic", 1, rng)        # 3-5% MATK, 8-10 MATK
+        robe = item_from_dict(robe.to_dict())
+        inherent, seen = dict(robe.inherent), set()
+        for _ in range(200):
+            alter_implicit(robe, Purse(altering_crystals=1), rng)
+            seen.add(tuple(sorted(robe.implicits.items())))
+        self.assertEqual(len(seen), 9)                                # both roll, apart
+        self.assertEqual(robe.inherent, inherent)
+        belt, lines = base["Leather Belt"].create(1, "normal", 1, rng), set()
+        first_line = belt.inherent["hp"]
+        for _ in range(300):
+            alter_implicit(belt, Purse(altering_crystals=1), rng)
+            lines.add((belt.inherent["hp"], belt.implicits["physical_defense"]))
+        self.assertEqual(lines, set((first_line, n) for n in range(5, 11)))   # only its implicit
+        purse = Purse(altering_crystals=1)
+        fixed = [b for b in BASE_ITEMS if not b.implicit_can_change(1)]
+        self.assertTrue(fixed)
+        for item in [b.create(1, "normal", 1, rng) for b in fixed] + [Weapon("X", "sword", attack=5)]:
+            with self.assertRaises(ValueError):
+                alter_implicit(item, purse, rng)
+        self.assertEqual(purse.altering_crystals, 1)                  # none wasted
+
+    def test_every_base_can_be_altered_or_is_refused(self):
+        from rpg.base_items import BASE_ITEMS
+        from rpg.enhancement import alter_implicit
+        rng = random.Random(4)
+        for b in BASE_ITEMS:
+            if b.implicit_can_change(1):
+                item = b.create(3, "rare", 1, rng)
+                keys = set(item.implicits)
+                alter_implicit(item, Purse(altering_crystals=1), rng)
+                self.assertEqual(set(item.implicits), keys)
+
+    def test_polishing_needs_a_range(self):
+        # a mod that always rolls the same (Challenger): no crystal wasted
+        helm = Equipment("H", "helmet", rarity="legendary", item_level=5)
+        entry = [p for p in MOD_POOL if p.mod.get("stat") == "challenger"][0]
+        helm.enhance_with_mod(entry.roll(helm, "legendary", random.Random(1)))
+        purse = rich()
+        with self.assertRaises(ValueError):
+            polish_mod(helm, 0, purse)
+        self.assertEqual(purse.polishing_crystals, 100)
+
+    def test_upgrade_up_and_down(self):
+        s, purse = self.spear(), Purse(upgrade_crystals=9)
+        pool = [PoolMod({"stat": "STR"}, per_level(2, 4)), PoolMod({"stat": "hp"}, per_level(10, 20))]
+        before = s.mods[0].value
+        up = upgrade_mod(s, 0, purse, self.WIN(), pool)
+        self.assertEqual((up.level, s.enhancement), (5, 8))
+        self.assertGreater(up.value, before)
+        down = upgrade_mod(s, 0, purse, self.LOSE(), pool)     # exactly back
+        self.assertEqual((down.level, down.value, s.enhancement), (4, before, 7))
+        down = upgrade_mod(s, 0, purse, self.LOSE(), pool)     # loses the 9
+        self.assertEqual((down.level, down.value, s.enhancement), (3, 21, 6))
+        self.assertIsNone(upgrade_mod(s, 1, purse, self.LOSE(), pool))   # level 1: removed
+        self.assertEqual((s.mods[1], s.enhancement, purse.upgrade_crystals), (None, 5, 5))
+
+    def test_upgrade_is_half_and_half(self):
+        rng, up = random.Random(3), 0
+        for _ in range(2000):
+            s = self.spear()
+            up += upgrade_mod(s, 0, rich(), rng).level == 5
+        self.assertAlmostEqual(up / 2000.0, 0.5, delta=0.04)
+
+    def test_upgrade_limits(self):
+        s = self.spear()
+        s.enhancement = MAX_ENHANCEMENT
+        with self.assertRaises(ValueError):
+            upgrade_mod(s, 0, rich())
+        s = Weapon("S", "spear", attack=10, rarity="epic")
+        s.enhance_with_mod(Modifier("extra_attack_extra_attack", 1, rarity="epic"))
+        with self.assertRaises(ValueError):          # can't be improved
+            upgrade_mod(s, 0, rich())
+
+    def test_gains_are_saved_and_older_items_still_work(self):
+        s = self.spear()
+        again = Modifier.from_dict(s.mods[0].to_dict())
+        self.assertEqual(again.gains, (6, 7, 9))
+        s.mods[0] = Modifier("STR", 30, level=4)     # no history: the average, 7
+        self.assertEqual(upgrade_mod(s, 0, rich(), self.LOSE()).value, 23)
+
+    def test_unique_is_fixed(self):
+        for use in (remove_mod, transcend, upgrade_mod, polish_mod):
+            with self.assertRaises(ValueError):
+                use(create_item("Elf Queen's Bow"), 0, rich())
 
 
 if __name__ == "__main__":

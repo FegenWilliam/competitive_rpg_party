@@ -15,13 +15,22 @@ class BattleSummary(object):
         self.kills = {}           # unit -> kills
         self.deaths = []          # (victim, killer, source)
         self.damage_taken = {}    # unit -> total damage taken
+        # For the playtest log:
+        self.dealt = {}           # (unit, source) -> [hits, total damage]
+        self.healed = {}          # healer -> HP given back by its spells
 
     def hit(self, attacker, target, damage, source):
         """Record one hit. source: what dealt it ("Basic Attack", "Gust",
         "Burn"...)."""
         self.damage_taken[target] = self.damage_taken.get(target, 0) + damage
+        was = self.dealt.setdefault((attacker, source), [0, 0])
+        was[0] += 1
+        was[1] += damage
         if self.biggest_hit is None or damage > self.biggest_hit[0]:
             self.biggest_hit = (damage, attacker, target, source)
+
+    def heal(self, healer, amount):
+        self.healed[healer] = self.healed.get(healer, 0) + amount
 
     def death(self, victim, killer, source):
         self.deaths.append((victim, killer, source))

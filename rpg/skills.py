@@ -41,6 +41,7 @@ SPELL = "spell"
 WEAPON_ART = "weapon_art"
 BASIC_ATTACK = "basic_attack"    # Bolt: defined like a skill, but it isn't one
 ENEMY_SKILL = "enemy_skill"      # unique to an enemy; no weapon, MP or element rules
+REST_OF_BATTLE = 10 ** 6           # buff_cycles that never run out
 SKILL_CATEGORIES = (SPELL, WEAPON_ART, BASIC_ATTACK, ENEMY_SKILL)
 
 
@@ -48,10 +49,14 @@ ALL_ELEMENTS = "all"     # Rainbow Staff's element: counts as every base element
 
 # Skill Levels (2026-12-21): every skill has its own level, 1 to 20, raised
 # by using it. SKILL_LEVEL_USES[i] = total uses to reach level i + 2.
-# DRAFT numbers (the designer only said "a use threshold"): 5 more uses
-# per level each time - 5, 15, 30, ... 950 uses for level 20.
 MAX_SKILL_LEVEL = 20
-SKILL_LEVEL_USES = tuple(5 * n * (n + 1) // 2 for n in range(1, MAX_SKILL_LEVEL))
+# 10 uses for level 2, each level 15% more than the last: 10, 22, 35, ...
+# 884 uses for level 20 (designer, 2026-12-25).
+SKILL_LEVEL_USES = tuple(sum(int(round(10 * 1.15 ** i)) for i in range(n))
+                         for n in range(1, MAX_SKILL_LEVEL))
+# Divine and Primordial skills (once per floor): a fifth of it - 2, 4, 7, ...
+# 177 uses for level 20 (designer, 2026-12-25).
+DIVINE_LEVEL_USES = tuple(int(round(uses / 5.0)) for uses in SKILL_LEVEL_USES)
 
 class Skill(object):
     def __init__(self, name, category, mp_cost, description, weapon_type=None,
@@ -66,7 +71,9 @@ class Skill(object):
                  heal_blesses=False, revives=False, heal_sanctifies=False, revive_damage=0,
                  title=None, sanctuary_cycles=0, sanctuary_saves=0, sanctuary_life=0,
                  sanctuary_heal=0, sanctuary_cleanse=False, sanctuary_mp=False,
-                 stun=0, aggro=False, defensive=False, dual_wield=False,
+                 stun=0, kill_cooldown=0, others_break=0, disorient_all=False,
+                 buff_grows=False,
+                 aggro=False, defensive=False, dual_wield=False,
                  strike_percent=0, main_enhancement_percent=0, sub_enhancement_percent=0,
                  strikes=None, extra_target_per_cleave=0, max_extra_targets=0,
                  defense_ignore_percent=0, strike_pairs=1, strike_break_before=0,
@@ -92,9 +99,9 @@ class Skill(object):
                  hit_count=0, damage_min=0, damage_max=0, hit_break_min=0,
                  hit_break_max=0, hit_break_before=False,
                  repeat_divisor=0, repeat_max=0, single_double=False,
-                 wave_from=0, disorient=False, slow=False, hit_shatter=0,
+                 wave_from=0, straight_line=False, disorient=False, slow=False, hit_shatter=0,
                  after_break=0, skill_extra_attack=0, attack_range=None, ranged=False,
-                 bleed_percent=0, buff_cycles=0, buff_stats=None,
+                 bleed_percent=0, buff_cycles=0, buff_stats=None, buff_until_turn=False,
                  extra_attack_hits=0, crit_per_extra_attack=0, dex_damage_percent=0,
                  bleeding_crit_damage=0, stance_max=0,
                  dance=None, favour_min=0, favour_max=0, favour_rate=1, always_crit=False,
@@ -208,6 +215,15 @@ class Skill(object):
         self.sanctuary_cleanse = sanctuary_cleanse
         self.sanctuary_mp = sanctuary_mp
         self.stun = stun                      # turns the target's turn is skipped
+        # Enemies (Ida): if the skill kills, it comes back this many turns sooner.
+        self.kill_cooldown = kill_cooldown
+        # Mys: once it lands, this much Armor Break and Shatter on every
+        # opponent it did not target, until the next Cycle End.
+        self.others_break = others_break
+        # Ten: no damage; every opponent is Disoriented until the next Cycle End.
+        self.disorient_all = disorient_all
+        # Demonic Advent: buff_stats are Area Level 1 numbers, like the enemy's own.
+        self.buff_grows = buff_grows
         self.aggro = aggro                    # makes enemies focus on the user
         self.defensive = defensive            # a defensive skill (none exist yet)
         # Dual Wield skills: only while dual wielding. weapon_type None = any
@@ -472,6 +488,8 @@ class Skill(object):
         # new dict (it replaces the old one).
         self.buff_cycles = buff_cycles
         self.buff_stats = dict(buff_stats or {})
+        # Shield Up: 1 Cycle, until the user's next Turn Start (buff_cycles 1).
+        self.buff_until_turn = buff_until_turn
         self.crit_rate_bonus = crit_rate_bonus    # +% CRIT for this skill's hits
         # Slam: +% damage scaling on the enemy on the tile directly in front
         # (melee range: next to the user, in the aim's direction).
@@ -533,6 +551,9 @@ class Skill(object):
         # On each enemy it lands on: Stagger (stagger), Disoriented, Slowness,
         # Armor Break (hit_break_*) and Shatter (hit_shatter) - after the hit.
         self.wave_from = wave_from
+        # Demon Magic #33!: its `area` is aimed up, down, left or right at
+        # whoever stands in it, whatever the user's own range is.
+        self.straight_line = straight_line
         self.disorient = disorient
         self.slow = slow
         self.hit_shatter = hit_shatter
@@ -569,7 +590,7 @@ class Skill(object):
         # is replaced. every_levels = {n: {attribute: amount}} added once per
         # n levels reached ("+1 Stagger every 5 levels": at 5, 10, 15, 20).
         # level_uses: this skill's own use thresholds, if any (else
-        # SKILL_LEVEL_USES).
+        # SKILL_LEVEL_USES, or DIVINE_LEVEL_USES for a divine one).
         self.per_level = dict(per_level or {})
         self.every_levels = dict((n, dict(b)) for n, b in (every_levels or {}).items())
         if any(n < 1 for n in self.every_levels):
@@ -751,7 +772,7 @@ class Skill(object):
 
     def uses_needed(self, skill_level):
         """Total uses needed to reach this Skill Level."""
-        table = self.level_uses or SKILL_LEVEL_USES
+        table = self.level_uses or (DIVINE_LEVEL_USES if self.divine else SKILL_LEVEL_USES)
         return table[skill_level - 2] if skill_level >= 2 else 0
 
     def level_for_uses(self, uses):
@@ -842,6 +863,7 @@ DIVINE_CONE = tuple((ahead, side) for ahead in (1, 2, 3, 4)
                     for side in range(-(ahead - 1), ahead))
 
 WEAPON_RANGE_BOW = (2, 2)   # battlefield.WEAPON_RANGE['bow'] (Spear Throw)
+WEAPON_RANGE_STAFF = (1, 2)   # battlefield.WEAPON_RANGE["staff"] (Demonic Hit)
 
 def spear_dance(first=0, fourth=50, fifth=0):
     """Irene's Divine Spear Dance's hits; the % PDEF ignored by hits 1-15,
@@ -1650,8 +1672,148 @@ SKILLS = {
     # --- enemy skills (used every 3rd turn, no MP) ---
     "Hard Stab": Skill(
         "Hard Stab", ENEMY_SKILL, mp_cost=0,
-        description="Goblin. Deal 120% ATK: a slightly stronger basic attack.",
-        damage_type="physical", damage_percent=120),
+        description="Goblin, Goblin General. Deal 130% ATK: a stronger basic attack.",
+        damage_type="physical", damage_percent=130),
+    "Green Hex": Skill(
+        "Green Hex", ENEMY_SKILL, mp_cost=0,
+        description="Goblin Mage. Deal 180% MATK to a target in range.",
+        damage_type="magical", damage_percent=180),
+    "Hard Strike": Skill(
+        "Hard Strike", ENEMY_SKILL, mp_cost=0,
+        description="Skeleton, Skeleton Knight. Deal 140% ATK to a target in range.",
+        damage_type="physical", damage_percent=140),
+    "Shield Up": Skill(
+        "Shield Up", ENEMY_SKILL, mp_cost=0,
+        description="Skeleton Shielder. +50 PDEF for 1 Cycle (until its next Turn Start).",
+        buff_cycles=1, buff_until_turn=True, buff_stats={"physical_defense": 50}),
+    "Swipe": Skill(
+        "Swipe", ENEMY_SKILL, mp_cost=0,
+        description="Skeleton Horseman. Deal 200% ATK to everyone within 1 tile, "
+                    "diagonals included.",
+        damage_type="physical", damage_percent=200, ring=1),
+    "Run": Skill(
+        "Run", ENEMY_SKILL, mp_cost=0,
+        description="Goblin Scout. +2 Movement this turn and +15 EVA until its next Turn Start.",
+        buff_cycles=1, buff_until_turn=True, buff_stats={"movement": 2, "evasion": 15}),
+    "Aimed Shot (Enemy)": Skill(
+        "Aimed Shot (Enemy)", ENEMY_SKILL, mp_cost=0,
+        description="Skeleton Archer, Skeleton Sharpshooter. Deal 150% ATK to a target in range and apply "
+                    "Armor Break 20.",
+        damage_type="physical", damage_percent=150, after_break=20),
+    "Club Hit": Skill(
+        "Club Hit", ENEMY_SKILL, mp_cost=0,
+        description="Orc. Deal 200% ATK to a target in range.",
+        damage_type="physical", damage_percent=200),
+    "Shoot Web": Skill(
+        "Shoot Web", ENEMY_SKILL, mp_cost=0,
+        description="Giant Spider. Deal 120% ATK to a target in range and Stun it.",
+        damage_type="physical", damage_percent=120, stun=1),
+    "Possess": Skill(
+        "Possess", ENEMY_SKILL, mp_cost=0,
+        description="Lost Soul. Deal 150% MATK to a target in range.",
+        damage_type="magical", damage_percent=150),
+    "Body Slam": Skill(
+        "Body Slam", ENEMY_SKILL, mp_cost=0,
+        description="Lesser Cracked Golem, Rock Golem, both Flesh Golems. Deal 100% ATK to a "
+                    "target in range and Stagger it 2.",
+        damage_type="physical", damage_percent=100, stagger=2),
+    "Claw Swipe": Skill(
+        "Claw Swipe", ENEMY_SKILL, mp_cost=0,
+        description="Lesser Demon, Imp. Deal 200% ATK to a target in range.",
+        damage_type="physical", damage_percent=200),
+    "Leader's Power Slash!": Skill(
+        "Leader's Power Slash!", ENEMY_SKILL, mp_cost=0,
+        description="Demon Cultist, Demon Cultist Devout, Demon-Controlled Cultist. Deal 200% "
+                    "ATK to a target in range and apply "
+                    "Armor Break 30.",
+        damage_type="physical", damage_percent=200, after_break=30),
+    "Leader's Fast Dagger Combo!": Skill(
+        "Leader's Fast Dagger Combo!", ENEMY_SKILL, mp_cost=0,
+        description="Demon Cultist Dagger Thrower. Deal 130% ATK to a target in range twice.",
+        damage_type="physical", strikes=(130, 130)),
+    "See ya!": Skill(
+        "See ya!", ENEMY_SKILL, mp_cost=0,
+        description="Daemian. Deal 250% ATK to a target in range.",
+        damage_type="physical", damage_percent=250),
+    "Leader's Great Magic!": Skill(
+        "Leader's Great Magic!", ENEMY_SKILL, mp_cost=0,
+        description="Demon Cultist Mage, Demon Cultist Archmage. Deal 200% MATK to a "
+                    "target in range and apply Shatter 30.",
+        damage_type="magical", damage_percent=200, after_shatter=30),
+    "Ida": Skill(
+        "Ida", ENEMY_SKILL, mp_cost=0,
+        description="Ascended Cultist. Deal 250% ATK to a target in range. If it kills, its "
+                    "cooldown is 1 turn shorter.",
+        damage_type="physical", damage_percent=250, kill_cooldown=1),
+    "Tar": Skill(
+        "Tar", ENEMY_SKILL, mp_cost=0,
+        description="Demon-Possessed Golem. Deal 300% ATK to a target in range and Stagger it 3.",
+        damage_type="physical", damage_percent=300, stagger=3),
+    "Ten": Skill(
+        "Ten", ENEMY_SKILL, mp_cost=0,
+        description="Ascended Cultist Shaman. Apply Disoriented to all enemies until the next "
+                    "Cycle End.",
+        disorient_all=True),
+    "Demonic Devastation": Skill(
+        "Demonic Devastation", ENEMY_SKILL, mp_cost=0,
+        description="Higher Demon. Deal 120% ATK to all enemies.",
+        damage_type="physical", damage_percent=120, all_enemies=True),
+    "You will Submit!": Skill(
+        "You will Submit!", ENEMY_SKILL, mp_cost=0,
+        description="Braka, Son of Idatenmystar. Deal 500% MATK to a target in range.",
+        damage_type="magical", damage_percent=500),
+    "Demonic Advent": Skill(
+        "Demonic Advent", ENEMY_SKILL, mp_cost=0,
+        description="Idatenmystar. +400 MATK, +200 PDEF and +200 MDEF (at Area Level 1) for the "
+                    "rest of the battle.",
+        buff_cycles=REST_OF_BATTLE, buff_grows=True,
+        buff_stats={"magical_damage": 400, "physical_defense": 200, "magical_defense": 200}),
+    "Hyper Demonic Devastation": Skill(
+        "Hyper Demonic Devastation", ENEMY_SKILL, mp_cost=0,
+        description="Idatenmystar. Deal 500% MATK to all enemies.",
+        damage_type="magical", damage_percent=500, all_enemies=True),
+    "Mys": Skill(
+        "Mys", ENEMY_SKILL, mp_cost=0,
+        description="Ascended Cultist Mage. Deal 300% MATK to a target in range, then apply Armor "
+                    "Break 50 and Shatter 50 to every other enemy until the next Cycle End.",
+        damage_type="magical", damage_percent=300, others_break=50),
+    "Demonic Barrage!": Skill(
+        "Demonic Barrage!", ENEMY_SKILL, mp_cost=0,
+        description="Demonic Bow Cultist. Deal 120% MATK to a target in range 3 times.",
+        damage_type="magical", strikes=(120, 120, 120)),
+    "This is our great POWER!": Skill(
+        "This is our great POWER!", ENEMY_SKILL, mp_cost=0,
+        description="Crandro. Deal 400% MATK to a target in range.",
+        damage_type="magical", damage_percent=400),
+    "Agonizing Scream": Skill(
+        "Agonizing Scream", ENEMY_SKILL, mp_cost=0,
+        description="Bird of Hell. Deal 150% MATK to all enemies.",
+        damage_type="magical", damage_percent=150, all_enemies=True),
+    "Demonic Hit": Skill(
+        "Demonic Hit", ENEMY_SKILL, mp_cost=0,
+        description="Demon. Deal 200% ATK to a target with the same range as a staff.",
+        damage_type="physical", damage_percent=200, attack_range=WEAPON_RANGE_STAFF,
+        ranged=True),
+    "Demon Magic #33!": Skill(
+        "Demon Magic #33!", ENEMY_SKILL, mp_cost=0,
+        description="Demonic Mage. Deal 180% MATK to everyone in a straight line of 3 tiles in "
+                    "front of it.",
+        damage_type="magical", damage_percent=180, area=SLAM_LINE,
+        straight_line=True),
+    "Energy Blast": Skill(
+        "Energy Blast", ENEMY_SKILL, mp_cost=0,
+        description="Skeleton Mage. Deal 180% MATK to a target in range.",
+        damage_type="magical", damage_percent=180),
+    "Energy Blast Cascade": Skill(
+        "Energy Blast Cascade", ENEMY_SKILL, mp_cost=0,
+        description="Skeleton Archmage. Deal 180% MATK to a 3x3 area in range.",
+        damage_type="magical", damage_percent=180,
+        centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)]),
+    "Dark Hex": Skill(
+        "Dark Hex", ENEMY_SKILL, mp_cost=0,
+        description="Orc Shaman. Deal 150% MATK to a 3x3 area in range.",
+        damage_type="magical", damage_percent=150,
+        centered_area=[(r, c) for r in (-1, 0, 1) for c in (-1, 0, 1)]),
 }
 
 BASIC_ATTACK_SKILLS = ("Bolt",)   # basic attacks, not listed as skills

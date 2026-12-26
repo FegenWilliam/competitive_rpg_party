@@ -43,7 +43,7 @@ class BurnTest(unittest.TestCase):
         burn.fire_hit(1, 300)
         self.assertEqual(burn.start_turn(1, magical_defense=25), 35)
         burn.fire_hit(1, 300)
-        self.assertEqual(burn.start_turn(1, magical_defense=999), 1)
+        self.assertEqual(burn.start_turn(1, magical_defense=999), 3)   # 5% of 60
 
     def test_no_fire_no_burn(self):
         self.assertEqual(BurnTracker().start_turn(1, magical_defense=0), 0)

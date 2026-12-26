@@ -1,7 +1,7 @@
 # Design Notes
 
-The rebuild lives in `rpg/`. The old prototype in `game/` and `main.py` is
-kept only as reference.
+The game lives in `rpg/`; `play.py` starts it. (The old prototype, `game/` and `main.py`,
+was removed on 2026-12-26; it's still in git history.)
 
 **How we work:** the designer describes each system; Claude builds only
 what's described, step by step, asks about gaps instead of guessing, and
@@ -14,7 +14,7 @@ PyCharm. Run tests: `python -m unittest discover tests`.
 
 **Starting a new chat:** read this whole file first, then run the tests.
 **Before building any new mechanic:** check the "Locked on dungeon enter" table.
-Work on the branch the session gives you (last: `claude/great-keller-9rebmb`). Only commit when all tests
+Work on the branch the session gives you (last: `claude/elegant-mayer-w0vcin`). Only commit when all tests
 pass. Keep logging every confirmed rule below.
 
 **Stat rechecks (designer, 2026-12-22):** a character's stat sheet (gear,
@@ -53,12 +53,12 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-24):** 1230 tests (with the old prototype's), all
+**Status (2026-12-26):** 1385 tests, all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
-`rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
-placeholders. Not yet: menus, the main game loop, a save file for a whole
-game.
+`rpg/dungeon.py`), with Floor Trials. The main game loop (`rpg/game.py`) and the menus (`rpg/menus.py`) are in: **run `play.py` to play**. AI rivals fill the empty seats (`rpg/rivals.py`). A race saves itself
+(`rpg/save.py`): **a new field on Party, Game, Inventory, LootFilter, TrialPreference or Rival has to be added there**
+(`tests/test_rpg_save.py` compares everything they hold).
 
 | File | What's in it |
 |---|---|
@@ -80,6 +80,12 @@ game.
 | `rpg/trials.py` | Floor Trials: grades I-V, Trial Preference, enemy effects, reward bonuses, pools per 20 floors (difficulty 1 drafted) |
 | `rpg/classes.py` | classes, perks, ranks 1-5, inheritance (`effective_class`, `replaces`), class skills, perk choices; every beginner and intermediate class |
 | `rpg/enhancement.py` | enhancement: item level, cost (gold + Enhancement Crystals), buff and mod steps, mod pool, Reforging, Purse |
+| `rpg/game.py` | the main game loop: parties, turns and rounds, dungeon list, leaderboard, token race, buying the token ring |
+| `rpg/rivals.py` | AI rivals: party line-ups, how each role spends points, gear, crafting, Trials |
+| `rpg/claude_player.py` | a party played by Claude through text files in `claude_player/` |
+| `rpg/playlog.py` | the playtest log, `logs/<race>.jsonl` (what each event is: top of the file) |
+| `rpg/save.py` | saving and loading a race, the files in `saves/` |
+| `rpg/menus.py`, `rpg/ui.py`, `play.py` | the menus: making a party, prep, crafting, item filter, Trials, watching a run, the race; text helpers; the file to run |
 | `rpg/loot.py` | Bundles (equipment drops: rarity + item level until opened), Bundle rolls |
 | `rpg/dungeon.py` | dungeon door check, dungeon run: floors, boss rooms, HP/MP carry-over, floor heal, Reward Counting, exp handed out right away |
 
@@ -102,8 +108,11 @@ wins (temporary).
 
 **NEXT (designer, 2026-12-24): ENEMIES. Then the economy** - enemies come first
 because they also dictate EXP, gold and loot.
-- **Now:** only the **Goblin** exists, with placeholder numbers
-  (`rpg/enemies.py`). Its rules are done: see "Enemies and spawns" and "Area
+- **Now:** the **Goblin**, **Goblin Mage**, **Skeleton**, **Skeleton Shielder** and the
+  bosses **Goblin General** (floors 1-20) and **Skeleton Horseman** (6-20) are locked in, and
+  so are **Goblin Scout**, **Skeleton Archer**, **Orc** and the boss **Orc Shaman** (10-20). **Next: floors 21-40.** More enemies for 1-20 are coming. The Goblin: **100 HP, 35 ATK, 15 PDEF, 15 MDEF at Area
+  Level 1, +5% per Area Level** (confirmed 2026-12-25; `rpg/enemies.py`). **It's the
+  benchmark for every other enemy.** Its rules are done: see "Enemies and spawns" and "Area
   Level" (monster numbers will scale with it).
 - **Needed from the designer:** more enemies per floor range (name, PATK or MATK,
   speed, evasion, range, element, a skill), a boss pool, the unique floor-100
@@ -158,12 +167,12 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
 - **Still open in mods:** helmet / accessory special mods beyond what's in
   (designer: "for now" the list is done); keyword wording ("Armor Break
   20"); multiple implicits per item; items that guarantee or skew Mod
-  Rarity; the Reforging rework idea (keep the mod, reroll its value).
+  Rarity. (The "keep the mod, reroll its value" idea is the Polishing Crystal.)
 - **Unique items are fixed** (no enhancement, no reforge); their mods are
   special cases set aside ("base game first").
 - **All enhancement numbers are placeholders** (buff ranges, costs, boots
   steps per Movement, mark/implicit buffs, reforge gold).
-- **Loot doesn't drop yet:** rewards are 0. Bundles and the party's
+- **Bundles and Enhancement Crystals drop** (2026-12-26), gold too; the Mimics' and Daemian's special loot is in. Bundles and the party's
   60-slot Inventory exist (`rpg/loot.py`, economy chat 2026-12-18).
 - **Stat order:** flats first (weapon ATK included), then one additive %
   pool per stat. Old notes saying "class perks before gear" are outdated.
@@ -201,10 +210,9 @@ Class pattern: `rpg/classes.py` (`CLASSES["Axe Adept"] = ...`), tests in
   Launcher).
 - **Economy list (after enemies):** character / weapon / element mastery
   EXP and curves (rename Weapon / Element Mastery in code), gold, crystal
-  drops and stack size, selling, the loot bonus, Crafting (the implicit
-  crystal), Dungeon Reward Chest picking rules.
-- **REMIND the designer (due ~2026-12-28):** is Fukuta's Holy Light Burst
-  too broken? First lever: it ends Holy Sword State after use.
+  drops and stack size, selling, the loot bonus (all done 2026-12-26), Crafting (the implicit
+  crystal, done), Dungeon Reward Chest (done). Rank-ups (done).
+- Fukuta's Holy Light Burst: no reminder needed, the designer looks at it with the playtest results (2026-12-26).
 
 **Economy chat (2026-12-18) built:** Bundles and slot weights
 (`rpg/loot.py`), the party's 60-slot Inventory and loot filter, the
@@ -241,7 +249,7 @@ Lord's Ring(Replica) is bought with a token. Remove once Area Levels go
 higher.
 
 **Open questions waiting on the designer** (see the sections below too):
-rank-up test (which stat check) and gold cost (economy); 
+
 the "how hard" `THREAT_WEIGHTS` for the Trial tiebreak; gear that lowers
 Trial weights; dungeon clear reward; enemy numbers per template; more
 enemies, bosses and the unique floor-100 boss.
@@ -462,12 +470,21 @@ Confirmed 2026-12-16. Code names follow these where it matters
 - **Mod Level** - internal level of one mod (new = 1, +1 per improvement).
 - **Enhancement Crystal** - loot; paid with gold for every step.
   **Reforging Crystal** - rare; swaps one mod for another random one.
+  **Removal / Transcendence / Upgrade / Polishing Crystal** - see Reforge under Enhancement.
 - **Rarity** - Normal, Rare, Epic, Legendary, Unique. **Unique** - no
   duplicates, **only rare loot, never starting gear** ("Rare Special" is
   merged into Unique).
 - **Dungeon Reward Chest** (2026-12-20) - the final reward for clearing
-  floor 100 (the dungeon's special clear reward). How it picks is
-  undesigned. Playtest 1 pool (`base_items.DUNGEON_REWARD_CHEST_POOL`,
+  floor 100 (the dungeon's special clear reward). **Three chests, the
+  party picks one, and each shows what's inside** (designer, 2026-12-26;
+  in the game: `loot.roll_chests`, `DungeonRun.pick_chest`): 1. always one of the 23 items; 2. always a currency
+  reward: gold or one of the crystals; 3. random, one of those two types.
+  **Currency amounts:** 50,000 gold, or 50 Enhancement, 20 Upgrade, 15
+  Removal, 8 Reforging, 5 Polishing, 5 Altering or 1 Transcendence Crystal(s)
+  (`loot.CHEST_CURRENCY`). *Assumed:* the 8 at even odds, the third chest
+  50/50, gold bonuses don't raise its gold, the exact item is shown.
+  **The item's rarity follows floor 100's drop chances** (20 / 40 / 30 /
+  10%), Lucky Roll included. Playtest 1 pool (`base_items.DUNGEON_REWARD_CHEST_POOL`,
   built by the playtest 1 rule): **every base of Level 70+** except the
   Demon Lord's Ring(Replica) - 23 items.
 - **Innate Spell** - the spell a staff or tome comes with (Gale,
@@ -492,10 +509,35 @@ Confirmed 2026-12-16. Code names follow these where it matters
 ## Decisions log (confirmed rules)
 
 ### The game
-- Up to 4 rival **parties** (up to 2 human, the rest AI), each with its own
+- 4 rival **parties**: **1-4 players, AI rivals fill the other seats** (designer, 2026-12-26; was up to 2 human), each with its own
   party of 4 characters. Leaderboard. Shared map.
 - Main loop: the party whose turn it is picks a dungeon from the list,
   crawls until wiped, then respawns.
+- **The loop is built (2026-12-26, `rpg/game.py`, no menus yet):** a **round** is one turn per party, always in the same
+  order. A **turn** is prep, then one run until wipe or clear; then the party respawns and the next one goes. **Every
+  party gets the same number of runs (designer, 2026-12-26):** the race is checked when a round ends. With 10+ tokens the
+  most tokens wins; a tie for the most plays another round until one party is ahead (more Trials = more tokens per
+  clear). *Assumed:* every party plays the extra rounds, not only the tied ones. The dungeon list has one entry for now ("Dungeon 1", a placeholder name).
+  *Assumed:* the turn order is the order the parties were created in (it barely matters); leaderboard ties go to the deepest floor, then to who got there in fewer runs; floor 100's
+  chest has to be picked before that party's next run; the token ring is Normal, +0, Item Level 5. A party that can't
+  enter (gear it can't use) keeps its turn. Menus, AI and tests all use `Game.start_run` / `end_turn` / `take_turn`.
+- **The menus (2026-12-26, `rpg/menus.py`, run `play.py`):** text menus for 1-4 players on one computer. They hold no
+  rules: they ask, call the rules and print any refusal. A run prints one line per floor (boss, HP, loot, level ups,
+  Trial taken), then the last battle's highlights. *Assumed:* the **first 100 points can be redone** until the player
+  confirms, and the starting weapon has to be usable (points are final after that, and there's nothing else to wear yet).
+- **AI rivals (2026-12-26, `rpg/rivals.py`):** they fill every seat without a player, with the same bag, prices, drops and
+  rolls (no cheating: they weigh options on copies with their own dice). 4 line-ups, 3 at most in one race: Tank /
+  Axeman / Swordsman / Cleric, Tank / Axeman / Mage / Cleric, Axeman / All-Rounder / Archer / Cleric, and 2 Axemen / Mage /
+  Cleric. Every step (gear, mods, enhancing, crystals) goes where one score of damage and staying alive says it adds most.
+  - **Always full strength, no difficulty setting** (designer, 2026-12-26).
+  - **Trials: none.** Climbing without them reached floor 60 in 30-34 runs, one in three 44-61, one every floor not within
+    49-63 runs. **0 of 7 tries at 2 tokens** cleared at level ~70. They only gamble on 2+ tokens when a safe clear would
+    lose the race anyway.
+  - **Whole race (one race per line-up, so rough):** 10 tokens in 99 runs (Axeman + Mage) and 76 (2 Axemen + Mage); first
+    clear at run 77 / 64. The earlier test script took 136 at best. Left out for being slow: 2 Mages, 2 Archers.
+- **Menus (designer, 2026-12-26): no scrolling.** Each screen replaces the last, long lists come in pages, short options
+  share lines, the bag opens as a summary. Fine as they are: no sorted bag, no upgrade hints, no stats in item lists,
+  fights aren't shown. **Trials stay on for a new party** (easiest one offered).
 - **Prep before entering is the whole game.** Combat is auto-battle.
   Stats and gearing are the core.
 - Everything is saved in a JSON file; save and load are required.
@@ -503,7 +545,8 @@ Confirmed 2026-12-16. Code names follow these where it matters
   planned; design later.
 
 ### Base rules (`rpg/constants.py`)
-- Level cap **100**.
+- Level cap **100** for now. **The true final character level is probably
+  250** (designer, 2026-12-26; to be fully decided later).
 - **Exp counts right away** (changed 2026-12-21; it used to be held
   until the run ended): each counting battle's exp goes to every member
   **still alive** at once, levels included. **The dead get no exp,
@@ -540,7 +583,8 @@ points. "5 HP per 5 STR" means 4 STR = 0 HP, 5 STR = 5 HP.
   INT = equipment complexity, DEX = weapon handling.
 - Healing is based on magical damage (MATK; e.g. Heal: 5% of the target's Max HP + 20 + 8% MATK).
 - **Base stats:** 100 HP, 0 MP, 5 phys defense, 5 mag defense,
-  1 attack per turn, movement 4, evasion cap 50%. Everything else 0.
+  1 attack per turn, movement 4, evasion cap 50%, **1 Initiative** (2026-12-25, was
+  0; characters only, an enemy's comes from its speed). Everything else 0.
 - **Evasion cap:** base 50%, going higher is a premium. **Hard cap 95%,
   can never be bypassed by any means.** Battle EVA (Stealth, Quickening) is
   capped by MAX EVA too (a bug let Stealth pass it; fixed 2026-12-22).
@@ -788,7 +832,7 @@ any of the 4 directions.
   2026-12-16, it used to exclude it), reduced by the enemy's MDEF; the 20
   bypass applies to both sides. 150 PATK -> the hit deals N + 150 MATK.
 - **Elven** is an element unique to this bow (for now).
-- **Bonus damage can be 0.** The only real minimum is 1 per hit.
+- **Bonus Damage has the 5% minimum too** (2026-12-25; it used to go down to 0).
 - **Tome of Volcano** - the first tome: 100 STR / 200 INT, ATK 60, innate
   skill Volcano, Fire, main weapon slot, Unique. Mods: Innate Spell costs
   half the MP · deals double damage · ignores enemy defense · gain +100
@@ -1420,7 +1464,7 @@ specializes in:
   characters dealing 150 each to one enemy -> one tick of 60. Unlike
   Poison (Mythril Dagger: one tick per hit). Rounded down. **The tick is
   magical damage (MATK): the burning unit's MDEF reduces it normally**
-  (at least 1, like any hit). It used to be true damage. **Fire damage = fire spells, every
+  (at least 5%, like any hit). It used to be true damage. **Fire damage = fire spells, every
   bow attack with a fire quiver** (a fire quiver makes all bow attacks
   fire, skills too) **and True Meteor** (Meteor Strike at 20). **Bolt never has an element**, even from a fire
   staff. Burn hits the party too: **enemy skills can have an element.**
@@ -1471,7 +1515,7 @@ specializes in:
   need a Wind staff).
 - **Skills in general: a stronger attack with effects, costing MP.**
 - **Skill damage = X% of PATK or MATK (weapon ATK included) - defense**,
-  rounded down, min 1 (see Damage).
+  rounded down, at least 5% (see Damage).
 - **A skill's range is the weapon's range** unless it says otherwise (Spear
   Throw).
 - **"100% PATK"** = basic attack damage (weapon ATK + PATK).
@@ -1694,7 +1738,7 @@ specializes in:
   Aggressive / Focus cast Holy Sword first, then the Burst; **in the boss
   room they keep MP for both** when the Burst is ready (else Holy Sword
   only if the MP left pays for another skill).
-  **Balance watch (designer, 2026-12-21; remind them around 2026-12-28):**
+  **Balance watch (designer, 2026-12-21; they'll look at it after playtest 1):**
   if the Burst is too broken, the **first lever is losing Holy Sword State
   after use**. Not built - the state stays for now.
 - **Puncture** - Spear Weapon Art, **Mastery 1, MP 10** (2026-12-21):
@@ -2070,7 +2114,7 @@ specializes in:
 - **Bleed** (debuff, 2026-12-21) - **like Burn, its own pool:** this % of
   the damage dealt pools on the target (from every source); at **its next
   Turn Start** it takes the pool as one tick, then it empties. **Physical:
-  PDEF reduces it** (at least 1). Purify removes it. (`Unit.bleed`)
+  PDEF reduces it** (at least 5%). Purify removes it. (`Unit.bleed`)
 - **Barrierless** (debuff, 2026-12-21): **MDEF 0** - Unarmored's MDEF
   twin; after the hit, until Cycle End, Purify removes it.
   (`Unit.barrierless`)
@@ -2316,7 +2360,7 @@ specializes in:
   `Skill(concussion=True)`.)
 - **Drowning** (debuff, 2026-12-23) - **1% of the target's max HP as magical
   damage at the cast and at every Cycle Start** (3 times per Ocean); MDEF
-  reduces it (at least 1), no CRIT, can't be evaded. Only from Summon Ocean.
+  reduces it (at least 5%), no CRIT, can't be evaded. Only from Summon Ocean.
 - **Waterlogged** (debuff, 2026-12-23) - **when a push can't move the target
   the full distance, it takes 80% of the pusher's MATK per missing tile** (a
   unit or the edge in the way). **No limit** ("that's the fantasy"). Water magical damage, MDEF once per push; no
@@ -2586,8 +2630,12 @@ specializes in:
     copy (`Character.leveled_skill`).
   - **Skill Level comes from uses:** every use counts
     (`Character.skill_uses`, saved), and a **use threshold** raises the
-    level. Thresholds are **DRAFT** (`SKILL_LEVEL_USES`: 5, 15, 30... 950
-    for level 20; a skill can have its own `level_uses`). Counted when the
+    level: **10 uses for level 2, each level 15% more than the last** (designer,
+    2026-12-25): 50 uses in total for level 5, 168 for 10, 406 for 15, **884 for 20**
+    (`SKILL_LEVEL_USES`; a skill can have its own `level_uses`). **Revival keeps this table.
+    Divine and Primordial skills need a fifth** (`DIVINE_LEVEL_USES`, designer 2026-12-25): 2 uses
+    for level 2, 10 in total for 5, 34 for 10, 81 for 15, **177 for 20**. All of these will change
+    in future versions. Counted when the
     skill's MP is paid (Extra Attacks too), **right away** (not held).
   - **The designer's skill format** (2026-12-21):
     ```
@@ -2614,7 +2662,7 @@ specializes in:
     Mastery levels). No fixed number of skills per mastery.
   - **No loadout limit** (a 10 limit was dropped the same day): every
     known, usable skill can be used.
-  - Mastery EXP gain is its own topic (later).
+  - Mastery EXP: from battles won (see the EXP curve section).
 
 ### Battle loop (answered 2026-12-15, built 2026-12-16 in `rpg/battle.py`)
 - **Cycle** = the whole party acts, then the whole enemy side (or the
@@ -2754,6 +2802,11 @@ specializes in:
   **10 x floor x difficulty** true damage at the end of each Cycle, until
   someone takes damage again. Stall damage itself doesn't count as
   "taking damage".
+  - **It also hits at the end of every Cycle from 51 on**, even if someone is taking damage
+    (designer, 2026-12-25): the 5% minimum let a last Tank and one enemy chip at each other
+    for hundreds of Cycles. It still can't kill the final boss.
+  - **Balance tests stop a battle at 50 Cycles** (designer: past that is unrealistic) and
+    count it as not won.
   - **Both sides wiped at once:** the party is wiped, so the run ends,
     but the battle still has **Reward Counting** (see Glossary).
 
@@ -2771,7 +2824,536 @@ specializes in:
 - **Enemies never crit** (no CRIT or CRIT DMG). They never get Extra Attacks.
 - An enemy's element applies to all its attacks (a fire enemy burns).
 - **Enemy skills** are their own kind (no weapon, MP or element rules).
-  **Hard Stab** (Goblin): deal 120% ATK - a slightly stronger basic attack.
+  **Hard Stab** (Goblin, Goblin General): deal **130% ATK** (2026-12-25, was 120%).
+- **The Goblin is the benchmark enemy** (designer, 2026-12-24): **100 HP, 35 ATK,
+  15 PDEF, 15 MDEF at Area Level 1** (was 60 / 10 / 2 / 2, placeholders). Goal: not too
+  much of a challenge to a starting party, but challenging in numbers.
+  - **Grows +5% of its Area Level 1 HP, ATK, PDEF and MDEF per Area Level**
+    (2026-12-25; not compounding, rounded down): 145 / 50 / 21 / 21 at Area Level 10.
+    Speed doesn't grow. 10% was rejected: Goblins aren't meant to be much of a threat,
+    it adds up over 50 Area Levels, and Floor Trials stack on top. Each template
+    has its own growth (`EnemyTemplate(growth=)`).
+  - **Floors 1-20 with a Trial taken every floor** (4 battles of 4 Goblins, no boss,
+    level 1 characters in full Level 1 Normal gear with 1-2 random mods, 50 runs):
+    Front line and No tank always clear, Back line 82%, Classic 78% (wipes on floors
+    17-20); without Trials all 4 always clear.
+  - **Tested with 4 starting parties** (level 1, rank 1, 100 points, a Normal main
+    weapon with average rolls, nothing else): Classic (Tank, Swordsman, Mage, Cleric),
+    Front line (Tank, Axeman, Spearman, Cleric), Back line (Tank, Archer, Mage,
+    Cleric), No tank (Axeman, All-Rounder, Archer, Cleric).
+  - 20 battles of 3 Goblins in a row, no healing between: all 4 always clear, with
+    0-1 deaths. At 40 ATK Back line never clears; at 30 nobody ever dies.
+  - **Minimum damage: 5%** (designer, 2026-12-25; it was 1, and a 20% minimum was rejected
+    at first), **for everything defense reduces, no exceptions**, both sides: hits, Bonus
+    Damage (Heavy Hitter, Backstab, Elven, Holy Sword, Spin Slash), Burn, Bleed, Drowning,
+    Explosive Attacks. At least 5% of its own damage before defense, rounded down, never
+    below 1. Block, Parry, Taunt and every other % reduction can't take a hit below its 5%
+    either. Still 0: evades and Suppression (immune). True damage has no defense, so the
+    rule doesn't touch it. One rule in code: `damage.after_defense`.
+  - **Seen, not decided:** a rank 1 Blocker does 1 damage to it (12 PATK). STR / DEX builds
+    start with 0 MP.
+- **Goblin Mage** (designer, **locked in** 2026-12-25): floors 1-20, **4x rarer than a
+  Goblin** (weights 4 : 1). **80 HP, 70 MATK, 5 PDEF, 30 MDEF** at Area Level 1, Slow, no
+  evasion, Mage range, no element. **Skill: Green Hex** - 180% MATK, single target.
+  +5% per Area Level like the Goblin.
+  - **Every mage enemy (Mage range + MATK) has Bolt as its Basic Attack** (110% MATK).
+    Trial effects on enemy skills don't touch Bolt.
+  - Fixed battles of 3 Goblins + 1 Goblin Mage, floors 1-20 with the General (40 runs):
+    clears without Trials Classic 65%, Front line 92%, Back line 60%, No tank 100%; with
+    a random Trial every floor 17 / 40 / 15 / 35%.
+  - **Same test with every item at +5** (random buff and mod steps; still level 1
+    characters): all 4 always clear without Trials; with a random Trial every floor 82 /
+    90 / 75 / 90%. The designer: +1-2 gear is too weak for floor 10+, so **test later
+    floors with enhanced gear.**
+- **Skeleton** and **Skeleton Shielder** (designer, **locked in** 2026-12-25): floors 1-20,
+  Normal speed, no evasion, not bosses, PATK, melee, no element, +5% per Area Level. The
+  Skeleton is as common as a Goblin, the Shielder half as common.
+  - **Skeleton: 80 HP, 60 ATK, 5 PDEF, 5 MDEF. Hard Strike:** 140% ATK.
+  - **Skeleton Shielder: 150 HP, 30 ATK, 70 PDEF, 10 MDEF** (was 90 HP, 45 then 60 PDEF).
+    **Shield Up:** +50 PDEF for 1 Cycle (until its next Turn Start); it takes the turn's
+    action, and it still walks closer. The +50 doesn't grow. (Taunt was considered and
+    dropped.)
+  - Fixed 2 Skeletons + 2 Shielders, floors 1-20, +5 gear (40 runs): all 4 parties always
+    clear without Trials; with a random Trial every floor Classic 72%, Front line 97%,
+    Back line 92%, No tank 100%. Shield Up is used in 0-21% of battles (26-54% with
+    Trials): many still end before the 3rd turn.
+- **Skeleton Horseman** (designer, **locked in** 2026-12-25): **boss, floors 6-20. 900 HP,
+  75 ATK, 35 PDEF, 35 MDEF** at Area Level 1 (so 990 / 82 / 38 on floor 6; was 800-1000 HP,
+  90 ATK, 30 / 30),
+  Normal speed, no evasion. **Swipe:** 200% ATK (was 120%) to everyone within 1 tile, diagonals
+  included (the first enemy AoE). PATK, melee, no element, +5% per Area Level,
+  as likely as the Goblin General from floor 6; it Swipes from the tile that catches the
+  most characters, its target among them.
+  - Swipe on floor 20 against average +5 gear: Tank 1, melee 28-45, Archer 131, Cleric 153,
+    Mage 163. At 120% it did 1 to melee. (Ignoring 50% PDEF: rejected, way too strong.)
+  - Full runs, both bosses, real spawns, +5 gear (40 runs): clears without Trials Classic
+    87%, the others 100%; with a random Trial every floor 20 / 62 / 27 / 77%.
+- **All the normal enemies with real spawns**, floors 1-20, +5 gear, level 1 characters (40
+  runs): all 4 parties always clear without Trials; with a random Trial every floor
+  Classic 57%, Front line 75%, Back line 57%, No tank 90%.
+- **Goblin Scout, Skeleton Archer, Orc** (designer, **locked in** 2026-12-25), numbers at
+  Area Level 1. Floors 1-20, PATK, no element, +5% per Area Level.
+  - **Goblin Scout: 70 HP, 35 ATK, 10 PDEF, 10 MDEF, Fast, Nimble (15% EVA)**, melee, 2x
+    rarer than a Goblin. **Run:** +2 Movement this turn, +15 EVA until its next Turn
+    Start. Run is the turn's action (like Shield Up): it moves, doesn't attack.
+  - **Skeleton Archer: 60 HP, 55 ATK, 5 PDEF, 5 MDEF**, Normal, no evasion, bow range, as
+    common as a Goblin. **Aimed Shot (Enemy):** 150% ATK, then Armor Break 20 (after the
+    hit, until Cycle End, as every Armor Break).
+  - **Orc: 250 HP, 50 ATK, 20 PDEF, 20 MDEF**, Slow, no evasion, melee, as rare as a
+    Goblin Mage. **Club Hit:** 200% ATK.
+  - **Spawn weights now:** Goblin 4, Skeleton 4, Skeleton Archer 4, Shielder 2, Scout 2,
+    Goblin Mage 1, Orc 1.
+- **Orc Shaman** (designer, **locked in** 2026-12-25): **boss, floors 10-20. 500 HP, 100
+  MATK, 30 PDEF, 60 MDEF**, Slow, no evasion, Mage range (so Bolt). **Dark Hex:** 150%
+  MATK to a 3x3 area in range, aimed where it catches the most with its target among
+  them. No element, +5% per Area Level, as likely as the other bosses.
+  - Full runs with everything, floors 1-20, +5 gear (40 runs): clears without Trials
+    Classic 82%, Front line 97%, Back line and No tank 100%; with a random Trial every
+    floor 10 / 30 / 22 / 75%. With Trials, 53 of 105 wipes were to the Shaman.
+- **Skeleton Knight** (designer, 2026-12-25, **locked in**): the common floor 21-40 enemy, an
+  upgraded Skeleton. **150 HP, 75 ATK, 10 PDEF, 10 MDEF** at Area Level 1 (225 / 112 / 15 /
+  15 on floor 21; was 200 HP, 80 ATK), **Hard Strike** (140%). The Giant Spider is 4x rarer
+  (chance 16 to 4). *Assumed:* Normal speed, no evasion, PATK, melee range, no element, +5%
+  per Area Level.
+  - Goal (designer): **Set 2 barely beats 4 of them per battle up to floor 40**; more
+    enhancements fix it.
+  - Clears of floors 21-40, 4 per battle, 40 runs (Classic / Front line / Back line / No tank):
+    Set 2 with one battle a floor 42 / 100 / 0 / 100%, with 4 battles a floor 0% (wipes around
+    24 / 27 / 25 / 35). 4 battles a floor, Set 2's gear with +5 weapon and +3 the rest 15 / 80 /
+    45 / 100%; +10 and +5 27 / 97 / 80 / 100%.
+- **Giant Spider** (designer, 2026-12-25, **locked in**): floors 21-40. **350 HP, 70 ATK, 35
+  PDEF, 35 MDEF** at Area Level 1 (525 / 105 / 52 / 52 on floor 21, Area Level 11; before:
+  500 / 120 / 50 / 50, then 400 / 80 / 35 / 35, both Fast), **Normal speed**, no evasion.
+  **Shoot Web:** 120% ATK and Stun. *Assumed:* PATK, melee range, no element, +5% per Area
+  Level, chance 4.
+  - Goal (designer): **Set 2 should reach about floor 30 comfortably with 3 of them per floor.**
+  - Set 2, no boss, no Trials, 40 runs, past floor 30 (Classic / Front line / Back line / No
+    tank): one battle of 3 per floor 80 / 100 / 87 / 100%; the full 4 battles per floor
+    0 / 0 / 60 / 100%. Only-Spider floors are a worst case: real floors will mix
+    enemies (designer).
+- **Lost Soul** (designer, 2026-12-25, **locked in**): floors 21-40, a glass cannon that barely
+  gets hit. **50 HP, 200 MATK, 0 PDEF, 0 MDEF** at Area Level 1 (75 / 300 / 0 / 0 on floor
+  21), Slow, **Ghastly evasion (75%)**, 2x rarer than the Giant Spider (chance 2).
+  **Possess:** 150% MATK. *Assumed:* Bolt as its Basic Attack and mage range (like every
+  mage enemy), single target, no element, +5% per Area Level.
+  - Set 2, one battle per floor of 2 Giant Spiders + 1 Lost Soul, past floor 30 (Classic /
+    Front line / Back line / No tank): 0 / 7 / 0 / 32% (3 Spiders: 80 / 100 / 87 / 100%).
+    One alone on floor 21 dies in under 2 Cycles and rarely kills anyone.
+  - **The Giant Spider and the Lost Soul are both on the rare side** (designer): the common
+    floor 21-40 enemies (the Skeleton Knight first) get a higher chance than the Spider's 4.
+  - **Seen, not decided:** with the Knight in the pool (Soul 9% of spawns, about one a floor),
+    Souls still cause most wipes: +10 weapon / +5 rest clears real mixed floors 21-40 in 0 / 5 /
+    2 / 27%, and 45 / 97 / 87 / 100% without Souls. Retest as the pool grows.
+- **Lesser Cracked Golem** (designer, 2026-12-25, **locked in**): floors 21-40. **600 HP, 40
+  ATK, 35 PDEF, 35 MDEF** at Area Level 1 (900 / 60 / 52 / 52 on floor 21), Slow, no evasion.
+  **Body Slam:** 100% ATK and Stagger 2. **2x rarer than the Skeleton Knight** (chance
+  8). *Assumed:* PATK, melee range, no element, +5% per Area Level. 35 ATK was the fallback if 40 hit
+  too hard: it doesn't.
+  - Set 2 clears of floors 21-40, 4 battles a floor, no boss (Classic / Front line / Back line /
+    No tank): 4 of them 0 / 100 / 100 / 100%, 2 with 2 Skeleton Knights 0 / 8 / 8 / 100%.
+- **Rock Golem** (designer, 2026-12-25, **locked in**): **boss, floors 21-40. 3500 HP, 180 ATK, 60
+  PDEF, 60 MDEF** at Area Level 1 (5250 / 270 / 90 / 90 on floor 21; was 1500 / 60 / 40 / 40,
+  far too weak), Slow, no evasion, Body Slam. *Assumed:* PATK, melee range, no element, +5%
+  per Area Level.
+  - Alone against a full-HP Set 2 party on floors 21-40: always beaten, 4-15 Cycles, 2-16% HP.
+  - Clears of floors 21-40 with it as every floor's boss after 4 battles of 2 Lesser Cracked
+    Golems + 2 Skeleton Knights (Classic / Front line / Back line / No tank): Set 2 0 / 0 / 0 /
+    30%, with +5 weapon and +3 the rest 40 / 100 / 35 / 95%, +10 and +5 40 / 100 / 55 / 100%.
+  - **Seen, not decided:** a last-alive Tank's HP Regen can outheal weak 5% hits, so such a
+    fight can rarely last hundreds of Cycles.
+- **Skeleton Mage** (designer, 2026-12-25, **locked in**): floors 21-40, 2x rarer than the
+  Skeleton Knight (chance 8). **100 HP, 80 MATK, 15 PDEF, 35 MDEF** at Area Level 1 (150 / 120
+  / 22 / 52 on floor 21), Normal speed, no evasion. **Energy Blast:** 180% MATK. *Assumed:*
+  Bolt as its Basic Attack and mage range, no element, +5% per Area Level.
+  - 2 of them with 2 Skeleton Knights, 4 battles a floor, no boss (Classic / Front line / Back
+    line / No tank): Set 2 wipes around floor 21-22; with +5 weapon and +3 the rest it clears
+    floors 21-40 in 25 / 66 / 25 / 79%.
+- **Skeleton Archmage** (designer, 2026-12-25, **locked in**): **boss, floors 28-40. 1100 HP, 250
+  MATK, 40 PDEF, 90 MDEF** at Area Level 1 (1815 / 412 / 66 / 148 on floor 28), Normal speed,
+  no evasion. **Energy Blast Cascade:** 180% MATK to a 3x3 area. From floor 28 the boss is
+  the Rock Golem or the Archmage, equally likely. *Assumed:* as the Skeleton Mage.
+  - Alone against a full-HP Set 2 party, floor 28 / 40: Classic wins 90 / 56%, Front line 90 /
+    36%, Back line 100 / 100%, No tank 100 / 96%. With +5 weapon and +3 the rest 96-100%.
+- **Skeleton Sharpshooter** (designer, 2026-12-25, **locked in**): floors 21-40, 30%
+  rarer than the Skeleton Knight (chance 11.2). **150 HP, 80 ATK, 10 PDEF, 10 MDEF** at Area
+  Level 1 (225 / 120 / 15 / 15 on floor 21); the rest is the Skeleton Archer's: Normal speed,
+  no evasion, bow range, Aimed Shot (150%, Armor Break 20). 80 ATK stays (70 was offered).
+  - 2 of them with 2 Skeleton Knights, 4 battles a floor, no boss, gear at +5 weapon and +3 the
+    rest, clears of floors 21-40 (Classic / Front line / Back line / No tank): 80 ATK 0 / 62 /
+    41 / 95%, 70 ATK 8 / 79 / 45 / 95%; 4 Knights 25 / 79 / 45 / 100%.
+- **Mimic** (designer, 2026-12-25, **locked in**): **1000 HP, 80 ATK, 50 PDEF, 50 MDEF** at Area
+  Level 1 (1500 / 120 / 75 / 75 on floor 21), Fast, Nimble evasion (15%). **Exactly 1% of
+  spawns** (`Spawn(percent=1)`: the others share the rest). **Runs away at the end of Cycle
+  3**: no kill, no rewards; if it was the last enemy, the party wins.
+  *Assumed:* floors 21-40, PATK, melee range, no skill, +5% per Area Level.
+  - **LOOT NOTE (designer): the Mimic's mechanics are about loot.** **Always drops a Rare
+    Bundle** (designer, 2026-12-26; `enemies.DROPS`). A battle's rewards already leave out enemies that ran away
+    (`BattleResult.fled`).
+- **Lesser Demon** (designer, 2026-12-25, **locked in**): **boss, floors 35-40, meant to be way
+  stronger than the others. 3000 HP, 350 ATK, 60 PDEF, 60 MDEF** at Area Level 1 (5550 / 647 /
+  111 / 111 on floor 35), **Fast**, no evasion. **Claw Swipe:** 200% ATK to one target. **The
+  rarest of the 3 bosses, on floors 35+ too** (designer): half as common as the others (chance
+  1 vs 2 vs 2 = 20%; the exact number is *assumed*). PATK, melee range, no element, +5% per Area Level.
+  - Alone against a full-HP party on floor 40, wins (Classic / Front line / Back line / No
+    tank): Set 2 10 / 0 / 100 / 6%, +5 weapon and +3 the rest 33 / 23 / 90 / 33%, +10 and +5
+    60 / 86 / 100 / 80%.
+  - Floors 35-40 with random bosses, +10 and +5 gear: 3 / 3 / 8 / 13% clears (level 21
+    parties, all 3 bosses equally likely; the level 35 parties below do far better).
+- **Imp** (designer, 2026-12-25, **locked in**): the first enemy of floors 41-60. **300 HP, 140 ATK,
+  50 PDEF, 50 MDEF** at Area Level 1 (600 / 280 / 100 / 100 on floor 41), **Fast**, no
+  evasion. **Skill: Claw Swipe** (200%), like the Lesser Demon. **As rare
+  as the Demon Cultist Mage** (chance 4). *Assumed:* melee range, +5% per Area Level.
+  - 4 of them, 4 battles a floor, no boss, clears of floors 41-60 (Classic / Front line / Back
+    line / No tank), 24 runs: Set 1 4 / 4 / 4 / 12%, Set 2 0 / 12 / 0 / 20%, Set 3 16 / 45 / 8 /
+    50%. Set 2 wipes around 42 / 46 / 45 / 48. The Cleric goes first, on floor 41-42.
+  - Its speed makes it deadly: at Normal speed Set 2 clears 0 / 23 / 6 / 63%; 110 ATK or 200 HP
+    change little. Only-Imp floors are a worst case.
+- **Demon Cultist** (designer, 2026-12-25, **locked in**): **the baseline of floors 41-60** (chance
+  16). **400 HP, 80 ATK, 40 PDEF, 40 MDEF** at Area Level 1 (800 / 160 / 80 / 80 on floor 41),
+  Normal speed, Nimble evasion (15%). **Skill: Leader's Power Slash!** 200% ATK, then Armor
+  Break 30. *Assumed:* melee range, one target, +5% per Area Level.
+  - 4 of them, 4 battles a floor, no boss, clears of floors 41-60 (Classic / Front line / Back
+    line / No tank), 16 runs: Set 1 12 / 12 / 18 / 75%, Set 2 6 / 31 / 12 / 81%, Set 3 75 /
+    100 / 87 / 100%.
+- **Demon Cultist Mage** (designer, 2026-12-25, **locked in**): floors 41-60, **4x rarer than the
+  Demon Cultist** (chance 4). **250 HP, 170 MATK, 30 PDEF, 70 MDEF** at Area Level 1 (500 / 340 /
+  60 / 140 on floor 41), Normal speed, no evasion. **Skill: Leader's Great Magic!** 200% MATK,
+  then Shatter 30. *Assumed:* casts Bolt from mage range, one target, +5% per Area Level.
+  - Real spawns (Cultist 67%, Cultist Mage 17%, Imp 17%), no boss, 30 runs: Set 1 3 / 13 / 26 /
+    63%, Set 2 3 / 23 / 56 / 76%, Set 3 43 / 90 / 93 / 100%. Without the Mage Set 2 10 / 33 /
+    56 / 70%, without the Imp 23 / 63 / 60 / 93%.
+- **Demon Cultist Devout** (designer, 2026-12-25, **locked in**): **boss, floors 41-60. 3500 HP, 240
+  ATK, 70 PDEF, 70 MDEF** at Area Level 1 (7000 / 480 / 140 / 140 on floor 41), Normal speed,
+  no evasion. **Skill: Leader's Power Slash!** like the Demon Cultist.
+- **Demon Cultist Archmage** (designer, 2026-12-25, **locked in**): **boss, floors 45-60, slightly
+  rarer than the Devout** (*assumed* chance 3 vs 4 = 43%). **2500 HP, 300 MATK, 40 PDEF, 100
+  MDEF** at Area Level 1 (5500 / 660 / 88 / 220 on floor 45), Normal speed, no evasion. **Skill:
+  Leader's Great Magic!** like the Demon Cultist Mage; Bolt from mage range (*assumed*).
+  - Goal for both (designer): **harder than the Rock Golem, slightly easier than the Lesser
+    Demon.** Floors 45-60, Set 2, real spawns, the same boss every floor, 40 runs, clears
+    (Classic / Front line / Back line / No tank): no boss 10 / 32 / 47 / 77%, Rock Golem 2 /
+    27 / 37 / 65%, **Devout 0 / 10 / 20 / 27%, Archmage 0 / 0 / 0 / 12%**, Lesser Demon 0 / 0 /
+    2 / 2%.
+  - Alone against a full-HP party none is a threat to Set 2 (98-100% wins on floor 60), and
+    there the Archmage takes more HP (16%) than the Lesser Demon (8%) and the Devout (4%).
+- **Demon Cultist Dagger Thrower** (designer, 2026-12-25, **locked in**): floors 41-60. **300 HP, 120
+  ATK, 20 PDEF, 20 MDEF** at Area Level 1 (600 / 240 / 40 / 40 on floor 41), Normal speed,
+  Nimble evasion (15%). **Skill: Leader's Fast Dagger Combo!** 130% ATK to one target, **twice**:
+  PDEF, the 5% minimum and evasion count on each dagger. **Half as common as
+  the Demon Cultist** (chance 8). *Assumed:* bow range, +5% per Area Level.
+- **Flesh Golem** (designer, 2026-12-25, **locked in**): floors 41-60. **1500 HP, 70 ATK, 100 PDEF, 100
+  MDEF** at Area Level 1 (3000 / 140 / 200 / 200 on floor 41), Slow, no evasion. **Skill: Body
+  Slam** (100%, Stagger 2). *Assumed:* melee range, +5% per Area Level, as rare as the Cultist
+  Mage (chance 4).
+  - All of floors 41-60, real spawns and bosses, no Trials, 40 runs, clears: Set 1 0 / 0 / 0 / 0%,
+    Set 2 0 / 0 / 5 / 5% (wipes around 44 / 47 / 49 / 49), Set 3 2 / 12 / 17 / 57%. The parties
+    stay level 35 with the same gear for all 20 floors.
+  - Before the last change (Golem 1200 HP, Thrower chance 4), with both, real spawns, no boss, floors 41-60, 24 runs, clears (Classic / Front line / Back
+    line / No tank): Set 1 0 / 4 / 29 / 83%, Set 2 4 / 16 / 66 / 87%, Set 3 58 / 79 / 95 / 100%.
+    Set 2 against 2 Demon Cultists + 2 Throwers 8 / 33 / 20 / 62%, + 2 Flesh Golems 20 / 70 /
+    87 / 100%.
+- **Demon-Controlled Cultist** (designer, 2026-12-25, **locked in**): **the baseline and benchmark of
+  floors 61-80** (chance 16). **1000 HP, 90 ATK, 60 PDEF, 60 MDEF** at Area Level 1 (2500 / 225 /
+  150 / 150 on floor 61); the rest is the Demon Cultist's: Normal speed, Nimble evasion (15%),
+  melee range, Leader's Power Slash! (200%, Armor Break 30).
+  - 4 of them, 4 battles a floor, no boss, 24 runs, clears of floors 61-80 (Classic / Front line /
+    Back line / No tank): Set 2 16 / 37 / 0 / 37% (wipes around 71 / 71 / 72 / 75), Set 3 87 /
+    100 / 95 / 100%.
+- **Lesser Demon as a normal enemy** (designer, 2026-12-25, **locked in**): floors 61-80, **4x rarer
+  than the Demon-Controlled Cultist** (chance 4). **200 ATK** (the boss has 350); everything else
+  is the boss's: 3000 HP, 60 PDEF, 60 MDEF, Fast, no evasion, Claw Swipe (7500 / 500 / 150 / 150
+  on floor 61). No boss flag (`EnemyTemplate.as_normal(attack=200)`). The boss is unchanged.
+  - Real spawns (only these two, he is 20%), no boss, 30 runs, clears of floors 61-80 (Classic /
+    Front line / Back line / No tank): Set 2 0 / 16 / 0 / 0% (wipes around 65 / 66 / 65 / 65; at
+    350 ATK 62-64), Set 3 53 / 53 / 36 / 43% (at 350 ATK 16 / 16 / 8 / 4%). At 5% of spawns
+    Set 2 wipes around 71. Retest when the pool is bigger.
+- **Demonic Mage** (designer, 2026-12-25, **locked in**): floors 61-80, **2x rarer than the
+  Demon-Controlled Cultist** (chance 8). **600 HP, 150 MATK, 30 PDEF, 100 MDEF** at Area Level 1
+  (1500 / 375 / 75 / 250 on floor 61), Normal speed, Normal evasion, mage range (casts Bolt).
+  - Skill every 3rd turn: **Demon Magic #33!** - 180% of its MATK to everyone in a **straight
+    line of 3 tiles in front of it**, up, down, left or right (it turns around freely; no diagonal), only those 3 tiles.
+    Like the other enemy area skills, it lines up as many as it can with its target among them;
+    it can aim at someone 3 tiles away, past its Bolt range. (`Skill.straight_line`.)
+  - Spawns with the 3 enemies: Cultist 57%, Demonic Mage 29%, Lesser Demon 14%. No boss, no
+    Trials, 30 runs, clears of floors 61-80 (Classic / Front line / Back line / No tank): Set 2
+    0 / 16 / 0 / 3% (wipes around 66 / 66 / 68 / 66), Set 3 46 / 63 / 50 / 43%. 3 Cultists + 1
+    Mage: Set 2 0 / 30 / 0 / 26% (wipes around 73-75).
+- **Demon** (designer, 2026-12-25, **locked in**): boss of floors 61-80.
+  **5000 HP, 500 ATK, 150 PDEF, 150 MDEF** at Area Level 1 (12500 / 1250 / 375 / 375 on floor
+  61), Fast, Nimble evasion (15%), melee.
+  - Skill every 3rd turn: **Demonic Hit** - 200% of its ATK to a target **in a staff's range**
+    (its Basic Attack is still melee), any direction.
+  - Alone against a full HP party, floor 61 -> 80 wins (Classic / Front line / Back line / No
+    tank): Set 1 93 / 80 / 100 / 95% -> 76 / 43 / 100 / 88%, Set 2 100% -> 88 / 78 / 100 / 95%,
+    Set 3 100%. After the 4 battles of floor 61: Set 2 81 / 83 / 93 / 86%.
+- **Armored and Reinforced Flesh Golem** (designer, 2026-12-25, **locked in**): floors 61-80, **2x
+  rarer than the Demon-Controlled Cultist** (chance 8). **3000 HP, 70 ATK, 100 PDEF, 100 MDEF** at
+  Area Level 1 (7500 / 175 / 250 / 250 on floor 61); the rest is the Flesh Golem's: Slow, no
+  evasion, melee, Body Slam (100%, Stagger 2).
+  - Spawns with the 4 enemies: Cultist 44%, Demonic Mage 22%, this golem 22%, Lesser Demon 11%.
+    No boss, no Trials, 30 runs, clears of floors 61-80 (Classic / Front line / Back line / No
+    tank): Set 2 0 / 13 / 0 / 0% (wipes around 66 / 68 / 67 / 66), Set 3 70 / 73 / 60 / 70%.
+- **Bird of Hell** (designer, 2026-12-25, **locked in**): boss of floors 61-80, **as common as the
+  Demon**, a party wiper; Set 2
+  isn't expected to beat it. **7500 HP, 350 MATK, 120 PDEF, 120 MDEF** at Area Level 1 (18750 /
+  875 / 300 / 300 on floor 61), Fast, Nimble evasion (15%). Mage range (casts Bolt).
+  - Skill every 3rd turn: **Agonizing Scream** - 150% of its MATK to **all enemies**, at any
+    distance.
+  - Alone against a full HP party, floor 61 -> 80 wins (Classic / Front line / Back line / No
+    tank): Set 1 37 / 17 / 92 / 45% -> 12 / 2 / 72 / 27%, Set 2 40 / 25 / 97 / 67% -> 32 / 5 / 87
+    / 50%, Set 3 100% -> 100 / 95 / 100 / 97%, Set 4 100%.
+  - Floors 61-80 with real spawns and both bosses, 24 runs: Set 3 0%, Set 4 50 / 41 / 58 / 62%.
+- **Demonic Bow Cultist** (designer, 2026-12-25, **locked in**): floors 61-80, **2x rarer than the
+  Demon-Controlled Cultist** (chance 8). **800 HP, 110 MATK, 40 PDEF, 40 MDEF** at Area Level 1
+  (2000 / 275 / 100 / 100 on floor 61), Normal speed, Normal evasion, bow range. A bow that deals
+  **MATK**: a plain Basic Attack at 100% MATK, not a Bolt.
+  - Skill every 3rd turn: **Demonic Barrage!** - 120% of its MATK to one target **3 times** (own
+    evasion and MDEF on each).
+- **Epic Mimic** (designer, 2026-12-25, **locked in**): **2500 HP, 150 ATK, 100 PDEF, 100 MDEF** at
+  Area Level 1 (6250 / 375 / 250 / 250 on floor 61), Normal speed, Normal evasion; the rest is
+  the Mimic's: exactly 1% of spawns, no skill, runs away at the end of Cycle 3. *Assumed:* floors
+  61-80.
+  - **LOOT NOTE (designer): always drops an Epic Bundle.** For the loot chat.
+  - 1 with 2 Demon-Controlled Cultists: killed in time 90-100% of the time by Set 2, 100% by
+    Sets 3 and 4.
+- **Crandro, Leader's Right Hand Man** (designer, 2026-12-25, **locked in**): the hard boss of floors
+  61-80, a one-shotter; not many are expected to beat him without grinding. **Exactly 5% of boss
+  rooms.** **10000 HP, 600 MATK, 130 PDEF, 130 MDEF** at Area Level 1 (25000 / 1500 / 325 / 325
+  on floor 61), Slow, Nimble evasion (15%). *Assumed:* mage range (casts Bolt).
+  - Skill every 3rd turn: **This is our great POWER!** - 400% of his MATK to one target.
+  - Alone against a full HP party, floor 61 -> 80 wins (Classic / Front line / Back line / No
+    tank): Set 1 6 / 0 / 93 / 80% -> 0 / 0 / 86 / 70%, Set 2 20 / 6 / 90 / 93% -> 6 / 6 / 86 /
+    93%, Set 3 90 / 100 / 100 / 100% -> 80 / 83 / 100 / 100%, Set 4 100%.
+  - With all three added, Set 4's real run of floors 1-80 without Trials: 52 / 35 / 47 / 70%.
+- **Ascended Cultist** (designer, 2026-12-25, **locked in**): **the baseline and benchmark of floors
+  81-100** (chance 16). **5000 HP, 200 ATK, 120 PDEF, 120 MDEF** at Area Level 1 (15000 / 600 /
+  360 / 360 on floor 81), Fast, Nimble evasion (15%). *Assumed:* PATK, melee range.
+  - Skill every 3rd turn: **Ida** - 250% of its ATK to one target. **If it kills, its cooldown is
+    1 turn shorter** (it comes on the 2nd turn after instead of the 3rd). (Tried -2 first: no
+    real difference in clears.)
+  - **New mechanic: cooldown reduction on kill** (`Skill.kill_cooldown`,
+    `EnemySkillTimer.reduce`). Only a kill by the skill itself counts, not a Basic Attack's; the
+    skill comes on the enemy's next turn at the earliest.
+  - Only this enemy (2-4 a battle), no boss, 24 runs, floors 81-100: Set 2 0 / 4 / 0 / 0% (wipes
+    around 85 / 83 / 86 / 82), Set 4 33 / 16 / 16 / 16% (93 / 89 / 92 / 86), Set 5 100%.
+- **Ascended Cultist Mage** (designer, 2026-12-25, **locked in**): floors 81-100. **4000 HP, 400
+  MATK, 110 PDEF, 250 MDEF** at Area Level 1 (12000 / 1200 / 330 / 750 on floor 81), Normal
+  speed, Nimble evasion (15%), mage range (casts Bolt). **4x rarer** than the Ascended
+  Cultist (chance 4).
+  - Skill every 3rd turn: **Mys** - 300% of its MATK to one target, then **Armor Break 50 and
+    Shatter 50 on every other enemy** (everyone it did not target; `Skill.others_break`), **until
+    the end of the next Cycle** (the exception: every other Armor Break and Shatter ends at this
+    Cycle's end). *Assumed:* only if the hit lands.
+  - 160 fresh fights (2 Cultists + 1 Mage, floor 81, Set 2): 45 Bolts and 1 Mys at 60 PDEF, 102
+    and 5 at 150, 115 and 9 at 250. (First try, 2500 HP / 60 MDEF / Slow: 3 Bolts, no Mys.)
+- **Demon-Possessed Golem** (designer, 2026-12-25, **locked in**): floors 81-100. **10000 HP, 150
+  ATK, 250 PDEF, 250 MDEF** at Area Level 1 (30000 / 450 / 750 / 750 on floor 81), Slow, Normal
+  evasion, melee. *Assumed:* "2x of Ascended Cultist" = **2x rarer** (chance 8).
+  - Skill every 3rd turn: **Tar** - 300% of its ATK to one target, then **Stagger 3**.
+- **Ascended Cultist Shaman** (designer, 2026-12-25, **locked in**): floors 81-100. **3000 HP, 150
+  MATK, 250 PDEF, 400 MDEF** at Area Level 1 (9000 / 450 / 750 / 1200 on floor 81), Normal speed
+  and evasion. **2x rarer than the Mage** (chance 2). *Assumed:* mage range (casts Bolt).
+  - Skill every 3rd turn: **Ten** - **Disoriented** (deal 50% damage) on **all enemies until the
+    end of the next Cycle** (like Mys). No damage, any range, *assumed:* can't be evaded
+    (`Skill.disorient_all`).
+  - Passive: **Save Me!** - **Immortality**: fatal damage leaves it at 1 HP and it can't die for
+    the rest of the Cycle; at the next **Cycle Start it heals 50% of its max HP**. *Assumed:*
+    **once per battle** (the players' is once per floor). (`Enemy.save_me`)
+  - **Ten stays rare on purpose** (designer: it's annoying). Save Me! worked in every test fight; Ten is rare (it dies before its
+    3rd turn): 5 casts in 192 fresh fights with Set 2, 8 at 300 PDEF, 11 at 400; none at the
+    first 100 PDEF.
+  - All four floors 81-100 enemies, no boss, 16 runs: Set 2 0% (wipes around 84 / 82 / 85 / 82),
+    Set 4 6 / 6 / 6 / 12%, Set 5 100%.
+- **Legendary Mimic** (designer, 2026-12-25, **locked in**): **100000 HP, 500 ATK, 500 PDEF, 500
+  MDEF** at Area Level 1 (300000 / 1500 / 1500 / 1500 on floor 81), Normal speed, Normal
+  evasion. **Runs away at the end of Cycle 3** like the other Mimics (confirmed).
+  *Assumed:* melee, floors 81-100.
+  - Its skill is **The Legendary Mimic**: **it always comes alone** - no other enemy in that
+    battle, even when Trials add enemies (`EnemyTemplate.alone`, `pick_alone`). It has no attack skill.
+  - **0.5% chance.** *Assumed:* of **normal battles** (not of each enemy, as the other Mimics'
+    1% is), so about 1 run in 3 meets one on floors 81-100.
+  - **LOOT NOTE (designer): always drops a Legendary Bundle.** That's why it's hard: it's a
+    **DPS check**. For the loot chat.
+  - Next (designer): **2 normal bosses for floors 81-99**; floor 100 is the Leader's.
+  - Killed before it runs, full-HP party, floor 81: Sets 2 and 4 never; Set 5 0 / 100 / 18 / 75%.
+    If it never ran: Set 2 62 / 75 / 93 / 62% in 21-33 Cycles, Sets 4 and 5 always.
+- **Bosses of floors 81-99** (designer, 2026-12-25, **locked in**). **The goal: Set 2 can beat 1-2,
+  Set 5 a bunch.**
+  - **Higher Demon**: **60000 HP, 500 ATK, 333 PDEF, 333 MDEF** at Area Level 1 (180000 / 1500 /
+    999 / 999 on floor 81), Normal speed and evasion, *assumed* melee. Skill every 3rd turn:
+    **Demonic Devastation** - 120% of its ATK to **all enemies**. (First 600 ATK and 200%:
+    "too much".)
+  - **Braka, Son of Idatenmystar**: **100000 HP, 600 MATK, 400 PDEF, 600 MDEF** at Area Level 1
+    (300000 / 1800 / 1200 / 1800 on floor 81), Normal speed, Nimble evasion (15%), *assumed* mage
+    range (casts Bolt). Skill every 3rd turn: **You will Submit!** - 500% of its MATK to one
+    target. **4x rarer** than the Higher Demon (chance 1 to 4; "could change").
+  - Alone, full-HP Set 2 on floor 81: Higher Demon 78 / 96 / 93 / 15% wins, Braka 43 / 81 / 87 /
+    56%. Sets 4 and 5 (almost) always win.
+  - Floors 81-99 with every enemy and boss, 16 runs: Set 2 wipes around 82 / 81 / 82 / 81, Set 4
+    83 / 83 / 84 / 82, Set 5 clears 31 / 68 / 62 / 68% (wipes around 95 / 94 / 96 / 92).
+  - Set 5 with only one of the two: Higher Demon 65% clears on average, Braka 57% (65% at the
+    first 75000 HP), so Braka is slightly harder.
+- **Idatenmystar, Leader of the Demonic Cult** (designer, 2026-12-25, **locked in**): **the floor
+  100 boss** (`DIFFICULTY_1_FINAL_BOSS`; stall damage can't kill him). **200000 HP, 800 MATK, 500
+  PDEF, 500 MDEF** at Area Level 1 (690000 / 2760 / 1725 / 1725 on floor 100), Fast, Nimble
+  evasion (15%), *assumed* mage range (casts Bolt).
+  - **Two skills at set Cycles, not every 3rd turn** (new: `skill_clock`, `SkillClock`):
+    - **Cycle 5: Demonic Advent** - a buff: **+400 MATK, +200 PDEF, +200 MDEF**. *Assumed:* for
+      the rest of the battle, Area Level 1 numbers like his own (+1380 / +690 / +690 on floor 100).
+    - **Cycle 15, then every 5 Cycles: Hyper Demonic Devastation** - 500% of his MATK to **all
+      enemies** (20700 on floor 100).
+    - *Assumed:* Stunned on that Cycle = it comes on his next turn; Windswept = 1 Cycle later;
+      Trials that make skills more often take 1 Cycle off each number.
+  - Aggro doesn't cancel them (see Aggro).
+  - **The goal (designer): Set 5 beats him cleanly, Set 4 at most 10% of the time.** After floor
+    100's 4 battles, 32 runs: Set 4 3 / 9 / 3 / 0%, Set 5 81 / 100 / 100 / 93%. (At the first
+    150000 HP Set 4 won 9 / 28 / 31 / 0%.)
+- **Full-run gear test, floors 1-100** (designer's sets, 2026-12-25): one gear range by Character Level needed,
+  everything +5 / +15 / +25, real battles, bosses and heals, no Trials, gear never changes, 6 runs per party
+  (24 a set). Median floor a run ends on: 1-11 24 / 30 / 41; 12-21 27 / 36 / 48; 22-34 44 / 61 / 63;
+  35-45 61 / 65 / 81; 46-57 71 / 82 / 95 (0 / 0 / 2 clears); Any 82 / 100 / 100 (0 / 12 / 18 clears).
+  - *Assumed:* the character is at the top Level of the range (Any: 100), Item Level 1 / 1 / 2 / 3 / 4 / 5,
+    Mastery 3 / 5 / 8 / 10 / 15 / 15, Intermediate class from 35-45 up (rank 3, then 5). A slot with nothing usable
+    in the range takes the best lower gear. Battles stop at 50 Cycles and count as a loss (45 of 432 runs).
+  - The designer: 46-57 at +25 barely clearing floor 100 (2 of 24) "seems fine".
+- **2-token test (600 Trial Difficulty), all +25 sets** (2026-12-25; same setup plus Floor Trials, none taken
+  after 600): 1 clear in 144 runs. Any gear, 32 runs each way: always the rarest Trial 0 clears (median floor 81);
+  the least dangerous Trials that still reach 600: 1 clear (median floor 84). Without Trials it was 18 of 24.
+  46-57 gear, 8 runs each way: 0 clears (median 66 / 81). *Assumed:* how dangerous each Trial is = my own scores.
+- **+35 for 2 tokens, +50 for 3 tokens** (2026-12-25, same setup):
+  - The designer expected Any +35 to do 600 cleanly. It cleared 5 of 23 picking careful Trials (all Front line, 5 of 6;
+    the other parties 0), 0 of 16 always taking the rarest.
+  - **700 needs Challenger:** without it the rarest picks stop at 699 (300 simulated runs); total Challenger 4
+    reaches 700 in 47%, 8 in 91%. The 700 tests use 4 Rare helmets with Challenger 2.
+  - Any +50 at 700, Mastery 19 / 20: 0 of 61 (median floor 84-88). Level 75 +50 with 1-2 Dungeon Reward Chest items
+    each (Mage and Cleric 1): 1 of 45 (Front line, Mastery 20, 3 tokens).
+  - The Any set is level 100 and already had some chest items, so level 75 is not a step up from it.
+- **Minmaxed mods at 700** (2026-12-25). **Intended (designer): 700 is for high-end gear, Legendary +40 or more with
+  minmaxed mods;** 600 is a challenge that late-game gear barely edges out. Mods will be swappable. Test: Any set
+  (level 100, some chest items), Mastery 20, Challenger 2 on every helmet, always the rarest Trial:
+  - Legendary +50 minmaxed: 23 of 24. Legendary +40 minmaxed: 15 of 20 (Front line 0 of 5, the others 15 of 15;
+    13 runs got 3 tokens, 2 got 2). Normal +50 minmaxed (Rare helmets): 19 of 20. Legendary +50 random mods: 3 of 20.
+  - Without evasion mods 16 of 16, without % Damage mods 13 of 16 (Legendary +50).
+  - Idatenmystar (4.1-6.4 million HP with those Trials) died in 1 Cycle in the 3 fights checked: Fireball hit for 5.3 million. No bug:
+    ~24,700 MATK x % Damage (+152%) x spell % x CRIT DMG (~+1500%, ~330% each from weapon, orb and 2 rings: every
+    improvement rolls 20-40% again).
+  - Normal keeps up because its 3 mods share the +50; Legendary spreads it over 6.
+  - *Assumed:* best mod types per role by my own score, highest Mod Rarity the item allows, values and improvements
+    rolled normally, improvements spread evenly.
+  - **CRIT DMG mods stay as they are** (designer, 2026-12-25): the 1-Cycle boss kill is fine. Full Legendary +50 with
+    minmaxed mods is so far off that the party would have ~50 tokens by then: it already won, or it ground too long
+    and lost. **It's a race: judge balance by the gear parties have while racing to 10 tokens, not by maxed gear.**
+- **Daemian, the Cultist's Spy and Looter** (designer, 2026-12-25, **locked in**): **the hard, rare
+  boss of floors 41-60: exactly 1% of boss rooms** (`Spawn(percent=1)`; about 18% of runs
+  through all 20 floors meet him). **5000 HP, 450 ATK, 150 PDEF, 150 MDEF** at Area Level 1
+  (10000 / 900 / 300 / 300 on floor 41). **Skill: See ya!** 250% ATK to one target.
+  Normal speed, no evasion, melee range, +5% per Area Level; he doesn't run away.
+  - **Loot (designer, 2026-12-26, in the game): 5,000 gold, a guaranteed Bundle (floor's rarity chances), 10-20
+    Enhancement Crystals and 3-5 Reforging Crystals** (`enemies.GOLD`, `DROPS`).
+  - Alone against a full-HP party on floor 41 / 60, 30 runs, wins: Set 1 Classic 40 / 10%, Front
+    line 63 / 20%, Back line 100 / 93%, No tank 96 / 100%; Set 2 86 / 60%, 56 / 30%, 100 / 100%,
+    100 / 96%; Set 3 100 / 80%, 100 / 96%, 100 / 100%, 100 / 100%. The Lesser Demon and the
+    Cultist Archmage lose to Set 2 every time.
+- **The Leader** the Demon Cultists shout about in their skill names **is the floor 100 boss**
+  (designer, 2026-12-25). Numbers and skills not designed yet.
+- **All enemy numbers are Area Level 1 numbers** (confirmed), floors 21+ included.
+- **Test gear sets** (designer, 2026-12-25; the designer names one per test, **Set 1 first**).
+  All Normal items of Item Level 1, on the 4 test parties. A "+N" item starts with 1-2
+  random mods, then random inherent / mod steps up to +N.
+  - **Set 1:** level 1 gear, **every item +5** (Character Level 1, 100 Attribute Points).
+  - **Set 2:** level 10-21 gear, **no enhancements** (all +0, no mods).
+  - **Set 3:** level 10-21 gear, **only the weapon +5**, the rest +0.
+  - Sets 2 and 3, *assumed:* Character Level 21 (200 Attribute Points, each build's split
+    kept), class rank 3, Weapon / Element Mastery 5, Skill Level 1.
+  - Level 10-21 gear. Melee and Tank: Steel Helmet, Plate Armor, Plate Gloves, Iron
+    Greaves, Plated Pants, 2 Health Rings, Vigor Amulet, Mark of Aggression (Faint) I (Tank:
+    Turtle), Ianium Sword / Disanium Axe / Disanium Spear. Archer: Thick Hood, Thief's Garb,
+    Hide Boots, Thief's Shorts, Attacker's Ring, Nimble Ring, Junassi Quiver, Junassi Bow.
+    Mage and Cleric: the Apprentice set and Staff (Fire), Magical Amulet, Non-Cracked Orb,
+    Health Ring + Mana Ring (Cleric: Healer Ring). Lower ones, as nothing at 10-21 fits:
+    Leather / Rope / Chain Belt, the Archer's Beast Hide Gloves (9) and Finger Amulet (1).
+  - Tried and dropped (designer): the same gear at +5, weapon +10; against the floor 1-20
+    enemies grown to Area Levels 11-20 it cleared 97-100% without Trials.
+- **Test gear sets for floors 41-60** (designer, 2026-12-25), numbered from 1 again: Character
+  Level 35, level 31-40 area. **Set 1:** the level 10-21
+  gear of floors 21-40 (its Set 2) with **everything +10** (+5 was too weak): a party that
+  just passed floor 40 and enters 41 (goal: clearly passes 40, with about 20% HP left). **Set 2: level 35 gear, all +5 - the real benchmark.**
+  **Set 3:** weapon +15, the rest +10 (parties that grind; the unrealistic check).
+  - *Assumed:* 270 Attribute Points (each build's split about kept), Normal items of Item
+    Level 2 (Set 1: Item Level 1) that a level 35 character can wear, class rank 5 (no Intermediate class yet),
+    Mastery 8, Skill Level 1. +5 / +10 / +15 items start with 1-2 random mods.
+  - Sets 2 and 3. Melee: Junassi Helmet, Plate Armor, Spiky Gloves, Steel Greaves, Steel Belt, Layered Pants,
+    2 Vigor Rings, Sword / Axe Amulet (Spearman: 7 Colored), Mark of Aggression (Beating) I;
+    Disanium Sword / Vantanium Axe / Bone Spear. Tank: Mythril-Ianium Alloy Plate, 7 Colored
+    Amulet, Turtle (Beating) I. Archer: Thick Hood, Enchanted Nimble Garb and Shorts, Fast Hide
+    Gloves, Harusian's Threads, Belt of Evasion, Attacker's + Vigor Ring, Bow Amulet, Nikalium
+    Quiver, Disanium Bow. Mage and Cleric: Student Hat, Robes, Gloves, Shoes and Staff (Fire),
+    Top Student Pants, Belt of Mana, Staff Amulet, Cyan Orb, Vigor + Wizard's Ring (Cleric:
+    Healer Ring). Lower ones, as nothing nearer fits: Plate Armor (10), Thick Hood (19).
+  - Floors 31-40, real spawns and bosses, no Trials, 24 runs, clears (Classic / Front line /
+    Back line / No tank): Set 1 10 / 37 / 25 / 65% (40 runs; at +5 0 / 15 / 5 /
+    42%), Set 2 20 / 62 / 66 / 91%, Set 3 95 / 100 / 83 /
+    95%.
+  - **20% HP left hardly happens:** a party either wipes or snowballs. Set 1's clears end floor
+    40 with 35 / 76 / 73 / 85% HP on average (10% heal per floor, quick wins heal back up).
+- **Test gear sets for floors 61-80** (designer, 2026-12-25), numbered from 1 again: Character
+  Level 44, gear up to level 46. **Set 1:** the level 35 gear, all +10. **Set 2: new gear, all +5 -
+  the benchmark.** **Set 3:** new gear, weapon +15, the rest +10, **the only one with
+  Intermediate classes**.
+  - *Assumed:* 315 Attribute Points, Normal items of Item Level 3 (Set 1: Item Level 2), class rank
+    5, Mastery 10, Skill Level 1; Set 3: the Adept classes, Defender and Generalist at rank 3.
+    Items start with 1-2 random mods. A level 44 character can't wear level 45-46 items, so the
+    gear stops at 44.
+  - Melee puts 45 DEX (Spearman 65) in for the Disanium Greaves and the Belt of Strength. Melee:
+    Junassi Helmet, Plate Armor, Heavy Gloves, Layered Steel Pants, 2 Vigor Rings, Sword / Axe
+    Amulet (Spearman: 7 Colored), Mark of Aggression (Beating) II; Vantanium Sword and Spear,
+    Fortima Alloy Axe. Tank: Mythril-Ianium Alloy Plate, Grounded Boots, Steel Belt, Unmovable
+    Amulet, Turtle (Beating) II. Archer: Watcher's Hood, Enchanted Nimble Garb and Shorts, Fast
+    Hide Gloves, Junassi Boots, Belt of Evasion, Attacker's + Vigor Ring, Bow Amulet, Vantanium
+    Quiver and Bow. Mage and Cleric: Instructor Hat, Gloves, Shoes and Staff (Fire), Top Student
+    Robes and Pants, Belt of Mana, Staff Amulet, Blue Orb, Vigor + Nikalium Ring (Cleric:
+    Cleric's Ring).
+  - Floors 51-60, real spawns and bosses, no Trials, 40 runs, clears (Classic / Front line / Back
+    line / No tank): Set 1 60 / 67 / 100 / 97%, Set 2 70 / 85 / 95 / 95%, Set 3 100% (with or
+    without Intermediate classes).
+  - **Set 4** (designer, 2026-12-25): the "party that probably got to floor 100 already": weapon
+    +25, the rest +20, everyone a **rank 5 Intermediate** class. *Assumed:* the same Level 44
+    characters, gear and Mastery 10 as Sets 2 and 3; the Defender picks Double Block Chance.
+    One real run (`DungeonRun`) from floor 1 to 80, no level ups or new gear on the way: without
+    Trials it clears 55 / 37 / 47 / 57% (Classic / Front line / Back line / No tank, 40 runs each;
+    no wipe before floor 65); with a random Trial every floor 0% (30 runs each; most wipe on
+    floors 50-61).
+- **Test gear sets for floors 81-100** (designer, 2026-12-25), numbered from 1 again. Everyone
+  Mastery 15. **Set 1:** the floors 61-80 Set 3 (level 44, weapon +15, rest +10, Intermediate rank
+  3). **Set 2, the benchmark: transition gear** - half the slots still Set 1's gear at its +15 /
+  +10, half the new gear at +3. **Sets 3, 4, 5:** all new gear at **+0, +10, +25**. New gear =
+  level 58 or lower. (+50 sets were dropped: +25 is already very strong.)
+  - *Assumed:* Sets 2-5 are Character Level 58 with 385 Attribute Points; new gear is Normal, Item
+    Level 4, with 1-2 random mods; Intermediate rank 4 in Set 2 and rank 5 in Sets 3-5 (Defender:
+    Double Block Chance); Skill Level 1. Set 2: 5 or 6 of the 11 slots are new, random per
+    character and run.
+  - New gear. Melee: Junassi Helmet, Plate Armor, Caera's Grip, Disanium Greaves, Caera's Brutal
+    Belt, Disanium Leggings, 2 Rings of Prowess, Mark of Aggression (Power), Sword / Axe / 7
+    Colored Amulet; Rieva's Ring Sword, Crushing Axe, Shining Spear. Tank: Disanium-Reinforced
+    Plate, Dragon's Blood Amulet, Turtle (Unmoving), Vantanium Sword, the rest as at level 44.
+    Archer: Sama's Gloves and Quiver, Disanium Leggings, 2 Rings of Prowess. Mage and Cleric:
+    Black Flame Staff, Rainbow Kaleidoscope, Ring(s) of Magic.
+  - **The goal for floors 81-100 (designer): Set 2 gets 2-5 floors in**, farms gear there and
+    grows toward Set 5; **Set 5 should beat them.**
+  - The floors 61-80 enemies and bosses scaled to floors 81-100, clears Classic / Front line / Back
+    line / No tank (24-30 runs): Set 1 0 / 0 / 0 / 4%, **Set 2 0%** (without bosses 80 / 56 / 66 /
+    76%), Set 3 0%, Set 4 37 / 58 / 54 / 58%, Set 5 100%.
+  - Damage per Cycle (first 4 Cycles, one boss with 450 PDEF and MDEF), in thousands: Set 1 12 /
+    22 / 19 / 21, **Set 2 16 / 35 / 24 / 29**, Set 3 16 / 39 / 22 / 28, Set 4 31 / 86 / 45 / 65,
+    Set 5 71 / 214 / 110 / 168.
+- **Goblin General** (designer, **locked in** 2026-12-25): the **boss of floors 1-20**. **600 HP, 80
+  ATK, 25 PDEF, 25 MDEF** at Area Level 1 (500 HP / 50 ATK was too weak; 750 / 80 was
+  cut to 600: its ATK makes most of the difficulty), Normal
+  speed, no evasion. **Skill: Hard Stab.** Full runs of floors 1-20 (same geared
+  level 1 parties, 50 runs each): 100% clears without Trials; taking a random Trial
+  every floor: Back line 62%, Classic 80%, Front line 96%, No tank 100%. PATK,
+  Melee, no element, +5% per Area Level like the Goblin. The spawn
+  lists are `DIFFICULTY_1_ENEMIES` / `DIFFICULTY_1_BOSSES` (`rpg/enemies.py`).
 - **Spawning:** each template has a **chance to spawn in a dungeon inside a
   floor range** (e.g. the easiest dungeon: Goblins on floors 1-20; from
   21 something else). The chance is a weight against the other spawns open
@@ -2827,10 +3409,11 @@ specializes in:
   MDEF are % of the enemy's numbers; EVA, Movement and Initiative are flat
   (MAX EVA rises with EVA); "skill more often" takes the skill from every
   3rd turn to every 2nd; an element Trial gives an element only to enemies
-  without one. Exp and gold % multiply each battle's rewards; loot % and
-  guarantees are stored for the rewards session.
-- **Difficulty 1 pool** (numbers in `rpg/trials.py`; designer's first
-  balance pass done 2026-12-16 on the EVA Trials, Scouts, Overlord, Titan):
+  without one. Exp and gold % multiply each battle's rewards; loot %
+  raises drop chances; a guaranteed item is a Bundle of that rarity from
+  the next boss, once, on top of its own drop (`GUARANTEED_BUNDLES`).
+- **Difficulty 1 pool** (numbers in `rpg/trials.py`; designer's
+  balance pass done 2026-12-16):
   - All floors: Sharpened Blade (damage / exp), Thick Hide (HP / gold),
     Iron Skin (PDEF / exp), Warded (MDEF / exp).
   - 1-20: Swarm (more enemies, non-boss), Big Game (boss HP / loot),
@@ -2873,12 +3456,14 @@ specializes in:
   small.
 - **Demon Lord's Token (TEMPORARY, first playtest only):** clearing floor
   100 gives 1 token, or 2 / 3 with enough **Trial Difficulty**. **The first
-  party to collect 10 tokens wins the playtest.** Trial Difficulty adds up
+  party to collect 10 tokens wins the playtest** (checked at the end of a round; ties play on, see "The game"). Trial Difficulty adds up
   over the run: each Trial taken adds its weight inverted (11 - weight, so
   a weight-1 Trial adds 10). (`rpg/dungeon.py`: `TOKEN_THRESHOLDS`,
   `TOKENS_TO_WIN`; `rpg/trials.py`: `trial_difficulty`.)
 - **Secret reward:** clear a **difficulty 1** dungeon's floor-100 boss with
-  **Overlord V and Titan V** active -> a **guaranteed unique item**
+  **Overlord V and Titan V** active -> a **4th Dungeon Reward
+  Chest**, an item or currency like the 3rd (designer, 2026-12-26: for
+  now, instead of a guaranteed unique item)
   (`SECRETS` in `rpg/trials.py`; named "Hell Crowned" as a placeholder).
 - *Guesses:* Glass Body converts defense to attack 1:1, after the other
   PDEF/MDEF Trials; an enemy keeps one element (the first element Trial
@@ -2921,8 +3506,20 @@ specializes in:
     you have to live with its nerfs early on.
   - **It slowly loses Novice:** rank 3 - **Adept:** +1 Movement, +30 MAX
     EVA; rank 5 - **Not a Novice:** +20% PATK (Novice fully undone).
-- **Ranks 1-5:** each rank up costs **gold** (economy) and a **test (a
-  stat check)**. **Ranks 3 and 5 each unlock a new perk** - that's all a
+- **Ranks 1-5:** each rank up costs **gold** and has an **attribute /
+  stat requirement**: **enough of the class's main attribute** (designer,
+  2026-12-26), ranks 2 / 3 / 4 / 5: **beginner 100 / 130 / 150 / 170,
+  intermediate 220 / 250 / 270 / 300**. STR: Sword, Axe, Spear classes and
+  both Duelists; DEX: Bow, Thief, Assassin; INT: Mage, Cleric; VIT:
+  Blocker, Defender; All-Rounder and Generalist: whichever is highest.
+  *Assumed:* gear counts, like for equipment requirements. **Taking an
+  intermediate class needs 200** of the same attribute (designer), on top
+  of Level 35 and rank 5 (`Character.change_class`). **Gold (designer,
+  2026-12-26), ranks 2 / 3 / 4 / 5: beginner 2,500 / 5,000 / 7,500 /
+  10,000** (25,000 in all); **intermediate 2x** (50,000); **advanced 4x**
+  (100,000). From the party's gold, outside a dungeon.
+  (`classes.rank_up_gold`, `Character.buy_rank_up`) **Advanced classes
+  come at Level 70**; none made yet, the game hasn't reached that. **Ranks 3 and 5 each unlock a new perk** - that's all a
   rank does. **An intermediate class needs its prerequisite class at rank
   5.**
 - **Weapon Trainee rank perks** (only while X is equipped):
@@ -2998,8 +3595,6 @@ specializes in:
   "X is equipped" counts a tome copying X. % perks from one class add up
   before they're applied (Novice -20% PATK + Not a Novice +20% = 0).
 - *Guess:* Nimble's "+10% EVA" is +10 EVA points.
-- **Open:** the rank-up test (which stat check); its gold cost
-  (economy).
 
 ### Duelist (intermediate, from Novice Duelist)
 - Needs Character Level 35 and **Novice Duelist at rank 5**. **Novice is
@@ -3081,6 +3676,12 @@ specializes in:
   Attack). If it can't reach, it moves as close as it can (**the bare
   minimum**, designer 2026-12-24; it only stays put if nothing brings it closer).
   **Always 1 turn**, unless anything else adds to it.
+  - **Aggro doesn't cancel an enemy's buffs or skills that reach the whole map** (designer,
+    2026-12-25): Run, Shield Up, Ten, Demonic Advent, Agonizing Scream and both Demonic
+    Devastations happen even on a taunted turn (they used to be lost). Buffs are cast on the way
+    to the taunter. Smaller areas (Swipe, Dark Hex...) are aimed at the taunter.
+    (`Battle.skill_despite_aggro`) Set 5's clears of floors 81-99, 24 runs: 37 / 66 / 58 / 58%
+    before, 37 / 66 / 33 / 58% after; no real change on floors 1-20 and 61-80.
 - **Taunt** (redone 2026-12-24; was 20 MP, 2 tiles, no diagonals) - MP 18:
   target an enemy **within 3 tiles** of you, **diagonals included** (the 7x7
   square, as Provoking Cry's ring), and apply Aggro.
@@ -3150,12 +3751,13 @@ specializes in:
   whole Block Chance (gear included later). With everything (Blocker 25
   + 15, Defender + 10 = 50) and that pick, it's **100%**; its **Block
   Damage Reduction is hard capped at 60%**. **Swapping the pick costs
-  gold** (economy, not designed yet; `choose` allows a swap for now).
+  5,000 gold and 1 Reforging Crystal** (designer, 2026-12-26;
+  `CHOICE_SWAP_COST`); the first pick is free (assumed).
 - Confirmed: Block is rolled on any hit that lands (Basic Attacks, skills,
   Special Attacks), not on Burn, Poison or stall damage; after Parry's
   reduction (no class has both so far, but kept possible).
-- **A Block isn't an evade: a Blocked hit still deals at least 1.** (Same
-  for Parry's -80% and the ranged -50%.)
+- **A Block isn't an evade: a Blocked hit still deals at least 5%** of its damage before
+  defense (2026-12-25; was 1). (Same for Parry's -80% and the ranged -50%.)
 
 ### Thief (beginner) -> Assassin (intermediate)
 - **Thief:**
@@ -3364,12 +3966,13 @@ specializes in:
   Multiplicative: the step-4 example (300) on a marked enemy = 330.
 - **Bonus Damage** (Heavy Hitter, Backstab, Elven) is **its own tick of
   the same hit**: its own number and mods, % Damage and debuffs apply, its
-  own defense, can be 0. **Doesn't crit** unless its rule says so
+  own defense, at least 5%. **Doesn't crit** unless its rule says so
   (`heavy_hitter_crits` keeps the option). Backstab: the main hit crits,
   the bonus doesn't.
 - **8. Evasion** is rolled before defense: an evaded hit deals nothing
   (bonus ticks included - they're part of the hit).
-- **9. Defense:** flat, on every tick. The main tick deals at least 1.
+- **9. Defense:** flat, on every tick. **Every tick deals at least 5% of what it was
+  before defense** (2026-12-25), rounded down, never below 1.
 - **10. % reductions** after defense, **multiplicative, always**: Parry,
   Disoriented (the attacker's), then Block, on every tick (bonus ticks too).
 - **11. Deep Wounds:** its own tick of true damage, 10% of the main tick
@@ -3406,9 +4009,15 @@ specializes in:
   every item has an `enhancement` level (`display_name` adds the
   "+N"); weapons have `base_attack` + `enhancement_attack` = `attack`.
 - **Confirmed 2026-12-17, built in `rpg/enhancement.py`:**
-  - **Cost:** gold **and Enhancement Crystals** (part of loot). No failure
-    ("not a Korean MMO"): the cost just goes up. **+N and rarity set the
-    cost; item level doesn't.**
+  - **Cost:** gold **and Enhancement Crystals** (part of loot). **Going to +N costs N x 1,000 gold
+    and N crystals** (designer, 2026-12-25: +1 = 1,000 and 1, +2 = 2,000 and 2, +3 = 3,000 and 3). In total +10
+    55,000 / 55, +25 325,000 / 325, +50 1,275,000 / 1,275. **No rarity multiplier:** every rarity costs
+    the same. No failure
+    ("not a Korean MMO"): the cost just goes up. **+1 is at half price, rising evenly to full price at +25 (designer,
+    2026-12-26):** +1 500 gold / 1 crystal, +5 2,900 / 3, +10 6,900 / 7, +15 11,900 / 12, +20 17,900 / 18, +25 25,000 / 25; from
+    there N x 1,000 and N. Totals now: +10 34,400 / 39, +25 271,000 / 281, +50 1,221,000 / 1,231 (the ones above are the old ones).
+    *Assumed:* gold rounds to the nearest 100, crystals round up. **Only +N sets the cost;
+    rarity and item level don't.**
   - **Item level** (hidden): floor section 1-20 = 1, 21-40 = 2, 41-60 = 3,
     61-80 = 4, 81-100 = 5, **times the dungeon's difficulty**. "Going to
     change a lot." Items keep it (`item_level`, default 1).
@@ -3440,13 +4049,41 @@ specializes in:
     and item level: up to +5 at +50 with every step a buff. On top of the
     base Movement fixed by item level. Massive Movement is fine if it's
     invested in. (Mod steps don't count toward it.)
-  - **Reforge:** 1 Reforging Crystal **and a lot of gold**. The player
+  - **Reforge:** **1 Reforging Crystal and nothing else** (designer, 2026-12-25: no
+    gold, the crystal is just rare). The player
     picks the slot; the new mod isn't one the item already has.
+  - **Other mod crystals (designer, 2026-12-26, in the game):** the player picks the mod; one crystal, no gold.
+    - **Removal Crystal:** removes the mod; +N drops by the mod's whole level, as if it was never there.
+    - **Transcendence Crystal:** swaps the mod for another **random** one, **keeping its level** (+N stays). If it
+      lands on a mod that can't be improved (Challenger, Extra Attack Extra Attack), that one is level 1 and +N
+      drops by the lost levels: it's a gamble.
+    - **Upgrade Crystal:** 50% +1 level to the mod and +1 to the item, 50% -1 level (and -1 to the item). A level 1
+      mod that drops is removed.
+    - **Polishing Crystal:** rerolls the mod's range; above level 1 every level's roll is rerolled too. Same mod, Mod
+      Rarity and level, +N stays. (`polish_mod`)
+    - **Altering Crystal (designer, 2026-12-26): a Polishing Crystal for the implicit.** Rerolls every stat of the line in the
+      base's range; can end up lower. Same drop rate as Polishing. (`alter_implicit`) **A belt only rolls its implicit**: its
+      first line is an Inherent (designer). *Assumed:* implicits that are always the same are refused, no crystal wasted; 5 of them in the
+      Dungeon Reward Chest's currency reward, like Polishing.
+    - *Assumed:* Transcendence's new mod rolls its own rarity, isn't one the item has, and its value is rolled anew for
+      every level; an Upgrade that drops takes away exactly what the last level gave (`Modifier.gains`); Upgrade can't
+      be used at +50 or on mods that can't be improved; Polishing keeps the new values even if they're lower, and can't be used
+      on a mod that always rolls the same value (no crystal wasted).
+    - **Drop rates (designer, 2026-12-26, in the game), enemy / boss:** Upgrade 0.4% / 2%, Removal 0.24% / 1.2%, Reforging
+      0.16% / 0.8%, Polishing and Altering 0.125% / 0.625% each, **Transcendence 0.025% / 0.125%**. Loot bonus counts. Set so that a full
+      clear without Trials gives about 25 / 15 / 10 / 8 / 8 / 1.6 of them (Enhancement Crystals: 63).
+      (`dungeon.CRYSTAL_DROP_PERCENT`; `transcend`, `remove_mod`, `upgrade_mod`)
   - **How much an improvement adds:** see Mods (a new roll, or the mod's own
     rule if Exceptional).
   - **Gold has no limit.** Inventory and its limits come later.
-- **Drafts in the code:** step cost, reforge gold (10x the next step's
-  gold).
+  - **Enhancement Crystal drops (designer, 2026-12-26, in the game):** the most common crystal. **Every enemy beaten has its
+    own chance: 1%, a boss 5%** (one that fled doesn't). (`dungeon.CRYSTAL_DROP_PERCENT`)
+    - **Loot bonus raises the chance** of crystals and of Bundles (once Bundles drop): 1% at +700% = 8%. Mostly from
+      Trials (0% without; random Trial every floor +700% by floor 100, only loot Trials +1,020%, all maxed +1,580%),
+      Lucky, Ring of a Certain Goddess.
+    - **1 crystal per drop, no 2x on higher floors** (designer, 2026-12-26). With the 11% loot bonus per Area Level (see
+      Bundles) a full clear gives 63 without Trials, 88 with one on 1 in 3 floors, 137 with only loot Trials, 169 with a
+      random one every floor. A party at +10 needs 2,420, at +25 14,300.
 - **Subweapon buffs (confirmed 2026-12-17):** dagger: its ATK. Quiver:
   its ATK to the bow. Orb: its MP. **Aggression / Turtle marks:** their
   stack bonus as a small **passive** (Aggression +PATK and +PDEF, Turtle
@@ -3505,6 +4142,36 @@ specializes in:
     those within +-10 of the Bundle level (`Bundle.open`; see Bundle level). A slot with no
     base item yet is skipped.
   - **Everything that drops is +0.**
+  - **Gold (designer, 2026-12-26, in the game): 10 per enemy beaten, 100 per boss**, on every floor, times the gold bonus.
+    Per full clear: 22,000 without Trials, 48,000 with one on 1 in 3 floors, 139,000 with a random one every floor, 238,000
+    with only gold Trials. The Enhancement Crystals of the same clear can use 63,000 / 89,000 / 169,000 / 117,000. The rest
+    comes from **selling or breaking down equipment**. (`dungeon.ENEMY_GOLD`, `BOSS_GOLD`)
+    - **Daemian drops 5,000 gold** (designer, 2026-12-26; `enemies.GOLD`). *Assumed:* gold bonuses count on it, and it
+      replaces the usual 100.
+  - **Selling and breaking down (designer, 2026-12-26, in the game):** **200 gold** or **1 Enhancement Crystal** per item level
+    for a Normal item; **Rare 1.5x, Epic 2x, Legendary 4x** (Item Level 5 Legendary: 4,000 gold or 20 crystals). The
+    player picks one of the two per item. (`loot.sell_price`, `break_down_crystals`, `Inventory.sell` / `break_down`)
+    - *Assumed:* half crystals round down (Rare at Item Level 1: 1); an unopened Bundle sells like its item and has to be
+      opened to be broken down; Unique items have no price.
+    - **Enhanced items (designer, 2026-12-26): +1,000 gold or +1 crystal per enhancement level**, on top of the base, with
+      no rarity multiplier on that part. A +50 Item Level 5 Legendary: 54,000 gold or 70 crystals (it cost 1,275,000 gold and
+      1,275 crystals). No bigger refund on purpose: it punishes overcommitting.
+    - **TEMPORARY, playtest 1 only (designer, 2026-12-26): the 23 Dungeon Reward Chest items break down into other
+      crystals**, at any rarity: Level 70-75 10 Reforging; 76-80 10 Polishing; 85 2 Transcendence; 90 3; 95 5; 100 10
+      Transcendence. Selling them is unchanged. (`loot.CHEST_ITEM_BREAK_DOWN`) **Goes back to normal once level 75+ isn't an
+      exp desert and dungeon 2 exists.** *Assumed:* this replaces the base Enhancement Crystals, and +1 crystal per
+      enhancement level still comes on top.
+  - **Drop chance (designer, 2026-12-26, in the game): 0.5% per enemy beaten, 3% per boss**, times the loot bonus.
+    (`dungeon.BUNDLE_DROP_PERCENT`, `roll_bundles`) **+11% loot bonus per Area Level** above 1, added to the party's
+    (floor 100: +539%; `LOOT_PER_AREA_LEVEL`), for crystals and Bundles.
+    - **Every boss always drops one** (designer, 2026-12-26, was every 10th floor: fixes the Bundle drought;
+      `SURE_BUNDLE_FLOORS`). It's the boss's own drop at 100%, not an extra one. *Assumed:* floor 100's too.
+    - Bundles per full clear without Trials: about 122 (100 from bosses), 45 of them from floors 1-40. **More than the 60
+      Inventory slots on purpose** (designer, 2026-12-26): **a limited bag against lots of drops is always the idea.** The
+      item filter decides what stays; the rest is left behind. Never make the bag bigger or stack Bundles.
+    - Someone in the party can wear 65-85% of the Bundles from floor 60; a usable weapon is in 3-5%.
+    - **Guaranteed drops** (`enemies.DROPS`, on top of the rolls): Mimic a Rare, Epic Mimic an Epic, Legendary Mimic a
+      Legendary Bundle; Daemian a Bundle and crystals; some Trials: Bundles from the next boss.
 - **Base items** (2026-12-18, `rpg/base_items.py`: `BaseItem`,
   `BASE_ITEMS` - the designer's list; no limit now, probably 200+):
   - **Inherent: a range, rolled once; each item level above 1 adds 20% of
@@ -3966,7 +4633,7 @@ specializes in:
         | Bloody Self | 20-25 | **Blood Sacrifice**, +2-3 Extra Attack | 150 DEX, 100 INT | 85 (Chest) |
         - **Explosive Attacks** (2026-12-20): each hit with the weapon also
           deals **25% of the damage dealt as physical damage to the target and
-          to the attacker**; each side's PDEF reduces its part (at least 1).
+          to the attacker**; each side's PDEF reduces its part (at least 5%).
           Not on its own blasts (no chain).
         - **Blood Sacrifice** (2026-12-20): a setting picked before going in:
           give up **a % of max HP for the run**; the weapon gets **+5% of its
@@ -4061,8 +4728,9 @@ specializes in:
         "Expect exceptions." See Soar below.
 - **Crafting** ("Crystals and Mod Modification", own section later):
   Enhancement Crystals **drop normally**, and **unused gear can be
-  converted into them** (extra source). Also there: the planned crystal
-  that improves Implicits, Reforging, mod changes. Not designed yet.
+  converted into them** (extra source). **Done (2026-12-26):** the mod
+  crystals and the Altering Crystal (implicits); see Reforge under
+  Enhancement. That's all of Crafting for now.
 - **Area Level** (2026-12-18, `dungeon.area_level`): tied to floors;
   **the character level equivalent for monsters**. **Playtest 1: half the
   floor** (floor 100 = 50; `(floor + 1) // 2`). Later the level cap may
@@ -4094,13 +4762,64 @@ specializes in:
   casts it just for the Extra Attack. (`Unit.soaring`, `Battle.soar_plan`.)
 - **Inventory** (2026-12-18, `loot.Inventory`): **a fixed 60 slots the
   party shares** (simplicity). An item or a Bundle takes a whole slot.
-  **Crystals stack per slot**; the stack size isn't decided (it sets the
-  hoarding potential) - DRAFT 99. **Gold takes no slot: just a number, no
+  **Crystals stack to 50 per slot**, every kind (designer, 2026-12-26). **Gold takes no slot: just a number, no
   limit** (confirmed). Drops that don't fit are left behind. The Inventory
   pays for enhancement / reforging like the `Purse`.
 - **Loot filter** (2026-12-18, `loot.LootFilter`): the party sets what to
   ignore, e.g. a mid-late game party ignores Normal Bundles. Only Bundle
   rarities for now; more rules later.
+  - **Full Inventory: the player's choice, part of the filter** (designer,
+    2026-12-26): two switches, **swap out lower-rarity Bundles** and **swap
+    out lower-level Bundles**. A new Bundle takes the place of the worst one
+    that is lower; both off: it's left behind. (`LootFilter.swap_out`)
+    *Assumed:* level = the Bundle level; a higher level alone never throws
+    away a better rarity; only Bundles are swapped, never items or crystals;
+    a swapped-out Bundle is lost.
+  - **Crystals, also the player's choice in the filter** (designer,
+    2026-12-26): **how many of each kind to carry** before the rest is left
+    behind (`crystal_limits`), and a **black or white list** of the kinds
+    (`crystal_list`, `crystal_list_mode`), to skip a kind entirely. Crystals
+    never push out a Bundle: with no room they're left behind. *Assumed:* the
+    limit counts what the party already carries; the filter is only for
+    drops (a picked chest or broken-down gear ignores it); crystals already
+    carried stay.
+  - **Loot goes straight into the party's Inventory during a run**
+    (`DungeonRun(inventory=, loot_filter=)`), crystals of a battle first.
+- **Full race test (2026-12-26), every boss dropping a Bundle.** 4 starting weapons to 10 tokens with only what the party
+  finds (a random Trial 1 floor in 3; **one race per party**, so rough; stopped by test time):
+
+  | Party | first run at floor 20 / 40 / 60 / 80 / 100 | Tokens |
+  |---|---|---|
+  | Tank, Axeman, Mage, Cleric | 14 / 62 / 98 / 132 / 179 | **10, at run 190** |
+  | Tank, Axeman, Swordsman, Cleric | 6 / 74 / 121 / 183 / 254 | **10, at run 266** |
+  | Tank, 2 Mages, Cleric | 28 / 112 / 141 / 218 / - | 0 after 219 |
+  | Tank, 2 Archers, Spearman | 32 / 172 / 186 / 240 / - | 0 after 252 |
+
+  - Floors 21-40 are still the slowest part (48-140 runs); gear there averages Level 9-13.
+  - **Why (tested 2026-12-26: 4 stuck parties, one thing changed at a time, 12-16 runs each; average floor reached, Classic /
+    Front line / 2 Mages / Archers):** as is 27.5 / 30.9 / 29.2 / 27.1; full HP and MP heal between floors 34.6 / 40.6 / 44.7 / 32.4;
+    all gear +3 31.2 / 35.8 / 34.2 / 31.2; 5 levels 29.2 / 31.8 / 29.8 / 25.7; 60 Bundles from floor 40 27.8 / 34.0 / 29.8 / 29.0.
+    So it's wearing down and early deaths, then slow enhancing, **not gear Level**. Most wipes: Lost Soul fights and
+    the Skeleton Archmage (floor 28+). EXP: a level 30 character gets 5% on floors 1-15 and 30% on floor 25. Nothing changed yet.
+  - Once a party clears floor 100 it repeats: 10 clears in 12-13 runs. Level 70 at run 179 / 243.
+  - The player script uses every crystal and picks each step (own stats or a mod) by what it adds. The earlier race the
+    same day (No tank won at run 229; Bundles only from every 10th boss) used mods badly, so don't compare exact runs.
+- **Enhancing with the rising cost (3-minute check, 105-132 runs):** floor 40 / 60 at run 68 / 101, 36 / 90, 113 / 130, 77 / 96.
+- **Same race with a flat half cost up to +25 (tried first, replaced the same day; one race per party, so rough):** first run at floor 40 / 60 / 80 /
+  100, before -> after: Axeman + Mage 62 / 98 / 132 / 179 -> 65 / 87 / 118 / not after 196; Axeman + Swordsman 74 / 121 / 183 / 254 ->
+  43 / 59 / 74 / 119 (10 tokens at run 266 -> **136**); 2 Mages 112 / 141 / 218 / - -> 123 / 135 / 172 / - (floor 90 at 201); 2 Archers
+  172 / 186 / 240 / - -> 85 / 104 / 140 / - (floor 90 at 177). Runs spent on floors 21-40: 48 / 68 / 85 / 140 -> 52 / 46 / 89 / 51.
+- **Speed (2026-12-26):** a full 100-floor run (500 battles, no Trials) takes 1.8-3.4 seconds, about 4 ms a battle; it was 2.0-4.1.
+  Rewards and healing read the dungeon sheet (`Character.sheet()`) instead of working out `stats()` again: use `sheet()` for
+  anything read during a run. Checked: 24 sets of runs gave the same results before and after.
+- **A new party starts with 4 Level 1 weapons and nothing else** (designer, 2026-12-26): the player picks a weapon type for
+  each character (`base_items.starting_weapon`: Iron Sword, Wooden Bow, Iron Spear, Iron Axe, Wooden Staff; Normal, +0). No
+  gold; 100 Attribute Points each. *First run, no Trials, 40 runs per party:* dies around floor 4 (Back line 2), 26% find a
+  Bundle (Classic 15, Front line 27, Back line 10, No tank 50%), 260-840 gold. Playing on without any gear, everyone has a Bundle by
+  about run 8, but 40% of Back line parties still don't.
+- **Buying the Demon Lord's Ring(Replica) with a token does set the party back in the race** (designer, 2026-12-26). It's
+  mainly a way to turn a token into Transcendence Crystals: it breaks down into 2 (*assumed*, like the Level 85 chest items;
+  `loot.TOKEN_RING`). Bought with `Party.buy_token_ring`; its menu isn't built yet.
 - **Demon Lord's Tokens are not inventory items:** just the playtest's
   score tally (alpha/beta only; may be repurposed later).
 - **Equipment drop rarity by floor** (given 2026-12-17, "about something
@@ -4131,8 +4850,8 @@ specializes in:
   | 81+, 20% | 0 | 50 | 35 | 15 |
 
 ### Others
-- **Floor Trials - numbers:** every Trial and pool for difficulty 1 is a
-  first draft for the designer's balance pass. Difficulty 3+ has no pool
+- **Floor Trials - numbers:** difficulty 1 is done (the designer's balance
+  pass, 2026-12-16). Difficulty 3+ has no pool
   yet (no Trials are offered there).
 - **Trial Preference - placeholder:** the "how hard" weights for the
   harder/easier tiebreak.
@@ -4140,17 +4859,23 @@ specializes in:
   gets one even when a party takes everything, with spare choice: each
   20-floor pool has 40-75 grade slots for 20 picks. Designer's aim: real
   choice, not "just take everything".
-- **Enemy numbers:** HP, ATK/MATK, PDEF, MDEF per template (the Goblin's
-  are placeholders: 60 HP, 10 ATK, 2 PDEF, 2 MDEF). Probably Floor Trials.
+- **Enemy numbers:** HP, ATK/MATK, PDEF, MDEF per template, and how they grow
+  per Area Level (the Goblin is done: see "Enemies and spawns").
 - **Dungeon run placeholders** (built in `rpg/dungeon.py`): rewards are 0
   until the rewards session. Default formation: columns 1, 3, 5, 7.
-- **Dungeon clear reward (Dungeon Reward Chest):** how it picks from its
-  pool (playtest 1: the 23 Level 70+ bases).
 - **Progression** (rabbit hole): character exp curve, and the arts exp
   bars (one per arts type: how exp is gained, what levels 21-50 give).
 - **Skills**: the extras line (how it unlocks), tome unique skills.
-- **Save/load for a whole game: LAST**, once every system is in place
-  (designer: don't keep coming back to it).
+- **Claude as player 2 (designer, 2026-12-26):** plays through the `claude_player/` folder, which is all it gets: a
+  guide, the game's answers and its own battle log. Nothing internal goes in there (no code, notes, dice, other
+  parties' gear, test results or strategy tips). It must stay cheap in tokens: short orders in batches, standing
+  orders for up to 10 rounds, stopping when the bag is full or a chest waits. Same rules and refusals as the menus.
+- **Playtest 1 log (2026-12-26):** the designer sends `logs/<race>.jsonl` after the playtest or a major bug. To replay a
+  moment: `playlog.unpack` a "turn" event, `save.game_from_dict`, then feed the "key" answers after it to `ui._input`
+  (`tests/test_rpg_playlog.py` does exactly that). Use the same code version (the "session" event's `code`).
+- **Save/load for a whole race: done (2026-12-26).** Saved by itself at every turn screen and after every run (not during
+  one: back to the turn's start). The dice are saved too, so loading can't be used to reroll the same step. One JSON
+  file per race in `saves/`, about 95 KB mid-race, ~3 ms to save. Removed when the race is won (assumed).
 - **Gear that changes Trial odds:** done as the **Challenger** mod
   (2026-12-18, helmets) - see Mods.
 - **Demon Lord's Token thresholds (confirmed 2026-12-18):** clearing
@@ -4160,12 +4885,82 @@ specializes in:
   Challenger 8: ~713, best ~737). Only non-boss Trials: ~230 (max 280,
   only 8 of them); only boss Trials: ~150 (max ~255, only 6). So 3 tokens
   = rarest picks and some Challenger.
-- **Consumables**: a new system (MP and probably HP in battle).
+- **Consumables - EXPERIMENTAL** (designer, 2026-12-26: only to see how strong consumables are): **HP Potion
+  (experimental)** and **MP Potion (experimental)**, each heals **10% of max HP / MP**. **Drop chance, each: 0.1% per
+  enemy, 1% per boss**, loot bonus counts (about 6 of each per full clear without Trials). Not sold for gold.
+  (`loot.POTION_KINDS`, `dungeon.POTION_DROP_PERCENT`, `Battle.drink_potions`)
+  - *Assumed (how they're used wasn't given):* drunk by a character on itself at the start of its turn, for free, up to
+    one of each per turn, when at or below its threshold (`Character.potion_at`, a setting: 50% HP, 30% MP); from
+    the party's Inventory; stacks of 50; the loot filter's limits and lists work on them.
+  - *Test (no Trials, 16-20 runs each, so rough):* floors 41-60, level 35 Set 2, average floors passed: none 7.0, found 7.3, 20 of
+    each 8.2, 50 of each 7.7. Floors 61-80, level 44 Set 4: 17.4 / 17.6 / 18.3 / 19.5, cleared 68 / 50 / 75 / 81%. Every MP
+    Potion gets used, only 9-14 HP Potions. **Not strong at these numbers.** Floors 81-100 not tested.
 - **Subweapon tomes** use tome requirements (any of STR/INT/DEX) -
   assumed. An orb-tome's base stats are MP / magical defense like any orb;
   its mods can be anything.
 - **Quiver requirements**: example uses DEX; not limited yet.
-- **Exp curve**: placeholder `100 x level` (progression).
+- **Exp curve targets (designer, 2026-12-25):** floors 1-20 -> about level 16; 21-40 -> about 30 (36 with some
+  grinding); 41-60 -> 46-48; 61-80 -> about 55; 81-100 -> up to 70, falling off a cliff around 75. **76+ is an EXP
+  desert:** players shouldn't reach it yet, it's for later.
+  - **The curve (approved 2026-12-25, in the game):** 600 EXP for level 1 -> 2, each level 8% more, **x10 from level
+    75 on** (the desert; floors 95-100 have no penalty, so the penalty alone doesn't make one). (`exp_to_next`)
+  - **Enemy EXP (in the game, my numbers, the curve was tested with them):** a normal enemy 10 / 20 / 35 / 55 / 80 by
+    floor section, a boss 5x that, +5% of base per Area Level like stats. (`rpg/dungeon.py`: `enemy_exp`,
+    `default_rewards`)
+  - **EXP per enemy (designer, 2026-12-25, in the game):** a % of the above, 100% unless listed. (`enemies.EXP_PERCENT`)
+    - 1-20: Skeleton Archer 105, Skeleton Shielder 110, Goblin Scout 80, Goblin Mage 120, Orc 150; bosses Skeleton
+      Horseman 120, Orc Shaman 140.
+    - 21-40: Lesser Cracked Golem 130, Skeleton Mage 120, Giant Spider 130, Lost Soul 120, Mimic 500; bosses
+      Skeleton Archmage 150, Lesser Demon 200.
+    - 41-60: Demon Cultist Mage 110, Imp 120, Flesh Golem 130; bosses Demon Cultist Archmage 110, Daemian 300 (**he
+      has a lot of gold, not EXP**).
+    - 61-80: Armored and Reinforced Flesh Golem 150, Demonic Bow Cultist 120, Lesser Demon 200, Epic Mimic 300;
+      bosses Bird of Hell 130, Crandro 300.
+    - 81-100: Demon-Possessed Golem 150, Ascended Cultist Mage 120, Ascended Cultist Shaman 120, Legendary Mimic 1000;
+      bosses Braka 200, Idatenmystar 500.
+    - Leveling gets slightly faster; the designer is fine with that.
+  - **EXP penalty (approved 2026-12-25, in the game):** within 10 levels of the floor's Area Level, both ways, full EXP;
+    beyond that -10% per level, **minimum 5%**. **Floors 95-100: no penalty (TEMPORARY).** Per member. (`exp_percent`)
+    A party that is stuck gets out with better gear and mods, not levels (designer).
+  - **Mastery EXP (designer, 2026-12-25, in the game): from battles won**, not attacks or skills used. Every living member
+    gets the battle's EXP (after the Area Level penalty and Trial bonus) for the **weapon type or element equipped**; a
+    staff also trains **Holy Mastery**. Class perks (2x, Generalist 1.5x) and rings go on top, Character EXP bonuses
+    don't. **5,200 for Mastery 2, each level 15% more** (458,700 for 20). Goal: Divine skills are for level ~45+;
+    Mastery 20 at about level 46 with 2x, 50 with 1.5x, 55 with no bonus. Levels up right away. Cap 50.
+    (`Character.gain_mastery_exp`, `mastery_exp_to_next`)
+    *Assumed:* dual wielding trains only the main weapon's type; a Rainbow Staff trains all elements in full.
+    **Retested floors 61-100 with it (2026-12-25)**, real spawns and bosses, no Trials, starting at full HP on floor 61 / 81;
+    clears before -> after (96 runs a set on 61-80, 56 on 81-100): 61-80 Set 2 0 -> 0%, Set 3 0 -> 1%, Set 4 52 -> 65%;
+    81-100 (Idatenmystar on 100) Sets 2-4 0 -> 0%, Set 5 23 -> 39%. Mean end floor +0.4 to +5. Small change: gear matters
+    much more than Mastery.
+    **MP costs growing with Skill Level is intended (designer, 2026-12-25):** skills get their bonuses for it, and players move
+    to gear that pays for it (the test's gear doesn't change). The numbers, for reference: MP grows faster than damage
+    (Volcano, level 10: 100 -> 190 MP, 350 -> 485% MATK). Set 5, floors 81-100, 72 runs each: Skill Level 1 40% clears,
+    all normal skills at 10 27%, the same at the level 1 MP cost 54%.
+  - *Earlier drafts, kept for their test results (450 EXP / 13%, no penalty):*
+  - Simulated with a random Trial every floor, 6 runs per 20 floors and 10 floor-100 clears: level 15 / 32 / 45 / 55 /
+    70; half again as many: 18 / 36 / 49 / 59 / 73; 40 clears: 75. Without Trials: 13 / 26 / 36 / 43 / 54.
+    *Assumed:* the run counts, nobody dies, no personal EXP bonuses.
+  - Trials' EXP bonuses add up to about +1000% by floor 100 (random picks), so the curve has to count on them.
+  - Level 70 party, no Trials, no chest items, 16 runs each: +15 0, +25 10, +35 15 floor-100 clears. (The "Any" tests used level 100.)
+  - 16 of the 24 Dungeon Reward Chest bases need level 77+.
+  - **EXP penalty by Area Level (designer, 2026-12-25; now approved, see above):** within 10 levels of the floor's Area
+    Level = normal EXP (Area Level 20: levels 10-30), beyond that -10% per level, 20% if that isn't harsh enough.
+    - Tested, both ways (too high and too low). 10% with a cheaper **curve, 600 EXP and +8% per level**: level 16 / 33 / 45 / 55 / 69 after each 20 floors, 50% more runs 20 / 35 / 46
+      / 56 / 69, no Trials 13 / 28 / 39 / 49 / 63. A level 40 gets nothing from floors 1-40.
+    - It is also the cap: 0 EXP at Area Level + 20, so floor 100 stops at level 70 and 71-75 can't be reached.
+    - 20% stops floor 100 at level 65 (best curve found: 17 / 32 / 43 / 54 / 65): too harsh for the targets.
+    - **Floors 95-100 have no EXP penalty (designer, TEMPORARY).** The rest is approved.
+    - **Level 1 -> 75 with real runs** (one career per party, the game's own EXP handout): best gear wearable at
+      the current level, a new gear range starts at +5, +15 after 4 runs, +25 after 8.
+      Level = 3 of the 4 members have it. **Without Trials, runs to reach** 16 / 30 / 47 / 55 / 70 / 75:
+      Classic 3 / 11 / 22 / 30 / 60 / 79; Front line 3 / 9 / 22 / 28 / 60 / 83; Back line 3 / 11 / 20 / 28 / 63 / not
+      yet 75 after 69; No tank 3 / 6 / 18 / 25 / 54 / 75. 10th floor-100 clear on run 68 / 53 / 45 (Front line / Back
+      line / No tank); Classic only had 3 clears in 79 runs.
+    - **With a random Trial every floor they get stuck:** three parties at level 52-54 after 45-58 runs, wiping around
+      floors 60-70, where the penalty leaves them almost no EXP; No tank at 60 (floors 80-83). No clears.
+    - *Assumed:* Attribute Points can be re-spent when the gear range changes; class rank and Mastery follow the
+      gear range.
 - **Loot**: Unique items only drop as rare loot and have no duplicates (`UniqueRegistry`).
 - **Example items**: armor examples optional (slot roles are set).
 - **Helmet and accessory special mods**: what they are (modifiers session).

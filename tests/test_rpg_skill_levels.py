@@ -21,6 +21,12 @@ class Dice(object):
 
 
 class SkillLevelTest(unittest.TestCase):
+    def test_use_thresholds(self):
+        normal, divine = skills_module.SKILLS["Revival"], skills_module.SKILLS["Varusa's Divine Arts"]
+        self.assertEqual([normal.uses_needed(n) for n in (1, 2, 5, 10, 20)], [0, 10, 50, 168, 884])
+        self.assertEqual([divine.uses_needed(n) for n in (1, 2, 5, 10, 20)], [0, 2, 10, 34, 177])
+        self.assertEqual((divine.level_for_uses(1), divine.level_for_uses(177)), (1, 20))
+
     def test_level_one_is_the_skill_itself(self):
         s = strike(per_level={"damage_percent": 5})
         self.assertIs(s.at_level(1), s)
@@ -806,7 +812,7 @@ class SpinSlashTest(unittest.TestCase):
         per = b.hit_amount(ann, [u for u in b.units if u.enemy][0], spin)
         b.spin_slash(ann, spin, self.NAME)
         ogre = [u for u in b.units if u.enemy][0]
-        self.assertEqual(10 ** 6 - ogre.hp, per + max(0, per * 25 // 100 - 20))
+        self.assertEqual(10 ** 6 - ogre.hp, per + max(1, per * 25 // 100 - 20))
 
     def test_aggressive_counts_the_bonus_for_damage_only(self):
         from rpg.battle import Plan
@@ -1113,7 +1119,7 @@ class HolySwordTest(unittest.TestCase):
         ea = ann.stats().get("extra_attack", 0)
         self.cast(b, ann, holy)
         patk = ann.stats()["physical_damage"]
-        bonus = max(0, patk * 20 // 100 - 20)       # its own tick (the ignore covers it too)
+        bonus = max(1, patk * 20 // 100 - 20)       # its own tick (the ignore covers it too)
         self.assertEqual(b.hit_amount(ann, ogre, part), at_20 + bonus)
         self.assertEqual(b.unit_cleave(ann), 3)
         self.assertEqual(ann.stats()["extra_attack"], ea + 5)

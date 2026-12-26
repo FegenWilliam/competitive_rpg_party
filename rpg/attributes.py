@@ -63,6 +63,7 @@ BASE_STATS = {
     "attacks_per_turn": 1,
     "evasion_cap": 50,
     "movement": 4,         # changed by gear and weapon later
+    "initiative": 1,       # (designer, 2026-12-25)
     "block_reduction": 90, # everyone can Block; Blockers get the chance
 }
 

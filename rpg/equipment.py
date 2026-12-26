@@ -213,10 +213,13 @@ class Modifier(object):
 
     rarity: the mod's own rarity (Mod Rarity), Normal to Legendary, at most
     one step above the item's (see max_mod_rarity). It sets the range the
-    mod rolled in. A Unique item's mods are all "unique"."""
+    mod rolled in. A Unique item's mods are all "unique".
+
+    gains: what each improvement added, oldest first, so an Upgrade Crystal
+    can take the last level away. Items from before 2026-12-26 lack them."""
 
     def __init__(self, stat, value, applies_to=None, effect=None, level=1,
-                 rarity="normal"):
+                 rarity="normal", gains=()):
         if effect is not None:
             if effect not in EFFECTS:
                 raise ValueError("Unknown effect: {}".format(effect))
@@ -236,6 +239,17 @@ class Modifier(object):
         self.value = value
         self.applies_to = applies_to
         self.level = level
+        self.gains = tuple(gains)
+
+    def improved(self, amount):
+        """This mod one level higher, `amount` stronger."""
+        return Modifier(self.stat, self.value + amount, self.applies_to, self.effect,
+                        self.level + 1, self.rarity, self.gains + (amount,))
+
+    def lowered(self, amount):
+        """This mod one level lower, `amount` weaker."""
+        return Modifier(self.stat, self.value - amount, self.applies_to, self.effect,
+                        self.level - 1, self.rarity, self.gains[:-1])
 
     @property
     def is_skill_mod(self):
@@ -266,12 +280,14 @@ class Modifier(object):
             d["level"] = self.level
         if self.rarity != "normal":
             d["rarity"] = self.rarity
+        if self.gains:
+            d["gains"] = list(self.gains)
         return d
 
     @classmethod
     def from_dict(cls, d):
         return cls(d.get("stat"), d["value"], d.get("applies_to"), d.get("effect"),
-                   d.get("level", 1), d.get("rarity", "normal"))
+                   d.get("level", 1), d.get("rarity", "normal"), d.get("gains", ()))
 
     def __repr__(self):
         tag = " ({})".format(RARITY_LETTERS[self.rarity])
@@ -394,7 +410,7 @@ class Equipment(object):
         # Added by buff steps (to the inherent), e.g. {"physical_defense": 12}.
         enhancement_stats = dict(enhancement_stats or {})
         for stat in enhancement_stats:
-            if stat not in STATS and stat not in ATTRIBUTES:
+            if stat not in STATS and stat not in ATTRIBUTES and stat not in inherent:
                 raise ValueError("Unknown stat: {}".format(stat))
         self.enhancement_stats = enhancement_stats
         # Implicit: what the base item type adds, e.g. {"evasion": 5},
@@ -402,6 +418,7 @@ class Equipment(object):
         implicits = dict(implicits or {})
         check_implicits(implicits)
         self.implicits = implicits
+        self.difficulty = 1            # the dungeon's it dropped in: its implicit's range
 
     def enhance_with_mod(self, mod):
         """One enhancement step that adds a mod. If the item already has a mod
@@ -424,8 +441,7 @@ class Equipment(object):
         m = self.mods[index]
         if m is None:
             raise ValueError("That modifier slot is empty.")
-        self.mods[index] = Modifier(m.stat, m.value + amount, m.applies_to,
-                                    m.effect, m.level + 1, m.rarity)
+        self.mods[index] = m.improved(amount)
         self.enhancement += 1
 
     def total_implicits(self):
@@ -542,8 +558,9 @@ class Equipment(object):
                 "implicits": dict(self.implicits),
                 "inherent": dict(self.inherent),
                 "level_requirement": self.level_requirement,
-                "inherent_ranges": dict((k, list(v)) for k, v in
-                                        (getattr(self, "inherent_ranges", None) or {}).items())}
+                "difficulty": self.difficulty,
+                "inherent_ranges": dict((k, list(v)) for k, v in self.inherent_ranges.items())
+                if hasattr(self, "inherent_ranges") else None}
 
 
 # Which damage a weapon's ATK counts toward.
@@ -737,7 +754,7 @@ def _item_from_dict(d):
         return None
     bonuses = d.get("attribute_bonuses")
     if d["type"] == "weapon":
-        return Weapon(d["name"], d["weapon_type"], d["requirements"], bonuses,
+        return Weapon(d["name"], d["weapon_type"], d.get("requirements"), bonuses,
                       cleave=d.get("cleave", 0), barrage_gain=d.get("barrage_gain"),
                       barrage_cap=d.get("barrage_cap"), barrage_save=d.get("barrage_save"),
                       innate_spell=d.get("innate_spell"), attack_range=d.get("attack_range"),
@@ -752,7 +769,7 @@ def _item_from_dict(d):
                       enhancement_stats=d.get("enhancement_stats"),
                       implicits=d.get("implicits"))
     if d["type"] == "subweapon":
-        return Subweapon(d["name"], d["subweapon_type"], d["requirements"], bonuses,
+        return Subweapon(d["name"], d["subweapon_type"], d.get("requirements"), bonuses,
                          d.get("arrow_effects"),
                          d.get("barrage_bonus"), d.get("mark_type"),
                          d.get("mark_bonus"), d.get("mark_cap"), d.get("stat_bonuses"),
@@ -762,7 +779,7 @@ def _item_from_dict(d):
                          d.get("attack", 0), d.get("bow_attack", 0),
                          d.get("item_level", 1), d.get("enhancement_stats"),
                          d.get("enhancement_attack", 0), d.get("implicits"))
-    return Equipment(d["name"], d["kind"], d["requirements"], bonuses,
+    return Equipment(d["name"], d["kind"], d.get("requirements"), bonuses,
                      d.get("stat_bonuses"),
                      d.get("rarity", "normal"), d.get("mods"),
                      d.get("enhancement", 0), d.get("item_level", 1),
@@ -774,7 +791,8 @@ def item_from_dict(d):
     item = _item_from_dict(d)
     if item is not None:
         item.level_requirement = d.get("level_requirement", 1)
-        if d.get("inherent_ranges"):
+        item.difficulty = d.get("difficulty", 1)
+        if d.get("inherent_ranges") is not None:
             item.inherent_ranges = dict((k, tuple(v)) for k, v in d["inherent_ranges"].items())
     return item
 

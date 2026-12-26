@@ -362,7 +362,7 @@ class SummonOceanTest(unittest.TestCase):
         self.assertEqual((ogre.disoriented, m.disoriented), (True, False))
 
     def test_drowning(self):
-        for mdef, each in ((0, 10000), (100, 9900), (20000, 1)):
+        for mdef, each in ((0, 10000), (100, 9900), (20000, 500)):   # at least 5%
             b, m, bo, (ogre,) = self.setup(mdef=mdef)
             self.cast(b, m)
             self.assertEqual(10 ** 6 - ogre.hp, each)

@@ -14,10 +14,29 @@ from .equipment import mark_stack_bonus, BASIC_ATTACKS, DEFAULT_BASIC_ATTACK, SL
 DUAL_WIELD_PENALTY = {"movement": 1, "initiative": 1}
 
 
+# The exp curve (designer, 2026-12-25): each level costs 8% more. 76+ is an
+# exp desert in playtest 1: from level 75 on a level costs 10x as much.
+EXP_FIRST_LEVEL = 600
+EXP_GROWTH = 1.08
+EXP_DESERT_LEVEL, EXP_DESERT_TIMES = 75, 10
+
+
 def exp_to_next(level):
-    """Exp needed to go from `level` to `level + 1`.
-    PLACEHOLDER curve until we design it."""
-    return 100 * level
+    """Exp needed to go from `level` to `level + 1`."""
+    need = int(round(EXP_FIRST_LEVEL * EXP_GROWTH ** (level - 1)))
+    return need * EXP_DESERT_TIMES if level >= EXP_DESERT_LEVEL else need
+
+
+# Weapon / Element / Holy Mastery (designer, 2026-12-25): each level costs 15%
+# more. Mastery 20 is at about level 46 with a 2x class, 55 with no bonus.
+MASTERY_FIRST_LEVEL = 5200
+MASTERY_GROWTH = 1.15
+MAX_MASTERY = 50              # "probably 50"; 20 is the last one with skills
+
+
+def mastery_exp_to_next(level):
+    """Mastery EXP needed to go from Mastery `level` to `level + 1`."""
+    return int(round(MASTERY_FIRST_LEVEL * MASTERY_GROWTH ** (level - 1)))
 
 
 EQUIPPED = object()   # Character.stats: use the equipped weapon
@@ -77,6 +96,8 @@ class Character(object):
         # Blood Sacrifice (picked before going in): % of max HP given up for
         # the run; the weapon gets +5% of its own PATK per 1%.
         self.blood_sacrifice = 0
+        # Drink a potion at or below this % of max HP / MP (0 = never). DRAFT.
+        self.potion_at = {"hp_potions": 50, "mp_potions": 30}
         # Conduit-Booster (picked before going in): (min, max) MP spent per
         # attack; (0, 0) = off. The least is 2.
         self.conduit_booster = (0, 0)
@@ -85,8 +106,9 @@ class Character(object):
         self.save_launcher_mp = True
         # Level per arts type ("axe", "wind magic"...). Every type starts at
         # level 1, so only raised ones are stored. Each has its own exp bar
-        # (progression - not designed yet).
+        # (arts_exp, filled by battles won: gain_mastery_exp).
         self.arts_levels = dict(arts_levels or {})
+        self.arts_exp = {}
         # Skill uses ({skill name: times used}); the Skill Level comes from
         # them (skills.Skill.level_for_uses).
         self.skill_uses = {}
@@ -155,10 +177,42 @@ class Character(object):
     def mastery_level_up(self, arts_type):
         """A Weapon / Element Mastery level: may unlock skills, so the kept
         skill list and stats are worked out again (from the next battle on
-        for stats). When it happens isn't designed yet."""
+        for stats)."""
         self.arts_levels[arts_type] = self.arts_level(arts_type) + 1
         if self._sheets is not None:
             self.open_sheet()
+
+    def masteries_in_use(self):
+        """The arts types the equipped main weapon trains: its weapon type,
+        or with a staff its element and Holy Magic."""
+        weapon_type = self.weapon_type()
+        if weapon_type is None:
+            return []
+        if weapon_type not in SPELL_WEAPONS:
+            return [weapon_type]
+        from .skills import ALL_ELEMENTS
+        from .elements import BASE_ELEMENTS
+        element = getattr(self.equipment["weapon"], "element", None)
+        elements = (BASE_ELEMENTS if element == ALL_ELEMENTS
+                    else [element] if element else [])
+        return [magic_type(e) for e in elements] + [HOLY_MAGIC]
+
+    def gain_mastery_exp(self, amount):
+        """Mastery EXP from a battle won (before class perks and rings), for
+        every Mastery in use. Levels up right away. Returns {arts type:
+        levels gained}."""
+        gained = {}
+        for arts_type in self.masteries_in_use():
+            if self.arts_level(arts_type) >= MAX_MASTERY:
+                continue
+            exp = self.arts_exp.get(arts_type, 0) + self.mastery_exp_with_bonus(arts_type, amount)
+            while (self.arts_level(arts_type) < MAX_MASTERY
+                   and exp >= mastery_exp_to_next(self.arts_level(arts_type))):
+                exp -= mastery_exp_to_next(self.arts_level(arts_type))
+                self.mastery_level_up(arts_type)
+                gained[arts_type] = gained.get(arts_type, 0) + 1
+            self.arts_exp[arts_type] = 0 if self.arts_level(arts_type) >= MAX_MASTERY else exp
+        return gained
 
     def ready_skills(self):
         """The skills this character's level, class, weapon and element
@@ -213,14 +267,23 @@ class Character(object):
         name = name or self.character_class
         return self.class_ranks.get(name, 1) if name else 0
 
-    def choose(self, option):
+    def choose(self, option, purse=None):
         """Pick an option of the current class's choice perk (e.g. Defender
-        rank 5). The perk does nothing until one is picked."""
+        rank 5). The perk does nothing until one is picked. The first pick is
+        free; swapping costs classes.CHOICE_SWAP_COST from the purse."""
+        from .classes import CHOICE_SWAP_COST
         c = self.class_info()
         options = [o for p in (c.active_perks(self.class_rank()) if c else [])
                    for o in p.choices]
         if option not in options:
             raise ValueError("Not an option here: {}".format(option))
+        picked = self.class_choice()
+        if picked == option:
+            return
+        if picked is not None:
+            if purse is None:
+                raise ValueError("Swapping the pick has to be paid.")
+            purse.pay(**CHOICE_SWAP_COST)
         self.class_choices[self.character_class] = option
         self.close_sheet()
 
@@ -228,9 +291,8 @@ class Character(object):
         return self.class_choices.get(self.character_class) if self.character_class else None
 
     def rank_up(self):
-        """Raise the current class one rank (max 5). The gold cost and the
-        test (a stat check) are not designed yet - call this once both are
-        paid and passed. Returns the new rank."""
+        """Raise the current class one rank (max 5), free: players pay with
+        buy_rank_up. Returns the new rank."""
         from .classes import MAX_RANK
         if self.character_class is None:
             raise ValueError("No class to rank up.")
@@ -241,16 +303,64 @@ class Character(object):
         self.close_sheet()
         return rank + 1
 
+    def rank_up_cost(self):
+        """Gold for the current class's next rank, or None at the top."""
+        from .classes import MAX_RANK, get_class, rank_up_gold
+        if self.character_class is None or self.class_rank() >= MAX_RANK:
+            return None
+        return rank_up_gold(get_class(self.character_class).tier, self.class_rank() + 1)
+
+    def rank_up_attribute(self):
+        """(attribute, needed, have) for the current class's next rank, gear
+        included; None at the top."""
+        from .classes import RANK_UP_ATTRIBUTE, get_class
+        if self.rank_up_cost() is None:
+            return None
+        attribute, have = self.main_attribute(self.character_class)
+        tier = get_class(self.character_class).tier
+        return attribute, RANK_UP_ATTRIBUTE[tier][self.class_rank() + 1], have
+
+    def main_attribute(self, class_name):
+        """(attribute, how much this character has, gear included)"""
+        from .classes import HIGHEST, MAIN_ATTRIBUTE
+        total = self.total_attributes()
+        attribute = MAIN_ATTRIBUTE[class_name]
+        if attribute == HIGHEST:
+            attribute = max(ATTRIBUTES, key=lambda a: total.get(a, 0))
+        return attribute, total.get(attribute, 0)
+
+    def buy_rank_up(self, purse):
+        """Rank up for gold from the party's Purse or Inventory (only outside
+        a dungeon) and with enough of the class's main attribute. Returns
+        the new rank."""
+        if self.in_dungeon:
+            raise ValueError("Classes can't rank up inside a dungeon.")
+        cost = self.rank_up_cost()
+        if cost is not None:
+            attribute, needed, have = self.rank_up_attribute()
+            if have < needed:
+                raise ValueError("{} rank {} needs {} {} (has {}).".format(
+                    self.character_class, self.class_rank() + 1, needed, attribute, have))
+            purse.pay(gold=cost)
+        return self.rank_up()            # raises without a class or at the top
+
     def change_class(self, name):
         """Move to another class. An intermediate class needs Character
-        Level 35+ and its prerequisite class at rank 5. The prerequisite's
-        perks keep working (classes.effective_class)."""
-        from .classes import INTERMEDIATE, INTERMEDIATE_LEVEL, MAX_RANK, get_class
+        Level 35+, its prerequisite class at rank 5 and 200 of its main
+        attribute (gear included). The prerequisite's perks keep working
+        (classes.effective_class)."""
+        from .classes import (INTERMEDIATE, INTERMEDIATE_LEVEL, MAX_RANK, TAKE_CLASS_ATTRIBUTE,
+                              get_class)
         new = get_class(name)
         if new.tier == INTERMEDIATE and self.level < INTERMEDIATE_LEVEL:
             raise ValueError("{} needs Character Level {}.".format(name, INTERMEDIATE_LEVEL))
         if new.prerequisite and self.class_rank(new.prerequisite) < MAX_RANK:
             raise ValueError("{} needs {} at rank {}.".format(name, new.prerequisite, MAX_RANK))
+        needed = TAKE_CLASS_ATTRIBUTE.get(new.tier, 0)
+        if needed:
+            attribute, have = self.main_attribute(name)
+            if have < needed:
+                raise ValueError("{} needs {} {} (has {}).".format(name, needed, attribute, have))
         self.character_class = name
         self.close_sheet()
 
@@ -391,7 +501,7 @@ class Character(object):
         gold). Gold mods and LUK's exp & gold gain count here."""
         from .equipment import PARTY_IMPLICITS
         bonus = dict((k, self.implicit_total(k)) for k in PARTY_IMPLICITS)
-        stats = self.stats()
+        stats = self.sheet()
         bonus["gold"] += stats.get("gold_gain", 0) + stats.get("exp_gold_gain", 0)
         bonus["lucky_roll"] = stats.get("lucky_roll", 0)
         return bonus
@@ -400,7 +510,7 @@ class Character(object):
         """% more Character EXP for this character only: every exp bonus but
         Floor Trials' (class perks, the EXP implicit, EXP mods, LUK)."""
         c = self.class_info()
-        stats = self.stats()
+        stats = self.sheet()
         return ((c.character_exp_bonus(self.class_rank()) if c else 0)
                 + self.implicit_total("exp") + stats.get("exp_gain", 0)
                 + stats.get("exp_gold_gain", 0))
@@ -448,8 +558,7 @@ class Character(object):
     def mastery_exp_with_bonus(self, arts_type, amount):
         """Weapon / Element Mastery EXP for an arts type after class perks
         (e.g. Axe Learner 2x), then the +% Weapon Mastery EXP / +% Element
-        Mastery EXP implicits (rings). Mastery exp gain itself is not
-        designed yet."""
+        Mastery EXP implicits (rings)."""
         from .classes import HOLY_MAGIC
         c = self.class_info()
         if c:
@@ -458,7 +567,7 @@ class Character(object):
             pct = 0 if arts_type == HOLY_MAGIC else self.implicit_total("element_mastery_exp")
         else:
             pct = self.implicit_total("weapon_mastery_exp")
-        return amount * (100 + pct) // 100
+        return int(amount * (100 + pct) // 100)
 
     @property
     def at_cap(self):
@@ -901,8 +1010,10 @@ class Character(object):
             "conduit_settings": dict(self.conduit_settings),
             "save_launcher_mp": self.save_launcher_mp,
             "blood_sacrifice": self.blood_sacrifice,
+            "potion_at": dict(self.potion_at),
             "conduit_booster": list(self.conduit_booster),
             "arts_levels": dict(self.arts_levels),
+            "arts_exp": dict(self.arts_exp),
             "skill_uses": dict(self.skill_uses),
             "seen_skills": sorted(self.seen_skills),
             "character_class": self.character_class,
@@ -922,6 +1033,7 @@ class Character(object):
             c.arts_levels.setdefault(HOLY_MAGIC, old)
         c.class_ranks = dict(d.get("class_ranks", {}))
         c.class_choices = dict(d.get("class_choices", {}))
+        c.arts_exp = dict(d.get("arts_exp", {}))
         c.skill_uses = dict(d.get("skill_uses", {}))
         c.seen_skills = set(d.get("seen_skills", []))
         if "Mini-Heal" in c.skill_uses:                   # Heal's name before 2026-12-24
@@ -939,6 +1051,7 @@ class Character(object):
         c.conduit_settings.update(d.get("conduit_settings", {}))
         c.save_launcher_mp = d.get("save_launcher_mp", True)
         c.blood_sacrifice = d.get("blood_sacrifice", 0)
+        c.potion_at.update(d.get("potion_at", {}))
         c.conduit_booster = tuple(d.get("conduit_booster", (0, 0)))
         return c
 
