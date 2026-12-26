@@ -3384,6 +3384,10 @@ specializes in:
 - **Balance watch (designer, 2026-12-26, playtest 1):** early Trials feel a bit too much for what they give, so **not
   taking any seems to be the meta** early on. Not changed yet. (AI rivals take none either: tested, that gets them deep
   the fastest.)
+  - **Planned, not built (designer, 2026-12-26):** Trials unlock for a party once it **reaches floor 10 for the first
+    time**; before that none are offered (now: from floor 1's boss on). When they unlock, **tell the player that Trials are
+    fully on by default**, so they set them properly from then on. Claude's party has to be told too (its answers and
+    `GUIDE.md`). *Still to decide:* do they start in that same run, or in the next one, after the player could set them?
 - **Grades I-V** (cap raised from III, 2026-12-16): the same Trial can
   come up again, up to V. Each grade has its own numbers; they **replace**
   each other, they don't multiply. **Sharpened Blade: enemies +5 / 15 / 25%
