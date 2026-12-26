@@ -53,7 +53,7 @@ a balance problem by itself. Don't warn about it or test only maxed builds:
 compare what a player would realistically have at that point of the race.
 **Same seed = same battle:** never pick from an unordered set; full ties go by
 battle order (`Battle.in_order`).
-**Status (2026-12-26):** 1289 tests (with the old prototype's), all
+**Status (2026-12-26):** 1291 tests (with the old prototype's), all
 passing; base items done (see "Base items chat" below). **A whole dungeon run plays out:** battle after battle, floor
 after floor, until the party wipes or clears floor 100 (`rpg/battle.py`,
 `rpg/dungeon.py`), with Floor Trials. Rewards and enemy numbers are
@@ -4009,10 +4009,17 @@ specializes in:
       every level; an Upgrade that drops takes away exactly what the last level gave (`Modifier.gains`); Upgrade can't
       be used at +50 or on mods that can't be improved; Polishing keeps the new values even if they're lower, and can't be used
       on a mod that always rolls the same value (no crystal wasted).
-    - Drop rates: open. (`transcend`, `remove_mod`, `upgrade_mod`)
+    - Drop rates of these: open. (`transcend`, `remove_mod`, `upgrade_mod`)
   - **How much an improvement adds:** see Mods (a new roll, or the mod's own
     rule if Exceptional).
   - **Gold has no limit.** Inventory and its limits come later.
+  - **Enhancement Crystal drops (designer, 2026-12-26, in the game):** the most common crystal. **Every enemy beaten has its
+    own chance: 1%, a boss 5%** (one that fled doesn't). (`dungeon.CRYSTAL_DROP_PERCENT`)
+    - **Loot bonus raises the chance** of crystals and of Bundles (once Bundles drop): 1% at +700% = 8%. Mostly from
+      Trials (0% without; random Trial every floor +700% by floor 100, only loot Trials +1,020%, all maxed +1,580%),
+      Lucky, Ring of a Certain Goddess.
+    - *Open:* the amount per drop (1 for now). At 1, a full clear gives about 17 crystals without Trials, 97 with a
+      random Trial every floor; a party at +10 needs 2,420, at +25 14,300.
 - **Subweapon buffs (confirmed 2026-12-17):** dagger: its ATK. Quiver:
   its ATK to the bow. Orb: its MP. **Aggression / Turtle marks:** their
   stack bonus as a small **passive** (Aggression +PATK and +PDEF, Turtle
